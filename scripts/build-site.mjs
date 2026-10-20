@@ -31,6 +31,7 @@ import { RADIX_DATA_URL } from "./data.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = path.join(root, "build/site");
 const DOCS = "docs";
+const REPO = "https://github.com/sparkjsdev/radix";
 const dataArg = process.argv.indexOf("--data");
 const DATA_URL = dataArg >= 0 ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/") : RADIX_DATA_URL;
 
@@ -370,8 +371,6 @@ const git = (...args) => {
     return "";
   }
 };
-const remote = git("remote", "get-url", "origin") || "https://github.com/sparkjsdev/radix.git";
-const repo = remote.replace(/^git@github\.com:/, "https://github.com/").replace(/\.git$/, "");
 const commit = git("rev-parse", "--short", "HEAD");
 
 await writeFile(path.join(SITE, "index.html"), `<!doctype html>
@@ -394,11 +393,11 @@ ${ICON}
 <p>3D Gaussian splats in typed-array tables on the CPU and GPU, drawn by three.js's <code>WebGPURenderer</code> on WebGPU or its WebGL2 backend. This site has the example pages, the documentation and the sources.</p>
 
 <h2>The code</h2>
-<p>The repository is <a href="${repo}">${repo.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code>.</p>
+<p>The repository is <a href="${REPO}">${REPO.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code>.</p>
 <p class="meta">Built from ${commit || "a working copy"} on ${new Date().toISOString().slice(0, 10)}</p>
 
 <h2>Getting started</h2>
-<pre class="lang-sh"><code>git clone ${remote}
+<pre class="lang-sh"><code>git clone ${REPO}.git
 cd radix
 npm install
 npm run build   # dist/, the example pages and the test pages
