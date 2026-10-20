@@ -15,7 +15,7 @@
 // checked against its files.
 //
 // The examples read their data from the dated GCS folder in
-// scripts/data.mjs (build/data/ is not copied); --data points
+// scripts/data.mjs; --data points
 // Doom's and Quake's at another address.
 //
 //   npm run build:site          (runs npm run build first)
@@ -350,7 +350,7 @@ if (!sparkHtml.includes(built)) {
 }
 await writeFile(sparkIndex, sparkHtml.replace(built, 'href="../../../examples/spark/${example.name}/main.ts.html">Radix source</a>'));
 
-// The examples' built data (build/data/, not copied) from GCS
+// Doom's and Quake's data from GCS, or from --data
 const dataLine = /^export const DATA_ROOT = .*$/m;
 for (const page of ["doom", "quake"]) {
   const dataJs = path.join(SITE, `build/examples/${page}/data.js`);
