@@ -122,7 +122,7 @@ splatRenderer.phase = <T>(name: string, run: () => T): T => {
   }
 };
 
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-doom", settings: { mode: "fly", moveSpeed: WALK_SPEED } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "fly", moveSpeed: WALK_SPEED } });
 
 // --- The game (sim worker), sprites, HUD ---
 

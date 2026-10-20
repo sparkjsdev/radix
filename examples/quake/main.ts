@@ -161,7 +161,7 @@ try {
 
 // --- Camera: the player's view, or free fly ---
 
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-quake", settings: { mode: "fly", moveSpeed: WALK_SPEED } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "fly", moveSpeed: WALK_SPEED } });
 const freeLook = new THREE.Euler(0, 0, 0, "YXZ");
 if (game) {
   game.onFreeLook = (dx, dy) => {
