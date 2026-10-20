@@ -439,7 +439,9 @@ for some). `docs/checks.md` lists what each covers.
   Spark list's "Radix source" point at those pages, and the top bar's Radix
   logo at the landing page and its Source at the sources, in the site's
   copies only), the `node_modules/` files the import maps load, and a
-  landing `index.html` (the GitHub repo, getting started, links). Repo paths
+  landing `index.html` (the GitHub repo, getting started, links). Of
+  `docs/`, `examples/` and `src/` it takes only the files git tracks and
+  what is built from them, so a new page needs a `git add` first. Repo paths
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
