@@ -439,8 +439,10 @@ for some). `docs/checks.md` lists what each covers.
   styled by the docs' `site.css` / `site.js`; docs source links and the
   Spark list's "Radix source" point at those pages, and the top bar's Radix
   logo at the landing page and its Source at the sources, in the site's
-  copies only), the `node_modules/` files the import maps load, and a
-  landing `index.html` (the GitHub repo, getting started, links). Of
+  copies only), the `node_modules/` files the import maps load (of
+  `three/examples/jsm`, only the files the pages import) with each
+  package's license file, Radix's `LICENSE`, and a landing `index.html`
+  (the GitHub repo, getting started, links). Of
   `docs/`, `examples/` and `src/` it takes only the files git tracks and
   what is built from them, so a new page needs a `git add` first. Repo paths
   are kept, so relative links work under any prefix; the build fails on a

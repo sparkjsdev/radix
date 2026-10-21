@@ -28,6 +28,7 @@ import { existsSync, statSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import esbuild from "esbuild";
 import { RADIX_DATA_URL } from "./data.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,10 +38,14 @@ const REPO = "https://github.com/sparkjsdev/radix";
 const dataArg = process.argv.indexOf("--data");
 const DATA_URL = dataArg >= 0 ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/") : RADIX_DATA_URL;
 
-// What the examples' import maps load (three.webgpu.js imports three.core.js
-// beside it; GLTFLoader and TransformControls import their jsm helpers;
-// the fx editor loads ELK's API and worker)
-const MODULES = ["three/build", "three/examples/jsm", "lil-gui/dist", "tweakpane/dist", "@tweakpane/plugin-essentials/dist", "elkjs/lib"];
+// The node_modules files the examples' import maps load, and each package's license file. npm's
+// tweakpane has none: examples/THIRD_PARTY_NOTICES.txt, published with the pages, holds its license
+// and elkjs' source statement.
+const MODULES = [
+  "three/build", "three/LICENSE", "lil-gui/dist", "lil-gui/LICENSE.md", "tweakpane/dist",
+  "@tweakpane/plugin-essentials/dist", "@tweakpane/plugin-essentials/LICENSE.txt",
+  "elkjs/lib/elk-api.js", "elkjs/lib/elk-worker.min.js", "elkjs/LICENSE.md",
+];
 
 // Files shown as highlighted source pages (.md as plain text)
 const SOURCE = /\.(ts|mjs|js|md)$/;
@@ -118,6 +123,7 @@ if (tracked.size === 0) {
 }
 
 await copy("dist");
+await copy("LICENSE");
 for (const dir of ["build/examples", DOCS]) {
   for (const file of (await listFiles(path.join(root, dir))).map((file) => posix(path.relative(root, file)))) {
     if (published(file, tracked)) {
@@ -125,8 +131,23 @@ for (const dir of ["build/examples", DOCS]) {
     }
   }
 }
-for (const dir of MODULES) {
-  await copy(path.join("node_modules", dir));
+for (const entry of MODULES) {
+  await copy(path.join("node_modules", entry));
+}
+
+// Of three/examples/jsm, the files the pages import and the files those import
+const jsm = new Set();
+for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter((file) => file.endsWith(".js"))) {
+  for (const match of (await readFile(file, "utf8")).matchAll(/["']three\/(?:examples\/jsm|addons)\/([^"']+)["']/g)) {
+    jsm.add(`node_modules/three/examples/jsm/${match[1]}`);
+  }
+}
+const { metafile } = await esbuild.build({
+  entryPoints: [...jsm], absWorkingDir: root, bundle: true, write: false, metafile: true, outdir: "jsm",
+  external: ["three", "three/*"], logLevel: "error",
+});
+for (const file of Object.keys(metafile.inputs)) {
+  await copy(file);
 }
 
 // --- 2. Sources: every .ts of the library and the examples, and what else
