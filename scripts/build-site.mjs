@@ -1,28 +1,8 @@
-// Builds build/site/: the examples and docs as one static site to preview
-// locally or copy to any static host. It
-// keeps the repo's paths, so every relative link that works in the repo works
-// in the site, under any URL prefix:
-//   index.html                 landing page: the repo, getting started, links
-//   dist/                      the library bundles
-//   build/examples/            the built examples, each page but the Spark
-//                              ports also as one file (<name>/<name>.html,
-//                              scripts/build-single.mjs)
-//   docs/                      the docs
-//   src/, examples/ **/*.ts    sources, each with a highlighted <file>.html page
-//   scripts/, ...              the other repo files the docs link to (+ .html)
-//   node_modules/...           what the examples' import maps load
-// Of docs/, examples/ and src/, the site has the files git tracks and what
-// the build makes from them, not other files in the working tree.
-// Then every relative link, src and import-map address in the site's HTML is
-// checked against its files.
+// Builds the examples, docs and highlighted sources into build/site/, a static
+// site that keeps the repo's paths so relative links work under any URL prefix
 //
-// The examples read their data from the dated GCS folder in
-// scripts/data.mjs; --data points
-// Doom's and Quake's at another address.
-//
-//   npm run build:site          (runs npm run build first)
-//     [-- --data <url>]         (another address for the examples' data)
-//   npm run serve:site          http://localhost:8002/
+//   npm run build:site [-- options]
+//   --data <url>   Doom's and Quake's data folder (default RADIX_DATA_URL in scripts/data.mjs)
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -64,7 +44,6 @@ async function listFiles(dir) {
   return files.flat();
 }
 
-// Copies a repo path (file or folder) to the same path in the site
 async function copy(from) {
   await cp(path.join(root, from), path.join(SITE, from), { recursive: true });
 }
@@ -77,10 +56,7 @@ const git = (...args) => {
   }
 };
 
-// Whether a file of docs/ or build/examples/ goes in the site: git tracks it,
-// or it is built from a file git tracks (an example's .js from its .ts, a
-// page's single file <name>/<name>.html from its index.html, and the docs'
-// reference pages, which npm run build writes to the ignored docs/ref/)
+// Files git tracks and those built from them, such as the ignored docs/ref/ pages, go in the site
 function published(file, tracked) {
   if (file.startsWith("build/examples/")) {
     const source = file.slice("build/".length);
@@ -90,9 +66,7 @@ function published(file, tracked) {
   return tracked.has(file) || /^docs\/ref\/[^/]+\.html$/.test(file);
 }
 
-// The relative links of an HTML page (href, src, import-map addresses and
-// inline imports), without query or hash; template literals and code
-// samples (<pre>) are skipped
+// A page's relative links, skipping template literals and code samples (<pre>)
 function linksOf(page) {
   const html = page.replace(/<pre[\s>][\s\S]*?<\/pre>/g, "");
   const links = [];
@@ -105,12 +79,9 @@ function linksOf(page) {
   return links.filter((link) => link && !link.includes("${") && !/^([a-z]+:|#|\/\/)/i.test(link)).map((link) => link.split(/[?#]/)[0]).filter(Boolean);
 }
 
-// An HTML page's import-map addresses (those ending in / map a folder)
 function importMapOf(html) {
   return [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)].flatMap((map) => Object.values(JSON.parse(map[1]).imports ?? {}));
 }
-
-// --- 1. The library, the examples and the docs ---
 
 execFileSync(process.execPath, [path.join(root, "scripts/build-lib.mjs")], { cwd: root, stdio: "inherit" });
 execFileSync(process.execPath, [path.join(root, "scripts/build-single.mjs"), "--no-build"], { cwd: root, stdio: "inherit" });
@@ -150,8 +121,7 @@ for (const file of Object.keys(metafile.inputs)) {
   await copy(file);
 }
 
-// --- 2. Sources: every .ts of the library and the examples, and what else
-// the docs link to ---
+// The sources: every .ts of the library and the examples, and what else the docs link to
 
 const sources = new Set([...await listFiles(path.join(root, "src")), ...await listFiles(path.join(root, "examples"))]
   .map((file) => posix(path.relative(root, file)))
@@ -179,7 +149,7 @@ for (const file of sources) {
   }
 }
 
-// --- 3. A highlighted page per source, with a tree of all of them ---
+// A highlighted page per source, with a tree of all of them
 
 // The sources as a folder tree: { name, folders, files }, a folder with one
 // subfolder and no files merged into it
@@ -365,7 +335,7 @@ for (const file of sources) {
   await writeFile(path.join(SITE, `${file}.html`), sourcePage(file, await readFile(path.join(root, file), "utf8")));
 }
 
-// --- 4. Links in the site's copies: sources open their pages ---
+// In the site's copies, links to sources open their pages
 
 const sitePages = (await listFiles(SITE)).filter((file) => file.endsWith(".html") && !file.includes(`${path.sep}node_modules${path.sep}`));
 for (const page of sitePages.filter((file) => posix(path.relative(SITE, file)).startsWith(`${DOCS}/`))) {
@@ -380,9 +350,7 @@ for (const page of sitePages.filter((file) => posix(path.relative(SITE, file)).s
   await writeFile(page, linked);
 }
 
-// The docs top bar: the Radix logo goes to the site's landing page (one
-// folder up from the docs) rather than the docs index, Source to the
-// highlighted sources rather than GitHub
+// The docs' logo links the site's landing page, one folder up, not the docs index, and Source the highlighted sources, not GitHub
 const siteJs = path.join(SITE, DOCS, "site.js");
 let siteJsText = await readFile(siteJs, "utf8");
 for (const [from, to] of [
@@ -396,7 +364,7 @@ for (const [from, to] of [
 }
 await writeFile(siteJs, siteJsText);
 
-// The Spark list's "Radix source" links: the source page, not the built JS
+// The Spark list's "Radix source" links go to the .ts's source page, not the built JS
 const sparkIndex = path.join(SITE, "build/examples/spark/index.html");
 const built = 'href="./${example.name}/main.js">Radix source</a>';
 const sparkHtml = await readFile(sparkIndex, "utf8");
@@ -415,8 +383,6 @@ for (const page of ["doom", "quake"]) {
   }
   await writeFile(dataJs, dataJsText.replace(dataLine, `export const DATA_ROOT = ${JSON.stringify(DATA_URL)};`));
 }
-
-// --- 5. The landing page ---
 
 const commit = git("rev-parse", "--short", "HEAD");
 
@@ -471,9 +437,7 @@ npm run serve:site   # http://localhost:8002/</code></pre>
 </html>
 `);
 
-// --- 6. Check every link of the site's pages (not the single-file builds:
-// their inline code holds no links) ---
-
+// The single-file builds are not checked: their inline code holds no links
 const single = (page) => /^build\/examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
 
 const broken = [];
