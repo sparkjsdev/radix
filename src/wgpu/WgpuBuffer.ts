@@ -119,7 +119,7 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
       this.copyBuffer(previousBuffer, 0, this.gpuBuffer(), 0, Math.min(previousBuffer.size, this.byteLength));
     }
     if (previousBuffer) {
-      backend.destroyAttribute(previous);
+      this.release(previous);
     }
     return true;
   }
@@ -208,10 +208,16 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
   }
 
   dispose() {
-    if (this.backend().get(this.attribute).buffer) {
-      this.backend().destroyAttribute(this.attribute);
-    }
+    this.release(this.attribute);
     this.capacity = 0;
+  }
+
+  // From 0.187 three frees the buffer on the dispose event, so destroy it only if three has not
+  private release(attribute: StorageBufferAttribute) {
+    attribute.dispose();
+    if (this.backend().get(attribute).buffer) {
+      this.backend().destroyAttribute(attribute);
+    }
   }
 
   // Shaders bind the whole buffer, so it must fit the device's binding limit
