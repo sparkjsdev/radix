@@ -71,7 +71,7 @@ arrays.dispose();
 | `version` | grows whenever these methods change the contents (upload, copy, write, swap, or a reallocation), so a consumer can tell when to redo its work |
 | `bundles`, `schema`, `storage`, `renderer` | the bundles by name, their definitions, the storage flag, and the renderer |
 
-Each channel (`GpuChannel`) has `format` (the element's format), `texelFormat` (the texel's: the format times the packing), `texture` (a `THREE.DataArrayTexture` named `radix_<bundle>_<channel>`, the name WebGPU errors and debuggers show), and `storage` (whether compute can write it).
+Each channel (`GpuChannel`) has `format` (the element's format), `texelFormat` (the texel's: the format times the packing), `texture` (a `THREE.DataArrayTexture`, or a `StorageArrayTexture` when compute can write it, named `radix_<bundle>_<channel>`, the name WebGPU errors and debuggers show), and `storage` (whether compute can write it).
 
 - Readback returns each channel as its own typed array on both backends. Only `snorm8` channels cannot be read back on WebGL2.
 - A range that starts at the beginning of a texture row is uploaded as whole rows, taking the rest of the last row from the table's spare capacity. Starts of packed bundles must be multiples of the packing.

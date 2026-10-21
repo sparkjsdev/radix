@@ -95,13 +95,12 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
 }
 
 // Bound until the first bind()
-const placeholders = new Map<string, THREE.DataArrayTexture>();
+const placeholders = new Map<string, THREE.Texture>();
 
 function placeholder(texelFormat: ArrayFormat) {
   let texture = placeholders.get(texelFormat);
   if (!texture) {
-    texture = makeArrayTexture(`radix_storePlaceholder_${texelFormat}`, texelFormat, TextureLayout.for(1));
-    Object.assign(texture, { isStorageTexture: true, isArrayTexture: true });
+    texture = makeArrayTexture(`radix_storePlaceholder_${texelFormat}`, texelFormat, TextureLayout.for(1), { storage: true });
     placeholders.set(texelFormat, texture);
   }
   return texture;

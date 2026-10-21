@@ -113,7 +113,7 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
 }
 
 // Bound while no arrays are
-const placeholders = new Map<string, THREE.DataArrayTexture>();
+const placeholders = new Map<string, THREE.Texture>();
 
 function placeholder(texelFormat: ArrayFormat) {
   let texture = placeholders.get(texelFormat);
