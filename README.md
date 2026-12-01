@@ -90,7 +90,7 @@ cd radix && npm install          # also builds dist/
 cd ../my-app && npm install three@0.186 ../radix
 ```
 
-TypeScript apps need TypeScript 5.7 or newer, and the WebGPU types: TypeScript 6's DOM types include them, older versions need `@webgpu/types`.
+TypeScript apps need TypeScript 5.7 or newer. TypeScript 5.7 to 5.9 also need `@webgpu/types`. TypeScript 6 and newer include WebGPU in the DOM types.
 
 ### Without three.js
 
