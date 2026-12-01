@@ -28,15 +28,13 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
   {
     "imports": {
       "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
-      "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
       "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
       "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
   }
 </script>
 <script type="module">
-  import * as THREE from "three";
+  import * as THREE from "three/webgpu";
   import { CameraControls, GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
 
   const renderer = await createRenderer();
@@ -70,8 +68,6 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
   {
     "imports": {
       "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
-      "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
       "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
       "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
@@ -79,7 +75,7 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
 </script>
 ```
 
-Radix imports `three`, `three/webgpu` and `three/tsl`, so the map names all three. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
+Radix imports `three/webgpu` and `three/tsl`, so the map names both. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
 
 ### NPM
 
