@@ -20,46 +20,45 @@ Built by [World Labs](https://www.worldlabs.ai).
 
 ### Copy Code
 
-Copy the following code into an `index.html` file and serve it over http(s). It draws a butterfly on WebGPU, or on the WebGL2 backend where WebGPU is missing.
+Copy the following code into an `index.html` file and serve it over http(s). It draws a butterfly with orbit controls, on WebGPU or on the WebGL2 backend where WebGPU is missing.
 
 ```html
 <style> body {margin: 0;} </style>
 <script type="importmap">
   {
     "imports": {
+      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
       "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
-      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js"
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
   }
 </script>
 <script type="module">
   import * as THREE from "three";
-  import { GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
+  import { CameraControls, GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
+
+  const renderer = await createRenderer();
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 1000);
-  const renderer = await createRenderer();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.appendChild(renderer.domElement);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
+  camera.position.set(0, 0, 3);
+  const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
+  controls.lookAt(new THREE.Vector3(0, 0, 0));
 
-  const splatURL = "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx/butterfly-ai.rdx";
-  const data = await loadSplats(splatURL);
-  const butterfly = new THREE.Object3D();
-  butterfly.rotation.x = Math.PI;
-  butterfly.position.set(0, 0, -3);
-  scene.add(butterfly);
-
-  const collection = new SplatCollection([
-    SplatCollection.arrays(GpuArrays.fromData(renderer, data), { matrixWorld: butterfly.matrixWorld }),
-  ]);
+  const url = "https://sparkjs.dev/assets/splats/butterfly.spz";
+  const splats = GpuArrays.fromData(renderer, await loadSplats(url));
+  // Most captures are stored y down
+  const matrixWorld = new THREE.Matrix4().makeRotationX(Math.PI);
+  const collection = new SplatCollection([SplatCollection.arrays(splats, { matrixWorld })]);
   scene.add(new SplatRenderer({ renderer, collection }));
 
-  renderer.setAnimationLoop(function animate(time) {
+  renderer.setAnimationLoop(() => {
+    controls.update();
     renderer.render(scene, camera);
-    butterfly.rotation.y += 0.01;
   });
 </script>
 ```
@@ -70,11 +69,11 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
 <script type="importmap">
   {
     "imports": {
+      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
       "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
-      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js"
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
   }
 </script>
@@ -97,36 +96,7 @@ cd ../my-app && npm install three@0.186 ../radix
 
 TypeScript apps need TypeScript 5.7 or newer, and the WebGPU types: TypeScript 6's DOM types include them, older versions need `@webgpu/types`.
 
-## Use
-
-```ts
-import * as THREE from "three";
-import { CameraControls, GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
-
-const renderer = await createRenderer();
-renderer.setSize(innerWidth, innerHeight);
-document.body.append(renderer.domElement);
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
-camera.position.set(0, 0, 3);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
-controls.lookAt(new THREE.Vector3(0, 0, 0));
-
-const url = "https://sparkjs.dev/assets/splats/butterfly.spz";
-const splats = GpuArrays.fromData(renderer, await loadSplats(url));
-// Most captures are stored y down
-const matrixWorld = new THREE.Matrix4().makeRotationX(Math.PI);
-const collection = new SplatCollection([SplatCollection.arrays(splats, { matrixWorld })]);
-scene.add(new SplatRenderer({ renderer, collection }));
-
-renderer.setAnimationLoop(() => {
-  controls.update();
-  renderer.render(scene, camera);
-});
-```
-
-This loads a butterfly from sparkjs.dev and draws it with orbit controls. [The quickstart](docs/quickstart.md) explains each step.
+### Without three.js
 
 `@sparkjsdev/radix` is the whole library, with `three` as a peer dependency. `@sparkjsdev/radix/core` is its CPU part alone, with the readers and writers for PLY, compressed PLY, SPZ, RAD and RDX ([docs/files.md](docs/files.md)). It needs neither three.js nor a browser, so it runs in workers and in Node, for example to convert a PLY file to SPZ:
 
@@ -137,8 +107,6 @@ import { SplatFiles } from "@sparkjsdev/radix/core";
 const { splats } = await SplatFiles.decode(new Uint8Array(readFileSync("scene.ply")), { name: "scene.ply" });
 writeFileSync("scene.spz", await SplatFiles.encode(splats, "spz"));
 ```
-
-The bundles leave `three`, `three/webgpu` and `three/tsl` to your bundler, or to an import map on a page without one. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
 
 ## Docs and examples
 
