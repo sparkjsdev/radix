@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import type * as THREE from "three/webgpu";
 import type { BundleDef, Schema } from "../core/bundles";
 import { ArrayFormats, type ArrayFormat } from "../core/formats";
 import { TextureLayout } from "../core/layout";

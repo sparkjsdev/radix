@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { Node, NodeMaterial, OutputStructNode, type NodeBuilder, type StackNode } from "three/webgpu";
 import type { Schema } from "../core/bundles";
 import { ArrayFormats, type ArrayFormat } from "../core/formats";

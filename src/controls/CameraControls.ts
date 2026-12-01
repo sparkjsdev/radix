@@ -22,7 +22,7 @@
 //   WebXR (xr given)          left stick moves the rig, left trigger / grip
 //                             up / down, right stick turns, right trigger /
 //                             grip fast / slow
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 
 export type CameraControlsMode = "fly" | "orbit";
 

@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { ArrayData } from "../core/ArrayData";
 import type { BundleDef, Schema } from "../core/bundles";

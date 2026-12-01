@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { TSL, type TslNode } from "../gpu/tsl";
 import { splatViewIndex } from "./viewIndex";

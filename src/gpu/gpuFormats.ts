@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { ArrayFormats, type ArrayFormat, type ScalarType } from "../core/formats";
 
 // How a GPU format (1, 2 or 4 components) becomes a texture on each backend.

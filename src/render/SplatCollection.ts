@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { Splats, type BundleLike } from "../core/splats";
 import type { GpuArrays } from "../gpu/GpuArrays";
 import { SplatGenerator, type AnySplatGenerator, type StoredSplats } from "../gpu/splatGenerator";

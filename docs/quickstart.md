@@ -5,7 +5,7 @@ The code below is a complete page that loads a splat file and draws it with orbi
 ## A page that draws a file
 
 ```ts
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import {
   CameraControls,
   GpuArrays,
