@@ -229,6 +229,10 @@ const meshes: THREE.Mesh[] = [];
 
 // One render pass per layer and output set. Items should not overlap.
 export function runWriters(arrays: GpuArrays, items: WriteItem[]) {
+  // Arrays typed with a boolean storage setting pass the type check
+  if (arrays.storage) {
+    throw new Error("GpuArrays made with storage: true take a WgpuArrayWriter, not a GpuArrayWriter");
+  }
   const renderer = arrays.renderer;
   const flip = isWebGPUBackend(renderer) ? 1 : -1;
 

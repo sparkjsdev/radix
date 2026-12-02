@@ -32,10 +32,8 @@ export interface GpuBundle<D extends BundleDef = BundleDef> {
 /** The GPU bundles of a schema, by name. */
 export type GpuBundles<S extends Schema> = { [K in keyof S]: GpuBundle<S[K]> };
 
-/**
- * The writers GpuArrays accept. Compute writers need storage: true.
- */
-export type WriterFor<Storage extends boolean> = [Storage] extends [true] ? ArrayWriter : ArrayWriter<Schema, false>;
+/** The writers GpuArrays accept: compute writers with storage: true, fragment writers otherwise. */
+export type WriterFor<Storage extends boolean> = [Storage] extends [true] ? ArrayWriter<Schema, true> : ArrayWriter<Schema, false>;
 
 let nextTextureVersion = 1;
 

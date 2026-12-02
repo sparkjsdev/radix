@@ -234,7 +234,7 @@ footer { text-align: center; color: var(--faint); font-size: 13px; padding: 60px
     <li><code>count</code> rows are valid; <code>capacity</code> rows are allocated, always a multiple of 4096. This fills whole 1024-texel texture rows at every packing.</li>
     <li>Every bundle of a table shares its <code>count</code> and <code>capacity</code>: a splat and its LoD tree node sit in the same row. Data with other rows, such as the sort keys of a projected collection or a draw order, is a table of its own.</li>
     <li>On the GPU each channel is a 2D array texture, 1024 texels wide. <span class="cls" data-c="TextureLayout">TextureLayout</span> picks its height and layer count; an element's texel is found with shifts and masks only.</li>
-    <li><code>new GpuArrays({ ..., storage: true })</code> (WebGPU only) can also be written by compute shaders. The flag is part of the type, <code>GpuArrays&lt;S, true&gt;</code>, so compute writers refuse other arrays at compile time.</li>
+    <li><code>new GpuArrays({ ..., storage: true })</code> (WebGPU only) are written by compute shaders instead of fragment passes. The flag is part of the type, <code>GpuArrays&lt;S, true&gt;</code>, so compute writers refuse other arrays at compile time.</li>
   </ul>
 <pre>const data = new ArrayData({
   bundles: { extSplats: Splats.EXT },
@@ -763,7 +763,7 @@ const QUIZZES = {
   ],
   data: [
     ["A table has 5,000 rows. What is its capacity, and why?", "8,192: capacity is always a multiple of 4096, which fills whole 1024-texel texture rows at every packing (1, 2, or 4 per texel). This keeps CPU rows and GPU texels aligned."],
-    ["Can a compute shader write any GpuArrays?", "No: only arrays made with storage: true on WebGPU. The flag is in the type, GpuArrays<S, true>, so WgpuArrayWriter refuses other arrays at compile time. GpuArrayWriter (a fragment pass) writes any arrays on both backends, except the storage channels of storage arrays."],
+    ["Can a compute shader write any GpuArrays?", "No: only arrays made with storage: true on WebGPU. The flag is in the type, GpuArrays<S, true>, so WgpuArrayWriter refuses other arrays at compile time. GpuArrayWriter (a fragment pass) writes the other arrays, on both backends."],
   ],
   twins: [
     ["What is the difference between Splats.load and GpuSplatReader.loadSplat?", "They mean the same thing: both return a splat (center, scales, quaternion, rgb, opacity) from a table row. Splats.load reads CPU arrays and returns numbers; GpuSplatReader.loadSplat builds shader code that reads the same row from textures."],
@@ -775,7 +775,7 @@ const QUIZZES = {
   ],
   shaders: [
     ["What makes something a SplatGenerator?", "A generateSplat(index, context) or a generateCovSplat(index, context) function returning a splat struct node, and optionally bind(data, context) to point it at an object's data. The context holds the view origin and the object's transforms in the object's space. SplatGenerator.fromSplats provides all three for stored splats (with their spherical harmonics); a custom generator can be a plain object with one function."],
-    ["When would you use WgpuArrayWriter instead of GpuArrayWriter?", "On WebGPU with storage arrays, to write rows as one compute dispatch instead of a fragment pass per texture layer. Storage channels take only WgpuArrayWriter. Both take the same arguments and give the same results."],
+    ["When would you use WgpuArrayWriter instead of GpuArrayWriter?", "On WebGPU with storage arrays, which take only WgpuArrayWriter: it writes rows as one compute dispatch instead of a fragment pass per texture layer. Both take the same arguments and give the same results."],
   ],
   projection: [
     ["Why are the two eyes of an XR frame projected in one pass?", "Most of a splat's projection depends only on the head. It is computed once, and each eye adds its own few words. One pass also produces one set of sort keys, so both eyes share one sort."],

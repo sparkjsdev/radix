@@ -74,7 +74,7 @@ WebGPU only (`wgpuTests.ts`). These are skipped on WebGL2, where `storage: true`
 - `WgpuBuffer` upload, read, clear, `copyFrom`, growing with `keep`, and an atomic counter.
 - `WgpuCompute` dispatched with 5M threads (more than 65535 workgroups), 2D workgroups, and an indirect buffer. `WgpuComputeBatch` in one pass and split.
 - `WgpuArrayWriter` for every storable format at packing 1, 2, and 4: a range across layers with `first`, a batch, and the same texels as the source and as the fragment writer.
-- The compute writer's limits, and its refusal of arrays made without `storage` (also a type error, checked with `@ts-expect-error`).
+- The compute writer's limits, and its refusal of arrays made without `storage` (also a type error, checked with `@ts-expect-error`). The fragment writer's refusal of storage arrays (a type error, and a throw on arrays typed with a `boolean` storage setting).
 - `WgpuArrayStore` writing in reversed order, writing packed texels, and rebinding after `swap`.
 - Storage arrays: upload, read, `copyFrom`, `swap`, and readers in fragment and compute shaders.
 

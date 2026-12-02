@@ -40,7 +40,7 @@ const copy = GpuArrays.fromData(renderer, data, { storage: true });
 
 - The type records the setting: `WgpuArrayWriter` and `WgpuArrayStore.bind` accept only `GpuArrays<S, true>`, so passing other arrays is a compile error. `arrays.hasStorage()` narrows arrays made with a `boolean`.
 - Only some formats can be written this way (`channel.storage` tells which): 32-bit formats with 1, 2, or 4 components, and `rgba8unorm`, `rgba8snorm`, and `rgba16float` texels. That covers every splat bundle. Other channels stay read-only from compute.
-- Storage channels take only compute writers: a fragment `GpuArrayWriter` that writes one throws, because three creates a storage texture again when a render target draws into it. Fragment writers still write the other channels.
+- Storage arrays take only compute writers. three documents its `StorageArrayTexture` as intended for compute shaders, and creates one again when a render target draws into it. Passing a fragment `GpuArrayWriter` is a type error, and throws on arrays typed with a `boolean` storage setting. Channels a storage texture cannot hold are filled by uploads and copies.
 - `swap` requires both arrays to have the same storage setting.
 
 ## WgpuArrayWriter

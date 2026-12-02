@@ -160,8 +160,9 @@ for some). `docs/checks.md` lists what each covers.
   decoders; `GpuShReader`, which `fromSplats` and any generator hold;
   `GpuShPalette`). `splatGenerator.ts` also defines the generator context
   (`generatorContext`, `modifierContext`: uniforms `render/` sets per
-  object). `GpuArrays.write` / `writeBatch` take any `ArrayWriter`;
-  `storage: true` (WebGPU) makes storable channels writable from compute.
+  object). `GpuArrays.write` / `writeBatch` take compute writers on
+  `storage: true` (WebGPU) arrays, whose storable channels compute writes,
+  and fragment writers on the others.
   Sort keys in TSL (`GpuSortKeys`, the twin of `SortKeys`; here because
   `wgpu/` reads them too).
 - `wgpu/`: WebGPU backend only (throws on WebGL2), on `gpu/` and `core/`.
@@ -635,6 +636,9 @@ record (no object or array literals per splat) and avoid `Math.hypot`.
 - Storage textures: three declares their WGSL format from texture format /
   type, not `internalFormat`, so only 32-bit texels and `rgba8unorm`,
   `rgba8snorm`, `rgba16float` are storable (`gpuFormatInfo().storable`).
+  three documents `StorageArrayTexture` as intended for compute shaders
+  and creates one again when a render target draws into it, so storage
+  channels are written only from compute.
 
 ## Texture layout
 

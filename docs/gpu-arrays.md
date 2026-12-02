@@ -1,6 +1,6 @@
 # GPU arrays
 
-`GpuArrays` is an `ArrayData` table on the GPU: one 2D array texture per channel, with the same rows as the CPU table. `GpuArrayReader` reads a bundle in any shader stage, and `GpuArrayWriter` writes bundles from TSL as a fragment pass. All three work on WebGPU and WebGL2. On WebGPU, arrays made with `storage: true` can also be written from compute ([wgpu.md](wgpu.md)).
+`GpuArrays` is an `ArrayData` table on the GPU: one 2D array texture per channel, with the same rows as the CPU table. `GpuArrayReader` reads a bundle in any shader stage, and `GpuArrayWriter` writes bundles from TSL as a fragment pass. All three work on WebGPU and WebGL2. On WebGPU, arrays made with `storage: true` are written from compute instead ([wgpu.md](wgpu.md)).
 
 Code: `src/gpu/GpuArrays.ts`, `GpuArrayReader.ts`, `GpuArrayWriter.ts`, and `textureIo.ts`.
 
@@ -77,7 +77,7 @@ Each channel (`GpuChannel`) has `format` (the element's format), `texelFormat` (
 - A range that starts at the beginning of a texture row is uploaded as whole rows, taking the rest of the last row from the table's spare capacity. Starts of packed bundles must be multiples of the packing.
 - After `swap`, `setCapacity`, or a growing upload, bind readers again.
 
-Types: `GpuBundle`, `GpuBundles`, `GpuChannel`, and `WriterFor<Storage>` (the writers arrays accept: compute writers only on storage arrays).
+Types: `GpuBundle`, `GpuBundles`, `GpuChannel`, and `WriterFor<Storage>` (the writers arrays accept: compute writers on storage arrays, fragment writers on the others).
 
 ## GpuArrayReader
 
@@ -128,7 +128,7 @@ arrays.writeBatch([
 - Limits (`GpuArrayWriter.MAX_CHANNELS`, `MAX_BYTES`): at most 4 channels and 64 bytes per texel (WebGPU counts `rgba8unorm` as 8), one packing for all outputs, and renderable formats only (not `snorm8`).
 - Each write sets `count = max(count, at + count)`.
 - `label` (default from the channels) names the render pipeline and its shaders in WebGPU errors and debuggers.
-- `arrays.write` and `writeBatch` take any `ArrayWriter`: the fragment `GpuArrayWriter`, or the compute `WgpuArrayWriter` on storage arrays, which has the same arguments and gives the same texels ([wgpu.md](wgpu.md)). Storage channels take only the compute writer. A batch runs the writers of each kind together.
+- `arrays.write` and `writeBatch` take the compute `WgpuArrayWriter` on storage arrays and the fragment `GpuArrayWriter` on the others. The two have the same arguments and give the same texels ([wgpu.md](wgpu.md)).
 
 | Type | What it is |
 |---|---|
