@@ -28,18 +28,20 @@ import {
   CameraControls, GpuArrays, GpuProfiler, GpuShPalette, Sh, SplatCollection, SplatRenderer, Splats, createRenderer, getGpuCaps, loadSplatFile, writeSplats,
   type ArrayData, type ProjectionMethod, type ShPalette, type ShTarget, type SortKeyBits, type SplatSource,
 } from "@sparkjsdev/radix";
-import { SCANS, scanRotation, skyTexture, type Scan } from "./catalog.js";
+import { SCANS, creditHtml, scanRotation, skyTexture, type Scan } from "./catalog.js";
 import { makeGui } from "./gui.js";
 import { formatCount, makeQuickBar } from "./quickBar.js";
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
+const credit = document.getElementById("credit")!;
 const toast = document.getElementById("toast")!;
 const drop = document.getElementById("drop")!;
 const picker = document.getElementById("picker") as HTMLInputElement;
 
+const gpu = params.get("gpu");
 const hdr = params.get("hdr");
-const renderer = await createRenderer({ profile: true, hdr: hdr === "1" ? true : hdr === "0" ? false : "auto" });
+const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto", profile: true, hdr: hdr === "1" ? true : hdr === "0" ? false : "auto" });
 const caps = getGpuCaps(renderer);
 const webgpu = caps.backend === "webgpu";
 const profiler = renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
@@ -71,7 +73,7 @@ const scene = new THREE.Scene();
 const background = new THREE.Color();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
 camera.position.set(0, 0, 3);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-splats", settings: { mode: "orbit" } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
 controls.lookAt(new THREE.Vector3());
 
 // --- The splats: one file's GpuArrays, the one object of the renderer's collection ---
@@ -156,6 +158,7 @@ async function open(name: string, source: SplatSource, scan?: Scan) {
     splats.collection = new SplatCollection([SplatCollection.arrays(fileArrays, { matrixWorld: model.matrixWorld, shPalette: paletteArrays, release })]);
     const reloaded = current?.source === source;
     current = { name, source, scan };
+    credit.innerHTML = scan?.credit ? creditHtml(scan.credit) : "";
     if (Splats.findLodTree(loaded.splats)) {
       showError(`${baseName(name)} has a LoD tree: every node is drawn (no LoD rendering yet)`);
     }

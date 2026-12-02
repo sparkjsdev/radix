@@ -45,9 +45,9 @@
 //     sutro-10.ply -l 3 sutro-5.ply -l 4 sutro-lod/lod-meta.json --filter-nan
 // It is uploaded with gcloud storage rsync -r --cache-control="public,
 // max-age=3600" (the CORS-open bucket in catalog.ts). validate()'s
-// reference for sutro-2m.sog is splat-transform's decompression,
-// splat-transform sutro-2m.sog sutro-2m.ref.ply (local only:
-// radixSogs.validate({ reference: "/splats/sogs/sutro-2m.ref.ply" })).
+// reference for sutro-2m.sog is splat-transform's decompression of the
+// hosted file, splat-transform sutro-2m.sog sutro-2m.ref.ply, saved in
+// splats/sogs/ (radixSogs.validate({ reference: "/splats/sogs/sutro-2m.ref.ply" })).
 // `radixSogs` in the console holds the viewer: validate({ reference }),
 // measure({ frames, from, to, target }).
 import * as THREE from "three";
@@ -56,7 +56,7 @@ import {
   CameraControls, GpuArrays, GpuProfiler, GpuShPalette, SplatCollection, SplatRenderer, Splats, createRenderer, getGpuCaps,
   type ArrayData, type ProjectionMethod, type SortKeyBits,
 } from "@sparkjsdev/radix";
-import { SAMPLES, sampleRotation, skyTexture, type Sample } from "./catalog.js";
+import { SAMPLES, creditHtml, sampleRotation, skyTexture, type Sample } from "./catalog.js";
 import { decodeSogGpu } from "./gpuDecode.js";
 import { makeGui } from "./gui.js";
 import { defaultLodSettings, parseLod } from "./lod.js";
@@ -69,12 +69,14 @@ import { validate, type ValidateOptions } from "./validate.js";
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
+const credit = document.getElementById("credit")!;
 const toast = document.getElementById("toast")!;
 const drop = document.getElementById("drop")!;
 const picker = document.getElementById("picker") as HTMLInputElement;
 
+const gpu = params.get("gpu");
 const hdr = params.get("hdr");
-const renderer = await createRenderer({ profile: true, hdr: hdr === "1" ? true : hdr === "0" ? false : "auto" });
+const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto", profile: true, hdr: hdr === "1" ? true : hdr === "0" ? false : "auto" });
 const caps = getGpuCaps(renderer);
 const webgpu = caps.backend === "webgpu";
 const profiler = renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
@@ -112,7 +114,7 @@ const scene = new THREE.Scene();
 const background = new THREE.Color();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
 camera.position.set(0, 0, 3);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-sogs", settings: { mode: "orbit" } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
 controls.lookAt(new THREE.Vector3());
 
 // The file's (or LoD scene's) transform (the gizmo moves it)
@@ -256,6 +258,7 @@ async function open(name: string, input: OpenInput, sample?: Sample) {
     const reloaded = shown?.input === input;
     release(shown);
     shown = next;
+    credit.innerHTML = sample?.credit ? creditHtml(sample.credit) : "";
     if (next.stream) {
       splats.collection = SplatCollection.EMPTY;
     } else {

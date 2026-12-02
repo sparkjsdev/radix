@@ -11,11 +11,13 @@
 //   src/, examples/ **/*.ts    sources, each with a highlighted <file>.html page
 //   scripts/, ...              the other repo files the docs link to (+ .html)
 //   node_modules/...           what the examples' import maps load
+// Of docs/, examples/ and src/, the site has the files git tracks and what
+// the build makes from them, not other files in the working tree.
 // Then every relative link, src and import-map address in the site's HTML is
 // checked against its files.
 //
 // The examples read their data from the dated GCS folder in
-// scripts/data.mjs (build/data/ is not copied); --data points
+// scripts/data.mjs; --data points
 // Doom's and Quake's at another address.
 //
 //   npm run build:site          (runs npm run build first)
@@ -26,18 +28,24 @@ import { existsSync, statSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import esbuild from "esbuild";
 import { RADIX_DATA_URL } from "./data.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = path.join(root, "build/site");
 const DOCS = "docs";
+const REPO = "https://github.com/sparkjsdev/radix";
 const dataArg = process.argv.indexOf("--data");
 const DATA_URL = dataArg >= 0 ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/") : RADIX_DATA_URL;
 
-// What the examples' import maps load (three.webgpu.js imports three.core.js
-// beside it; GLTFLoader and TransformControls import their jsm helpers;
-// the fx editor loads ELK's API and worker)
-const MODULES = ["three/build", "three/examples/jsm", "lil-gui/dist", "tweakpane/dist", "@tweakpane/plugin-essentials/dist", "elkjs/lib"];
+// The node_modules files the examples' import maps load, and each package's license file. npm's
+// tweakpane has none: examples/THIRD_PARTY_NOTICES.txt, published with the pages, holds its license
+// and elkjs' source statement.
+const MODULES = [
+  "three/build", "three/LICENSE", "lil-gui/dist", "lil-gui/LICENSE.md", "tweakpane/dist",
+  "@tweakpane/plugin-essentials/dist", "@tweakpane/plugin-essentials/LICENSE.txt",
+  "elkjs/lib/elk-api.js", "elkjs/lib/elk-worker.min.js", "elkjs/LICENSE.md",
+];
 
 // Files shown as highlighted source pages (.md as plain text)
 const SOURCE = /\.(ts|mjs|js|md)$/;
@@ -59,6 +67,27 @@ async function listFiles(dir) {
 // Copies a repo path (file or folder) to the same path in the site
 async function copy(from) {
   await cp(path.join(root, from), path.join(SITE, from), { recursive: true });
+}
+
+const git = (...args) => {
+  try {
+    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+};
+
+// Whether a file of docs/ or build/examples/ goes in the site: git tracks it,
+// or it is built from a file git tracks (an example's .js from its .ts, a
+// page's single file <name>/<name>.html from its index.html, and the docs'
+// reference pages, which npm run build writes to the ignored docs/ref/)
+function published(file, tracked) {
+  if (file.startsWith("build/examples/")) {
+    const source = file.slice("build/".length);
+    const page = source.match(/^examples\/([^/]+)\/\1\.html$/)?.[1];
+    return tracked.has(source) || tracked.has(source.replace(/\.js$/, ".ts")) || (page !== undefined && tracked.has(`examples/${page}/index.html`));
+  }
+  return tracked.has(file) || /^docs\/ref\/[^/]+\.html$/.test(file);
 }
 
 // The relative links of an HTML page (href, src, import-map addresses and
@@ -88,11 +117,37 @@ execFileSync(process.execPath, [path.join(root, "scripts/build-single.mjs"), "--
 await rm(SITE, { recursive: true, force: true });
 await mkdir(SITE, { recursive: true });
 
+const tracked = new Set(git("ls-files", "-z", "--", DOCS, "examples", "src").split("\0").filter(Boolean));
+if (tracked.size === 0) {
+  throw new Error("git ls-files lists no files in docs/, examples/ or src/: the site is built from a git checkout");
+}
+
 await copy("dist");
-await copy("build/examples");
-await copy(DOCS);
-for (const dir of MODULES) {
-  await copy(path.join("node_modules", dir));
+await copy("LICENSE");
+for (const dir of ["build/examples", DOCS]) {
+  for (const file of (await listFiles(path.join(root, dir))).map((file) => posix(path.relative(root, file)))) {
+    if (published(file, tracked)) {
+      await copy(file);
+    }
+  }
+}
+for (const entry of MODULES) {
+  await copy(path.join("node_modules", entry));
+}
+
+// Of three/examples/jsm, the files the pages import and the files those import
+const jsm = new Set();
+for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter((file) => file.endsWith(".js"))) {
+  for (const match of (await readFile(file, "utf8")).matchAll(/["']three\/(?:examples\/jsm|addons)\/([^"']+)["']/g)) {
+    jsm.add(`node_modules/three/examples/jsm/${match[1]}`);
+  }
+}
+const { metafile } = await esbuild.build({
+  entryPoints: [...jsm], absWorkingDir: root, bundle: true, write: false, metafile: true, outdir: "jsm",
+  external: ["three", "three/*"], logLevel: "error",
+});
+for (const file of Object.keys(metafile.inputs)) {
+  await copy(file);
 }
 
 // --- 2. Sources: every .ts of the library and the examples, and what else
@@ -100,7 +155,7 @@ for (const dir of MODULES) {
 
 const sources = new Set([...await listFiles(path.join(root, "src")), ...await listFiles(path.join(root, "examples"))]
   .map((file) => posix(path.relative(root, file)))
-  .filter((file) => file.endsWith(".ts")));
+  .filter((file) => file.endsWith(".ts") && tracked.has(file)));
 
 const missing = [];
 for (const page of (await listFiles(path.join(root, DOCS))).filter((file) => file.endsWith(".html"))) {
@@ -350,7 +405,7 @@ if (!sparkHtml.includes(built)) {
 }
 await writeFile(sparkIndex, sparkHtml.replace(built, 'href="../../../examples/spark/${example.name}/main.ts.html">Radix source</a>'));
 
-// The examples' built data (build/data/, not copied) from GCS
+// Doom's and Quake's data from GCS, or from --data
 const dataLine = /^export const DATA_ROOT = .*$/m;
 for (const page of ["doom", "quake"]) {
   const dataJs = path.join(SITE, `build/examples/${page}/data.js`);
@@ -363,15 +418,6 @@ for (const page of ["doom", "quake"]) {
 
 // --- 5. The landing page ---
 
-const git = (...args) => {
-  try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return "";
-  }
-};
-const remote = git("remote", "get-url", "origin") || "https://github.com/sparkjsdev/radix.git";
-const repo = remote.replace(/^git@github\.com:/, "https://github.com/").replace(/\.git$/, "");
 const commit = git("rev-parse", "--short", "HEAD");
 
 await writeFile(path.join(SITE, "index.html"), `<!doctype html>
@@ -394,11 +440,11 @@ ${ICON}
 <p>3D Gaussian splats in typed-array tables on the CPU and GPU, drawn by three.js's <code>WebGPURenderer</code> on WebGPU or its WebGL2 backend. This site has the example pages, the documentation and the sources.</p>
 
 <h2>The code</h2>
-<p>The repository is <a href="${repo}">${repo.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code>.</p>
+<p>The repository is <a href="${REPO}">${REPO.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code>.</p>
 <p class="meta">Built from ${commit || "a working copy"} on ${new Date().toISOString().slice(0, 10)}</p>
 
 <h2>Getting started</h2>
-<pre class="lang-sh"><code>git clone ${remote}
+<pre class="lang-sh"><code>git clone ${REPO}.git
 cd radix
 npm install
 npm run build   # dist/, the example pages and the test pages

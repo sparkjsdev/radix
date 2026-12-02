@@ -35,8 +35,9 @@
     "build:test": "node scripts/build-test.mjs",
     "build:single": "node scripts/build-single.mjs",
     "build:site": "node scripts/build-site.mjs",
-    "serve": "http-server . -p 8000 --cors -c-1",
-    "serve:site": "http-server build/site -p 8002 -c-1 --mimetypes scripts/site.types",
+    "serve": "http-server . -a 127.0.0.1 -p 8000 --cors -c-1",
+    "serve:lan": "http-server . -p 8000 --cors -c-1 -d false",
+    "serve:site": "http-server build/site -a 127.0.0.1 -p 8002 -c-1 --mimetypes scripts/site.types",
     "docs": "node scripts/build-docs.mjs",
     "docs:publish": "node scripts/publish-docs.mjs",
     "check:docs": "node scripts/build-docs.mjs --check",
@@ -59,14 +60,14 @@
     }
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@tweakpane/core": "^2.0.5",
     "@tweakpane/plugin-essentials": "^0.2.1",
     "@types/three": "0.186.0",
     "@webgpu/types": "^0.1.72",
     "elkjs": "^0.12.0",
     "esbuild": "^0.28.2",
-    "eslint": "^9.39.5",
+    "eslint": "^10.13.0",
     "fzstd": "^0.1.1",
     "globals": "^17.11.0",
     "http-server": "^14.1.1",
@@ -80,7 +81,7 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "esbuild@0.28.1": true
+    "fsevents": false
   },
   "keywords": [
     "3d",

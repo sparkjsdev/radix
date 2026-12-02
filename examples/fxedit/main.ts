@@ -27,7 +27,7 @@ import { Pane, type FolderApi } from "tweakpane";
 import {
   CameraControls, GpuArrays, SplatCollection, SplatGenerator, SplatProjector, SplatRenderer, Splats, createRenderer, getGpuCaps, loadSplats, type ArrayData,
 } from "@sparkjsdev/radix";
-import { SCANS, scanRotation, skyTexture, type Scan } from "./catalog.js";
+import { SCANS, creditHtml, scanRotation, skyTexture, type Scan } from "./catalog.js";
 import { VALUE_CHECKS, finite, runGraph } from "./checks.js";
 import { addControlsFolder } from "./controlsPane.js";
 import { inFrame, setFrame } from "./framed.js";
@@ -175,7 +175,8 @@ applySplit();
 
 // --- Renderer, camera, controls ---
 
-const renderer = await createRenderer();
+const gpu = params.get("gpu");
+const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto" });
 const caps = getGpuCaps(renderer);
 const webgpu = caps.backend === "webgpu";
 const applyIn = params.get("apply") === "generator" || (!webgpu && params.get("apply") !== "renderer") ? "generator" : "renderer";
@@ -197,7 +198,7 @@ camera.position.set(0, 0.25, 3);
 // Orbit (default) or fly (drag looks, WASD moves, a right drag orbits the
 // splat under the pointer); the render bar switches, no mode key (F fits
 // the graph)
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-fxedit", settings: { mode: "orbit", modeKey: "" } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit", modeKey: "" } });
 controls.settings.modeKey = "";
 controls.lookAt(new THREE.Vector3(0, 0, 0));
 
@@ -385,6 +386,7 @@ async function setScan(name: string) {
     return;
   }
   loaded = next;
+  $("credit").innerHTML = scan.credit ? creditHtml(scan.credit) : "";
   normalized.quaternion.copy(next.quaternion);
   normalized.scale.setScalar(next.scale);
   normalized.position.copy(next.translate);
@@ -608,7 +610,7 @@ function feedCamera() {
     position.value.applyMatrix4(toModel);
     forward.value.transformDirection(toModel);
   }
-  // One drawing-buffer pixel at unit depth (the viewer measures blur in those)
+  // One drawing-buffer pixel at unit depth (the depth of field measures blur in those)
   pixelSize.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, renderer.getDrawingBufferSize(drawingBuffer).y);
 }
 

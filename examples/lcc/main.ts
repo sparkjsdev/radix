@@ -90,7 +90,7 @@ renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene();
 const background = new THREE.Color();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 2000);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-lcc", settings: { mode: "fly" } });
+const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "fly" } });
 
 // The scene's placement (Z-up files turned upright), and the cell boxes in
 // the file's frame under it

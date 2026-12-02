@@ -15,7 +15,7 @@
 //   --lib-only                   dist/ alone (npm's prepare)
 import { execFileSync } from "node:child_process";
 import { watch } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
@@ -32,6 +32,26 @@ async function checkCore() {
   if (imports.length > 0) {
     throw new Error(`${CORE} imports other modules: ${imports.join(", ")}`);
   }
+}
+
+// The bundles and their source maps must not name the folder they are
+// built in
+async function checkPaths() {
+  const named = [];
+  for (const file of await readdir("dist")) {
+    if ((await readFile(path.join("dist", file), "utf8")).includes(root)) {
+      named.push(`dist/${file}`);
+    }
+  }
+  if (named.length > 0) {
+    throw new Error(`${named.join(", ")} name the build folder ${root}`);
+  }
+}
+
+// The package holds the notices of the third-party code in its bundles
+async function copyNotices() {
+  await mkdir("dist", { recursive: true });
+  await copyFile("THIRD_PARTY_NOTICES.txt", "dist/THIRD_PARTY_NOTICES.txt");
 }
 
 function buildTypes() {
@@ -58,6 +78,7 @@ const libOnly = process.argv.includes("--lib-only");
 if (process.argv.includes("--watch")) {
   const context = await esbuild.context(options);
   await context.watch();
+  await copyNotices();
   console.log("Watching dist/radix.module.js...");
   const { watchExamples } = await import("./build-examples.mjs");
   await watchExamples();
@@ -72,7 +93,9 @@ if (process.argv.includes("--watch")) {
 } else {
   await rm("dist", { recursive: true, force: true });
   await esbuild.build(options);
+  await copyNotices();
   await checkCore();
+  await checkPaths();
   buildTypes();
   console.log("Built dist/radix.module.js, dist/radix-core.module.js and dist/types/");
   if (!libOnly) {

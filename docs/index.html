@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="site.css">
 <style>
 .hero h1 { font-size: clamp(56px, 11vw, 132px); }
+.hero .notice { display: inline-block; margin: 4px 0 0; padding: 7px 16px; border: 1px solid #facc1599; border-radius: 999px; background: #1a160acc; color: var(--yellow); font-size: 15px; }
 .hero .ctas { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 28px; }
 .hero .ctas a { text-decoration: none; padding: 11px 16px; border-radius: 11px; font-weight: 600; font-size: 14px; border: 1px solid #3a4256; background: #121620cc; color: var(--text); }
 .hero .ctas a.primary { background: var(--text); color: #0a0c11; border-color: var(--text); }
@@ -63,6 +64,7 @@
   <canvas id="heroCanvas"></canvas>
   <div class="inner">
     <h1>Radix</h1>
+    <p class="notice"><b>Radix is experimental.</b> Its API may change completely in any version.</p>
     <p class="lead">Radix draws 3D Gaussian splats in three.js, on WebGPU or on WebGL2 from the same shaders. Each frame it projects the splats of all objects in a scene, sorts them together, and draws them in one draw call.</p>
     <p class="small">Several objects in one sort · four projection methods · splats generated in shaders · stereo XR · one table format from files to the GPU</p>
     <div class="ctas">
@@ -123,7 +125,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
     <div class="stat" style="--c: var(--gpu)"><b>0 readbacks</b><span>on WebGPU: compaction, the radix sort, and the indirect draw run on the GPU in the same frame</span></div>
     <div class="stat" style="--c: var(--core)"><b>32 bytes</b><span>per splat with HDR color and PBR fields, or 16 bytes packed, with the same bits on the CPU, in files, and on the GPU</span></div>
     <div class="stat" style="--c: var(--wgpu)"><b>4 methods</b><span>ewa, 3dgut, htgs, and raygs: classic splatting or ray evaluation, set per renderer</span></div>
-    <div class="stat" style="--c: var(--worker)"><b>9.2 ms</b><span>per frame for a 10M-splat interior scan on WebGPU (Apple M3 Max, 1920x1080); SparkJS takes 16.5 ms</span></div>
+    <div class="stat" style="--c: var(--worker)"><b>9.2 ms</b><span>per frame for a 10M-splat interior scan on WebGPU (Apple M3 Max, 1920x1080); SparkJS on WebGL2 takes 16.5 ms</span></div>
     <div class="stat" style="--c: var(--yellow)"><b>2 backends</b><span>WebGPU and WebGL2, with the same TSL source and the same app code</span></div>
   </div>
   <p class="deeper">See also: <a href="why.html">The comparison</a> <a href="bench.html">Benchmarks</a> <a href="ref/performance.html">Performance</a></p>

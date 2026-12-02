@@ -7,10 +7,19 @@
 // and start views are in the viewer's world (y up).
 import * as THREE from "three";
 
+// Shown in the corner while its sample is open
+export interface Credit {
+  title: string;
+  url: string;
+  author: string;
+  authorUrl?: string;
+  license?: { name: string; url: string };
+}
+
 export interface Sample {
   label: string;
   url: string;
-  credit?: string;
+  credit?: Credit | string;
   // Where the mirrored file came from
   source?: string;
   // Turned upright (default a half turn about x: files are usually y-down)
@@ -29,6 +38,8 @@ const PC_DATA = "https://code.playcanvas.com/examples_data";
 // Half turns about z, as PlayCanvas's examples place some of these
 const Z_TURN: [number, number, number] = [0, 0, Math.PI];
 const SUTRO_VIEW = { position: [0, 1.5, -1.2], target: [0, 1.5, 0], fov: 60 } satisfies Sample["view"];
+const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
+const SUTRO: Credit = { title: "Sutro Tower", url: "https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/", author: "Vincent Woo and Daylen Yang" };
 
 export const SAMPLES: Record<string, Sample> = {
   "toy-cat": {
@@ -45,15 +56,20 @@ export const SAMPLES: Record<string, Sample> = {
   },
   // Orbiting the hall itself (its densest splats), not the whole plot
   hall: {
-    label: "Knock Community Hall (v2 .sog)", url: `${SOGS}knock-community-hall.sog`, credit: "scbenoit, CC-BY-4.0", source: `${PC}/knock-community-hall.sog`,
+    label: "Knock Community Hall (v2 .sog)", url: `${SOGS}knock-community-hall.sog`, source: `${PC}/knock-community-hall.sog`,
+    credit: { title: "Knock Community Hall", url: "https://superspl.at/scene/0ff2e6dc", author: "scbenoit", authorUrl: "https://superspl.at/user/scbenoit", license: CC_BY },
     view: { position: [1, 4.5, 11], target: [-1.5, 2, 0.5], fov: 60 },
   },
   sunnyvale: {
-    label: "Sunnyvale (v2 .sog, 58 MB)", url: `${SOGS}sunnyvale.sog`, credit: "PlayCanvas examples", source: `${PC_DATA}/example_sunnyvale/sunnyvale.sog`,
+    label: "Sunnyvale (v2 .sog, 58 MB)", url: `${SOGS}sunnyvale.sog`, source: `${PC_DATA}/example_sunnyvale/sunnyvale.sog`,
+    credit: {
+      title: "Sunnyvale Heritage Park Museum", url: "https://superspl.at/scene/d5d397aa",
+      author: "zeitgeistarchivescans", authorUrl: "https://superspl.at/user/zeitgeistarchivescans", license: CC_BY,
+    },
     rotation: Z_TURN, mode: "fly", sky: true, view: { position: [0, 1.15, 0], target: [0, 1.15, -1], fov: 75 },
   },
   sutro: {
-    label: "Sutro (SOGS .zip, 2M)", url: `${SOGS}sutro.zip`, credit: "Spark examples", source: "https://sparkjs.dev/assets/splats/sutro.zip", sky: true, view: SUTRO_VIEW,
+    label: "Sutro (SOGS .zip, 2M)", url: `${SOGS}sutro.zip`, credit: SUTRO, source: "https://sparkjs.dev/assets/splats/sutro.zip", sky: true, view: SUTRO_VIEW,
   },
   logo: {
     label: "PlayCanvas logo (SOGS meta.json)", url: `${SOGS}playcanvas-logo/meta.json`, credit: "PlayCanvas engine examples", source: `${PC}/playcanvas-logo/meta.json`, rotation: Z_TURN,
@@ -67,11 +83,20 @@ export const SAMPLES: Record<string, Sample> = {
     label: "Roman parish (LoD, 69M)", url: `${SOGS}roman-parish/lod-meta.json`, credit: "PlayCanvas examples", source: `${PC_DATA}/example_roman_parish_03/lod-meta.json`,
     rotation: [-Math.PI / 2, 0, 0], mode: "fly", view: { position: [10.3, 2, -10], target: [12, 3, 0], fov: 75 },
   },
-  "sutro-2m": { label: "Sutro 2M (v2 .sog, converted)", url: `${SOGS}sutro-2m.sog`, credit: "sutro_2m.ply through splat-transform", sky: true, view: SUTRO_VIEW },
-  "sutro-2m-dir": { label: "Sutro 2M (v2 meta.json, converted)", url: `${SOGS}sutro-2m/meta.json`, credit: "sutro_2m.ply through splat-transform", sky: true, view: SUTRO_VIEW },
-  "sutro-v1": { label: "Sutro (SOGS v1 meta.json)", url: `${SOGS}sutro-v1/meta.json`, credit: "Spark examples (sutro.zip unbundled)", sky: true, view: SUTRO_VIEW },
-  "sutro-lod": { label: "Sutro 2M (LoD, 5 levels, converted)", url: `${SOGS}sutro-lod/lod-meta.json`, credit: "sutro_2m.ply through splat-transform", sky: true, view: SUTRO_VIEW },
+  "sutro-2m": { label: "Sutro 2M (v2 .sog, converted)", url: `${SOGS}sutro-2m.sog`, credit: SUTRO, sky: true, view: SUTRO_VIEW },
+  "sutro-2m-dir": { label: "Sutro 2M (v2 meta.json, converted)", url: `${SOGS}sutro-2m/meta.json`, credit: SUTRO, sky: true, view: SUTRO_VIEW },
+  "sutro-v1": { label: "Sutro (SOGS v1 meta.json)", url: `${SOGS}sutro-v1/meta.json`, credit: SUTRO, sky: true, view: SUTRO_VIEW },
+  "sutro-lod": { label: "Sutro 2M (LoD, 5 levels, converted)", url: `${SOGS}sutro-lod/lod-meta.json`, credit: SUTRO, sky: true, view: SUTRO_VIEW },
 };
+
+export function creditHtml(credit: Credit | string) {
+  if (typeof credit === "string") {
+    return credit;
+  }
+  const { title, url, author, authorUrl, license } = credit;
+  const link = (text: string, href?: string) => (href ? `<a href="${href}" target="_blank" rel="noopener">${text}</a>` : text);
+  return `${link(title, url)} by ${link(author, authorUrl)}${license ? `, ${link(license.name, license.url)}` : ""}`;
+}
 
 export function sampleRotation(sample?: Sample) {
   return sample?.rotation ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...sample.rotation)) : new THREE.Quaternion(1, 0, 0, 0);

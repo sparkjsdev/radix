@@ -13,7 +13,8 @@ three.js r186's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
   (`test/bench/`).
 - `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
-  `radix-core.module.js`, `types/`), `build/examples/`, `build/test/`,
+  `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
+  from the root), `build/examples/`, `build/test/`,
   `build/site/`, and the docs' reference pages in `docs/ref/`.
 
 From a clean checkout: `npm install` (its `prepare` builds `dist/`),
@@ -150,8 +151,8 @@ for some). `docs/checks.md` lists what each covers.
   `shLabel`). Every writer writes SH (`sh: true`); given `shPalette`, RAD
   writes clustered SH and the others expand it.
 - `gpu/`: three.js r186 `WebGPURenderer` on its WebGPU backend or WebGL2
-  fallback, TSL only. `createRenderer` (survey baselines; options from the
-  call, else the URL, else defaults), `Hdr`, `GpuProfiler`, `GpuArrays`
+  fallback, TSL only. `createRenderer` (survey baselines), `Hdr`,
+  `GpuProfiler`, `GpuArrays`
   (one array texture per channel), `GpuArrayReader`, `GpuArrayWriter`
   (fragment-pass writes), the splat readers (`GpuSplatReader`,
   `splatAccess.ts`), the TSL codecs (`GpuSplats`, `GpuEncoding`,
@@ -203,9 +204,8 @@ for some). `docs/checks.md` lists what each covers.
   controls for pointer, touch, keys, gamepad and WebXR controllers, after
   Spark's SparkControls, plus a double-press slide.
   One state for both modes (the pose plus `distance`), so switching never
-  moves the view; settings saved per person (`radix-controls`) and per
-  page (`radix-controls:<storageKey>`). Imports three only; nothing
-  imports it.
+  moves the view; it stores nothing (saving settings is the app's job).
+  Imports three only; nothing imports it.
 - `index.ts` (`@sparkjsdev/radix`) re-exports all six. `core/` imports no other
   layer; `gpu/` and `worker/` do not import each other, and neither imports
   `wgpu/` or `render/`; `render/` imports all but `controls/`.
@@ -234,8 +234,7 @@ for some). `docs/checks.md` lists what each covers.
   `examples/xr/` (`/build/examples/xr/index.html`: WebGPU XR with the GPU sort, or
   the WebGL2 backend's XR with the worker sort through one view of the
   page's key for every camera it renders; switched in place by
-  `radixXr.configure` or `scripts/dev-link.mjs` (`?link=1` or
-  `?link=<url>`), so an emulator-paired tab never reloads).
+  `radixXr.configure`, so an emulator-paired tab never reloads).
   `npm run convert:ply` streams PLY files past 2 GiB into RDX.
 - `examples/`: TypeScript sources of static pages on the
   `dist/radix.module.js` bundle. `npm run build`
@@ -408,7 +407,7 @@ for some). `docs/checks.md` lists what each covers.
   chops, breath, soft drums), whose instruments leave marks (kicks, hits,
   chords, impacts, risers). `library.ts` keeps the tune's presets in a pool
   of tables sized to the device's memory (`../device.ts`), baked just in
-  time in the order the cues need them (with the teaser videos' fixed
+  time in the order the cues need them (with fixed
   seeds; a table is freed from the preset needed furthest ahead and never
   from one drawn), their orders sorted by `TableSorter` on a pool of up to
   4 workers; `fits` says whether the rest bakes during playback before each
@@ -440,8 +439,12 @@ for some). `docs/checks.md` lists what each covers.
   styled by the docs' `site.css` / `site.js`; docs source links and the
   Spark list's "Radix source" point at those pages, and the top bar's Radix
   logo at the landing page and its Source at the sources, in the site's
-  copies only), the `node_modules/` files the import maps load, and a
-  landing `index.html` (the GitHub repo, getting started, links). Repo paths
+  copies only), the `node_modules/` files the import maps load (of
+  `three/examples/jsm`, only the files the pages import) with each
+  package's license file, Radix's `LICENSE`, and a landing `index.html`
+  (the GitHub repo, getting started, links). Of
+  `docs/`, `examples/` and `src/` it takes only the files git tracks and
+  what is built from them, so a new page needs a `git add` first. Repo paths
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
@@ -453,7 +456,9 @@ for some). `docs/checks.md` lists what each covers.
   `main.ts` through the page's import map, and `new URL("./x.js" | "./x.css",
   import.meta.url)`, `import.meta.resolve(...)`, `<link rel="stylesheet">` and
   `<script src>` are inlined as blob URLs (ELK's worker as
-  `window.ELK_WORKER_URL`, read by `fxedit/layout.ts`). The files need http(s):
+  `window.ELK_WORKER_URL`, read by `fxedit/layout.ts`). esbuild keeps the
+  license comments, and each page ends with both `THIRD_PARTY_NOTICES.txt`
+  files, the root's and `examples/`'s, as a comment. The files need http(s):
   Chrome starts no module workers from a page opened from disk.
   `npm run check:examples -- --single` checks them.
 

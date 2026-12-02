@@ -46,13 +46,11 @@ From the comparison of Oct 9, 2026: five scenes from 0.5M to 10M splats, timed o
 
 ## Large scenes
 
-- 39M splats (packed) loaded in 3.2 s and drew at 149 ms of GPU per frame on WebGPU; the per-splat draw cost is the limit.
-- 92M splats exceed the 256 MiB storage binding baseline, and the sorter throws an error that names the limit. With `createRenderer({ limits: { maxStorageBufferBindingSize: "adapter" } })` they drew at 357 ms per frame on the M3. On WebGL2 the projection textures of 92M splats are not renderable, so its limit is somewhere between 39M and 92M splats.
 - Headset GPUs (Quest 3's Adreno 7xx) mostly offer 128 MiB storage bindings: 32M keys.
 
 ## Measuring
 
-- `createRenderer({ profile: true })` (or `?profile=1`) installs a `GpuProfiler`; set `splatRenderer.phase = (name, run) => profiler.phase(name, run)` for separate "project" and "sort" rows ([renderer.md](renderer.md#gpuprofiler)).
+- `createRenderer({ profile: true })` installs a `GpuProfiler`; set `splatRenderer.phase = (name, run) => profiler.phase(name, run)` for separate "project" and "sort" rows ([renderer.md](renderer.md#gpuprofiler)).
 - `splatRenderer.readSortedCount()` reads the GPU sort's visible count; `SplatProjector.programs` counts compiled programs (it should stop growing after the first frames).
 - `node scripts/bench.mjs --matrix <name>` runs `/build/test/bench/index.html` in headless Chrome: files x modes x methods x bits, with GPU time per phase and screenshots ([checks.md](checks.md#benchmarks)).
 - Measure with the GPU otherwise idle: an emulator tab or another page rendering distorts the results.
