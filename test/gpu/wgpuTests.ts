@@ -5,7 +5,7 @@ import {
 } from "@sparkjsdev/radix";
 import { gpuFormatInfo } from "../../src/gpu/gpuFormats";
 
-const { If, atomicAdd, uint, uniform, uvec4 } = TSL;
+const { If, atomicAdd, uint, uniform, uvec4, vec2 } = TSL;
 
 type Check = (name: string, fn: () => Promise<string | undefined | "skip">) => Promise<void>;
 
@@ -236,7 +236,7 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
           return `only ${arrays.bundle("b").layout.layers} layers`;
         }
         arrays.write(compute, { at: 1500, count: 6000, first: 100 });
-        arrays.writeBatch([{ writer: compute, at: 0, count: 1000 }, { writer: fragment ?? compute, at: 8000, count: 1996 }]);
+        arrays.writeBatch([{ writer: compute, at: 0, count: 1000 }, { writer: compute, at: 8000, count: 1996 }]);
         if (arrays.count !== 9996) {
           return `count ${arrays.count}`;
         }
@@ -299,6 +299,35 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
       return undefined;
     } finally {
       writer.dispose();
+      arrays.dispose();
+    }
+  }));
+
+  await check("GpuArrayWriter on storage arrays: throws on storage channels, writes the others", onWebGPU(async () => {
+    const stored = defineBundle({ v: "uint32x4" });
+    const plain = defineBundle({ v: "float16x2" });
+    const arrays = new GpuArrays({ renderer, bundles: { s: stored, p: plain }, capacity: 100, storage: true });
+    const toStored = new GpuArrayWriter({ outputs: { s: stored }, write: (index, o) => o.s.v.assign(uvec4(index)) });
+    const toPlain = new GpuArrayWriter({ outputs: { p: plain }, write: (_, o) => o.p.v.assign(vec2(1, 2)) });
+    try {
+      if (!arrays.bundle("s").channels.v.storage || arrays.bundle("p").channels.v.storage) {
+        return "channel storage flags";
+      }
+      try {
+        arrays.write(toStored, { count: 10 });
+        return "storage channel accepted";
+      } catch (error) {
+        if (!String(error).includes("WgpuArrayWriter")) {
+          return `error does not name WgpuArrayWriter: ${error}`;
+        }
+      }
+      arrays.write(toPlain, { count: 10 });
+      const values = (await arrays.read({ bundles: ["p"], count: 10 })).bundles.p.channels.v.data;
+      const k = values.subarray(0, 20).findIndex((v, i) => v !== halfBits(i % 2 === 0 ? 1 : 2));
+      return k >= 0 ? `value ${k} is ${values[k]}` : undefined;
+    } finally {
+      toStored.dispose();
+      toPlain.dispose();
       arrays.dispose();
     }
   }));

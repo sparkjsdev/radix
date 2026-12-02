@@ -25,7 +25,7 @@ const values = await counts.read();
 
 ## Storage arrays
 
-`GpuArrays` made with `storage: true` can be written from compute. They also support everything other arrays do: uploads, readbacks, copies, swaps, readers, and fragment writers.
+`GpuArrays` made with `storage: true` can be written from compute. They also support uploads, readbacks, copies, swaps, and readers, as other arrays do.
 
 ```ts
 // Both are typed GpuArrays<S, true>
@@ -40,6 +40,7 @@ const copy = GpuArrays.fromData(renderer, data, { storage: true });
 
 - The type records the setting: `WgpuArrayWriter` and `WgpuArrayStore.bind` accept only `GpuArrays<S, true>`, so passing other arrays is a compile error. `arrays.hasStorage()` narrows arrays made with a `boolean`.
 - Only some formats can be written this way (`channel.storage` tells which): 32-bit formats with 1, 2, or 4 components, and `rgba8unorm`, `rgba8snorm`, and `rgba16float` texels. That covers every splat bundle. Other channels stay read-only from compute.
+- Storage channels take only compute writers: a fragment `GpuArrayWriter` that writes one throws, because three creates a storage texture again when a render target draws into it. Fragment writers still write the other channels.
 - `swap` requires both arrays to have the same storage setting.
 
 ## WgpuArrayWriter

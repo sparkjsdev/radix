@@ -65,7 +65,7 @@ arrays.dispose();
 | `swap(other)` | exchange contents with arrays of the same renderer and storage setting |
 | `hasStorage()` | whether these are storage arrays; narrows the type to `GpuArrays<S, true>` |
 | `bundle(name)` | a `GpuBundle` by name: `def`, `layout` (its `TextureLayout`), `channels`, and `meta`; throws for an unknown name |
-| `renderTarget(outputs)` | a cached render target whose attachments are these channel textures (what fragment writers draw into) |
+| `renderTarget(outputs)` | a cached render target whose attachments are these channel textures (what fragment writers draw into). Throws for storage channels |
 | `dispose()` | frees the textures |
 | `count`, `capacity` | valid elements, and elements the textures hold (including the layout's padding) |
 | `version` | grows whenever these methods change the contents (upload, copy, write, swap, or a reallocation), so a consumer can tell when to redo its work |
@@ -128,7 +128,7 @@ arrays.writeBatch([
 - Limits (`GpuArrayWriter.MAX_CHANNELS`, `MAX_BYTES`): at most 4 channels and 64 bytes per texel (WebGPU counts `rgba8unorm` as 8), one packing for all outputs, and renderable formats only (not `snorm8`).
 - Each write sets `count = max(count, at + count)`.
 - `label` (default from the channels) names the render pipeline and its shaders in WebGPU errors and debuggers.
-- `arrays.write` and `writeBatch` take any `ArrayWriter`: the fragment `GpuArrayWriter`, or the compute `WgpuArrayWriter` on storage arrays, which has the same arguments and gives the same texels ([wgpu.md](wgpu.md)). A batch runs the writers of each kind together.
+- `arrays.write` and `writeBatch` take any `ArrayWriter`: the fragment `GpuArrayWriter`, or the compute `WgpuArrayWriter` on storage arrays, which has the same arguments and gives the same texels ([wgpu.md](wgpu.md)). Storage channels take only the compute writer. A batch runs the writers of each kind together.
 
 | Type | What it is |
 |---|---|

@@ -763,7 +763,7 @@ const QUIZZES = {
   ],
   data: [
     ["A table has 5,000 rows. What is its capacity, and why?", "8,192: capacity is always a multiple of 4096, which fills whole 1024-texel texture rows at every packing (1, 2, or 4 per texel). This keeps CPU rows and GPU texels aligned."],
-    ["Can a compute shader write any GpuArrays?", "No: only arrays made with storage: true on WebGPU. The flag is in the type, GpuArrays<S, true>, so WgpuArrayWriter refuses other arrays at compile time. GpuArrayWriter (a fragment pass) writes any arrays, on both backends."],
+    ["Can a compute shader write any GpuArrays?", "No: only arrays made with storage: true on WebGPU. The flag is in the type, GpuArrays<S, true>, so WgpuArrayWriter refuses other arrays at compile time. GpuArrayWriter (a fragment pass) writes any arrays on both backends, except the storage channels of storage arrays."],
   ],
   twins: [
     ["What is the difference between Splats.load and GpuSplatReader.loadSplat?", "They mean the same thing: both return a splat (center, scales, quaternion, rgb, opacity) from a table row. Splats.load reads CPU arrays and returns numbers; GpuSplatReader.loadSplat builds shader code that reads the same row from textures."],
@@ -775,7 +775,7 @@ const QUIZZES = {
   ],
   shaders: [
     ["What makes something a SplatGenerator?", "A generateSplat(index, context) or a generateCovSplat(index, context) function returning a splat struct node, and optionally bind(data, context) to point it at an object's data. The context holds the view origin and the object's transforms in the object's space. SplatGenerator.fromSplats provides all three for stored splats (with their spherical harmonics); a custom generator can be a plain object with one function."],
-    ["When would you use WgpuArrayWriter instead of GpuArrayWriter?", "On WebGPU with storage arrays, to write rows as one compute dispatch instead of a fragment pass per texture layer. Both take the same arguments and give the same results."],
+    ["When would you use WgpuArrayWriter instead of GpuArrayWriter?", "On WebGPU with storage arrays, to write rows as one compute dispatch instead of a fragment pass per texture layer. Storage channels take only WgpuArrayWriter. Both take the same arguments and give the same results."],
   ],
   projection: [
     ["Why are the two eyes of an XR frame projected in one pass?", "Most of a splat's projection depends only on the head. It is computed once, and each eye adds its own few words. One pass also produces one set of sort keys, so both eyes share one sort."],

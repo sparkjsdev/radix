@@ -353,7 +353,10 @@ export class GpuArrays<S extends Schema = Schema, Storage extends boolean = bool
     other.version += 1;
   }
 
-  /** A cached render target over these channel textures. */
+  /**
+   * A cached render target over these channel textures. It throws for storage channels,
+   * which three creates again when a render target marks them for update.
+   */
   renderTarget(outputs: WriterOutput[]): THREE.RenderTarget {
     const key = outputs.map(({ bundle, channel }) => `${bundle}.${channel}`).join(",");
     let target = this.targets.get(key);
@@ -363,16 +366,14 @@ export class GpuArrays<S extends Schema = Schema, Storage extends boolean = bool
         if (this.bundle(bundle).layout.texels !== layout.texels) {
           throw new Error("Writer outputs must share one texel layout (same packing)");
         }
-        return this.bundle(bundle).channels[channel].texture;
+        const { texture, storage } = this.bundle(bundle).channels[channel];
+        if (storage) {
+          throw new Error(`Channel ${bundle}.${channel} is a storage texture: write it with a WgpuArrayWriter`);
+        }
+        return texture;
       });
       target = new THREE.RenderTarget(layout.width, layout.height, { depth: layout.layers, depthBuffer: false, count: outputs.length });
       target.textures = textures;
-      if (this.storage) {
-        // On first use three sees the size change and recreates storage textures,
-        // losing their texels, so set the size it compares
-        const textureData = (this.renderer as unknown as { _textures: { get(object: object): Record<string, unknown> } })._textures.get(target);
-        Object.assign(textureData, { width: layout.width, height: layout.height, sampleCount: 1 });
-      }
       this.targets.set(key, target);
     }
     return target;
