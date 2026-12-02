@@ -19,7 +19,7 @@
 //
 // There is no web API for the display's actual headroom yet; pick one (about
 // 2 to 8 on current HDR laptops and monitors) or expose it as a setting.
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { backendOf } from "./backend";
 import { TSL, type TslNode } from "./tsl";

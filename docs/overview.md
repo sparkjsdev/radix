@@ -9,7 +9,7 @@ Import it as `@sparkjsdev/radix` (everything) or as `@sparkjsdev/radix/core` (on
 ## A first page
 
 ```ts
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import {
   CameraControls,
   GpuArrays,

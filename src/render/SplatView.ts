@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { ArrayData } from "../core/ArrayData";
 import { SortKeys, type SortKeyBits } from "../core/sort";
 import { isWebGPUBackend } from "../gpu/backend";

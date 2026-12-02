@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import type * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { ArrayFormats, type ArrayFormat, type TypedArray } from "../core/formats";
 import type { CopySpan, TexelSpan } from "../core/layout";

@@ -5,7 +5,7 @@
 // covariance and back (an eigen decomposition). Each splat object's
 // transforms to head space are uniforms shared by every program, set per
 // dispatch.
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { GpuSplatMath } from "../gpu/math.tsl";
 import { SplatGenerator } from "../gpu/splatGenerator";
 import { GpuSplats, type CovSplatNode, type SplatNode } from "../gpu/splats.tsl";

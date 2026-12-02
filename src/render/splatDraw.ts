@@ -4,7 +4,7 @@
 // projected words of the eye being drawn and places a quad corner; the
 // fragment shader evaluates the method's density and blends premultiplied
 // color "over" the target.
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import { NodeMaterial, type WebGPURenderer } from "three/webgpu";
 import type { GpuArrayReader } from "../gpu/GpuArrayReader";
 import { hdrToneMappingActive } from "../gpu/hdr";
