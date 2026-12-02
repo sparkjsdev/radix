@@ -1,56 +1,62 @@
 # @sparkjsdev/radix
 
-Radix draws 3D Gaussian splats with three.js r186's `WebGPURenderer`, on WebGPU or its WebGL2 backend. Splats live in typed-array tables that are the same on the CPU and the GPU. The package has two entry points:
+> [!CAUTION]
+> ⚠️ **Radix is experimental.** Its API may change completely in any version.
 
-- `@sparkjsdev/radix`: everything, including rendering, GPU arrays, WebGPU compute, workers and camera controls. `three` is a peer dependency.
-- `@sparkjsdev/radix/core`: the CPU layer alone: tables, codecs, file formats (PLY, compressed PLY, SPZ, RAD, RDX) and sort keys. It imports nothing, so it runs in workers and in Node without three or a DOM.
+An advanced WebGPU 3D Gaussian Splatting renderer for three.js.
 
 Built by [World Labs](https://www.worldlabs.ai).
+
+## Features
+
+- Runs on WebGPU or WebGL2, from the same TSL shaders.
+- Sorts the splats of all objects together and draws them in one call.
+- On WebGPU, sorts and draws entirely on the GPU.
+- Makes each splat in the projection shader, so it can come from a file, from arrays a GPU simulation writes, or from a formula.
+- In XR, projects and sorts the splats once for both eyes.
+- Reads and writes [PLY](https://github.com/graphdeco-inria/gaussian-splatting) (also [compressed](https://blog.playcanvas.com/compressing-gaussian-splats/#compressed-ply-format)), [SPZ](https://github.com/nianticlabs/spz), [RAD](https://sparkjs.dev/docs/new-features-2.0/) and [RDX](docs/rdx.md).
 
 ## Getting Started
 
 ### Copy Code
 
-Copy the following code into an `index.html` file and serve it over http(s). It draws a butterfly on WebGPU, or on the WebGL2 backend where WebGPU is missing.
+Copy the following code into an `index.html` file and serve it over http(s). It draws a butterfly with orbit controls, on WebGPU or on the WebGL2 backend where WebGPU is missing.
 
 ```html
 <style> body {margin: 0;} </style>
 <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
+      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
       "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
-      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js"
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
   }
 </script>
 <script type="module">
-  import * as THREE from "three";
-  import { GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
+  import * as THREE from "three/webgpu";
+  import { CameraControls, GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
+
+  const renderer = await createRenderer();
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 1000);
-  const renderer = await createRenderer();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.appendChild(renderer.domElement);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
+  camera.position.set(0, 0, 3);
+  const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
+  controls.lookAt(new THREE.Vector3(0, 0, 0));
 
-  const splatURL = "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx/butterfly-ai.rdx";
-  const data = await loadSplats(splatURL);
-  const butterfly = new THREE.Object3D();
-  butterfly.rotation.x = Math.PI;
-  butterfly.position.set(0, 0, -3);
-  scene.add(butterfly);
-
-  const collection = new SplatCollection([
-    SplatCollection.arrays(GpuArrays.fromData(renderer, data), { matrixWorld: butterfly.matrixWorld }),
-  ]);
+  const url = "https://sparkjs.dev/assets/splats/butterfly.spz";
+  const splats = GpuArrays.fromData(renderer, await loadSplats(url));
+  // Most captures are stored y down
+  const matrixWorld = new THREE.Matrix4().makeRotationX(Math.PI);
+  const collection = new SplatCollection([SplatCollection.arrays(splats, { matrixWorld })]);
   scene.add(new SplatRenderer({ renderer, collection }));
 
-  renderer.setAnimationLoop(function animate(time) {
+  renderer.setAnimationLoop(() => {
+    controls.update();
     renderer.render(scene, camera);
-    butterfly.rotation.y += 0.01;
   });
 </script>
 ```
@@ -61,17 +67,15 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
 <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js",
+      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js",
       "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
-      "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.1/dist/radix.module.js"
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
     }
   }
 </script>
 ```
 
-Radix imports `three`, `three/webgpu` and `three/tsl`, so the map names all three. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
+Radix imports `three/webgpu` and `three/tsl`, so the map names both. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
 
 ### NPM
 
@@ -86,90 +90,63 @@ cd radix && npm install          # also builds dist/
 cd ../my-app && npm install three@0.186 ../radix
 ```
 
-TypeScript apps need TypeScript 5.7 or newer, and the WebGPU types: TypeScript 6's DOM types include them, older versions need `@webgpu/types`.
+TypeScript apps need TypeScript 5.7 or newer. TypeScript 5.7 to 5.9 also need `@webgpu/types`. TypeScript 6 and newer include WebGPU in the DOM types.
 
-## Use
+### Without three.js
 
-```ts
-import * as THREE from "three";
-import { CameraControls, GpuArrays, SplatCollection, SplatRenderer, createRenderer, loadSplats } from "@sparkjsdev/radix";
-
-const renderer = await createRenderer(); // WebGPU, or the WebGL2 backend where WebGPU is missing
-renderer.setSize(innerWidth, innerHeight);
-document.body.append(renderer.domElement);
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
-camera.position.set(0, 0.5, 3);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
-
-const data = await loadSplats("scene.spz"); // decoded on a worker
-const model = new THREE.Object3D();
-model.rotation.x = Math.PI; // most captures are stored y down
-scene.add(model);
-const collection = new SplatCollection([SplatCollection.arrays(GpuArrays.fromData(renderer, data), { matrixWorld: model.matrixWorld })]);
-scene.add(new SplatRenderer({ renderer, collection }));
-
-renderer.setAnimationLoop(() => {
-  controls.update();
-  renderer.render(scene, camera);
-});
-```
-
-The CPU layer, in Node or a worker:
+`@sparkjsdev/radix` is the whole library, with `three` as a peer dependency. `@sparkjsdev/radix/core` is its CPU part alone, with the readers and writers for PLY, compressed PLY, SPZ, RAD and RDX ([docs/files.md](docs/files.md)). It needs neither three.js nor a browser, so it runs in workers and in Node, for example to convert a PLY file to SPZ:
 
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { SplatFiles } from "@sparkjsdev/radix/core";
 
 const { splats } = await SplatFiles.decode(new Uint8Array(readFileSync("scene.ply")), { name: "scene.ply" });
-console.log(`${splats.count} splats`);
 writeFileSync("scene.spz", await SplatFiles.encode(splats, "spz"));
 ```
 
-The bundles leave `three`, `three/webgpu` and `three/tsl` to your bundler, or to an import map on a page without one. The workers' code is inlined into the bundle, so there is no separate worker file to serve.
+## Docs and examples
 
-## Develop
+The docs are the Markdown pages in `docs/`, listed in [docs/overview.md](docs/overview.md).
 
-Development needs Node 22.15 or newer (the core checks compare against Node's zstd).
+To build and serve the docs and the examples from a checkout, use Node 22.15 or newer:
 
 ```sh
 npm install
-npm run build      # dist/, the example pages (build/examples/), the test pages (build/test/) and docs/ref/
-npm run build:site # optional: the static site in build/site/ (also runs npm run build)
-npm run serve      # http-server on the repo root, port 8000
+npm run build   # the library, the examples and the docs' reference pages
+npm run serve   # the repo on port 8000
 ```
 
-Then open:
+Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network.
 
-- `http://localhost:8000/build/site/`: the place to start, after `npm run build:site`. It's a landing page that links to the examples, the docs and the highlighted sources, all copied into one folder that can be put on any static host.
-- `http://localhost:8000/build/examples/index.html`: the example pages (a splat viewer, short scenes, WebXR, an SPZ reader and writer, MPM water, the fx node editor, fractals, LCC and SOG viewers, Doom and Quake) and the ports of the SparkJS 2.3.1 examples.
-- `http://localhost:8000/docs/index.html`: the docs (guide, API reference, recipes, and the comparison with SparkJS).
-- `http://localhost:8000/build/test/gpu/index.html`: the GPU checks (`?gpu=webgpu-gl` for the WebGL2 backend).
+## Credits
 
-The pages load their splat files from Google Cloud Storage and sparkjs.dev, so they need a network connection. They run on WebGPU, or on the WebGL2 backend with `?gpu=webgpu-gl`.
+The library follows these papers, formats and projects:
 
-| Command | What it does |
-|---|---|
-| `npm run build:watch` | rebuild the library, the example pages and `docs/ref/` as files change |
-| `npm run typecheck` / `npm run lint` | types of the library, core, examples and tests; then ESLint |
-| `npm run check:core` | the core checks in Node |
-| `npm run check:docs` | write `docs/ref/`, and check every link and that every export is documented |
-| `npm run docs` | regenerate `docs/ref/` after editing a docs `.md` page |
-| `npm run check:test` | the GPU test page on both backends in headless Chrome (needs `npm run serve`) |
-| `npm run check:examples` | every example page on both backends in headless Chrome (needs `npm run serve`) |
-| `npm run bench` / `npm run bench:core` | the GPU benchmark page over the hosted samples / core benchmarks in Node |
-| `npm run build:site` / `npm run serve:site` | a static site of the examples, docs and highlighted sources in `build/site/`, served on port 8002 |
+- `ewa`, the default projection method: [3D Gaussian Splatting for Real-Time Radiance Field Rendering](https://arxiv.org/abs/2308.04079) (Kerbl et al., SIGGRAPH 2023) and [EWA Volume Splatting](https://vcg.seas.harvard.edu/publications/20011001-ewa-volume-splatting) (Zwicker et al., IEEE Visualization 2001).
+- `3dgut`: [3DGUT: Enabling Distorted Cameras and Secondary Rays in Gaussian Splatting](https://arxiv.org/abs/2412.12507) (Wu et al., CVPR 2025). Its ray evaluation, which `htgs` shares, is the maximum response of [3D Gaussian Ray Tracing](https://arxiv.org/abs/2407.07090) (Moenne-Loccoz et al., SIGGRAPH Asia 2024).
+- `htgs`: the exact outline of [Efficient Perspective-Correct 3D Gaussian Splatting Using Hybrid Transparency](https://arxiv.org/abs/2410.08129) (Hahlbohm et al., Eurographics 2025), without its hybrid-transparency blending.
+- `raygs`, and the anti-aliasing of `3dgut` and `htgs`: [Hardware-Rasterized Ray-Based Gaussian Splatting](https://arxiv.org/abs/2503.18682) (Rota Bulò et al., CVPR 2025).
+- PLY: the layout of the 3DGS reference implementation, [graphdeco-inria/gaussian-splatting](https://github.com/graphdeco-inria/gaussian-splatting).
+- SPZ: Niantic's format and its coordinate systems, [nianticlabs/spz](https://github.com/nianticlabs/spz).
+- Compressed PLY: the format of PlayCanvas's [SuperSplat](https://github.com/playcanvas/supersplat), with the scale and SH mappings of [splat-transform](https://github.com/playcanvas/splat-transform).
+- The quaternion of a rotation basis: `Quat::from_rotation_axes` in [glam](https://github.com/bitshifter/glam-rs), after `XMQuaternionRotationMatrix` in [DirectXMath](https://github.com/microsoft/DirectXMath).
+- The FSE coding of the Zstandard encoder: `fse_compress.c` and `fse.h` in [zstd](https://github.com/facebook/zstd).
 
-## Layout
+The examples also follow:
 
-- `src/`: the library. Its layers (`core/`, `gpu/`, `wgpu/`, `worker/`, `render/`, `controls/`) import downwards only, and ESLint enforces that.
-- `docs/`: Markdown pages, the generated `ref/` HTML, and the HTML guide.
-- `examples/`: the example pages as TypeScript; the build strips their types file by file.
-- `test/`: the GPU test page and the benchmark page.
-- `scripts/`: builds, checks and benchmarks.
+- MPM water: Yuanming Hu's [mpm88](https://github.com/taichi-dev/taichi/blob/master/python/taichi/examples/simulation/mpm88.py) (Taichi), in the units of nialltl's [MPM guide](https://nialltl.neocities.org/articles/mpm_guide), with the position clamp of nialltl's [incremental_mpm](https://github.com/nialltl/incremental_mpm) and the fixed-point grid sums of [WebGPU-Ocean](https://github.com/matsuoka-601/WebGPU-Ocean).
+- SOG viewer: PlayCanvas's [SOG format](https://developer.playcanvas.com/user-manual/gaussian-splatting/formats/sog/), and level-of-detail selection and streaming after the [PlayCanvas engine](https://github.com/playcanvas/engine).
+- Effect editor: Inigo Quilez's [distance functions](https://www.shadertoy.com/view/Xds3zN) and [palettes](https://www.shadertoy.com/view/ll2GD3), Matt Zucker's [polynomial approximations of matplotlib colormaps](https://www.shadertoy.com/view/WlfXRN), five colormaps of [CMasher](https://github.com/1313e/CMasher), Melissa O'Neill's [PCG](https://www.pcg-random.org/) hash in the GPU form of [Hash Functions for GPU Rendering](https://jcgt.org/published/0009/03/02/) (Jarzynski and Olano, JCGT 2020), and bryc's [cyrb53](https://github.com/bryc/code/blob/master/jshash/experimental/cyrb53.js).
 
-`AGENTS.md` describes the design, the conventions and every example in depth.
+The examples load this third-party sample data:
+
+- [Knock Community Hall](https://superspl.at/scene/0ff2e6dc) by [scbenoit](https://superspl.at/user/scbenoit), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Sunnyvale Heritage Park Museum](https://superspl.at/scene/d5d397aa) by [zeitgeistarchivescans](https://superspl.at/user/zeitgeistarchivescans), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Cluster fly](https://github.com/danybittel/splats/releases/tag/splat) by [Dany Bittel](https://danybittel.ch/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced in size.
+- [SharedTestModels](https://github.com/raymondyfei/SharedTestModels), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Food scans by [Tipatat](https://x.com/tipatat).
+- [Sutro Tower](https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/) by Vincent Woo and Daylen Yang.
+- [Grace Cathedral](https://vincentwoo.com/3d/grace_cathedral/) by Vincent Woo.
 
 ## License
 
