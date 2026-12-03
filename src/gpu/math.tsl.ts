@@ -1,10 +1,8 @@
 import { TSL, type TslNode } from "./tsl";
 
-const { Break, Fn, If, Loop, abs, atan, cos, cross, dot, float, int, inverseSqrt, mat3, max, normalize, select, sin, struct, transpose, vec3, vec4 } = TSL;
+const { Break, Fn, If, Loop, abs, atan, cos, cross, dot, float, inverseSqrt, mat3, max, normalize, select, sin, struct, transpose, vec3, vec4 } = TSL;
 
 const Eigens = struct({ values: "vec3", basis: "mat3" }, "SplatEigens");
-
-const at = (m: TslNode, col: TslNode | number, row: TslNode | number) => m.element(col).element(row);
 
 const quatRotate = Fn(([q, v]: [TslNode, TslNode]) => {
   const t = cross(q.xyz, v).mul(2.0).toVar();
@@ -38,53 +36,71 @@ const scaleQuatMatrix = Fn(([s, q]: [TslNode, TslNode]) => {
   );
 });
 
-// By Jacobi rotations
+// Classic Jacobi, the largest pair first as on the CPU, its entries gathered and scattered by
+// selects: a runtime matrix index slows whole shaders on ANGLE Metal
 const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
-  const eps = float(1e-6).mul(abs(xxyyzz.x).add(abs(xxyyzz.y)).add(abs(xxyyzz.z))).toVar();
-  const a = mat3(vec3(xxyyzz.x, xyxzyz.x, xyxzyz.y), vec3(xyxzyz.x, xxyyzz.y, xyxzyz.z), vec3(xyxzyz.y, xyxzyz.z, xxyyzz.z)).toVar();
-  const v = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0)).toVar();
+  const a00 = xxyyzz.x.toVar();
+  const a11 = xxyyzz.y.toVar();
+  const a22 = xxyyzz.z.toVar();
+  const a01 = xyxzyz.x.toVar();
+  const a02 = xyxzyz.y.toVar();
+  const a12 = xyxzyz.z.toVar();
+  // The rows of the rotation, each one an eigenvector once the loop ends
+  const r0 = vec3(1.0, 0.0, 0.0).toVar();
+  const r1 = vec3(0.0, 1.0, 0.0).toVar();
+  const r2 = vec3(0.0, 0.0, 1.0).toVar();
 
   Loop(16, () => {
-    const p = int(0).toVar();
-    const q = int(1).toVar();
-    const maxValue = abs(at(a, 0, 1)).toVar();
-    If(abs(at(a, 0, 2)).greaterThan(maxValue), () => {
-      maxValue.assign(abs(at(a, 0, 2)));
-      q.assign(2);
-    });
-    If(abs(at(a, 1, 2)).greaterThan(maxValue), () => {
-      maxValue.assign(abs(at(a, 1, 2)));
-      p.assign(1);
-      q.assign(2);
-    });
-    If(maxValue.lessThanEqual(eps), () => {
+    // Each entry is tested against its own diagonal entries, so small axes converge too
+    const tol = float(1e-14);
+    const done = a01.mul(a01).lessThanEqual(tol.mul(abs(a00.mul(a11))))
+      .and(a02.mul(a02).lessThanEqual(tol.mul(abs(a00.mul(a22)))))
+      .and(a12.mul(a12).lessThanEqual(tol.mul(abs(a11.mul(a22)))));
+    If(done, () => {
       Break();
     });
 
-    const phi = atan(at(a, p, q).mul(2.0), at(a, q, q).sub(at(a, p, p))).mul(0.5);
+    // The pair (p, q) with the largest entry and the third index k: 0 1 2, 0 2 1 or 1 2 0
+    const is12 = abs(a12).greaterThan(max(abs(a01), abs(a02))).toVar();
+    const is02 = abs(a02).greaterThan(abs(a01)).and(is12.not()).toVar();
+    const is01 = is12.or(is02).not().toVar();
+    const app = select(is12, a11, a00).toVar();
+    const aqq = select(is01, a11, a22).toVar();
+    const apq = select(is12, a12, select(is02, a02, a01)).toVar();
+    const akp = select(is01, a02, a01).toVar();
+    const akq = select(is12, a02, a12).toVar();
+    const rp = select(is12, r1, r0).toVar();
+    const rq = select(is01, r1, r2).toVar();
+
+    const phi = atan(apq.mul(2.0), aqq.sub(app)).mul(0.5);
     const c = cos(phi).toVar();
     const s = sin(phi).toVar();
-    const rotate = (m: TslNode, first: (r: TslNode) => TslNode, second: (r: TslNode) => TslNode) => {
-      Loop({ start: int(0), end: int(3), name: "r" }, ({ r }: { r: TslNode }) => {
-        const x = first(r).toVar();
-        const y = second(r).toVar();
-        first(r).assign(c.mul(x).sub(s.mul(y)));
-        second(r).assign(s.mul(x).add(c.mul(y)));
-      });
-    };
-    rotate(a, (r) => at(a, r, p), (r) => at(a, r, q));
-    rotate(a, (r) => at(a, p, r), (r) => at(a, q, r));
-    at(a, p, q).assign(0.0);
-    at(a, q, p).assign(0.0);
-    rotate(v, (r) => at(v, r, p), (r) => at(v, r, q));
+    // Rows p and q, then columns p and q, in the order of the CPU decomposition
+    const pp = c.mul(c.mul(app).sub(s.mul(apq))).sub(s.mul(c.mul(apq).sub(s.mul(aqq)))).toVar();
+    const qq = s.mul(s.mul(app).add(c.mul(apq))).add(c.mul(s.mul(apq).add(c.mul(aqq)))).toVar();
+    const kp = c.mul(akp).sub(s.mul(akq)).toVar();
+    const kq = s.mul(akp).add(c.mul(akq)).toVar();
+    const np = c.mul(rp).sub(s.mul(rq)).toVar();
+    const nq = s.mul(rp).add(c.mul(rq)).toVar();
+
+    const zero = float(0.0);
+    a00.assign(select(is12, a00, pp));
+    a11.assign(select(is01, qq, select(is12, pp, a11)));
+    a22.assign(select(is01, a22, qq));
+    a01.assign(select(is01, zero, kp));
+    a02.assign(select(is02, zero, select(is01, kp, kq)));
+    a12.assign(select(is12, zero, kq));
+    r0.assign(select(is12, r0, np));
+    r1.assign(select(is01, nq, select(is12, np, r1)));
+    r2.assign(select(is01, r2, nq));
   });
 
-  const l0 = at(a, 0, 0).toVar();
-  const l1 = at(a, 1, 1).toVar();
-  const l2 = at(a, 2, 2).toVar();
-  const v0 = normalize(vec3(at(v, 0, 0), at(v, 1, 0), at(v, 2, 0))).toVar();
-  const v1 = normalize(vec3(at(v, 0, 1), at(v, 1, 1), at(v, 2, 1))).toVar();
-  const v2 = normalize(vec3(at(v, 0, 2), at(v, 1, 2), at(v, 2, 2))).toVar();
+  const l0 = a00.toVar();
+  const l1 = a11.toVar();
+  const l2 = a22.toVar();
+  const v0 = normalize(r0).toVar();
+  const v1 = normalize(r1).toVar();
+  const v2 = normalize(r2).toVar();
 
   const swap = (la: TslNode, lb: TslNode, va: TslNode, vb: TslNode) => {
     If(la.lessThan(lb), () => {
