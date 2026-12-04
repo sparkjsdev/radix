@@ -145,8 +145,8 @@ The examples load this third-party sample data:
 - [Cluster fly](https://github.com/danybittel/splats/releases/tag/splat) by [Dany Bittel](https://danybittel.ch/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced in size.
 - [SharedTestModels](https://github.com/raymondyfei/SharedTestModels), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Food scans by [Tipatat](https://x.com/tipatat).
-- [Sutro Tower](https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/) by Vincent Woo and Daylen Yang.
-- [Grace Cathedral](https://vincentwoo.com/3d/grace_cathedral/) by Vincent Woo.
+- [Sutro Tower](https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/) by [Vincent Woo](https://vincentwoo.com/about/) and Daylen Yang.
+- [Grace Cathedral](https://vincentwoo.com/3d/grace_cathedral/) by [Vincent Woo](https://vincentwoo.com/about/).
 
 ## License
 
