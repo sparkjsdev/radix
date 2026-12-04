@@ -2,7 +2,7 @@ import type * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { ArrayFormats, type ArrayFormat, type TypedArray } from "../core/formats";
 import type { CopySpan, TexelSpan } from "../core/layout";
-import { backendOf, glTextureOf, gpuTextureOf } from "./backend";
+import { backendOf, glTextureOf, gpuTextureOf, type Backend } from "./backend";
 import { gpuFormatInfo } from "./gpuFormats";
 
 // values and dest hold whole texels from span offset 0
@@ -26,12 +26,13 @@ export function uploadTexels(renderer: WebGPURenderer, texture: THREE.Texture, f
 
   const gl = backend.gl!;
   const info = gpuFormatInfo(format);
-  withGlState(gl, () => {
+  withGlBindings(gl, () => withTightUnpack(gl, backend.state!, () => {
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, texture));
     for (const { x, y, layer, width, rows, offset } of spans) {
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, x, y, layer, width, rows, 1, glEnum(gl, info.glFormat), glEnum(gl, info.glType), values, offset * components);
     }
-  });
+  }));
 }
 
 // Drops texels past dest's length
@@ -62,7 +63,7 @@ export function copyTexels(renderer: WebGPURenderer, src: THREE.Texture, dst: TH
   }
 
   const gl = backend.gl!;
-  withGlState(gl, () => {
+  withGlBindings(gl, () => {
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, dst));
@@ -134,7 +135,7 @@ async function readWebGL(gl: WebGL2RenderingContext, texture: WebGLTexture, form
   const total = spans.reduce((sum, span) => sum + span.width * span.rows, 0);
 
   const pack = gl.createBuffer();
-  withGlState(gl, () => {
+  withGlBindings(gl, () => {
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
@@ -155,7 +156,7 @@ async function readWebGL(gl: WebGL2RenderingContext, texture: WebGLTexture, form
   const half = info.scalar === "float16";
 
   if (components === 4 && !half && dest instanceof read.array) {
-    withGlState(gl, () => {
+    withGlBindings(gl, () => {
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
       let at = 0;
       for (const span of spans) {
@@ -171,7 +172,7 @@ async function readWebGL(gl: WebGL2RenderingContext, texture: WebGLTexture, form
   }
 
   const texels = new read.array(total * 4);
-  withGlState(gl, () => {
+  withGlBindings(gl, () => {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, texels);
   });
@@ -209,34 +210,38 @@ async function glFence(gl: WebGL2RenderingContext) {
   }
 }
 
-// three caches GL bindings, so restore every binding and parameter touched
-function withGlState(gl: WebGL2RenderingContext, fn: () => void) {
+// three caches GL bindings, so restore each binding fn can change
+function withGlBindings(gl: WebGL2RenderingContext, fn: () => void) {
   const bindings = {
     readFramebuffer: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),
     packBuffer: gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING),
     unpackBuffer: gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING),
     texture: gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),
   };
-  const unpack = [
-    gl.UNPACK_ALIGNMENT, gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ROW_LENGTH,
-    gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES,
-  ];
-  const saved = unpack.map((name) => gl.getParameter(name));
-
-  gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  for (const name of unpack.slice(1)) {
-    gl.pixelStorei(name, 0);
-  }
 
   try {
     fn();
   } finally {
-    unpack.forEach((name, i) => gl.pixelStorei(name, saved[i]));
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bindings.readFramebuffer);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, bindings.packBuffer);
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, bindings.unpackBuffer);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, bindings.texture);
+  }
+}
+
+// Through three's pixel store, whose cache answers reads once a value is set, and matches GL
+function withTightUnpack(gl: WebGL2RenderingContext, state: NonNullable<Backend["state"]>, fn: () => void) {
+  const names = [
+    gl.UNPACK_ALIGNMENT, gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ROW_LENGTH,
+    gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES,
+  ];
+  const saved = names.map((name) => state.getParameter(name));
+  names.forEach((name) => state.pixelStorei(name, name === gl.UNPACK_ALIGNMENT ? 1 : 0));
+
+  try {
+    fn();
+  } finally {
+    names.forEach((name, i) => state.pixelStorei(name, saved[i]));
   }
 }
 
