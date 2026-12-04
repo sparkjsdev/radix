@@ -341,8 +341,8 @@ for some). `docs/checks.md` lists what each covers.
     Doom shareware port, both backends, on `doom/` on GCS. The game
     runs in a module worker
     (`simWorker.ts`) with the sim bridge in `sim/`. One world
-    `SplatRenderer`: level objects (merged by the exporter to 25-80 per
-    level) are `LodSelector` lists drawn by a remap-indices generator that
+    `SplatRenderer`: level objects (25-80 per level) are `LodSelector`
+    lists drawn by a remap-indices generator that
     lights each splat from its `sector` bundle and a per-sector light table
     (`lighting.ts`); movers have live matrices; all things are one object of
     a batch generator (list entry = atlas splat | slot << 21 over a per-frame

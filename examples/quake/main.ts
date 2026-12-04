@@ -38,7 +38,7 @@
 //   ?timing=1    GPU timestamps per phase in the status line
 //   ?dpr=        pixel ratio (default 1, no high DPI)
 //   ?data=       the quake data folder (default dataBase("quake")); ?pak= the pak
-// Measured on an Apple M3 Max (headless Chrome, 960 x 600, the exporter's
+// Measured on an Apple M3 Max (headless Chrome, 960 x 600, the hosted maps'
 // merged chunks: 53-154 objects per map, 40-116 drawn at once):
 // - WebGPU: e1m1 walking, 45 objects, 0.7-1.4M splats: GPU done 7 ms
 //   after a frame starts (p95 9), loop CPU 1.2 ms (projection dispatches
