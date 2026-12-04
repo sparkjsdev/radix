@@ -46,7 +46,7 @@ export interface SplatObjectParams {
    */
   preBlurAmount: number;
   /**
-   * How far outside the frustum splat centers are kept, in NDC.
+   * How far outside the frustum ewa keeps splat centers, in NDC.
    *
    * @default 1.4
    */

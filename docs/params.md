@@ -32,7 +32,7 @@ The renderer's `params` and `objectParams` are complete objects, changed in plac
 | `lodInflate` | object | `true` | LoD opacities above 1 (merged LoD splats) grow the splat instead of its opacity |
 | `blurAmount` | object | 0.3 | anti-aliasing blur, in pixel area units, with opacity compensation (a splat blurred wider gets fainter) |
 | `preBlurAmount` | object | 0 | blur in pixel area units, without opacity compensation |
-| `clipXY` | object | 1.4 | splats whose center is farther outside the frustum than this (in NDC) are culled |
+| `clipXY` | object | 1.4 | `ewa` only: splats whose center is farther outside the frustum than this (in NDC) are culled |
 | `minPixelRadius` | object | 0 | splats smaller than this on screen (in pixels, along both axes) are culled |
 | `maxPixelRadius` | object | 512 | the largest on-screen radius, in pixels |
 | `minContribution` | object | 0 | `ewa` only: splats whose drawn weight (opacity × the 2D Gaussian's area in pixels, 2π √det) is below this are culled; 0 keeps them all |
@@ -47,7 +47,7 @@ The renderer's `params` and `objectParams` are complete objects, changed in plac
 - **`minAlpha`**: also culls whole splats whose peak alpha is below it, before they are sorted or drawn.
 - **`blurAmount`** and **`preBlurAmount`**: both add to each splat's 2D covariance, in pixel area units. `blurAmount` (the classic 3DGS anti-aliasing filter, 0.3) also scales opacity by the ratio of the areas, so thin splats do not get brighter when they are widened to a pixel; `preBlurAmount` keeps the opacity. Lower `blurAmount` gives sharper results on captures trained with a smaller filter.
 - **`lodInflate`**: merged LoD nodes store opacities above 1 to stand for several overlapping splats. With `lodInflate`, the projection grows such a splat to match and stores opacity 1; without it, the draw treats any stored opacity above 1 as a stretch.
-- **`clipXY`** and **`minPixelRadius`**: cheap culls before the sort. `clipXY` above 1 keeps splats whose center is just off screen but whose extent reaches into it.
+- **`clipXY`** and **`minPixelRadius`**: cheap culls before the sort. `clipXY` above 1 keeps splats whose center is just off screen but whose extent reaches into it. The ray methods ignore it and test each splat's whole extent against the screen instead.
 - **`minContribution`**: drops splats that would add almost nothing to the image (faint, tiny ones), which saves draw time on large scenes. The benchmarks used 0.75 with `minPixelRadius: 1` to cull like PlayCanvas's defaults ([performance.md](performance.md#settings-that-change-it)).
 - **`focalDistance`** and **`apertureTan`**: each splat in front of the camera is blurred by a circle of confusion `|depth − focalDistance| × apertureTan` (in world units), seen at its depth.
 - **`maxShDegree`**: bands above it are skipped in a uniform branch, texture reads included, so changing it recompiles nothing. Objects without SH ignore it.
