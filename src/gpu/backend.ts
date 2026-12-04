@@ -6,6 +6,8 @@ export interface Backend {
   isWebGLBackend?: boolean;
   device?: GPUDevice;
   gl?: WebGL2RenderingContext;
+  // three's WebGLState
+  state?: { getParameter(name: number): number | boolean; pixelStorei(name: number, value: number | boolean): void };
   get(object: object): Record<string, unknown>;
 }
 
