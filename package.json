@@ -52,7 +52,7 @@
     "lint:fix": "eslint . --fix && npm run typecheck"
   },
   "peerDependencies": {
-    "three": ">=0.186.0"
+    "three": ">=0.187.0"
   },
   "peerDependenciesMeta": {
     "three": {
@@ -63,21 +63,21 @@
     "@eslint/js": "^10.0.1",
     "@tweakpane/core": "^2.0.5",
     "@tweakpane/plugin-essentials": "^0.2.1",
-    "@types/three": "0.186.0",
-    "@webgpu/types": "^0.1.72",
-    "elkjs": "^0.12.0",
+    "@types/three": "0.187.0",
+    "@webgpu/types": "^0.1.74",
+    "elkjs": "^0.12.2",
     "esbuild": "^0.28.2",
-    "eslint": "^10.13.0",
+    "eslint": "^10.16.0",
     "fzstd": "^0.1.1",
-    "globals": "^17.11.0",
+    "globals": "^17.15.0",
     "http-server": "^14.1.1",
     "lil-gui": "^0.21.0",
-    "playwright-core": "^1.63.0",
-    "three": "0.186.0",
-    "tsx": "^4.23.12",
+    "playwright-core": "^1.65.2",
+    "three": "0.187.0",
+    "tsx": "^4.23.15",
     "tweakpane": "^4.0.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.67.0"
+    "typescript-eslint": "^8.74.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

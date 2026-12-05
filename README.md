@@ -87,7 +87,7 @@ From a local checkout instead (npm builds `dist/` on install through the `prepar
 
 ```sh
 cd radix && npm install          # also builds dist/
-cd ../my-app && npm install three@0.186 ../radix
+cd ../my-app && npm install three@0.187 ../radix
 ```
 
 TypeScript apps need TypeScript 5.7 or newer. TypeScript 5.7 to 5.9 also need `@webgpu/types`. TypeScript 6 and newer include WebGPU in the DOM types.

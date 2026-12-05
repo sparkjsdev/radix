@@ -2,7 +2,7 @@
 
 Radix (the npm package `@sparkjsdev/radix`): tables of typed arrays, the same on
 the CPU and the GPU, and 3D Gaussian splats stored in them, drawn by
-three.js r186's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
+three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 
 - `src/`: the library. `src/index.ts` is `@sparkjsdev/radix` (everything, with
   three as a peer dependency) and `src/core/index.ts` is `@sparkjsdev/radix/core`
@@ -150,7 +150,7 @@ for some). `docs/checks.md` lists what each covers.
   codec unless asked; RAD's clustered SH becomes an `ShPalette` plus
   `shLabel`). Every writer writes SH (`sh: true`); given `shPalette`, RAD
   writes clustered SH and the others expand it.
-- `gpu/`: three.js r186 `WebGPURenderer` on its WebGPU backend or WebGL2
+- `gpu/`: three.js r187 `WebGPURenderer` on its WebGPU backend or WebGL2
   fallback, TSL only. `createRenderer` (survey baselines), `Hdr`,
   `GpuProfiler`, `GpuArrays`
   (one array texture per channel), `GpuArrayReader`, `GpuArrayWriter`
