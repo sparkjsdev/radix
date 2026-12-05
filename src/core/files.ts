@@ -25,7 +25,7 @@ export type SplatLoadOptions<L extends SplatLayout = "extSplats"> = SplatReadOpt
 /** The options of every writer, each format reading its own. */
 export interface SplatWriteOptions {
   /**
-   * Whether PLY and SPZ write ext splats' normals, roughness and metallic.
+   * Whether PLY writes ext splats' normals, roughness and metallic.
    *
    * @default false
    */
@@ -60,13 +60,6 @@ export interface SplatWriteOptions {
    * @default 12
    */
   zstdLevel?: number;
-  /**
-   * Whether SPZ writes the lodTree bundle, whose child counts must be below
-   * 2^16.
-   *
-   * @default true when the data has a lodTree
-   */
-  lod?: boolean;
   /**
    * Fraction bits of SPZ's 24-bit fixed-point centers.
    *
@@ -168,8 +161,8 @@ export class SplatFiles {
   }
 
   /**
-   * Writes a table in any format: its splats, LoD tree and SH, or every
-   * serialized bundle for RDX.
+   * Writes a table in any format: its splats and SH, with the LoD tree for
+   * RAD, or every serialized bundle for RDX.
    */
   static async encode(data: ArrayData, format: SplatFormat, options: SplatWriteOptions & { progress?: Progress } = {}): Promise<Uint8Array<ArrayBuffer>> {
     if (options.shPalette && format !== "rad" && options.sh !== false) {

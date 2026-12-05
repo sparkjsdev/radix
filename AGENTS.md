@@ -139,8 +139,9 @@ for some). `docs/checks.md` lists what each covers.
   (writes it: `"compressed-ply"`, Morton-sorted unless `sort: false`) /
   `SpzFile` (reads gzip v1-v4 and SPZ 4's NGSP / zstd container, from bytes
   or a stream; `unpack` returns the raw columns; writes v2, v3 (default) or
-  4; LoD tree and PBR go in the gzip trailer or in SPZ 4's "RX" records;
-  reads upstream's safe-orbit and coordinate-system records) / `Axes`
+  4; upstream's data only, so no LoD tree or PBR; `meta.flags` is the
+  header's flags byte; reads upstream's safe-orbit and coordinate-system
+  records) / `Axes`
   (`axes.ts`: the 16 SPZ coordinate systems; converts splats, tables and SH;
   readers convert with `coordinateSystem`) / `Zstd` (`zstd.ts`: decodes with
   Node's zlib or fzstd; encodes with Node's zlib or its own literals-only

@@ -14,16 +14,9 @@ const GZIP_LATEST = 4;
 const NGSP_VERSION = 4;
 const FLAG_ANTIALIASED = 0x01;
 const FLAG_EXTENSIONS = 0x02;
-const FLAG_PBR = 0x40;
-const FLAG_LOD = 0x80;
 
 const RECORD_SAFE_ORBIT = 0xadbe0002;
 const RECORD_COORDINATE_SYSTEM = 0xadbe0003;
-const RECORD_LOD = 0x52580001;
-const RECORD_PBR = 0x52580002;
-
-const LOD_BYTES = 6;
-const PBR_BYTES = 5;
 
 const COLOR_SCALE = SH_C0 / 0.15;
 const SH_VECTORS: Record<number, number> = { 0: 0, 1: 3, 2: 8, 3: 15, 4: 24 };
@@ -48,18 +41,6 @@ export interface SpzWriteOptions {
    * @default true
    */
   antialiased?: boolean;
-  /**
-   * Whether to write ext splats' normals, roughness and metallic.
-   *
-   * @default false
-   */
-  pbr?: boolean;
-  /**
-   * Whether to write the lodTree bundle, whose child counts must be below 2^16.
-   *
-   * @default true when the data has a lodTree
-   */
-  lod?: boolean;
   /**
    * Whether to write the SH bundle.
    *
@@ -97,6 +78,7 @@ export interface SpzUnpacked {
   shDegree: number;
   /** Fraction bits of the 24-bit fixed-point centers. */
   fractionalBits: number;
+  /** The header's flags byte, as stored. */
   flags: number;
   /** The centers, 9 bytes per splat, or 6 in version 1. */
   centers: Uint8Array<ArrayBuffer>;
@@ -110,11 +92,7 @@ export interface SpzUnpacked {
   rotations: Uint8Array<ArrayBuffer>;
   /** The SH, 3 bytes per coefficient, or undefined at degree 0 or with sh: false. */
   sh?: Uint8Array<ArrayBuffer>;
-  /** Radix's LoD tree, 6 bytes per splat. */
-  lodTree?: Uint8Array<ArrayBuffer>;
-  /** Radix's PBR data, 5 bytes per splat. */
-  pbr?: Uint8Array<ArrayBuffer>;
-  /** The other extension records, in file order. */
+  /** The extension records, in file order. */
   extensions: SpzExtension[];
 }
 
@@ -134,18 +112,6 @@ function parseRecords(bytes: Uint8Array<ArrayBuffer>): SpzExtension[] {
     at += 8 + length;
   }
   return records;
-}
-
-async function splitRecords(records: SpzExtension[], count: number, out: Pick<SpzUnpacked, "lodTree" | "pbr" | "extensions">) {
-  for (const record of records) {
-    if (record.type === RECORD_LOD) {
-      out.lodTree = await Zstd.decompress(record.data, count * LOD_BYTES);
-    } else if (record.type === RECORD_PBR) {
-      out.pbr = await Zstd.decompress(record.data, count * PBR_BYTES);
-    } else {
-      out.extensions.push(record);
-    }
-  }
 }
 
 function checkHeader(version: number, shDegree: number, latest: number) {
@@ -179,14 +145,8 @@ async function unpackGzip(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   } else {
     await r.skip(shBytes);
   }
-  if (flags & FLAG_LOD) {
-    out.lodTree = await r.read(count * LOD_BYTES);
-  }
-  if (flags & FLAG_PBR) {
-    out.pbr = await r.read(count * PBR_BYTES);
-  }
   if (flags & FLAG_EXTENSIONS) {
-    await splitRecords(parseRecords(await r.rest()), count, out);
+    out.extensions = parseRecords(await r.rest());
   } else {
     r.cancel();
   }
@@ -244,16 +204,12 @@ async function unpackNgsp(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   if (complete && !(await r.atEnd())) {
     throw new Error("SPZ 4 file has bytes after its last stream");
   }
-  const out: SpzUnpacked = {
+  return {
     container: "ngsp", version, count, shDegree, fractionalBits, flags,
     centers: columns[0], alphas: columns[1], colors: columns[2], scales: columns[3], rotations: columns[4],
     sh: sh && columns[5].byteLength > 0 ? columns[5] : undefined,
-    extensions: [],
+    extensions: flags & FLAG_EXTENSIONS ? parseRecords(records) : [],
   };
-  if (flags & FLAG_EXTENSIONS) {
-    await splitRecords(parseRecords(records), count, out);
-  }
-  return out;
 }
 
 // Reads in order, so a stream decodes as it arrives
@@ -275,7 +231,9 @@ async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
 }: SplatReadOptions<L> = {}): Promise<LoadedSplats<L>> {
   const u = await unpackSpz(input, { sh: shTarget !== false });
   const { version, count, shDegree } = u;
-  const meta: Record<string, unknown> = { format: "spz", version, container: u.container, antialiased: (u.flags & FLAG_ANTIALIASED) !== 0 };
+  const meta: Record<string, unknown> = {
+    format: "spz", version, container: u.container, flags: u.flags, antialiased: (u.flags & FLAG_ANTIALIASED) !== 0,
+  };
   let stored: CoordinateSystem = "RUB";
   const skipped: number[] = [];
   for (const { type, data: bytes } of u.extensions) {
@@ -304,7 +262,7 @@ async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
   const shValues = SH_VECTORS[shDegree] * 3;
   const coeffs = new Float32Array(Sh.VALUES);
 
-  const { centers, alphas, colors, scales, rotations, sh, pbr } = u;
+  const { centers, alphas, colors, scales, rotations, sh } = u;
   const centerView = new DataView(centers.buffer, centers.byteOffset, centers.byteLength);
   const rotationView = new DataView(rotations.buffer, rotations.byteOffset, rotations.byteLength);
   const fixed = 1 / (1 << u.fractionalBits);
@@ -346,26 +304,12 @@ async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
       s.quaternion.w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
     }
 
-    if (pbr) {
-      Encoding.decodeOct24(pbr[i * 3] | (pbr[i * 3 + 1] << 8) | (pbr[i * 3 + 2] << 16), s.normal);
-      s.roughness = pbr[count * 3 + i] / 255;
-      s.metallic = pbr[count * 4 + i] / 255;
-    }
     encode(i, convert ? convert.splat(s) : s);
     if (encodeSh && sh) {
       for (let v = 0; v < shValues; v += 1) {
         coeffs[v] = (sh[i * shValues + v] - 128) / 128;
       }
       encodeSh(i, convert ? convert.sh(coeffs, shDegree as ShDegree) : coeffs);
-    }
-  }
-
-  if (u.lodTree) {
-    const tree = new DataView(u.lodTree.buffer, u.lodTree.byteOffset, u.lodTree.byteLength);
-    const nodes = data.addBundle("lodTree", Splats.LOD_TREE).bundles.lodTree.channels.node.data;
-    for (let i = 0; i < count; i += 1) {
-      nodes[i * 2] = tree.getUint16(i * 2, true);
-      nodes[i * 2 + 1] = tree.getUint32(count * 2 + i * 4, true);
     }
   }
   return { splats: data as unknown as SplatData<L> };
@@ -391,17 +335,12 @@ const concat = (parts: Uint8Array[]) => {
 };
 
 async function writeSpz(data: ArrayData, {
-  version = 3, fractionalBits = 12, antialiased = true, pbr = false, lod, sh = true, coordinateSystem, zstdLevel, progress,
+  version = 3, fractionalBits = 12, antialiased = true, sh = true, coordinateSystem, zstdLevel, progress,
 }: SpzWriteOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
   if (version !== 2 && version !== 3 && version !== 4) {
     throw new Error(`SPZ version ${String(version)} cannot be written (2, 3 or 4)`);
   }
   const decode = Splats.decoder(Splats.get(data).bundle);
-  const tree = Splats.findLodTree(data);
-  const withLod = lod ?? tree !== undefined;
-  if (withLod && !tree) {
-    throw new Error("SpzFile.write with lod needs a lodTree bundle");
-  }
   const found = sh ? Sh.find(data.bundles) : undefined;
   const decodeSh = found && Sh.decoder(data, found);
   const shValues = found ? SH_VECTORS[found.degree] * 3 : 0;
@@ -415,9 +354,7 @@ async function writeSpz(data: ArrayData, {
   const scales = colors + count * 3;
   const rotations = scales + count * 3;
   const shStart = rotations + count * rotationBytes;
-  const lodStart = shStart + count * shValues;
-  const pbrStart = lodStart + (withLod ? count * LOD_BYTES : 0);
-  const size = pbrStart + (pbr ? count * PBR_BYTES : 0);
+  const size = shStart + count * shValues;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
   const flags = (antialiased ? FLAG_ANTIALIASED : 0);
@@ -426,7 +363,7 @@ async function writeSpz(data: ArrayData, {
   view.setUint32(8, count, true);
   view.setUint8(12, found?.degree ?? 0);
   view.setUint8(13, fractionalBits);
-  view.setUint8(14, flags | (version < 4 ? (pbr ? FLAG_PBR : 0) | (withLod ? FLAG_LOD : 0) : 0));
+  view.setUint8(14, flags);
 
   const fixed = 1 << fractionalBits;
   const byte = (value: number) => Math.round(Math.max(0, Math.min(255, value)));
@@ -471,20 +408,6 @@ async function writeSpz(data: ArrayData, {
         bytes[shStart + i * shValues + v] = byte(coeffs[v] * 128 + 128);
       }
     }
-
-    if (withLod) {
-      const nodes = tree!.channels.node.data;
-      view.setUint16(lodStart + i * 2, nodes[i * 2] & 0xffff, true);
-      view.setUint32(lodStart + count * 2 + i * 4, nodes[i * 2 + 1], true);
-    }
-    if (pbr) {
-      const normal = Encoding.encodeOct24(s.normal);
-      bytes[pbrStart + i * 3] = normal & 0xff;
-      bytes[pbrStart + i * 3 + 1] = (normal >> 8) & 0xff;
-      bytes[pbrStart + i * 3 + 2] = (normal >> 16) & 0xff;
-      bytes[pbrStart + count * 3 + i] = Encoding.encodeUnorm8(s.roughness);
-      bytes[pbrStart + count * 4 + i] = Encoding.encodeUnorm8(s.metallic);
-    }
   }
 
   progress?.(0.8, "compressing");
@@ -507,15 +430,9 @@ async function writeSpz(data: ArrayData, {
     }
     records.push(record(RECORD_COORDINATE_SYSTEM, new Uint8Array(Uint32Array.of(code).buffer)));
   }
-  if (withLod) {
-    records.push(record(RECORD_LOD, await Zstd.compress(bytes.subarray(lodStart, pbrStart), { level: zstdLevel })));
-  }
-  if (pbr) {
-    records.push(record(RECORD_PBR, await Zstd.compress(bytes.subarray(pbrStart, size), { level: zstdLevel })));
-  }
   const streams: Uint8Array[] = [];
   const sizes: number[] = [];
-  const bounds = [16, alphas, colors, scales, rotations, shStart, lodStart];
+  const bounds = [16, alphas, colors, scales, rotations, shStart, size];
   for (let k = 0; k < 6; k += 1) {
     if (bounds[k + 1] > bounds[k]) {
       streams.push(await Zstd.compress(bytes.subarray(bounds[k], bounds[k + 1]), { level: zstdLevel }));

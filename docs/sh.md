@@ -165,4 +165,4 @@ A palette's stride (3 or 4 texels at SH3) made no measurable difference. The ban
 - `packed` and `ext` do not reproduce SPZ's 8-bit values bit for bit, though their error is far below SPZ's own steps (1/16 and 1/8). To keep the exact SPZ bytes, load with `sh: false` and read them yourself (`SpzFile.unpack`).
 - Per-splat ext SH4 reads 6 textures (packed: 5) beside the splat layout's, out of the 16 per stage that WebGPU and WebGL2 guarantee. A generator that reads other arrays too can run out. A palette reads 2 at any degree.
 - A reader binds only arrays of its own codec; other arrays read as having no SH. `forArrays` picks the right reader for the arrays it gets.
-- Radix has no LoD tree builder, so it never merges SH. Files with trees (RAD, SPZ with a tree) already store SH per node.
+- Radix has no LoD tree builder, so it never merges SH. RAD files with trees already store SH per node.

@@ -1,6 +1,7 @@
 // Spark's basic-xr: a cozy cottage on the desktop or in WebXR, rendering paused
 // after 30 seconds without movement. Radix selects no LoD nodes, so this draws
-// every leaf of the file's LoD tree where Spark draws a budget of nodes.
+// every leaf of the file's LoD tree where Spark draws a budget of nodes. It
+// loads the cottage's RAD file, since Radix reads no LoD tree from SPZ.
 import * as THREE from "three";
 import GUI from "lil-gui";
 import { CameraControls, SplatCollection, SplatRenderer } from "@sparkjsdev/radix";
@@ -30,7 +31,7 @@ const world = new THREE.Object3D();
 world.position.set(0, -1, 0);
 scene.add(world);
 
-const file = await loadSplatFile(renderer, asset("cozy-cottage-lod.spz"), { layout: "packedSplats", onProgress: page.progress("cozy cottage") });
+const file = await loadSplatFile(renderer, asset("cozy-cottage-lod.rad"), { layout: "packedSplats", onProgress: page.progress("cozy cottage") });
 splats.collection = new SplatCollection([fileObject(file, { matrixWorld: world.matrixWorld })]);
 
 let renderEnabled = true;
