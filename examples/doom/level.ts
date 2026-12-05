@@ -1,6 +1,6 @@
 // The hosted levels (data.ts):
-// <level>/scene.json and one RDX file per object (extSplats, lodTree, sector), merged by the
-// exporter into static clusters, mover groups (one movable sector plane
+// <level>/scene.json and one RDX file per object (extSplats, lodTree, sector), merged
+// into static clusters, mover groups (one movable sector plane
 // each) and the sky. LevelLoader fetches and decodes them on Radix's
 // worker pool, one prefetched level at a time; Level puts one on the GPU,
 // registers each object's tree with the LodSelector and makes the splat

@@ -3,7 +3,7 @@
 // LCC2_URL follow it). ?lcc= reads the v1 samples elsewhere, and the LCC2
 // ones beside them (its lcc2/ sibling) unless ?lcc2= says otherwise. LCC scenes
 // are Z-up and turned upright by rotateX(-90 degrees); the scenes converted
-// from the repo's splats/ PLY files were turned Z-up by the converter, so
+// from PLY files were turned Z-up too, so
 // the same rotation stands them upright. Scenes with collision (XGRIDS'
 // collision.lci or LCC2 meshes) can be walked (walk.ts).
 import type { WalkSettings } from "./walk.js";

@@ -1,7 +1,7 @@
 // Vanilla Doom sector lighting inside the generators that draw the game (a
 // renderer modifier costs several times more on WebGL2):
 // - level: a remap "indices" generator over a level object's splats; each
-//   splat's sector comes from its `sector` bundle (the exporter's, SKY_SECTOR
+//   splat's sector comes from its `sector` bundle (SKY_SECTOR
 //   for the unlit sky) and its light from a table uploaded each tic;
 // - things: one view of the sprite atlas per object, splat i being atlas
 //   splat offset + i, lit by the object's own light and depth (the weapon);
