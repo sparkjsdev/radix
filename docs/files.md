@@ -44,15 +44,14 @@ RDX, RAD, and PLY are detected by the magic number in their first bytes, and SPZ
 
 ## writeSplats
 
-`writeSplats(data, format, options?)` returns the file's bytes. `format` is `"ply"`, `"compressed-ply"`, `"spz"`, `"rad"`, or `"rdx"` (a `SplatFormat`). PLY, compressed PLY, SPZ, and RAD write the splat bundle in any layout, the SH bundle, and the `lodTree` where the format supports one. They write PBR data (normals, roughness, metallic) only with `pbr: true`. RDX writes every bundle marked `serialize: true` as it is, including ext splats' PBR bits.
+`writeSplats(data, format, options?)` returns the file's bytes. `format` is `"ply"`, `"compressed-ply"`, `"spz"`, `"rad"`, or `"rdx"` (a `SplatFormat`). PLY, compressed PLY, SPZ, and RAD write the splat bundle in any layout and the SH bundle. RAD also writes the `lodTree`, and PLY writes PBR data (normals, roughness, metallic) with `pbr: true`. RDX writes every bundle marked `serialize: true` as it is, including ext splats' PBR bits.
 
 | Option (`SplatWriteOptions`) | Formats | Default | What it does |
 |---|---|---|---|
-| `pbr` | PLY, SPZ | `false` | write normals, roughness, and metallic ([SPZ](#spz)). Ext splats only |
+| `pbr` | PLY | `false` | write normals, roughness, and metallic. Ext splats only |
 | `compatibility` | PLY | `false` | zero normals (`nx`, `ny`, `nz`) for tools that expect them |
 | `sort` | compressed PLY | `true` | write the splats in Morton order of their centers, as SuperSplat does, so each chunk of 256 covers a small box; `false` keeps the table's order |
 | `version` | SPZ | 3 | 2 or 3 (gzip container) or 4 (SPZ 4: `NGSP` header, zstd). All keep SH up to degree 4 |
-| `lod` | SPZ | when the data has a tree | write the `lodTree` bundle (child counts below 2^16) |
 | `coordinateSystem` | SPZ | `meta.coordinateSystem` | version 4: the axes to record, if not `"RUB"`. The data is not converted |
 | `zstdLevel` | SPZ | 12 | version 4: Node's zstd level, 1 to 22. Browsers use Radix's own encoder, which has no levels |
 | `fractionalBits` | SPZ | 12 | fraction bits of the 24-bit fixed-point centers |
@@ -87,7 +86,7 @@ PLY, SPZ, and RAD decode directly into the requested layout. RDX returns every b
 |---|---|---|---|---|---|
 | PLY | binary 3DGS, RGB point clouds, and compressed PLY | 3DGS, float32 | normals, roughness, and metallic (`pbr`) | no | `f_rest_*` float32 (72 at degree 4): read and written exactly |
 | Compressed PLY | SuperSplat files with or without color ranges | 16 bytes per splat in chunks of 256, with color ranges | no | no | an `sh` element of `uchar` codes over ±4; degree 3 at most (degree-4 SH writes its first 3 bands) |
-| SPZ | versions 1 to 4 in the gzip container, and SPZ 4 | version 2 or 3 (gzip), or 4 | normals, roughness, and metallic (`pbr`) | yes (`lod`) | 8-bit codes over ±1, up to degree 4 |
+| SPZ | versions 1 to 4 in the gzip container, and SPZ 4 | version 2 or 3 (gzip), or 4 | no | no | 8-bit codes over ±1, up to degree 4 |
 | RAD | RAD0 with embedded chunks, or one RADC chunk | RAD0, gzipped float32 and uint32 columns | no | yes | `sh1`..`sh3` (degree-4 SH writes its first 3 bands): `s8` (default; over each band's largest value per chunk), `s8_delta`, `f16`, or `f32` (`radSh`); clustered SH (a palette) read and written |
 | RDX | Radix's own: every saved bundle | every serialized bundle, whole or chunked | yes | yes | the SH bundle as stored, in any codec |
 
@@ -103,14 +102,14 @@ Niantic's SPZ ([nianticlabs/spz](https://github.com/nianticlabs/spz)) has two co
 
 | Container | Versions | Layout |
 |---|---|---|
-| gzip | reads 1 to 4; writes 2 or 3 (default 3) | 16-byte header; columns for centers, alphas, colors, scales, rotations, and SH; Radix's LoD tree (flag 0x80) and PBR (flag 0x40); upstream extension records (flag 0x02) |
+| gzip | reads 1 to 4; writes 2 or 3 (default 3) | 16-byte header; columns for centers, alphas, colors, scales, rotations, and SH; extension records (flag 0x02) |
 | SPZ 4 (`NGSP`) | reads and writes 4 | 32-byte plaintext header; extension records; a table of contents; one zstd stream per non-empty column |
 
 - Version 2 stores rotations as x, y, z in 3 bytes with w >= 0, which loses precision near 180 degrees. Versions 3 and 4 use 4 bytes (smallest-three). Some files put version 4 in the gzip container; that is version 3's layout and loads the same way.
-- Both containers store the same bytes per splat. SH: 8-bit codes, `(b - 128) / 128`, coefficient-major RGB. LoD tree: u16 child counts, then u32 child starts. PBR: Oct24 normals (0 means none), unorm8 roughness, unorm8 metallic. These are the bits an ext splat stores, so PBR values round-trip.
-- SPZ 4 stores the LoD tree and PBR in Radix vendor records (`"RX"`: `0x52580001` and `0x52580002`), each a zstd frame of the bytes above. It never sets flags 0x40 or 0x80, so upstream's reader skips these records with a warning and loads the rest.
+- Both containers store the same bytes per splat. SH: 8-bit codes, `(b - 128) / 128`, coefficient-major RGB.
+- SPZ files hold upstream's data only: no PBR fields and no LoD tree. A table's `lodTree` bundle is left out when writing; RAD and RDX keep it.
 - Upstream records are read from both containers. `0xADBE0002` (safe orbit camera) goes to `meta.safeOrbitCamera` as `{ elevationMin, elevationMax, radiusMin }` (radians, scene units). `0xADBE0003` is the stored coordinate system. Other record types are skipped and listed in `meta.skippedExtensions`. Version 4 writes the safe orbit back; the gzip writer writes no upstream records.
-- `meta.container` is `"gzip"` or `"ngsp"`; `meta.version` is the header's version.
+- `meta.container` is `"gzip"` or `"ngsp"`; `meta.version` is the header's version, and `meta.flags` its flags byte as stored. Radix reads only bits 0x01 (`meta.antialiased`) and 0x02 (extension records), so an app can give the other bits its own meaning.
 - `SpzFile.unpack(input, { sh? })` returns the header and raw byte columns (`SpzUnpacked`) without decoding them. `input` is bytes or a `ReadableStream`. gzip is inflated as bytes arrive, SPZ 4 streams are decompressed one at a time, and with `sh: false` the SH stream (last in SPZ 4) is never read.
 - SPZ 4 headers get upstream's checks: the table of contents follows the header, stream counts and sizes match the header, no bytes follow the last stream, and the point count is at most 1024 × file bytes / 9.
 

@@ -816,36 +816,13 @@ await check("compressed PLY of older SuperSplat files: no color ranges, an sh el
     ?? (loaded.meta.compressed === true && Sh.find(loaded.bundles)?.degree === 1 ? undefined : "meta");
 });
 
-// The same roughness and metallic bits back, and the same decoded normals,
-// since Oct24 has duplicate codes on its fold (x = -1)
-function samePbr(a: ArrayData, b: ArrayData) {
-  const [ea, eb] = [Splats.get(a).bundle, Splats.get(b).bundle];
-  if (!Splats.isExt(ea) || !Splats.isExt(eb)) {
-    return "not ext";
-  }
-  const [na, nb] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
-  for (let i = 0; i < a.count; i += 1) {
-    Encoding.decodeOct24(ea.channels.extA.data[i * 4 + 3] & 0xffffff, na);
-    Encoding.decodeOct24(eb.channels.extA.data[i * 4 + 3] & 0xffffff, nb);
-    const [ra, rb] = [ea.channels.extB.data[i * 4 + 2] >>> 16, eb.channels.extB.data[i * 4 + 2] >>> 16];
-    if (Math.max(Math.abs(na.x - nb.x), Math.abs(na.y - nb.y), Math.abs(na.z - nb.z)) > 1e-6 || ra !== rb) {
-      return `pbr ${i}: normal ${JSON.stringify(na)} vs ${JSON.stringify(nb)}, roughness | metallic ${ra} vs ${rb}`;
-    }
-  }
-  return undefined;
-}
-
-await check("SPZ round trips with PBR and the LoD tree: v3 (gzip) and v4 (NGSP, RX records)", async () => {
+await check("SPZ round trips: v3 (gzip) and v4 (NGSP), without the table's LoD tree", async () => {
   const source = fileSource(3000, true);
-  // Some splats without a normal (0)
-  for (let i = 0; i < source.count; i += 5) {
-    Splats.storePbr(source.bundles.extSplats, i, { normal: { x: 0, y: 0, z: 0 }, roughness: random(), metallic: random() });
-  }
   for (const version of [3, 4] as const) {
-    const { splats: loaded } = await SpzFile.read(await SpzFile.write(source, { version, pbr: true }));
+    const { splats: loaded } = await SpzFile.read(await SpzFile.write(source, { version }));
     // 12 fractional bits, 8-bit colors (COLOR_SCALE / 255), 1/16 ln steps, smallest-three rotation
     const error = closeSplats(source, loaded, { center: 2 ** -12, ln: 1 / 32 + 2 ** -9, rgb: 0.006, opacity: 1 / 128, degrees: 0.6 })
-      ?? samePbr(source, loaded) ?? sameTree(source, loaded)
+      ?? (Splats.findLodTree(loaded) ? "tree written" : undefined)
       ?? (loaded.meta.container === (version === 4 ? "ngsp" : "gzip") ? undefined : `container ${String(loaded.meta.container)}`);
     if (error) {
       return `v${version}: ${error}`;
@@ -855,12 +832,12 @@ await check("SPZ round trips with PBR and the LoD tree: v3 (gzip) and v4 (NGSP, 
 });
 
 await check("SPZ version 2 round trip (3-byte rotations)", async () => {
-  const source = fileSource(3000, true);
-  const { splats: loaded } = await SpzFile.read(await SpzFile.write(source, { version: 2, pbr: true }));
+  const source = fileSource(3000, false);
+  const { splats: loaded } = await SpzFile.read(await SpzFile.write(source, { version: 2 }));
   // As v3, but w = sqrt(1 - |xyz|^2) from bytes of 1 / 127.5 is imprecise for
   // turns near 180 degrees: a true w of 0.08 can decode as 0, about 9 degrees off
   return loaded.meta.version !== 2 ? `version ${String(loaded.meta.version)}`
-    : closeSplats(source, loaded, { center: 2 ** -12, ln: 1 / 32 + 2 ** -9, rgb: 0.006, opacity: 1 / 128, degrees: 15 }) ?? samePbr(source, loaded) ?? sameTree(source, loaded);
+    : closeSplats(source, loaded, { center: 2 ** -12, ln: 1 / 32 + 2 ** -9, rgb: 0.006, opacity: 1 / 128, degrees: 15 });
 });
 
 async function editSpz(file: Uint8Array<ArrayBuffer>, edit: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>) {
@@ -928,6 +905,39 @@ await check("SPZ in gzip with version 4 (v3's layout, SH degree 4) and extension
     : `converted: ${JSON.stringify(sc.center)} -> ${JSON.stringify(sd.center)}, ${String(d.meta.coordinateSystem)}`;
 });
 
+await check("SPZ flag bits Radix does not define, bytes after the SH and unknown records change nothing; meta.flags is the header's byte", async () => {
+  const source = fileSource(300, false);
+  const gzip = await SpzFile.write(source);
+  const gzipFlagged = await editSpz(gzip, (bytes) => {
+    const out = new Uint8Array(bytes.byteLength + 7);
+    out.set(bytes);
+    out[14] |= 0xc0;
+    return out;
+  });
+  // An unknown record between the header and the table of contents
+  const ngsp = await SpzFile.write(source, { version: 4 });
+  const unknown = spzRecord(0x12340001, new Uint8Array(5));
+  const ngspFlagged = new Uint8Array(ngsp.byteLength + unknown.byteLength);
+  ngspFlagged.set(ngsp.subarray(0, 32));
+  ngspFlagged.set(unknown, 32);
+  ngspFlagged.set(ngsp.subarray(32), 32 + unknown.byteLength);
+  ngspFlagged[14] |= 0xc2;
+  new DataView(ngspFlagged.buffer).setUint32(16, 32 + unknown.byteLength, true);
+
+  for (const [plain, flagged, flags, skipped] of [[gzip, gzipFlagged, 0xc1, undefined], [ngsp, ngspFlagged, 0xc3, [0x12340001]]] as const) {
+    const [{ splats: a }, { splats: b }] = [await SpzFile.read(plain), await SpzFile.read(flagged)];
+    const error = a.meta.flags !== 0x01 || b.meta.flags !== flags || JSON.stringify(b.meta.skippedExtensions) !== JSON.stringify(skipped)
+      ? `meta ${JSON.stringify(b.meta)}`
+      : compare(b.bundles.extSplats.channels.extA.data, a.bundles.extSplats.channels.extA.data)
+        ?? compare(b.bundles.extSplats.channels.extB.data, a.bundles.extSplats.channels.extB.data)
+        ?? (Object.keys(b.bundles).length === 1 ? undefined : `bundles ${Object.keys(b.bundles).join(", ")}`);
+    if (error) {
+      return `${String(b.meta.container)}: ${error}`;
+    }
+  }
+  return undefined;
+});
+
 await check("zstd: our encoder read by fzstd and Node, Node's frames read by fzstd (random, skewed, RLE; block edges)", async () => {
   const zlib = (await import(NODE_ZLIB)) as NodeZlib;
   const kinds: Record<string, (n: number) => Uint8Array> = {
@@ -972,13 +982,13 @@ await check("SPZ 4: degrees 0 and 4, records, v3 and v4 alike, NGSP detected", a
       const encode = Sh.encoder(source);
       shValues(700, degree).forEach((c, i) => encode(i, c));
     }
-    const v4 = await SpzFile.write(source, { version: 4, pbr: true });
+    const v4 = await SpzFile.write(source, { version: 4 });
     const { streams } = ngspParts(v4);
     if (SplatFiles.detectFormat(v4) !== "spz" || streams !== (degree > 0 ? 6 : 5) || (v4[14] & 0xc0) !== 0 || (v4[14] & 0x02) === 0) {
       return `degree ${degree}: detected ${SplatFiles.detectFormat(v4)}, ${streams} streams, flags ${v4[14]}`;
     }
-    const [u3, u4] = [await SpzFile.unpack(await SpzFile.write(source, { pbr: true })), await SpzFile.unpack(v4)];
-    for (const key of ["centers", "alphas", "colors", "scales", "rotations", "sh", "lodTree", "pbr"] as const) {
+    const [u3, u4] = [await SpzFile.unpack(await SpzFile.write(source)), await SpzFile.unpack(v4)];
+    for (const key of ["centers", "alphas", "colors", "scales", "rotations", "sh"] as const) {
       const error = compare(u4[key] ?? [], u3[key] ?? []);
       if (error) {
         return `degree ${degree}, ${key}: ${error}`;
@@ -1010,11 +1020,11 @@ await check("SPZ unpack from streams in chunks of 1, 7 and random bytes; early e
     },
   });
   for (const version of [2, 3, 4] as const) {
-    const file = await SpzFile.write(source, { version, pbr: true });
+    const file = await SpzFile.write(source, { version });
     const whole = await SpzFile.unpack(file);
     for (const size of [() => 1, () => 7, () => 1 + Math.floor(random() * 3000)]) {
       const parts = await SpzFile.unpack(stream(file, size));
-      for (const key of ["centers", "rotations", "sh", "lodTree", "pbr"] as const) {
+      for (const key of ["centers", "rotations", "sh"] as const) {
         const error = compare(parts[key] ?? [], whole[key] ?? []);
         if (error) {
           return `v${version}, ${key}: ${error}`;
@@ -1065,20 +1075,6 @@ await check("SPZ 4 rejects tampered files: TOC, stream counts and sizes, trailin
   return undefined;
 });
 
-await check("SPZ without the tree and with lod forced on a treeless file", async () => {
-  const source = fileSource(100, true);
-  const { splats: loaded } = await SpzFile.read(await SpzFile.write(source, { lod: false }));
-  if (Splats.findLodTree(loaded)) {
-    return "tree written";
-  }
-  try {
-    await SpzFile.write(fileSource(10, false), { lod: true });
-    return "lod without a tree accepted";
-  } catch {
-    return undefined;
-  }
-});
-
 await check("RAD round trip in several chunks, with the LoD tree", async () => {
   const source = fileSource(70000, true);
   const file = await RadFile.write(source, { chunkSize: 30000 });
@@ -1101,7 +1097,7 @@ await check("format detection and encodeSplats / decodeSplats", async () => {
     if (mismatch) {
       return `${format}: ${mismatch}`;
     }
-    if (detected !== "ply" && sameTree(source, loaded)) {
+    if ((format === "rad" || format === "rdx") && sameTree(source, loaded)) {
       return `${format} tree`;
     }
   }
@@ -1148,7 +1144,7 @@ await check("decodeSplats into packedSplats (with an encoding) and covSplats, fo
     if (mismatch) {
       return `${format} packed: ${mismatch}`;
     }
-    if (!format.endsWith("ply") && sameTree(source, packed)) {
+    if ((format === "rad" || format === "rdx") && sameTree(source, packed)) {
       return `${format} tree`;
     }
     // The same file as ext and as cov: the codecs' own rounding apart
