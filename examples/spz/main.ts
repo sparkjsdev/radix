@@ -277,6 +277,7 @@ function renderPanel() {
       ["splats", data.count.toLocaleString()],
       ["SH", sh ? `degree ${sh.degree} (${sh.codec})` : "none"],
       ...(meta.format === "spz" ? [
+        ["flags", `0x${Number(meta.flags).toString(16).padStart(2, "0")}`],
         ["antialiased", meta.antialiased ? "yes" : "no"],
         ["axes", shown.turnedFrom ? `${shown.turnedFrom}, shown as RUB` : String(meta.coordinateSystem ?? "RUB")],
         ["safe orbit", orbit ? `elevation ${degrees(orbit.elevationMin)} to ${degrees(orbit.elevationMax)}, radius ≥ ${orbit.radiusMin.toFixed(2)}` : "none"],

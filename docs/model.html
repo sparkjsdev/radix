@@ -315,7 +315,7 @@ const bytes = await writeSplats(data, "spz", { version: 3 });</pre>
         <tr><th>Class</th><th>Format</th><th class="num">decode</th></tr>
         <tr><td><span class="cls" data-c="PlyFile">PlyFile</span></td><td>3DGS PLY, point clouds, compressed PLY</td><td class="num">1.4M/s</td></tr>
         <tr><td><span class="cls" data-c="CompressedPlyFile">CompressedPlyFile</span></td><td>writes SuperSplat compressed PLY</td><td class="num">as PlyFile</td></tr>
-        <tr><td><span class="cls" data-c="SpzFile">SpzFile</span></td><td>SPZ 1-3 (writes 2 or 3)</td><td class="num">1.0M/s</td></tr>
+        <tr><td><span class="cls" data-c="SpzFile">SpzFile</span></td><td>SPZ 1-4 (writes 2, 3 or 4)</td><td class="num">1.0M/s</td></tr>
         <tr><td><span class="cls" data-c="RadFile">RadFile</span></td><td>RAD, with LoD trees</td><td class="num">1.3M/s</td></tr>
         <tr><td><span class="cls" data-c="RdxFile">RdxFile</span></td><td>any table, chunked</td><td class="num">6M/s</td></tr>
       </table>
@@ -554,7 +554,7 @@ const CLASSES = {
   SplatFiles: ["core", "Splat files on the current thread: detects the format and passes the call to its class.", ["SplatFiles.detectFormat(bytes, name)", "SplatFiles.decode(bytes, { layout })", "SplatFiles.encode(data, format)", "SplatFiles.fetch(url)"], "bytes or a URL", "{ splats, shPalette? }", "files"],
   PlyFile: ["core", "Binary PLY: 3DGS files, RGB point clouds, and SuperSplat compressed PLY, with their spherical harmonics (f_rest, float32).", ["PlyFile.read(bytes, { layout, sh })", "PlyFile.write(data, { pbr, sh })"], "PLY bytes", "{ splats: an ArrayData (+ an SH bundle) }", "files"],
   CompressedPlyFile: ["core", "SuperSplat / PlayCanvas compressed PLY: 16 bytes per splat, quantized in chunks of 256, written in Morton order; SH as an sh element of bytes over \u00b14.", ["CompressedPlyFile.write(data, { sort, sh })", "CompressedPlyFile.read = PlyFile.read"], "an ArrayData", "compressed PLY bytes", "files"],
-  SpzFile: ["core", "SPZ (gzipped, quantized) versions 1 to 3, SH included; writes 2 or 3.", ["SpzFile.read(bytes, { layout, sh })", "SpzFile.write(data, { version: 3 })"], "SPZ bytes", "{ splats: an ArrayData }", "files"],
+  SpzFile: ["core", "SPZ (quantized): versions 1 to 4 in gzip and SPZ 4's zstd container, SH included; writes 2, 3, or 4.", ["SpzFile.read(bytes, { layout, sh })", "SpzFile.write(data, { version: 3 })"], "SPZ bytes", "{ splats: an ArrayData }", "files"],
   RadFile: ["core", "RAD files, with their LoD trees and SH (s8, s8_delta, f16, f32), clustered SH (a palette) included.", ["RadFile.read(bytes, { sh })", "RadFile.write(data, { radSh, shPalette })"], "RAD bytes", "{ splats (+ lodTree), shPalette? }", "files"],
   Sh: ["core", "Spherical harmonics on the CPU: two codecs by name (ext, packed), SH bundles beside the splats, and the basis.", ["Sh.find(bundles), Sh.add(data, codec, degree)", "Sh.encoder(data) / decoder(data)", "Sh.convert(data, codec)", "Sh.evaluate(coeffs, dir, degree)"], "coefficients, tables", "SH bundles, colors", "twins"],
   ShPalette: ["core", "A table of SH entries that splats pick by label (shLabel): RAD's clustered SH and SOG's palettes.", ["ShPalette.create({ codec, degree, size })", "set(n, coeffs), get(n)", "convert(codec), expand(data, labels), expanded(data)"], "coefficients", "a palette table", "twins"],
@@ -771,7 +771,7 @@ const QUIZZES = {
   ],
   files: [
     ["After loadSplats returns on a worker, how many copies of the splats exist?", "One on the page: the worker decoded directly into the table's arrays, and those arrays were transferred (moved, not copied) back. GpuArrays.fromData then makes the GPU copy."],
-    ["Which format can hold a sort order, or a table of your own?", "RDX (RdxFile): it stores any table's serializable bundles. PLY, SPZ, and RAD hold splats (with their spherical harmonics, and LoD trees where the format has them)."],
+    ["Which format can hold a sort order, or a table of your own?", "RDX (RdxFile): it stores any table's serializable bundles. PLY, SPZ, and RAD hold splats with their spherical harmonics, and RAD a LoD tree."],
   ],
   shaders: [
     ["What makes something a SplatGenerator?", "A generateSplat(index, context) or a generateCovSplat(index, context) function returning a splat struct node, and optionally bind(data, context) to point it at an object's data. The context holds the view origin and the object's transforms in the object's space. SplatGenerator.fromSplats provides all three for stored splats (with their spherical harmonics); a custom generator can be a plain object with one function."],

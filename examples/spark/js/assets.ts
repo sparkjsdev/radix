@@ -46,7 +46,7 @@ const ASSETS: Record<string, string> = {
 
   "greyscale-bedroom.spz": `${FORGE}/marble-scenes/greyscale-room.spz`,
   "painted-bedroom.spz": `${FORGE}/painted_bedroom.spz`,
-  "cozy-cottage-lod.spz": `${FORGE}/asundqui/cozy-xr/cozy_cottage-lod.spz`,
+  "cozy-cottage-lod.rad": `${FORGE}/asundqui/rad/260217/cozy_cottage-lod.rad`,
 };
 
 const localBase = new URLSearchParams(location.search).get("assets");

@@ -25,7 +25,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 - Files:
   - PLY with and without PBR, point clouds, and SH degrees.
   - Compressed PLY round trips in table and Morton order, and older SuperSplat files (without color ranges, with an `sh` element).
-  - SPZ versions 2, 3, and 4: PBR and the LoD tree round trip. SPZ 4 at SH degrees 0 and 4, with its records, unpacks to the same columns as version 3 and is detected by its `NGSP` header. Version 4 inside gzip reads as version 3 with SH degree 4.
+  - SPZ versions 2, 3, and 4 round trip, without a table's LoD tree. Flag bits Radix does not define and bytes after the SH change nothing, and `meta.flags` is the header's byte. SPZ 4 at SH degrees 0 and 4, with its records, unpacks to the same columns as version 3 and is detected by its `NGSP` header. Version 4 inside gzip reads as version 3 with SH degree 4.
   - SPZ extension records: safe orbit, coordinate system (with and without conversion), and unknown types skipped.
   - `SpzFile.unpack` of streams in chunks of 1, 7, and random sizes gives the same columns, rejects early ends, and with `sh: false` stops before SPZ 4's SH stream.
   - Tampered SPZ 4 files are rejected: table of contents, stream counts and sizes, trailing bytes, point counts, truncated and corrupt streams.

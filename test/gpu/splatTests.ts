@@ -648,8 +648,8 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
       const word = source.bundles.extSplats.channels.extB.data[123];
 
       const ply = await writeSplats(source, "ply", { worker: false, pbr: true });
-      const spz = await writeSplats(source, "spz", { worker: false, pbr: true });
-      const reference = await loadSplats(spz.slice(), { name: "scene.spz", worker: false });
+      const rad = await writeSplats(source, "rad", { worker: false });
+      const reference = await loadSplats(rad.slice(), { name: "scene.rad", worker: false });
       const choices: [string, WorkerChoice | undefined][] = [["default", undefined], ["true", true], ["pool", pool], ["lease", lease]];
       for (const [name, worker] of choices) {
         const bytes = await writeSplats(source, "ply", { worker, pbr: true });
@@ -659,7 +659,7 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
         if (source.bundles.extSplats.channels.extB.data[123] !== word || source.bundles.lodTree.channels.node.data[7] !== 2) {
           return `${name}: the data did not come back`;
         }
-        const loaded = await loadSplats(spz.slice(), { name: "scene.spz", worker });
+        const loaded = await loadSplats(rad.slice(), { name: "scene.rad", worker });
         const [x, y] = [loaded.bundles.extSplats.channels.extA.data, reference.bundles.extSplats.channels.extA.data];
         if (x.length !== y.length || x.some((v, i) => v !== y[i]) || Splats.findLodTree(loaded)?.channels.node.data[7] !== 2) {
           return `${name}: loaded splats differ`;
@@ -778,8 +778,8 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
     const data = new ArrayData({ bundles: { extSplats: Splats.EXT }, count: 10 });
     data.bundles.extSplats.channels.extA.data[0] = 42;
     try {
-      await writeSplats(data, "spz", { worker: true, lod: true });
-      return "a missing tree accepted";
+      await writeSplats(data, "rdx", { worker: true, chunkSize: 1000 });
+      return "a chunk size off the 4096 grid accepted";
     } catch {
       return data.bundles.extSplats.channels.extA.data[0] === 42 ? undefined : "data lost";
     }
