@@ -236,7 +236,7 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
           return `only ${arrays.bundle("b").layout.layers} layers`;
         }
         arrays.write(compute, { at: 1500, count: 6000, first: 100 });
-        arrays.writeBatch([{ writer: compute, at: 0, count: 1000 }, { writer: fragment ?? compute, at: 8000, count: 1996 }]);
+        arrays.writeBatch([{ writer: compute, at: 0, count: 1000 }, { writer: compute, at: 8000, count: 1996 }]);
         if (arrays.count !== 9996) {
           return `count ${arrays.count}`;
         }
@@ -297,6 +297,35 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
       return "arrays without storage accepted";
     } catch {
       return undefined;
+    } finally {
+      writer.dispose();
+      arrays.dispose();
+    }
+  }));
+
+  await check("GpuArrayWriter on storage arrays: a type error, and a throw where the type allows it", onWebGPU(async () => {
+    const def = defineBundle({ v: "uint32x4" });
+    const arrays = new GpuArrays({ renderer, bundles: { b: def }, capacity: 100, storage: true });
+    // Typed with a boolean storage setting, which accepts fragment writers
+    const untyped: GpuArrays = arrays;
+    const writer = new GpuArrayWriter({ outputs: { b: def }, write: (index, o) => o.b.v.assign(uvec4(index)) });
+    const writes = [
+      // @ts-expect-error storage arrays take only compute writers
+      () => arrays.write(writer, { count: 10 }),
+      () => untyped.write(writer, { count: 10 }),
+    ];
+    try {
+      for (const write of writes) {
+        try {
+          write();
+          return "fragment writer accepted";
+        } catch (error) {
+          if (!String(error).includes("WgpuArrayWriter")) {
+            return `error does not name WgpuArrayWriter: ${error}`;
+          }
+        }
+      }
+      return arrays.count === 0 ? undefined : `count ${arrays.count}`;
     } finally {
       writer.dispose();
       arrays.dispose();

@@ -628,7 +628,7 @@ Splats.load(bundle, i, splat); // any layout
 if (Splats.isExt(bundle)) Splats.loadPbr(bundle, i, pbr);` },
     { ic: "🧊", t: "GpuArrays", l: "gpu/", c: "var(--gpu)", title: "The same table in textures", text: "fromData makes one array texture per channel and uploads the rows. Row i on the CPU is texel i on the GPU (or i / packing).", code: `const arrays = GpuArrays.fromData(renderer, data);
 arrays.upload(more, { dstStart, count }); // ranges too
-// { storage: true }: compute shaders can write them too` },
+// { storage: true }: compute shaders write them instead` },
     { ic: "🔎", t: "Reader", l: "any shader", c: "var(--blue)", title: "Loaded in any shader", text: "A reader is built from the bundle definition and bound to data, so one shader can read whichever arrays are bound. GpuSplatReader.from picks the reader for the loaded layout; every layout has the same load functions.", code: `const reader = GpuSplatReader.from(arrays); // the loaded layout
 const splat = reader.loadSplat(index); // a SplatNode (TSL struct)
 const center = reader.loadCenter(index); // one fetch` },

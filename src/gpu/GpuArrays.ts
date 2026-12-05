@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import type { WebGPURenderer } from "three/webgpu";
+import { StorageArrayTexture, type WebGPURenderer } from "three/webgpu";
 import { ArrayData } from "../core/ArrayData";
 import type { BundleDef, Schema } from "../core/bundles";
 import { ArrayFormats, type ArrayFormat, type TypedArray } from "../core/formats";
@@ -14,7 +14,7 @@ export interface GpuChannel {
   format: ArrayFormat;
   /** The format of a texel of packing elements, so uint32 packed 4 is uint32x4. */
   texelFormat: ArrayFormat;
-  texture: THREE.DataArrayTexture;
+  texture: THREE.DataArrayTexture | StorageArrayTexture;
   /** Whether compute can write it, in storage arrays and storable formats. */
   storage: boolean;
 }
@@ -32,18 +32,21 @@ export interface GpuBundle<D extends BundleDef = BundleDef> {
 /** The GPU bundles of a schema, by name. */
 export type GpuBundles<S extends Schema> = { [K in keyof S]: GpuBundle<S[K]> };
 
-/**
- * The writers GpuArrays accept. Compute writers need storage: true.
- */
-export type WriterFor<Storage extends boolean> = [Storage] extends [true] ? ArrayWriter : ArrayWriter<Schema, false>;
+/** The writers GpuArrays accept: compute writers with storage: true, fragment writers otherwise. */
+export type WriterFor<Storage extends boolean> = [Storage] extends [true] ? ArrayWriter<Schema, true> : ArrayWriter<Schema, false>;
 
 let nextTextureVersion = 1;
 
 // Without internalFormat, three's choice is right only for 32-bit and float
 // formats, but its sampled type is right, which placeholders need
-export function makeArrayTexture(name: string, format: ArrayFormat, layout: TextureLayout, internalFormat?: string) {
+export function makeArrayTexture(name: string, format: ArrayFormat, layout: TextureLayout, { internalFormat, storage = false }: {
+  internalFormat?: string;
+  storage?: boolean;
+} = {}) {
   const info = gpuFormatInfo(format);
-  const texture = new THREE.DataArrayTexture(null, layout.width, layout.height, layout.layers);
+  const texture = storage
+    ? new StorageArrayTexture(layout.width, layout.height, layout.layers)
+    : new THREE.DataArrayTexture(null, layout.width, layout.height, layout.layers);
   texture.name = name;
   texture.format = info.threeFormat;
   texture.type = info.threeType;
@@ -348,7 +351,10 @@ export class GpuArrays<S extends Schema = Schema, Storage extends boolean = bool
     other.version += 1;
   }
 
-  /** A cached render target over these channel textures. */
+  /**
+   * A cached render target over these channel textures. It throws for storage channels,
+   * which three creates again when a render target marks them for update.
+   */
   renderTarget(outputs: WriterOutput[]): THREE.RenderTarget {
     const key = outputs.map(({ bundle, channel }) => `${bundle}.${channel}`).join(",");
     let target = this.targets.get(key);
@@ -358,16 +364,14 @@ export class GpuArrays<S extends Schema = Schema, Storage extends boolean = bool
         if (this.bundle(bundle).layout.texels !== layout.texels) {
           throw new Error("Writer outputs must share one texel layout (same packing)");
         }
-        return this.bundle(bundle).channels[channel].texture;
+        const { texture, storage } = this.bundle(bundle).channels[channel];
+        if (storage) {
+          throw new Error(`Channel ${bundle}.${channel} is a storage texture: write it with a WgpuArrayWriter`);
+        }
+        return texture;
       });
       target = new THREE.RenderTarget(layout.width, layout.height, { depth: layout.layers, depthBuffer: false, count: outputs.length });
       target.textures = textures;
-      if (this.storage) {
-        // On first use three sees the size change and recreates storage textures,
-        // losing their texels, so set the size it compares
-        const textureData = (this.renderer as unknown as { _textures: { get(object: object): Record<string, unknown> } })._textures.get(target);
-        Object.assign(textureData, { width: layout.width, height: layout.height, sampleCount: 1 });
-      }
       this.targets.set(key, target);
     }
     return target;
@@ -407,12 +411,8 @@ export class GpuArrays<S extends Schema = Schema, Storage extends boolean = bool
         const { scalar, components } = ArrayFormats.info(format);
         const texelFormat = ArrayFormats.make(scalar, components * def.packing);
         const info = gpuFormatInfo(texelFormat);
-        const texture = makeArrayTexture(`radix_${name}_${label}`, texelFormat, layout, webgpu ? info.webgpu : info.gl);
         const storage = this.storage && info.storable;
-        if (storage) {
-          // STORAGE_BINDING usage, and texture_storage_2d_array in WGSL
-          Object.assign(texture, { isStorageTexture: true, isArrayTexture: true });
-        }
+        const texture = makeArrayTexture(`radix_${name}_${label}`, texelFormat, layout, { internalFormat: webgpu ? info.webgpu : info.gl, storage });
         this.renderer.initTexture(texture);
         channels[label] = { format, texelFormat, texture, storage };
       }
