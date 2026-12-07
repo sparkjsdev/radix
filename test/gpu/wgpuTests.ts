@@ -1,7 +1,7 @@
 import type { IndirectStorageBufferAttribute, WebGPURenderer } from "three/webgpu";
 import {
   ArrayData, ArrayFormats, GpuArrayReader, GpuArrays, GpuArrayWriter, TSL, WgpuArrayStore, WgpuArrayWriter, WgpuBuffer, WgpuCompute, WgpuComputeBatch,
-  defineBundle, getGpuCaps, type ScalarType, type TslNode, type TypedArray,
+  defineBundle, getGpuCaps, type DispatchSize, type ScalarType, type TslNode, type TypedArray,
 } from "@sparkjsdev/radix";
 import { gpuFormatInfo } from "../../src/gpu/gpuFormats";
 
@@ -206,6 +206,40 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
       next.dispose();
       a.dispose();
       b.dispose();
+    }
+  }));
+
+  await check("WgpuComputeBatch keeps each size of a kernel queued twice", onWebGPU(async () => {
+    const counter = new WgpuBuffer({ renderer, format: "uint32", count: 1, atomic: true });
+    const first = new WgpuBuffer({ renderer, format: "uint32", count: 3, indirect: true, gpuOnly: true });
+    const second = new WgpuBuffer({ renderer, format: "uint32", count: 3, indirect: true, gpuOnly: true });
+    const kernel = new WgpuCompute({
+      body: () => {
+        atomicAdd(counter.element(0), uint(1));
+      },
+    });
+    try {
+      first.upload(new Uint32Array([2, 1, 1]));
+      second.upload(new Uint32Array([3, 1, 1]));
+      // Every thread of a workgroup adds 1, and 4 threads take one workgroup of 64
+      const cases: [string, DispatchSize, DispatchSize, number][] = [
+        ["4 threads, then 4 workgroups", 4, [4], (1 + 4) * 64],
+        ["two indirect buffers", first.attribute as IndirectStorageBufferAttribute, second.attribute as IndirectStorageBufferAttribute, (2 + 3) * 64],
+      ];
+      for (const [name, a, b, threads] of cases) {
+        counter.clear();
+        new WgpuComputeBatch(renderer).add(kernel, a).add(kernel, b).submit();
+        const [total] = await counter.read();
+        if (total !== threads) {
+          return `${name}: ran ${total} threads, not ${threads}`;
+        }
+      }
+      return undefined;
+    } finally {
+      kernel.dispose();
+      counter.dispose();
+      first.dispose();
+      second.dispose();
     }
   }));
 

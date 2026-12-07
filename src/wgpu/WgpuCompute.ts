@@ -101,6 +101,14 @@ function dispatchArgument(size: Exclude<DispatchSize, number>) {
   return Array.isArray(size) ? [size[0], size[1] ?? 1, size[2] ?? 1] : size;
 }
 
+// Equal only for sizes that dispatch the same workgroups; an indirect buffer equals only itself
+function sizeKey(size: DispatchSize): string | IndirectStorageBufferAttribute {
+  if (typeof size === "number") {
+    return `${size}`;
+  }
+  return Array.isArray(size) ? `${size[0]},${size[1] ?? 1},${size[2] ?? 1}` : size;
+}
+
 /**
  * Dispatches kernels in order, in as few compute passes as possible. A uniform
  * holds one value per pass, so set uniforms before add and keep them until
@@ -143,7 +151,7 @@ export class WgpuComputeBatch {
 
     // A node has one dispatch size per pass
     let pass: { kernel: WgpuCompute; size: DispatchSize }[] = [];
-    const sizes = new Map<WgpuCompute, string>();
+    const sizes = new Map<WgpuCompute, string | IndirectStorageBufferAttribute>();
     const flush = () => {
       if (pass.length > 0) {
         renderer.compute(pass.map(({ kernel, size }) => kernel.prepare(size)));
@@ -153,7 +161,7 @@ export class WgpuComputeBatch {
     };
 
     for (const entry of queue) {
-      const key = String(entry.size);
+      const key = sizeKey(entry.size);
       const previous = sizes.get(entry.kernel);
       if (previous !== undefined && previous !== key) {
         flush();
