@@ -65,8 +65,12 @@ function differ(method: ProjectionMethod, a: Projection, b: Projection): string 
 export function typedEntries(splats: GpuArrays) {
   const stored = SplatGenerator.fromSplats();
   SplatCollection.object({ generator: stored, data: { splats }, count: 1 });
-  // @ts-expect-error: a fromSplats generator's data is { splats, indices? }
-  SplatCollection.object({ generator: stored, data: { colors: splats }, count: 1 });
+  SplatCollection.object({
+    generator: stored,
+    // @ts-expect-error: a fromSplats generator's data is { splats, indices? }
+    data: { colors: splats },
+    count: 1,
+  });
   // @ts-expect-error: and not bare arrays
   SplatCollection.object({ generator: stored, data: splats, count: 1 });
 }
