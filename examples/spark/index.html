@@ -103,7 +103,9 @@
       (<code>js/objects.js</code>); an object param would remove the wrapper.</li>
     <li><b>Splat raycasting</b>: the ports test ellipsoids on the CPU from the loaded data (<code>js/raycast.js</code>).</li>
     <li><b>SDF edits</b>: written as a world-space TSL modifier (<code>js/sdf.js</code>).</li>
-    <li><b>Skinning, portals, and a custom splat fragment shader</b> (the portal examples).</li>
+    <li><b>Skinning and linked portal passes</b> (<code>SplatSkinning</code>, <code>SparkPortals</code>): the portal port
+      draws its characters at rest, and the multi-portal example has no port. A custom splat shader is a projection
+      an app defines (<code>SplatProjection.define</code>), as the portal and splat-texture ports do.</li>
   </ul>
 
   <h2>Small additions the ports suggest</h2>
@@ -187,7 +189,7 @@
       const ported = example.status === "ported" || example.status === "partial";
       const links = ported ? pagesOf(example).map((page) => `<a href="./${page}">${page.replace(/\/index\.html$/, "")}</a>`).join("") : "";
       const source = ported ? `<a class="muted" href="./${example.name}/main.js">Radix source</a>` : "";
-      const original = example.status === "removed" ? "" : `<a class="muted" href="https://github.com/sparkjsdev/spark/tree/v2.3.1/examples/${example.name}">Spark source</a>`;
+      const original = example.status === "removed" || example.gone ? "" : `<a class="muted" href="https://github.com/sparkjsdev/spark/tree/v2.3.1/examples/${example.name}">Spark source</a>`;
       row.innerHTML = `
         <div><b>${example.title}</b>${example.listed ? "" : ' <span class="muted">(unlisted)</span>'}<div class="links">${links}${source}${original}</div></div>
         <div class="status ${example.status}">${example.status}</div>

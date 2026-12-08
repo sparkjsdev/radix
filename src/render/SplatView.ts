@@ -7,6 +7,7 @@ import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator";
 import { SplatCamera } from "./splatCamera";
 import { SplatCollection } from "./SplatCollection";
 import type { SplatObjectParams, SplatViewParams } from "./splatParams";
+import { SplatProjectionProgram } from "./SplatProjectionProgram";
 import { projectCollection, readSortKeys, type ProjectSettings } from "./SplatProjector";
 import type { SplatRenderer } from "./SplatRenderer";
 import type { ModifierSpace } from "./splatTransform.tsl";
@@ -34,7 +35,7 @@ export interface SplatOrder {
 export interface AutoSort {
   /** The movement, in world units. */
   distance: number;
-  /** The turn, in radians, checked only with a sortGuard set. */
+  /** The turn, in radians, checked with a sortGuard set or a sort that is not by radial distance. */
   angle: number;
 }
 
@@ -51,6 +52,10 @@ export interface SplatViewOptions {
   modifierSpace?: ModifierSpace;
   /** The sort key width, in bits. */
   sortBits?: SortKeyBits;
+  /** Whether splats sort by their distance from the head, or by depth. */
+  sortRadial?: boolean;
+  /** What the depth sort adds to each depth. */
+  sortDepthBias?: number;
   /** When the CPU sort re-sorts, or false for only on request. */
   autoSort?: AutoSort | false;
 }
@@ -78,6 +83,10 @@ export class SplatView {
   modifierSpace?: ModifierSpace;
   /** The sort key width in bits, over the renderer's. */
   sortBits?: SortKeyBits;
+  /** Whether splats sort by their distance from the head, over the renderer's. */
+  sortRadial?: boolean;
+  /** What the depth sort adds to each depth, over the renderer's. */
+  sortDepthBias?: number;
   /** When the CPU sort re-sorts, over the renderer's, or false for only on request. */
   autoSort?: AutoSort | false;
 
@@ -92,8 +101,9 @@ export class SplatView {
   private disposed = false;
   private autoSorting = false;
   private sortRequested = false;
+  // sort is what the keys depend on beside the camera: the key width, the sort settings and the projection's keys program
   private sortedFrom?: {
-    collection: SplatCollection; bits: SortKeyBits; position: THREE.Vector3; quaternion: THREE.Quaternion; projection: number[]; matrices: number[][];
+    collection: SplatCollection; sort: string; position: THREE.Vector3; quaternion: THREE.Quaternion; projection: number[]; matrices: number[][];
   };
 
   /** @internal Made by SplatRenderer.viewFor */
@@ -286,7 +296,7 @@ export class SplatView {
     const quaternion = new THREE.Quaternion();
     camera.matrixWorld.decompose(position, quaternion, new THREE.Vector3());
     this.sortedFrom = {
-      collection: settings.collection, bits: settings.sortBits, position, quaternion,
+      collection: settings.collection, sort: sortOf(settings), position, quaternion,
       projection: [...lensOf(camera).elements], matrices: matrices(settings.collection),
     };
     this.autoSorting = true;
@@ -305,9 +315,10 @@ export class SplatView {
       });
   }
 
-  private needsSort(camera: THREE.Camera, { collection, sortBits, objectParams }: ViewSettings, auto: AutoSort) {
+  private needsSort(camera: THREE.Camera, settings: ViewSettings, auto: AutoSort) {
+    const { collection, objectParams } = settings;
     const from = this.sortedFrom;
-    if (!this._order || !from || from.collection !== collection || from.bits !== sortBits) {
+    if (!this._order || !from || from.collection !== collection || from.sort !== sortOf(settings)) {
       return true;
     }
     camera.updateMatrixWorld();
@@ -317,12 +328,18 @@ export class SplatView {
     if (position.distanceTo(from.position) > auto.distance) {
       return true;
     }
-    const guarded = objectParams.sortGuard > 0 || collection.objects.some(({ object }) => (object.params?.sortGuard ?? 0) > 0);
-    if (guarded && (quaternion.angleTo(from.quaternion) > auto.angle || lensOf(camera).elements.some((value, k) => value !== from.projection[k]))) {
+    // A radial order holds for every direction from one position, unless a guard drops what is out of view
+    const turns = !settings.sortRadial || !SplatProjectionProgram.of(settings.method).hasDefaultSort
+      || objectParams.sortGuard > 0 || collection.objects.some(({ object }) => (object.params?.sortGuard ?? 0) > 0);
+    if (turns && (quaternion.angleTo(from.quaternion) > auto.angle || lensOf(camera).elements.some((value, k) => value !== from.projection[k]))) {
       return true;
     }
     return collection.objects.some(({ object }, i) => SplatCollection.matrixWorldOf(object).elements.some((value, k) => value !== from.matrices[i][k]));
   }
+}
+
+function sortOf({ method, sortBits, sortRadial, sortDepthBias }: ViewSettings) {
+  return `${SplatProjectionProgram.of(method).keysId}:${sortBits}:${sortRadial}:${sortDepthBias}`;
 }
 
 function matrices(collection: SplatCollection) {

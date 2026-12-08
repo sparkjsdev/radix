@@ -66,7 +66,7 @@
     <h1>Radix</h1>
     <p class="notice"><b>Radix is experimental.</b> Its API may change completely in any version.</p>
     <p class="lead">Radix draws 3D Gaussian splats in three.js, on WebGPU or on WebGL2 from the same shaders. Each frame it projects the splats of all objects in a scene, sorts them together, and draws them in one draw call.</p>
-    <p class="small">Several objects in one sort · four projection methods · splats generated in shaders · stereo XR · one table format from files to the GPU</p>
+    <p class="small">Several objects in one sort · four projection methods and your own · splats generated in shaders · stereo XR · one table format from files to the GPU</p>
     <div class="ctas">
       <a class="primary" href="ref/quickstart.html">Quickstart</a>
       <a href="why.html">Comparison with Spark</a>
@@ -111,7 +111,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
   </div>
   <div class="next-cards reveal">
     <a href="data.html" style="--c: var(--core)"><em>In depth</em><b>The data</b><span>Tables, formats, texture layout, splat layouts, octahedral codes, writers, workers, and files, with interactive codecs.</span></a>
-    <a href="pipeline.html" style="--c: var(--wgpu)"><em>In depth</em><b>The pipeline</b><span>The four projection methods, stereo, sort keys, radix sort, compaction, the WebGL2 path, and how quads are built.</span></a>
+    <a href="pipeline.html" style="--c: var(--wgpu)"><em>In depth</em><b>The pipeline</b><span>The four projection methods and an app's own, stereo, sort keys, radix sort, compaction, the WebGL2 path, and how quads are built.</span></a>
     <a href="multi-splat.html" style="--c: var(--pink)"><em>In depth</em><b>Drawing many objects</b><span>How one sort draws many objects, and why that takes collections, views, versioned orders, and releases.</span></a>
     <a href="bench.html" style="--c: var(--yellow)"><em>Measured</em><b>Benchmarks</b><span>Radix, SparkJS, and PlayCanvas on the same five scans: frame times, vsync frame rates, and the full report.</span></a>
   </div>
@@ -185,7 +185,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
     <div class="done"><b class="yes">✓ Tables</b>ArrayData, bundles, formats, transfers, and swaps, the same on the CPU and the GPU</div>
     <div class="done"><b class="yes">✓ Splat codecs</b>ext, cov, and packed layouts on the CPU and in TSL, with the same bits</div>
     <div class="done"><b class="yes">✓ Files and workers</b>PLY (also compressed), SPZ, RAD, and RDX (chunked, range reads); a worker pool made on demand</div>
-    <div class="done"><b class="yes">✓ Projection</b>ewa, 3dgut, htgs, and raygs; mono and stereo; packed words</div>
+    <div class="done"><b class="yes">✓ Projection</b>ewa, 3dgut, htgs, and raygs, and projections an app defines in TSL; mono and stereo; packed words</div>
     <div class="done"><b class="yes">✓ Sorting</b>GPU radix sort and compaction in the frame; a CPU sort on a worker for WebGL2</div>
     <div class="done"><b class="yes">✓ Scenes</b>collections of placed objects and generators, per-camera views, modifiers, and releases</div>
     <div class="done"><b class="yes">✓ Output</b>HDR canvases, headroom tone mapping, and GPU profiling</div>
@@ -315,7 +315,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       items: ["loadSplats, writeSplats", "sortSplatKeys", "WorkerPool, WorkerLease"],
       pages: [["workers", "Workers"], ["files", "Files"]] },
     render: { color: "#f472b6", title: "render/", tag: "imports every layer but controls/", text: "The classes an app draws with: collections of objects, the renderer that projects, sorts, and draws them from any camera, and a view per viewpoint.",
-      items: ["SplatCollection (SplatObject)", "SplatRenderer", "SplatView (SplatOrder)", "SplatProjector: the program cache", "internal: the camera, params, transforms, and the four methods"],
+      items: ["SplatCollection (SplatObject)", "SplatRenderer", "SplatView (SplatOrder)", "SplatProjection: the four methods and the ones an app defines", "SplatProjector: the program cache", "internal: the camera, params, and transforms"],
       pages: [["rendering", "Rendering"], ["params", "Params"], ["views", "Views"], ["lifetimes", "Lifetimes"], ["xr", "WebXR"], ["projection", "Projection"]] },
   };
   const show = (k) => {

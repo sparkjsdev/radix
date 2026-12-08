@@ -18,6 +18,8 @@ export interface SplatObject<Data = unknown> {
   matrixWorld?: THREE.Matrix4 | (() => THREE.Matrix4);
   /** Object params over the view's and the renderer's, read every render. */
   params?: Partial<SplatObjectParams>;
+  /** What the projection's bind gets before each of the object's dispatches, read every render. */
+  projectionData?: unknown;
   /**
    * Called once no renderer uses this object any more, to free or pool what it
    * owns. Where data is shared, share one object, so this runs once.

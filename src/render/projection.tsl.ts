@@ -1,6 +1,7 @@
-// What the four projection methods share
+// What projections share: frames, culls, bounds, word codecs and the default parts
+import type { AlphaContext, QuadSize, QuadSizeContext, SortDistanceContext } from "./projections.tsl";
 import { SplatCamera } from "./splatCamera";
-import type { SplatParamNodes } from "./splatParams";
+import { SplatParams, type SplatParamNodes } from "./splatParams";
 import { GpuSplatMath } from "../gpu/math.tsl";
 import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl";
 import { TSL, type TslNode } from "../gpu/tsl";
@@ -8,8 +9,8 @@ import { TSL, type TslNode } from "../gpu/tsl";
 const { quatConj, quatMul, quatRotate } = GpuSplatMath;
 
 const {
-  Fn, If, abs, all, any, atan, bool, ceil, clamp, cos, cross, dot, exp, exp2, float, floatBitsToUint, floor, length, log2, max, min, mix, normalize,
-  pow, select, sin, sqrt, transpose, uint, uintBitsToFloat, uvec2, vec2, vec3, vec4,
+  Discard, Fn, If, abs, all, any, atan, bool, ceil, clamp, cos, cross, dot, exp, exp2, float, floatBitsToUint, floor, length, log, log2, max, min, mix,
+  normalize, pow, sRGBTransferEOTF, select, sin, sqrt, transpose, uint, uintBitsToFloat, uniform, uvec2, vec2, vec3, vec4,
 } = TSL;
 
 const E = Math.E;
@@ -19,16 +20,18 @@ export const NDC_RANGE = 2.0;
 const LOG_SCALE_MIN = -4.0;
 const LOG_SCALE_MAX = 12.0;
 
-// "splat" holds scales and a rotation, "cov" a covariance
+/** The form of a splat a projection reads: "splat" holds scales and a rotation, "cov" a covariance. */
 export type SplatForm = "splat" | "cov";
 export type SplatNodeOf<F extends SplatForm> = F extends "cov" ? CovSplatNode : SplatNode;
 
+/** A splat in head space, ready to project. */
 export interface PreparedSplat<F extends SplatForm = SplatForm> {
   form: F;
-  // A var, grown by the LoD inflation
+  /** The splat struct, a var, grown by the LoD inflation. */
   splat: SplatNodeOf<F>;
-  // After the LoD stretch, 0 to 5, with the std dev cutoff it implies
+  /** The opacity after the LoD stretch, 0 to 5. */
   opacity: TslNode;
+  /** The standard deviations the splat is drawn to, which grow with a stretched opacity. */
   stdDev: TslNode;
 }
 
@@ -66,13 +69,17 @@ export function cullInvisible({ form, splat, opacity }: PreparedSplat, params: S
 // LoD opacities squashed back to 1 to 2
 export const storedOpacity = (opacity: TslNode) => select(opacity.greaterThan(1.0), opacity.add(3.0).mul(0.25), opacity);
 
-// Head to view and its rotation, unset for the head itself, and the eye's lens
+/** The frame of the head or of an eye: its place relative to the head, and its lens. */
 export interface ViewFrame {
+  /** A mat4 from head space to this frame, unset for the head itself. */
   matrix?: TslNode;
+  /** The rotation of matrix as a quaternion, unset for the head itself. */
   quat?: TslNode;
   projection: TslNode;
   isOrtho: TslNode;
+  /** The size of the eye's image, in pixels. */
   renderSize: TslNode;
+  /** The NDC depth of the near plane: -1 in WebGL's clip convention, 0 in WebGPU's. */
   ndcZMin: TslNode;
 }
 
@@ -91,12 +98,15 @@ export function headFrame(): ViewFrame {
 
 export const frameQuat = (frame: ViewFrame, q: TslNode) => (frame.quat ? quatMul(frame.quat, normalize(q)) : normalize(q));
 
+/** A splat's center in a frame. */
 export interface SplatInView {
   frame: ViewFrame;
+  /** The center in the frame's view space. */
   center: TslNode;
   clip: TslNode;
+  /** The center's NDC x and y, or 0 behind the eye. */
   ndc: TslNode;
-  // Widened by depth of field
+  /** The anti-aliasing blur in pixel area units, widened by depth of field. */
   blur: TslNode;
 }
 
@@ -187,10 +197,13 @@ export const mahalanobis2 = (center: TslNode, quat: TslNode, scales: TslNode) =>
   return dot(local, local);
 };
 
-// Pixel half extents along an angle, centered at ndc
+/** A 2D bound of a splat in an eye's image: a rotated box. */
 export interface Bound {
+  /** The center, in NDC. */
   ndc: TslNode;
+  /** The angle of the first axis, in radians. */
   angle: TslNode;
+  /** The half extents along the two axes, in pixels. */
   scales: TslNode;
 }
 
@@ -345,13 +358,8 @@ export function decodeBound(w0: TslNode, w1: TslNode): Bound {
   };
 }
 
-export interface SplatVaryings {
-  uv: TslNode;
-  // The ray in the splat's whitened frame, and its origin crossed with it
-  localDir: TslNode;
-  localCross: TslNode;
-  c2: TslNode;
-}
+/** A projection's varying nodes by name: the ones it declares, and rgb, opacity and cutoff. */
+export type SplatVaryings = Record<string, TslNode>;
 
 export const clipW = (viewZ: TslNode, projection: TslNode) => projection.element(2).w.mul(viewZ).add(projection.element(3).w);
 export const clipZ = (viewZ: TslNode, projection: TslNode) => projection.element(2).z.mul(viewZ).add(projection.element(3).z);
@@ -402,8 +410,9 @@ export function rayVertex(bound: Bound, center: TslNode, quat: TslNode, scales: 
   out.get("localCross").assign(cross(localOrigin, localDir));
 }
 
-// |o x d|^2 / |d|^2 at the ray's closest approach. The equal |o|^2 - (o.d)^2 /
-// |d|^2 cancels in float32 for splats thousands of sizes away.
+// |o x d|^2 / |d|^2 at the ray's closest approach, from the localDir and
+// localCross varyings. The equal |o|^2 - (o.d)^2 / |d|^2 cancels in float32 for
+// splats thousands of sizes away.
 export function rayDensity(v: SplatVaryings): TslNode {
   const dd = dot(v.localDir, v.localDir).toVar();
   return select(dd.lessThanEqual(0.0), float(1e30), dot(v.localCross, v.localCross).div(max(dd, 1e-30)));
@@ -422,3 +431,74 @@ export function fragmentAlpha(z2: TslNode, opacity: TslNode, falloff: TslNode): 
   });
   return alpha;
 }
+
+// A stored opacity above 1 is a LoD stretch: its opacity and the std devs it covers
+function unstretch(alpha: TslNode, bound: TslNode, params: SplatParamNodes) {
+  alpha.assign(min(alpha.mul(4.0).sub(3.0), 5.0));
+  bound.assign(params.maxStdDev.add(alpha.sub(1.0).mul(0.7)));
+}
+
+// The quad shrinks to where a Gaussian of this opacity falls below minAlpha
+export function gaussianQuadSize({ opacity, params }: QuadSizeContext): QuadSize {
+  const alpha = opacity.toVar();
+  const bound = params.maxStdDev.toVar();
+  const cut = params.maxStdDev.toVar();
+  If(alpha.greaterThan(1.0), () => {
+    unstretch(alpha, bound, params);
+    cut.assign(bound);
+  }).ElseIf(params.falloff.greaterThanEqual(1.0), () => {
+    // Beyond this radius opacity * exp(-D/2) < minAlpha
+    cut.assign(min(cut, sqrt(log(max(alpha, params.minAlpha).div(params.minAlpha)).mul(2.0))));
+  });
+  return { opacity: alpha, boundStdDev: bound, cutoffStdDev: cut };
+}
+
+// The quad covers the whole bound, for fragments that are not Gaussians
+export function fixedQuadSize({ opacity, params }: QuadSizeContext): QuadSize {
+  const alpha = opacity.toVar();
+  const bound = params.maxStdDev.toVar();
+  If(alpha.greaterThan(1.0), () => {
+    unstretch(alpha, bound, params);
+  });
+  return { opacity: alpha, boundStdDev: bound, cutoffStdDev: bound };
+}
+
+export function gaussianAlpha({ varyings, distanceSquared, params }: AlphaContext): TslNode {
+  if (distanceSquared === undefined) {
+    throw new Error("SplatProjection.gaussianAlpha: the fragment parts need distanceSquared");
+  }
+  const z2 = distanceSquared.toVar();
+  If(z2.greaterThan(varyings.cutoff.mul(varyings.cutoff)), () => {
+    Discard();
+  });
+  return fragmentAlpha(z2, varyings.opacity, params.falloff);
+}
+
+// 1 when the draw's target stores linear color, set by each renderer before its draw
+export const outputLinear = uniform(0);
+
+// An alpha above 1, which an opacity stretched for LoD gives a fragment stage
+// of its own, would take more than all of a float target's color away
+export const drawnAlpha = (alpha: TslNode): TslNode => min(float(alpha), 1.0).toVar();
+
+// Splats are sRGB, blended premultiplied. a is a var from drawnAlpha.
+export function premultiplied(rgb: TslNode, a: TslNode): TslNode {
+  If(a.lessThan(SplatParams.nodes.minAlpha), () => {
+    Discard();
+  });
+  const color = select(outputLinear.greaterThan(0.5), sRGBTransferEOTF(rgb), rgb);
+  return vec4(color.mul(a), a);
+}
+
+// The fragment stage's tail
+export const output = (rgb: TslNode, alpha: TslNode): TslNode => premultiplied(rgb, drawnAlpha(alpha));
+
+// For a named output that blends as the color: a float fills r, g and b
+export const weighted = (value: TslNode, alpha: TslNode): TslNode => vec4(vec3(TSL.nodeObject(value).mul(alpha)), alpha);
+
+export const radialSortDistance = ({ head }: SortDistanceContext): TslNode => length(head.center);
+
+// The bias keeps centers just behind the head's plane in the keys' range
+export const depthSortDistance = ({ head, sortDepthBias }: SortDistanceContext): TslNode => head.center.z.negate().add(sortDepthBias);
+
+export const sortDistance = (ctx: SortDistanceContext): TslNode => select(ctx.sortRadial, radialSortDistance(ctx), depthSortDistance(ctx));

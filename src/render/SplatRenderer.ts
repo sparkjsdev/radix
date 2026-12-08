@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { NodeMaterial, type IndirectStorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { BlendMode, NodeMaterial, type IndirectStorageBufferAttribute, type MRTNode, type WebGPURenderer } from "three/webgpu";
 import { ArrayData } from "../core/ArrayData";
 import type { SortKeyBits } from "../core/sort";
 import { isWebGPUBackend } from "../gpu/backend";
@@ -10,12 +10,13 @@ import { TSL } from "../gpu/tsl";
 import { WgpuSplatSorter } from "../wgpu/WgpuSplatSorter";
 import { sortSplatKeys } from "../worker/splatSort";
 import { WorkerPool, type WorkerLease } from "../worker/WorkerPool";
+import { outputLinear } from "./projection.tsl";
 import type { ProjectionMethod } from "./projections.tsl";
 import { SplatCamera } from "./splatCamera";
 import { SplatCollection, type AnySplatObject } from "./SplatCollection";
 import { makeDrawMaterial, outputIsLinear, quadIndices, setDrawNodes, type DrawOptions } from "./splatDraw";
 import { SplatParams, type SplatObjectParams, type SplatViewParams } from "./splatParams";
-import { SplatProjection, type ProjectedSchema } from "./SplatProjection";
+import { SplatProjectionProgram, type ProjectedSchema } from "./SplatProjectionProgram";
 import { projectCollection } from "./SplatProjector";
 import type { ModifierSpace } from "./splatTransform.tsl";
 import { SplatView, type AutoSort, type SplatViewOptions, type ViewSettings } from "./SplatView";
@@ -41,7 +42,7 @@ export interface SplatRendererOptions {
    */
   collection?: SplatCollection;
   /**
-   * The projection method.
+   * The projection method: a built-in one, or a name registered with SplatProjection.define.
    *
    * @default "ewa"
    */
@@ -52,6 +53,18 @@ export interface SplatRendererOptions {
    * @default 24
    */
   sortBits?: SortKeyBits;
+  /**
+   * Whether splats sort by their distance from the head, or by depth along its viewing direction.
+   *
+   * @default true
+   */
+  sortRadial?: boolean;
+  /**
+   * What the depth sort adds to each depth, which keeps splats just behind the head's plane in order.
+   *
+   * @default 1
+   */
+  sortDepthBias?: number;
   params?: Partial<SplatViewParams>;
   objectParams?: Partial<SplatObjectParams>;
   modifier?: SplatModifier;
@@ -91,7 +104,7 @@ export interface SplatRendererOptions {
 }
 
 interface Projected {
-  projection: SplatProjection;
+  projection: SplatProjectionProgram;
   eyes: number;
   arrays: GpuArrays<ProjectedSchema>;
 }
@@ -135,9 +148,12 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   }
 
   readonly renderer: WebGPURenderer;
-  method: ProjectionMethod;
   /** The sort key width, in bits. */
   sortBits: SortKeyBits;
+  /** Whether splats sort by their distance from the head, or by depth along its viewing direction. */
+  sortRadial: boolean;
+  /** What the depth sort adds to each depth. */
+  sortDepthBias: number;
   /** View params, changed in place. */
   readonly params: SplatViewParams;
   /** Object param defaults, changed in place. */
@@ -167,6 +183,7 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   /** Called around the "project" and "sort" steps of each render. */
   phase?: <T>(name: string, run: () => T) => T;
 
+  private _method: ProjectionMethod = "ewa";
   private _collection: SplatCollection;
   private _sortMode: "gpu" | "cpu" = "gpu";
   private _views = new Map<unknown, SplatView>();
@@ -180,13 +197,12 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   private preparedAt = -1;
   private orderReader = new GpuArrayReader(ArrayData.INDICES);
   private orderCount = uniform(0, "uint");
-  private encodeLinear = uniform(0);
   private drawState!: { for: Projected; projected: GpuArrayReader; sorter?: WgpuSplatSorter };
 
   /** Makes a renderer to add to a scene. */
   constructor({
-    renderer, collection = SplatCollection.EMPTY, method = "ewa", sortBits = 24, params, objectParams, modifier, covModifier, modifierSpace = "view",
-    sortMode, autoSort = { distance: 0, angle: 0 }, sortWorker, viewKey = (camera) => camera, onInvalidate,
+    renderer, collection = SplatCollection.EMPTY, method = "ewa", sortBits = 24, sortRadial = true, sortDepthBias = 1, params, objectParams, modifier,
+    covModifier, modifierSpace = "view", sortMode, autoSort = { distance: 0, angle: 0 }, sortWorker, viewKey = (camera) => camera, onInvalidate,
   }: SplatRendererOptions) {
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setIndex(QUAD_INDEX);
@@ -197,6 +213,8 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     this._collection = collection;
     this.method = method;
     this.sortBits = sortBits;
+    this.sortRadial = sortRadial;
+    this.sortDepthBias = sortDepthBias;
     this.params = { ...SplatParams.VIEW, ...params };
     this.objectParams = { ...SplatParams.OBJECT, ...objectParams };
     this.modifier = modifier;
@@ -215,8 +233,33 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     this.updateLive();
 
     // three lists the material before onBeforeRender, so build it now on real, empty arrays
-    this.projected = this.makeProjected(method, 1);
+    this.projected = this.makeProjected(SplatProjectionProgram.of(method), 1);
     this.buildMaterial(undefined);
+  }
+
+  /**
+   * Sets an MRT's outputs to blend as each material does, for a pass that draws
+   * splats: an output that does not blend is overwritten under every splat.
+   *
+   * @param mrtNode The node given to a pass's setMRT. Outputs with a blend mode keep it.
+   * @return The same node.
+   */
+  static blendOutputs<T extends MRTNode>(mrtNode: T): T {
+    const mrt = mrtNode as unknown as { outputNodes: Record<string, unknown>; blendModes: Record<string, BlendMode | undefined> };
+    for (const name of Object.keys(mrt.outputNodes)) {
+      mrt.blendModes[name] ??= new BlendMode(THREE.MaterialBlending);
+    }
+    return mrtNode;
+  }
+
+  /** The projection method: a built-in one, or a name registered with SplatProjection.define. An unregistered name throws. */
+  get method(): ProjectionMethod {
+    return this._method;
+  }
+
+  set method(method: ProjectionMethod) {
+    SplatProjectionProgram.of(method);
+    this._method = method;
   }
 
   /** What every viewpoint draws unless its view sets its own. */
@@ -300,7 +343,7 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       // prepare() projected this render already, so set only the draw's uniforms
       SplatCamera.set(this.renderer, camera);
       SplatParams.setView(this.settingsOf(this.viewOf(camera)).params);
-      this.encodeLinear.value = outputIsLinear(this.renderer) ? 1 : 0;
+      outputLinear.value = outputIsLinear(this.renderer) ? 1 : 0;
       return;
     }
     this.update(camera);
@@ -346,8 +389,9 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   /** @internal The settings `view` draws with: its own over this renderer's */
   settingsOf(view?: SplatView): ViewSettings {
     const own: ViewSettings = {
-      collection: this._collection, method: this.method, sortBits: this.sortBits, params: this.params, objectParams: this.objectParams,
-      modifier: this.modifier, covModifier: this.covModifier, modifierSpace: this.modifierSpace, autoSort: this.autoSort,
+      collection: this._collection, method: this._method, sortBits: this.sortBits, sortRadial: this.sortRadial, sortDepthBias: this.sortDepthBias,
+      params: this.params, objectParams: this.objectParams, modifier: this.modifier, covModifier: this.covModifier, modifierSpace: this.modifierSpace,
+      autoSort: this.autoSort,
     };
     if (!view) {
       return own;
@@ -356,6 +400,8 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       collection: view.collection ?? own.collection,
       method: own.method,
       sortBits: view.sortBits ?? own.sortBits,
+      sortRadial: view.sortRadial ?? own.sortRadial,
+      sortDepthBias: view.sortDepthBias ?? own.sortDepthBias,
       params: over(own.params, view.params),
       objectParams: over(own.objectParams, view.objectParams),
       modifier: view.modifier === null ? undefined : view.modifier ?? own.modifier,
@@ -456,9 +502,11 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     }
 
     const phase = this.phase ?? ((_name, run) => run());
-    if (this.projected.projection.method !== this.method || this.projected.eyes !== SplatCamera.eyes) {
+    // A name defined again has a new program
+    const projection = SplatProjectionProgram.of(this._method);
+    if (this.projected.projection !== projection || this.projected.eyes !== SplatCamera.eyes) {
       this.projected.arrays.dispose();
-      this.projected = this.makeProjected(this.method, SplatCamera.eyes);
+      this.projected = this.makeProjected(projection, SplatCamera.eyes);
     }
     const arrays = this.projected.arrays;
     phase("project", () => projectCollection({ renderer: this.renderer, settings, collection: drawn.collection, arrays, pass: "full", cullKeys: gpu }));
@@ -478,15 +526,14 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       this.buildMaterial(sorter);
     }
     this.drawState.projected.bind(arrays, "projected");
-    this.encodeLinear.value = outputIsLinear(this.renderer) ? 1 : 0;
+    outputLinear.value = outputIsLinear(this.renderer) ? 1 : 0;
 
     // three skips a draw with no instances, even an indirect one
     this.geometry.setIndirect(sorter ? (sorter.indirect.attribute as IndirectStorageBufferAttribute) : (null as never));
     this.geometry.instanceCount = Math.ceil(visible / QUADS);
   }
 
-  private makeProjected(method: ProjectionMethod, eyes: number): Projected {
-    const projection = SplatProjection.get(method);
+  private makeProjected(projection: SplatProjectionProgram, eyes: number): Projected {
     const arrays = new GpuArrays({ renderer: this.renderer, bundles: projection.outputs(eyes), capacity: 1, storage: isWebGPUBackend(this.renderer) });
     return { projection, eyes, arrays };
   }
@@ -496,7 +543,7 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     const projected = projection.reader(eyes).bind(arrays, "projected");
     const order: DrawOptions["order"] = sorter ? (i) => sorter.values.element(i) : (i) => this.orderReader.load("index", i);
     const count = sorter ? sorter.count : this.orderCount;
-    const options = { projection, eyes, projected, order, count, quads: QUADS, encodeLinear: this.encodeLinear };
+    const options = { projection, eyes, projected, order, count, quads: QUADS };
 
     if (this.drawState) {
       setDrawNodes(this.material, options);

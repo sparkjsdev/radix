@@ -8,11 +8,11 @@ import {
 } from "@sparkjsdev/radix";
 import { programOf } from "../../src/render/SplatProjector";
 import {
-  SplatProjection, H, W, decodeBound, drawSplats, eyeCulled, eyeWords, headWords, makeCamera, makeSplats, collectionOf, meanAbsDiff, pixelAt, project,
+  SplatProjectionProgram, H, W, decodeBound, drawSplats, eyeCulled, eyeWords, headWords, makeCamera, makeSplats, collectionOf, meanAbsDiff, pixelAt, project,
   randomSplats, readProjection, readSortKeys, renderPixels, rng, setCamera, splat, splatData, type Check,
 } from "./renderUtils";
 
-const METHODS = SplatProjection.METHODS;
+const METHODS = SplatProjectionProgram.BUILTIN;
 const LAYOUTS: SplatLayout[] = ["extSplats", "covSplats", "packedSplats"];
 const BITS: SortKeyBits[] = [16, 24, 32];
 
@@ -194,7 +194,7 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
         setCamera(renderer, eyes === 1 ? [cam0] : [cam0, cam1]);
         // The fragment writer reuses the uniforms the compute pass sets
         const computed = project(renderer, splatRenderer, collection, { cullKeys: true });
-        const outputs = SplatProjection.get(method).outputs(eyes);
+        const outputs = SplatProjectionProgram.of(method).outputs(eyes);
         const drawn = new GpuArrays({ renderer, bundles: outputs, capacity: splats.count });
         const fragment = programOf(generator, { pass: "full", method, eyes, webgpu: false }) as GpuArrayWriter;
         drawn.write(fragment, { at: 0, count: splats.count });

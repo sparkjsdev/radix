@@ -100,7 +100,9 @@ const radixPages = [
   ...["seashell-v4", "sparkling-v4", "backpack-v2", "scarf-v3"].map((sample) => ({
     name: "spz", path: "spz/index.html", query: `sample=${sample}${spzRoot ? `&spz=${spzRoot}` : ""}`, ready: "window.radixSpz?.arrays()",
   })),
-  ...["multi", "views", "modifiers", "subset", "offline"].map((scene) => ({ name: "scenes", path: "scenes/index.html", query: `scene=${scene}`, ready: "window.radixScenes" })),
+  ...["multi", "views", "modifiers", "subset", "offline", "projection", "gbuffer"].map((scene) => ({ name: "scenes", path: "scenes/index.html", query: `scene=${scene}`, ready: "window.radixScenes" })),
+  // The primer's lessons with parts, per-object data and a G-buffer pass, and a remix with a varying
+  ...["module=3", "module=4", "module=6", "module=8", "remix=slice"].map((query) => ({ name: "projection-primer", path: "projection-primer/index.html", query: `${query}&sound=0`, ready: "window.radixProjectionPrimer?.ready" })),
   { name: "xr", path: "xr/index.html", query: "", ready: "window.radixXr?.build" },
   { name: "mpm", path: "mpm/index.html", query: "", ready: "window.radixMpm?.ready", backends: ["webgpu"] },
   ...["golden-hour-bulb", "ember-flame", "halvorsen-bloom", "sakura"].map((preset) => ({

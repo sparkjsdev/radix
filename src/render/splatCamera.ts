@@ -7,13 +7,17 @@ const { uint, uniform, uniformArray } = TSL;
 
 const MAX_EYES = 2;
 
-// fromHead is the identity for an eye that is the head
+/** An eye of the render's camera, as uniforms. */
 export interface EyeNodes {
+  /** A mat4 from head space to the eye's view space, the identity for an eye that is the head. */
   fromHead: TslNode;
+  /** The rotation of fromHead as a quaternion. */
   fromHeadQuat: TslNode;
   projection: TslNode;
   isOrtho: TslNode;
+  /** The size of the eye's image, in pixels. */
   renderSize: TslNode;
+  /** The NDC depth of the near plane: -1 in WebGL's clip convention, 0 in WebGPU's. */
   ndcZMin: TslNode;
 }
 

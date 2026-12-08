@@ -147,11 +147,12 @@ td.best { color: var(--worker); font-weight: 600; }
       <tbody>
         <tr><td>Renderer</td><td>three.js <code>WebGPURenderer</code>: WebGPU, with its WebGL2 backend as the fallback</td><td>three.js <code>WebGLRenderer</code>: WebGL2</td></tr>
         <tr><td>Sort</td><td class="ok">GPU radix sort in the frame (WebGPU); a worker sort (WebGL2)</td><td>a worker sort</td></tr>
-        <tr><td>Sort keys</td><td class="ok">16, 24 (default), or 32 bits</td><td>32 bits; radial distance or depth</td></tr>
+        <tr><td>Sort keys</td><td class="ok">16, 24 (default), or 32 bits; radial distance or depth, or a distance a projection gives</td><td>32 bits; radial distance or depth</td></tr>
         <tr><td>Shaders</td><td class="ok">TSL: one source for WGSL and GLSL; three's TSL nodes</td><td>Dyno graphs of GLSL blocks</td></tr>
         <tr><td>Splats from shaders</td><td>generators fused into the projection; modifiers in view, world, object, or any frame's space</td><td>Dyno generators and modifiers</td></tr>
         <tr><td>Data</td><td class="ok">generic tables, the same bits on CPU, workers, files, and GPU; 32-byte ext and 16-byte packed splats; SH bundles beside the splats</td><td>packed and ext splat classes, SH in extra textures</td></tr>
         <tr><td>Projection</td><td class="ok">four methods: EWA and three ray-evaluated ones</td><td>EWA</td></tr>
+        <tr><td>Custom splat shaders</td><td>a projection an app defines in TSL (<code>SplatProjection.define</code>): parts over a built-in method or whole stages, its own words and sort distance, and named outputs for a multiple-render-target pass</td><td><code>vertexShader</code> and <code>fragmentShader</code> on the renderer, in GLSL</td></tr>
         <tr><td>While the set of splats changes</td><td class="ok">keeps projecting and animating every render</td><td>shows the last sorted splats; generation waits for the sort</td></tr>
         <tr><td>Many objects in one sort</td><td class="ok">yes</td><td class="ok">yes</td></tr>
         <tr><td>Several viewpoints</td><td class="ok">yes, each with settings of its own</td><td class="ok">yes</td></tr>

@@ -1,0 +1,90 @@
+// What the lessons on a definition's fields share: one field at a time, by its chip or the way on,
+// each with a few sentences, the code that sets it and, for most, a value on a slider
+import type { Rows } from "../glyphs.js";
+import { Dial, FLIGHT, coarseRose, view, type Context, type Lesson } from "../lesson.js";
+import { Spring } from "../spring.js";
+import type { Stage } from "../stage.js";
+
+export interface Field {
+  caption: string;
+  code: string;
+  // What its slider sets. A field without one has no slider.
+  slider?: string;
+  // Seconds of the slider's own motion, back and forth
+  period?: number;
+}
+
+// A lesson over one subject (the coarse rose unless it names another) and one projection. apply sets
+// that projection's uniforms from how much each field shows, 0 to 1, and each slider's value, 0 to 1.
+export function fieldsLesson<Name extends string>(spec: {
+  heading: string;
+  hue: number;
+  method: string;
+  subject?: { key: string; rows(stage: Stage): Rows };
+  fields: Record<Name, Field>;
+  apply(shows: Record<Name, number>, value: Record<Name, number>): void;
+}): Lesson {
+  const names = Object.keys(spec.fields) as Name[];
+  const per = <T>(make: (name: Name) => T) => Object.fromEntries(names.map((name) => [name, make(name)])) as Record<Name, T>;
+  const level = per(() => new Spring(0, 120, 20));
+  // Each slider moves by itself until it is dragged
+  const dial = per((name) => new Dial(spec.fields[name].period ?? 5));
+  let shown = names[0];
+
+  function show(name: Name, ctx: Context) {
+    shown = name;
+    dial[shown].restart();
+    ctx.stage.pool.ripple(0, 0, 0, 0.8);
+    if (spec.fields[shown].slider) {
+      ctx.aha();
+    }
+  }
+
+  return {
+    heading: spec.heading,
+    hue: spec.hue,
+    enter({ stage }, back) {
+      shown = names[back ? names.length - 1 : 0];
+      stage.splats.method = spec.method;
+      const { key, rows } = spec.subject ?? { key: "rose", rows: coarseRose };
+      stage.pool.morphTo([{ key, rows: rows(stage), breath: 0.002 }], FLIGHT);
+      view(stage);
+    },
+    // Its projection's uniforms go back to rest, since another lesson may draw with it
+    leave() {
+      names.forEach((name) => level[name].set(0));
+      spec.apply(per(() => 0), per((name) => dial[name].value));
+    },
+    screen() {
+      const { caption, code, slider } = spec.fields[shown];
+      return {
+        caption,
+        code,
+        chips: names.map((id) => ({ id, label: id, lit: shown === id })),
+        prompt: `Field ${names.indexOf(shown) + 1} of ${names.length}. Tap one, or press Next:`,
+        slider: slider ? { id: shown, name: `The ${slider} of ${shown}`, value: dial[shown].value, left: slider } : undefined,
+        hint: slider ? "the slider moves on its own until you drag it" : "drag to rotate, scroll or pinch to zoom",
+      };
+    },
+    chip: (id, ctx) => show(id as Name, ctx),
+    step(by, ctx) {
+      const to = names[names.indexOf(shown) + by];
+      if (to) {
+        show(to, ctx);
+      }
+      return to !== undefined;
+    },
+    slide(id, value) {
+      dial[id as Name].set(value);
+    },
+    frame(dt, { ui }) {
+      for (const name of names) {
+        level[name].target = shown === name ? 1 : 0;
+        level[name].step(dt);
+      }
+      dial[shown].step(dt);
+      ui.slide(dial[shown].value);
+      spec.apply(per((name) => level[name].value), per((name) => dial[name].value));
+    },
+  };
+}

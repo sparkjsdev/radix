@@ -14,6 +14,7 @@ Built by [World Labs](https://www.worldlabs.ai).
 - On WebGPU, sorts and draws entirely on the GPU.
 - Makes each splat in the projection shader, so it can come from a file, from arrays a GPU simulation writes, or from a formula.
 - In XR, projects and sorts the splats once for both eyes.
+- Draws with one of four projection methods (`ewa`, `3dgut`, `htgs`, `raygs`) or with one you define in TSL, from a changed color or shape to a G-buffer of your own ([docs/projection.md](docs/projection.md#writing-a-projection)).
 - Reads and writes [PLY](https://github.com/graphdeco-inria/gaussian-splatting) (also [compressed](https://blog.playcanvas.com/compressing-gaussian-splats/#compressed-ply-format)), [SPZ](https://github.com/nianticlabs/spz), [RAD](https://sparkjs.dev/docs/new-features-2.0/) and [RDX](docs/rdx.md).
 
 ## Getting Started
@@ -116,7 +117,7 @@ npm run build   # the library, the examples and the docs' reference pages
 npm run serve   # the repo on port 8000
 ```
 
-Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network.
+Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network. Among the examples, the projection primer (`http://localhost:8000/build/examples/projection-primer/index.html`) teaches how to write a projection of your own in eight short lessons.
 
 ## Credits
 

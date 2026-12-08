@@ -46,9 +46,10 @@ One thing to draw: `count` splats of a generator, placed in the world by `matrix
 | `count` | the number of splats; always given |
 | `matrixWorld` | the object's world transform (object to world): a `Matrix4` such as an `Object3D`'s `matrixWorld`, or a function returning one; read every render. Default: the identity |
 | `params` | object params over the view's and the renderer's (`Partial<SplatObjectParams>`; [params.md](params.md)) |
+| `projectionData` | what the method's `bind` receives before this object's dispatch, for a projection the app defines; read every render ([projection.md](projection.md#bind-values-per-object)) |
 | `release` | runs once this object is in no live collection of any renderer: free what the object owns there ([lifetimes.md](lifetimes.md#object-releases)) |
 
-A collection locks `generator`, `data`, and `count` on the object itself (they become read-only properties). `matrixWorld`, `params`, and `release` stay live and can be reassigned at any time. When the same thing is drawn in several collections, views, or renderers, list the same object in each.
+A collection locks `generator`, `data`, and `count` on the object itself (they become read-only properties). `matrixWorld`, `params`, `projectionData`, and `release` stay live and can be reassigned at any time. When the same thing is drawn in several collections, views, or renderers, list the same object in each.
 
 Matrices made of a rotation and a uniform scale take the fast path. Any other matrix (a non-uniform scale, a shear, a mirror) is applied to each splat's covariance, without compiling anything new ([generators.md](generators.md#transforms)).
 
@@ -74,7 +75,7 @@ const collection = new SplatCollection([
 | `new SplatCollection(objects)` | a collection of objects, in order; locks each object's `generator`, `data`, and `count` |
 | `objects` | the objects as `MappedObject`s: `{ object, offset }`, where `offset` is the object's first splat in the projected arrays |
 | `count` | splats in all |
-| `SplatCollection.arrays(arrays, rest?)` | an object for splat arrays, drawn with their spherical harmonics. It uses one shared generator per kind (`SplatGenerator.forArrays`), so every file of a kind runs one program. `count` defaults to `arrays.count`. `rest` sets `matrixWorld`, `params`, `release`, `count`, `sh` (caps the degree; 0 or `false`: no SH), and `shPalette` (an SH palette's arrays, [sh.md](sh.md)) |
+| `SplatCollection.arrays(arrays, rest?)` | an object for splat arrays, drawn with their spherical harmonics. It uses one shared generator per kind (`SplatGenerator.forArrays`), so every file of a kind runs one program. `count` defaults to `arrays.count`. `rest` sets `matrixWorld`, `params`, `projectionData`, `release`, `count`, `sh` (caps the degree; 0 or `false`: no SH), and `shPalette` (an SH palette's arrays, [sh.md](sh.md)) |
 | `SplatCollection.object(object)` | returns the object unchanged, but checks its `data` against its generator's type at compile time |
 | `SplatCollection.matrixWorldOf(object)` | the object's world transform this render, or the identity |
 | `SplatCollection.EMPTY` | the empty collection (a renderer's default) |
@@ -98,8 +99,10 @@ const splatRenderer = new SplatRenderer({
 |---|---|---|
 | `renderer` | | the `WebGPURenderer` (from `createRenderer`) |
 | `collection` | `SplatCollection.EMPTY` | what every viewpoint draws unless its view sets its own |
-| `method` | `"ewa"` | `"ewa"`, `"3dgut"`, `"htgs"`, or `"raygs"` (`ProjectionMethod`; [projection.md](projection.md#methods)) |
+| `method` | `"ewa"` | `"ewa"`, `"3dgut"`, `"htgs"`, or `"raygs"` ([projection.md](projection.md#methods)), or a name registered with `SplatProjection.define` ([projection.md](projection.md#writing-a-projection)). An unregistered name throws |
 | `sortBits` | 24 | sort key bits: 16, 24, or 32 ([sorting.md](sorting.md#sort-keys)) |
+| `sortRadial` | `true` | sort by distance from the head, or with `false` by depth along its viewing direction ([sorting.md](sorting.md#radial-and-depth-sorting)) |
+| `sortDepthBias` | 1 | what the depth sort adds to each depth |
 | `params` | [the defaults](params.md) | the view params every splat of a render shares (`maxStdDev`, `minAlpha`, `falloff`); given fields override the defaults |
 | `objectParams` | [the defaults](params.md) | the object param defaults; given fields override them |
 | `modifier`, `covModifier` | none | a TSL function run on every splat, in splat or covariance form ([generators.md](generators.md#modifiers)) |
@@ -112,7 +115,7 @@ const splatRenderer = new SplatRenderer({
 
 | Member | What it does |
 |---|---|
-| `collection`, `method`, `sortBits`, `modifier`, `covModifier`, `modifierSpace`, `autoSort`, `sortWorker`, `viewKey`, `onInvalidate` | the options above, settable at any time |
+| `collection`, `method`, `sortBits`, `sortRadial`, `sortDepthBias`, `modifier`, `covModifier`, `modifierSpace`, `autoSort`, `sortWorker`, `viewKey`, `onInvalidate` | the options above, settable at any time |
 | `params`, `objectParams` | complete objects, changed in place: `splatRenderer.objectParams.blurAmount = 0.5` |
 | `sortMode` | settable; switching to `"gpu"` drops every view's orders |
 | `viewFor(key, options?)` | the view of `key`, made on first use; `options` are set on it ([views.md](views.md)) |
@@ -125,6 +128,7 @@ const splatRenderer = new SplatRenderer({
 | `dispose()` | frees the renderer's arrays, sorter, material, and views, and releases objects only it held |
 | `SplatRenderer.sortPool` | static: the `WorkerPool` every renderer's CPU sorts share, all views of all renderers without a `sortWorker`. Made on first use, starting workers as sorts need them; it lives with the page |
 | `SplatRenderer.sortWorkers` | static: the shared pool's size, 4 by default. It is read when the pool is made, at the first CPU sort, so set it before then |
+| `SplatRenderer.blendOutputs(mrtNode)` | static: sets every output of an MRT node without a blend mode to blend as each material does, for a pass that draws splats, and returns the node ([projection.md](projection.md#named-outputs-and-multiple-render-targets)) |
 
 The settings a render uses resolve field by field: the view's when it sets one, else the renderer's ([views.md](views.md#how-settings-resolve)). `method` and `sortMode` belong to the renderer only, because the method decides the projected arrays and the draw material. Drawing with two methods takes two renderers.
 

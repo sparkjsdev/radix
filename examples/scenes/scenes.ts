@@ -35,7 +35,7 @@ export interface Demo {
 }
 
 // The Object3D takes a gizmo, and the splat object's matrixWorld is its fitted child's
-function place(ctx: SceneContext, position: [number, number, number]) {
+export function place(ctx: SceneContext, position: [number, number, number]) {
   const object = new THREE.Object3D();
   object.position.set(...position);
   const fitted = new THREE.Object3D();
@@ -46,7 +46,7 @@ function place(ctx: SceneContext, position: [number, number, number]) {
   return { object, matrixWorld: fitted.matrixWorld };
 }
 
-function ring(ctx: SceneContext, matrixWorld: AnySplatObject["matrixWorld"] = new THREE.Matrix4().makeScale(1.4, 1.4, 1.4)): AnySplatObject {
+export function ring(ctx: SceneContext, matrixWorld: AnySplatObject["matrixWorld"] = new THREE.Matrix4().makeScale(1.4, 1.4, 1.4)): AnySplatObject {
   const count = 4000;
   const time = ctx.time;
   const generator: SplatGenerator = {
