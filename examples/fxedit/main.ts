@@ -991,12 +991,13 @@ $("flow").addEventListener("click", () => view.setFlow(!view.flow));
 $("add").addEventListener("click", () =>
   view.openPalette(view.root.clientWidth / 2 - 130, 60),
 );
-$("copy").addEventListener("click", async () => {
+async function copyGraph() {
   await navigator.clipboard
     ?.writeText(JSON.stringify(doc.graph, null, 2))
     .catch(() => {});
   view.juice.toast("graph JSON copied", "ok");
-});
+}
+$("copy").addEventListener("click", () => void copyGraph());
 const soundButton = $("sound");
 const showSound = () => {
   soundButton.classList.toggle("on", !sound.muted);

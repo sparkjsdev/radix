@@ -106,13 +106,14 @@ export function setupXr(
       .catch((error) => console.warn("offerSession", error));
   }
 
-  button.addEventListener("click", async () => {
+  async function enter() {
     try {
       await start(await navigator.xr!.requestSession("immersive-vr", init()));
     } catch (error) {
       button.textContent = `No VR session: ${(error as Error).message}`;
     }
-  });
+  }
+  button.addEventListener("click", () => void enter());
   offer();
   return { button, session: () => session };
 }

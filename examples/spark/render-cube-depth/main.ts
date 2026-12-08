@@ -154,11 +154,9 @@ async function renderCube(depth: boolean) {
   );
 }
 
-legend
-  .querySelector("input")!
-  .addEventListener("change", (event) =>
-    renderCube((event.target as HTMLInputElement).checked).catch(page.fail),
-  );
+legend.querySelector("input")!.addEventListener("change", (event) => {
+  renderCube((event.target as HTMLInputElement).checked).catch(page.fail);
+});
 page.ready(renderer);
 
 let last: number | undefined;

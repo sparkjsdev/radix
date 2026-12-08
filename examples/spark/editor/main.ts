@@ -254,7 +254,7 @@ canvas.addEventListener("drop", (event) => {
     /\.(ply|spz|rad|rdx)$/i.test(file.name),
   );
   if (urls.length || dropped.length) {
-    loadFiles(urls.length ? urls : dropped);
+    loadFiles(urls.length ? urls : dropped).catch(page.fail);
   }
 });
 
@@ -266,7 +266,7 @@ files
     const urls = urlsIn(value);
     if (urls.length) {
       settings.url = "";
-      loadFiles(urls);
+      loadFiles(urls).catch(page.fail);
     }
   });
 files.add(settings, "replace").name("Replace on load");
@@ -397,7 +397,9 @@ if (["qx", "qy", "qz", "qw"].some((key) => query.has(key))) {
 
 const urls = query.getAll("url");
 if (urls.length) {
-  loadFiles(urls).then(() => page.ready(renderer));
+  loadFiles(urls)
+    .then(() => page.ready(renderer))
+    .catch(page.fail);
 } else {
   page.ready(renderer);
 }
