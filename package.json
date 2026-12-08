@@ -64,8 +64,8 @@
     "docs:publish": "node scripts/publish-docs.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "prepare": "node scripts/build-lib.mjs --lib-only",
     "serve": "http-server . -a 127.0.0.1 -p 8000 --cors -c-1",
     "serve:lan": "http-server . -p 8000 --cors -c-1 -d false",
@@ -73,25 +73,22 @@
     "typecheck": "tsc -p tsconfig.lib.json --noEmit --declaration false --emitDeclarationOnly false && tsc -p tsconfig.core.json && tsc -p tsconfig.examples.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@tweakpane/core": "^2.0.5",
     "@tweakpane/plugin-essentials": "^0.2.1",
     "@types/three": "0.187.0",
     "@webgpu/types": "^0.1.74",
     "elkjs": "^0.12.2",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
     "fzstd": "^0.1.1",
-    "globals": "^17.15.0",
     "http-server": "^14.1.1",
     "lil-gui": "^0.21.0",
     "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "playwright-core": "^1.65.2",
     "three": "0.187.0",
     "tsx": "^4.23.15",
     "tweakpane": "^4.0.5",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "three": ">=0.187.0"

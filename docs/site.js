@@ -7,7 +7,6 @@
 // (its path from there, for the top bar); a page outside the docs sets
 // data-section (examples, source; empty for none). It declares no globals,
 // so pages keep their own helpers.
-/* global document, matchMedia, IntersectionObserver, MutationObserver, NodeFilter, innerHeight, addEventListener */
 "use strict";
 
 (() => {
