@@ -54,7 +54,7 @@ export async function runControlsTests(check: Check) {
       const expected = target.clone().sub(camera.position).normalize();
       return near(controls.getTarget(), target) && near(forward, expected)
         ? undefined
-        : `target ${controls.getTarget().toArray()}`;
+        : `target ${controls.getTarget().toArray().join(",")}`;
     } finally {
       controls.dispose();
     }
@@ -77,7 +77,7 @@ export async function runControlsTests(check: Check) {
         return near(camera.position, position) &&
           camera.quaternion.angleTo(quaternion) < 1e-5
           ? undefined
-          : `moved to ${camera.position.toArray()}`;
+          : `moved to ${camera.position.toArray().join(",")}`;
       } finally {
         controls.dispose();
       }
@@ -97,7 +97,7 @@ export async function runControlsTests(check: Check) {
         }
         document.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
         if (!(camera.position.z < 4.99) || Math.abs(camera.position.x) > 1e-6) {
-          return `W moved to ${camera.position.toArray()}`;
+          return `W moved to ${camera.position.toArray().join(",")}`;
         }
 
         const position = camera.position.clone();
@@ -112,7 +112,7 @@ export async function runControlsTests(check: Check) {
           "YXZ",
         ).y;
         if (!near(camera.position, position) || !(yaw < -0.2)) {
-          return `fly drag: yaw ${yaw}, position ${camera.position.toArray()}`;
+          return `fly drag: yaw ${yaw}, position ${camera.position.toArray().join(",")}`;
         }
 
         // A second press soon after the first slides forward on an upward drag
@@ -129,7 +129,7 @@ export async function runControlsTests(check: Check) {
           camera.quaternion.angleTo(turned) > 1e-6 ||
           !(step.dot(forward) > 0.1)
         ) {
-          return `slide: step ${step.toArray()}`;
+          return `slide: step ${step.toArray().join(",")}`;
         }
 
         // Past the double press, so the next press is not a second one
@@ -150,7 +150,7 @@ export async function runControlsTests(check: Check) {
           Math.abs(radius - distance) < 1e-4 &&
           camera.quaternion.angleTo(quaternion) > 0.1
           ? undefined
-          : `orbit: radius ${radius} of ${distance}, target ${controls.getTarget().toArray()}`;
+          : `orbit: radius ${radius} of ${distance}, target ${controls.getTarget().toArray().join(",")}`;
       } finally {
         controls.dispose();
       }

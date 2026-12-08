@@ -329,7 +329,7 @@ export async function runTests(
             Math.abs(pixels[p] - expected[0]) > 1e-6 ||
             Math.abs(pixels[p + 1] - expected[1]) > 1e-6
           ) {
-            return `element ${index}: got ${pixels[p]}, ${pixels[p + 1]}, expected ${expected}`;
+            return `element ${index}: got ${pixels[p]}, ${pixels[p + 1]}, expected ${expected.join(",")}`;
           }
         }
         return seen.size === SIZE * SIZE
@@ -379,7 +379,7 @@ export async function runTests(
         three.quaternion.y === plain.quaternion.y &&
         (pbr.normal as THREE.Vector3).y > 0.999
         ? undefined
-        : `${center.toArray()} ${rgb.toArray()}`;
+        : `${center.toArray().join(",")} ${rgb.toArray().join(",")}`;
     },
   );
 

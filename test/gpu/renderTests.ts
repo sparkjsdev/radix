@@ -160,7 +160,7 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
               actualCount !== visible ||
               args.some((arg, i) => arg !== expectedArgs[i])
             ) {
-              return `${bits} bits, ${count} keys: count ${actualCount}/${visible}, draw arguments ${args}`;
+              return `${bits} bits, ${count} keys: count ${actualCount}/${visible}, draw arguments ${args.join(",")}`;
             }
             if (visible > 0) {
               const actual = await sorter.values.read(0, visible);
@@ -588,7 +588,7 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
         Math.abs(bound.scales[0] / major - 1) > 0.01 ||
         Math.abs(bound.scales[1] / minor - 1) > 0.02
       ) {
-        return `splat ${i}: scales ${bound.scales.map((x) => x.toFixed(3))}, expected ${major.toFixed(3)} ${minor.toFixed(3)}`;
+        return `splat ${i}: scales ${bound.scales.map((x) => x.toFixed(3)).join(",")}, expected ${major.toFixed(3)} ${minor.toFixed(3)}`;
       }
     }
     return undefined;
@@ -628,7 +628,7 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
             Math.abs(o.ndc[1] - e.ndc[1]) > pixel ||
             Math.abs(o.scales[0] / e.scales[0] - 1) > 0.06
           ) {
-            return `${method} splat ${i}: ndc ${o.ndc.map((x) => x.toFixed(4))} scale ${o.scales[0].toFixed(3)}, ewa ${e.ndc.map((x) => x.toFixed(4))} ${e.scales[0].toFixed(3)}`;
+            return `${method} splat ${i}: ndc ${o.ndc.map((x) => x.toFixed(4)).join(",")} scale ${o.scales[0].toFixed(3)}, ewa ${e.ndc.map((x) => x.toFixed(4)).join(",")} ${e.scales[0].toFixed(3)}`;
           }
         }
       }
@@ -733,11 +733,11 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
         const all = await valid(0);
         const guarded = await valid(0.5);
         if (all.join() !== "true,true,true,true") {
-          return `guard 0: valid ${all}`;
+          return `guard 0: valid ${all.join(",")}`;
         }
         return guarded.join() === "true,true,false,false"
           ? undefined
-          : `guard 0.5: valid ${guarded}`;
+          : `guard 0.5: valid ${guarded.join(",")}`;
       } finally {
         arrays.dispose();
       }
@@ -772,7 +772,7 @@ export async function runRenderTests(renderer: WebGPURenderer, check: Check) {
       const quads = WgpuSplatSorter.QUADS_PER_INSTANCE;
       const expected = [6 * quads, Math.ceil(visible / quads), 0, 0, 0];
       if (count !== visible || [...args].join() !== expected.join()) {
-        return `count ${count}, drawIndexedIndirect arguments ${[...args]}, expected ${expected}`;
+        return `count ${count}, drawIndexedIndirect arguments ${[...args].join(",")}, expected ${expected.join(",")}`;
       }
       const at = ordering
         .subarray(0, visible)

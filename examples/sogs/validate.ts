@@ -537,7 +537,7 @@ async function checkLod(o: ValidateOptions): Promise<Check> {
     tree.counts.some((count, level) => count !== tree.levelTotals[level])
   ) {
     problems.push(
-      `level totals ${tree.levelTotals} differ from the file's counts ${tree.counts}`,
+      `level totals ${tree.levelTotals.join(",")} differ from the file's counts ${tree.counts.join(",")}`,
     );
   }
 

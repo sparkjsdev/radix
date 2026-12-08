@@ -587,7 +587,7 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
             return "fragment writer accepted";
           } catch (error) {
             if (!String(error).includes("WgpuArrayWriter")) {
-              return `error does not name WgpuArrayWriter: ${error}`;
+              return `error does not name WgpuArrayWriter: ${String(error)}`;
             }
           }
         }
@@ -668,7 +668,7 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
             values[e * 4 + 2] !== 7 ||
             values[e * 4 + 3] !== 9
           ) {
-            return `element ${e}: ${Array.from(values.subarray(e * 4, e * 4 + 4))}`;
+            return `element ${e}: ${Array.from(values.subarray(e * 4, e * 4 + 4)).join(",")}`;
           }
         }
 

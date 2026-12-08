@@ -264,10 +264,11 @@ export class QuakeGame {
   }
 
   private captureFailed(error?: unknown) {
-    if (error)
-      this.log(
-        `pointer lock refused: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`,
-      );
+    const reason =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
+    if (error) this.log(`pointer lock refused: ${reason}`);
     else this.log("pointer lock refused (pointerlockerror)");
     this.captureRetry = true;
     window.setTimeout(() => {

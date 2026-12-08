@@ -23,7 +23,7 @@ function status(text: string) {
 function fail(error: unknown) {
   const err = error as Error | undefined;
   window.example.error = err?.stack ?? err?.message ?? String(error);
-  status(`Error: ${err?.message ?? error}`);
+  status(`Error: ${err?.message ?? String(error)}`);
   statusLine.classList.add("error");
   console.error(error);
 }

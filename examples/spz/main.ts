@@ -414,7 +414,9 @@ function renderPanel() {
       `${((radians * 180) / Math.PI).toFixed(1)}°`;
     const format =
       meta.format !== "spz"
-        ? String(meta.format ?? "?").toUpperCase()
+        ? typeof meta.format === "string"
+          ? meta.format.toUpperCase()
+          : "?"
         : meta.container === "ngsp"
           ? "SPZ 4 (NGSP header, zstd streams)"
           : meta.version === 4
@@ -442,7 +444,9 @@ function renderPanel() {
               "axes",
               shown.turnedFrom
                 ? `${shown.turnedFrom}, shown as RUB`
-                : String(meta.coordinateSystem ?? "RUB"),
+                : typeof meta.coordinateSystem === "string"
+                  ? meta.coordinateSystem
+                  : "RUB",
             ],
             [
               "safe orbit",

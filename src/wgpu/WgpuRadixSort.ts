@@ -223,7 +223,9 @@ export class WgpuRadixSort {
     args?: WgpuCompute,
   ) {
     if (bits !== 16 && bits !== 24 && bits !== 32) {
-      throw new Error(`WgpuRadixSort: bits must be 16, 24 or 32 (got ${bits})`);
+      throw new Error(
+        `WgpuRadixSort: bits must be 16, 24 or 32 (got ${String(bits)})`,
+      );
     }
     const passes = bits / RADIX_BITS;
     const batch = new WgpuComputeBatch(this.renderer);
