@@ -131,10 +131,16 @@
             "patterns": [
               {
                 "group": [
+                  "../worker",
                   "../worker/*",
+                  "../wgpu",
                   "../wgpu/*",
+                  "../render",
                   "../render/*",
-                  "../controls/*"
+                  "../controls",
+                  "../controls/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
                 ],
                 "message": "gpu/ imports neither worker/, wgpu/, render/ nor controls/"
               }
@@ -151,7 +157,16 @@
           {
             "patterns": [
               {
-                "group": ["../worker/*", "../render/*", "../controls/*"],
+                "group": [
+                  "../worker",
+                  "../worker/*",
+                  "../render",
+                  "../render/*",
+                  "../controls",
+                  "../controls/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
+                ],
                 "message": "wgpu/ imports neither worker/, render/ nor controls/"
               }
             ]
@@ -167,7 +182,12 @@
           {
             "patterns": [
               {
-                "group": ["../controls/*"],
+                "group": [
+                  "../controls",
+                  "../controls/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
+                ],
                 "message": "render/ does not import controls/"
               }
             ]
@@ -186,11 +206,18 @@
                 "group": [
                   "three",
                   "three/*",
+                  "../gpu",
                   "../gpu/*",
+                  "../wgpu",
                   "../wgpu/*",
+                  "../worker",
                   "../worker/*",
+                  "../render",
                   "../render/*",
-                  "../controls/*"
+                  "../controls",
+                  "../controls/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
                 ],
                 "message": "core/ imports neither three nor the other layers"
               }
@@ -210,10 +237,16 @@
                 "group": [
                   "three",
                   "three/*",
+                  "../gpu",
                   "../gpu/*",
+                  "../wgpu",
                   "../wgpu/*",
+                  "../render",
                   "../render/*",
-                  "../controls/*"
+                  "../controls",
+                  "../controls/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
                 ],
                 "message": "worker/ imports core/ only"
               }
@@ -231,11 +264,18 @@
             "patterns": [
               {
                 "group": [
+                  "../core",
                   "../core/*",
+                  "../gpu",
                   "../gpu/*",
+                  "../wgpu",
                   "../wgpu/*",
+                  "../worker",
                   "../worker/*",
-                  "../render/*"
+                  "../render",
+                  "../render/*",
+                  "@sparkjsdev/radix",
+                  "@sparkjsdev/radix/*"
                 ],
                 "message": "controls/ imports three only"
               }
