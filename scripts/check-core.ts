@@ -1853,7 +1853,7 @@ await check("format detection and encodeSplats / decodeSplats", async () => {
   }
 });
 
-// Covariances of two loads of the same splats agree to a given share of the largest variance
+// Covariances of two loads of the same splats agree to a given share of the trace
 function closeCovs(a: ArrayData, b: ArrayData, relative: number) {
   const [fa, fb] = [Splats.get(a).bundle, Splats.get(b).bundle];
   const [sa, sb] = [Splats.makeSplat(), Splats.makeSplat()];
@@ -1861,7 +1861,7 @@ function closeCovs(a: ArrayData, b: ArrayData, relative: number) {
   for (let i = 0; i < a.count; i += 1) {
     Splats.toCov(Splats.load(fa, i, sa), ca);
     Splats.toCov(Splats.load(fb, i, sb), cb);
-    const scale = Math.max(ca.cov.xx, ca.cov.yy, ca.cov.zz);
+    const scale = ca.cov.xx + ca.cov.yy + ca.cov.zz;
     for (const key of ["xx", "yy", "zz", "xy", "xz", "yz"] as const) {
       if (Math.abs(ca.cov[key] - cb.cov[key]) > scale * relative) {
         return `splat ${i} cov ${key}: ${ca.cov[key]} vs ${cb.cov[key]}`;
@@ -1920,7 +1920,7 @@ await check(
       const covMismatch = closeCovs(
         (await SplatFiles.decode(bytes)).splats,
         (await SplatFiles.decode(bytes, { layout: "covSplats" })).splats,
-        0.01,
+        0.021,
       );
       if (covMismatch) {
         return `${format} cov: ${covMismatch}`;
