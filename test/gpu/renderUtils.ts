@@ -13,12 +13,12 @@ import {
   type SplatRendererOptions,
   type SplatView,
 } from "@sparkjsdev/radix";
-import { SplatCamera } from "../../src/render/splatCamera";
-import { SplatProjectionProgram } from "../../src/render/SplatProjectionProgram";
+import { SplatCamera } from "../../src/render/splatCamera.js";
+import { SplatProjectionProgram } from "../../src/render/SplatProjectionProgram.js";
 import {
   projectCollection,
   readSortKeys,
-} from "../../src/render/SplatProjector";
+} from "../../src/render/SplatProjector.js";
 
 export { SplatCamera, SplatProjectionProgram, readSortKeys };
 

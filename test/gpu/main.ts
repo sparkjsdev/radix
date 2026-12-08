@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import * as radix from "@sparkjsdev/radix";
 import { createRenderer, getGpuCaps } from "@sparkjsdev/radix";
-import { runTests } from "./tests";
+import { runTests } from "./tests.js";
 
 const output = document.getElementById("output")!;
 const print = (line: string) => {

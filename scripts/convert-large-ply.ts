@@ -18,7 +18,7 @@ import {
   Sh,
   Splats,
   type SplatLayout,
-} from "../src/core";
+} from "@sparkjsdev/radix/core";
 
 const args = process.argv.slice(2);
 const option = (name: string, fallback: string) => {

@@ -1,5 +1,6 @@
 import { ArrayData } from "../core/ArrayData.js";
 import type { Progress, ProgressStage } from "../core/progress.js";
+// oxlint-disable-next-line import/extensions
 import coreModule from "./coreModule?module&inline";
 import type { WorkerHandlers } from "./coreWorker.js";
 

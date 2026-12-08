@@ -26,7 +26,7 @@ import {
   type TslNode,
   type VertexContext,
 } from "@sparkjsdev/radix";
-import { programOf } from "../../src/render/SplatProjector";
+import { programOf } from "../../src/render/SplatProjector.js";
 import {
   H,
   SplatProjectionProgram,
@@ -46,7 +46,7 @@ import {
   splatData,
   webgpuOf,
   type Check,
-} from "./renderUtils";
+} from "./renderUtils.js";
 
 const {
   If,

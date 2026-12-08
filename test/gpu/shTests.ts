@@ -34,7 +34,7 @@ import {
   rng,
   splatData,
   type Check,
-} from "./renderUtils";
+} from "./renderUtils.js";
 
 const {
   exp2,

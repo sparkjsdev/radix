@@ -20,13 +20,13 @@ import {
   type TslNode,
   type TypedArray,
 } from "@sparkjsdev/radix";
-import { runControlsTests } from "./controlsTests";
-import { runProjectionTests } from "./projectionTests";
-import { runRenderTests } from "./renderTests";
-import { runSceneTests } from "./sceneTests";
-import { runShTests } from "./shTests";
-import { runSplatTests } from "./splatTests";
-import { runWgpuTests } from "./wgpuTests";
+import { runControlsTests } from "./controlsTests.js";
+import { runProjectionTests } from "./projectionTests.js";
+import { runRenderTests } from "./renderTests.js";
+import { runSceneTests } from "./sceneTests.js";
+import { runShTests } from "./shTests.js";
+import { runSplatTests } from "./splatTests.js";
+import { runWgpuTests } from "./wgpuTests.js";
 
 const { Fn, float, positionGeometry, uint, uv, vec4 } = TSL;
 

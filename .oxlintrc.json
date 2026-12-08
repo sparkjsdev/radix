@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript"],
+  "plugins": ["typescript", "import"],
   "options": {
     "typeAware": true
   },
@@ -91,7 +91,12 @@
     "typescript/no-wrapper-object-types": "error",
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
-    "typescript/triple-slash-reference": "error"
+    "typescript/triple-slash-reference": "error",
+    "import/extensions": [
+      "error",
+      "always",
+      { "ignorePackages": true, "checkTypeImports": true }
+    ]
   },
   "overrides": [
     {
