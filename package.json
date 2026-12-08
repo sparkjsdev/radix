@@ -88,7 +88,7 @@
     "three": "0.187.0",
     "tsx": "^4.23.15",
     "tweakpane": "^4.0.5",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "three": ">=0.187.0"
