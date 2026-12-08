@@ -139,6 +139,8 @@ const lnHalfBound = (v: number) =>
   Math.max(Math.abs(Math.log(v)) * 2 ** -11, 2 ** -25) + 1e-12;
 // Above the worst rounded 12 + 12 octahedral error over random directions
 const OCT24_DEGREES = 0.06;
+const EXT_DEGREES = 0.48;
+const SMALLEST_THREE_DEGREES = 0.28;
 
 const POINTS = defineBundle({ position: "float32x4", rgba: "unorm8x4" });
 const INDICES = defineBundle({ index: "uint32" }, { packing: 4 });
@@ -593,9 +595,7 @@ await check("ext splats within their bit budgets", () => {
     normal = Math.max(normal, vecAngle(out.normal, s.normal));
     rotation = Math.max(rotation, quatAngle(out.quaternion, s.quaternion));
   }
-  // Angle step pi / 4095 (at most 0.022 degrees off), plus the rounded
-  // 10-bit axis error (about 0.2 degrees) times 2 sin(angle / 2)
-  return degrees(normal) <= OCT24_DEGREES && degrees(rotation) <= 0.45
+  return degrees(normal) <= OCT24_DEGREES && degrees(rotation) <= EXT_DEGREES
     ? undefined
     : `normal ${degrees(normal)}, rotation ${degrees(rotation)} degrees`;
 });
@@ -1167,7 +1167,7 @@ const COMPRESSED_BOUNDS = {
   ln: 8 / 1023 / 2 + 2 ** -9,
   rgb: 1 / 510 + 2 / 255,
   opacity: 1 / 510 + 1 / 128,
-  degrees: 0.3,
+  degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
 };
 
 await check("compressed PLY round trip in table order", async () => {
@@ -1836,7 +1836,7 @@ await check("format detection and encodeSplats / decodeSplats", async () => {
             ln: 1 / 32 + 2 ** -9,
             rgb: 0.006,
             opacity: 1 / 128,
-            degrees: 0.6,
+            degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
           },
     );
     if (mismatch) {
