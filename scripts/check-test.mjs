@@ -15,15 +15,30 @@ const option = (name, fallback) => {
 const base = option("--base", "http://localhost:8000");
 const backends = option("--gpu") ? [option("--gpu")] : ["webgpu", "webgpu-gl"];
 
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu"] });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--enable-unsafe-webgpu"],
+});
 let failed = false;
 try {
   for (const gpu of backends) {
     const page = await browser.newPage();
-    page.on("pageerror", (error) => console.log(`  page error: ${error.message}`));
+    page.on("pageerror", (error) =>
+      console.log(`  page error: ${error.message}`),
+    );
     await page.goto(`${base}/build/test/gpu/index.html?gpu=${gpu}`);
-    await page.waitForFunction(() => /\d+\/\d+ passed/.test(document.getElementById("output")?.textContent ?? ""), null, { timeout: 600000 });
-    const lines = (await page.evaluate(() => document.getElementById("output").textContent)).split("\n");
+    await page.waitForFunction(
+      () =>
+        /\d+\/\d+ passed/.test(
+          document.getElementById("output")?.textContent ?? "",
+        ),
+      null,
+      { timeout: 600000 },
+    );
+    const lines = (
+      await page.evaluate(() => document.getElementById("output").textContent)
+    ).split("\n");
     for (const line of lines.filter((l) => l.startsWith("FAIL"))) {
       console.log(`${gpu}: ${line}`);
       failed = true;

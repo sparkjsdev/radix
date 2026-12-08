@@ -19,10 +19,14 @@ export class Spring {
     const c = 2 * Math.sqrt(stiffness) * damping;
     for (let t = dt; t > 0; t -= 1 / 240) {
       const h = Math.min(t, 1 / 240);
-      this.velocity += (stiffness * (this.target - this.value) - c * this.velocity) * h;
+      this.velocity +=
+        (stiffness * (this.target - this.value) - c * this.velocity) * h;
       this.value += this.velocity * h;
     }
-    if (Math.abs(this.target - this.value) < this.epsilon && Math.abs(this.velocity) < this.epsilon * 10) {
+    if (
+      Math.abs(this.target - this.value) < this.epsilon &&
+      Math.abs(this.velocity) < this.epsilon * 10
+    ) {
       this.snap();
       return false;
     }

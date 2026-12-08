@@ -6,7 +6,16 @@
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
     "click": { "type": "input.click", "note": "Click to aim" },
-    "light": { "type": "wl.spotlight", "inputs": {"lamp": [0, 2.2, 1.6], "fov": 30, "smooth": 8, "brightness": 25, "attenuation": 2.5} },
+    "light": {
+      "type": "wl.spotlight",
+      "inputs": {
+        "lamp": [0, 2.2, 1.6],
+        "fov": 30,
+        "smooth": 8,
+        "brightness": 25,
+        "attenuation": 2.5
+      }
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

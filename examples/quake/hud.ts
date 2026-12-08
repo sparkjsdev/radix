@@ -7,7 +7,18 @@
 // LoadingPanel shown while a level's splats are not on screen yet.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrayReader, GpuArrays, GpuSplats, SplatCollection, SplatRenderer, TSL, defineBundle, type SplatGenerator, type SplatObject } from "@sparkjsdev/radix";
+import {
+  ArrayData,
+  GpuArrayReader,
+  GpuArrays,
+  GpuSplats,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  defineBundle,
+  type SplatGenerator,
+  type SplatObject,
+} from "@sparkjsdev/radix";
 import type { QuakeGame } from "./game.js";
 import { readBlend } from "./sim/QuakeSim.js";
 
@@ -48,7 +59,11 @@ export class QuakeHud {
   private mode: FrameMode = "splats";
   private vanillaFrame = false;
 
-  constructor(game: QuakeGame, renderer: WebGPURenderer, sortMode: "gpu" | "cpu") {
+  constructor(
+    game: QuakeGame,
+    renderer: WebGPURenderer,
+    sortMode: "gpu" | "cpu",
+  ) {
     this.game = game;
     this.frameSplats = new FrameSplats(renderer, sortMode);
     this.root = document.createElement("div");
@@ -61,17 +76,20 @@ export class QuakeHud {
     this.frameContext = this.frame.getContext("2d")!;
 
     this.tint = document.createElement("div");
-    this.tint.style.cssText = "position:absolute;inset:0;background:transparent;";
+    this.tint.style.cssText =
+      "position:absolute;inset:0;background:transparent;";
     this.root.appendChild(this.tint);
 
     this.overlay = document.createElement("canvas");
-    this.overlay.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;";
+    this.overlay.style.cssText =
+      "position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;";
     this.overlayContext = this.overlay.getContext("2d")!;
     this.root.appendChild(this.overlay);
 
     this.hint = document.createElement("div");
-    this.hint.style.cssText = "position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:6px 12px;"
-      + "background:rgba(0,0,0,0.6);border-radius:3px;color:white;font:15px monospace;text-shadow:0 1px 2px black;white-space:pre;";
+    this.hint.style.cssText =
+      "position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:6px 12px;" +
+      "background:rgba(0,0,0,0.6);border-radius:3px;color:white;font:15px monospace;text-shadow:0 1px 2px black;white-space:pre;";
     this.root.appendChild(this.hint);
 
     addEventListener("resize", () => this.resize());
@@ -105,7 +123,8 @@ export class QuakeHud {
     if (game.holdPaused) {
       text = "";
     } else if (!game.started) {
-      text = "Click to capture the mouse (enables sound)   \\: pause / free fly";
+      text =
+        "Click to capture the mouse (enables sound)   \\: pause / free fly";
     } else if (!game.mouseCaptured) {
       text = game.captureRetry
         ? "the browser needs a moment after Esc; click again to capture the mouse"
@@ -117,7 +136,8 @@ export class QuakeHud {
               ? "Quake console: ` closes  -  click to capture the mouse"
               : "click to capture the mouse   `: console   \\: pause / free fly";
     } else if (game.userPaused) {
-      text = "PAUSED  -  free fly: WASD + mouse, shift run, ctrl slow   \\: play   Esc: release the mouse";
+      text =
+        "PAUSED  -  free fly: WASD + mouse, shift run, ctrl slow   \\: play   Esc: release the mouse";
     }
     if (text !== this.hintText) {
       this.hintText = text;
@@ -135,7 +155,11 @@ export class QuakeHud {
   // Per frame, after the game update. `frozen` is the camera pose following
   // ended at (free fly: the screen stays there, in the world), else the
   // screen is drawn over the world from the camera
-  update(camera: THREE.PerspectiveCamera, frozen: THREE.Matrix4 | undefined, rect: ViewRect) {
+  update(
+    camera: THREE.PerspectiveCamera,
+    frozen: THREE.Matrix4 | undefined,
+    rect: ViewRect,
+  ) {
     const { game } = this;
     if (game.frame && game.frameVersion !== this.drawnVersion) {
       this.drawnVersion = game.frameVersion;
@@ -144,7 +168,12 @@ export class QuakeHud {
       }
       this.blit(game.frame);
     }
-    this.frameSplats.place(camera, frozen, rect, this.frameMode === "splats" && !!game.frame);
+    this.frameSplats.place(
+      camera,
+      frozen,
+      rect,
+      this.frameMode === "splats" && !!game.frame,
+    );
     this.updateTint();
     this.updateHint();
   }
@@ -163,7 +192,17 @@ export class QuakeHud {
       height = overlay.height;
       width = height * DISPLAY_ASPECT;
     }
-    context.drawImage(this.frame, 0, 0, frame.width, frame.height, (overlay.width - width) / 2, (overlay.height - height) / 2, width, height);
+    context.drawImage(
+      this.frame,
+      0,
+      0,
+      frame.width,
+      frame.height,
+      (overlay.width - width) / 2,
+      (overlay.height - height) / 2,
+      width,
+      height,
+    );
   }
 
   // V_UpdatePalette's color shifts as one tint over the 3D view (the 2D
@@ -208,7 +247,14 @@ function frameGenerator(): SplatGenerator<FrameData> {
       const row = float(index.div(width));
       const rgba = vec4(reader.load("rgba", index)).div(255.0).toVar();
       const center = vec3(col.add(0.5), float(height).sub(row).sub(0.5), 0.0);
-      return GpuSplats.Splat(center, vec3(PIXEL_RADIUS, PIXEL_RADIUS, PIXEL_RADIUS * 0.1), vec4(0, 0, 0, 1), rgba.rgb, rgba.a, index);
+      return GpuSplats.Splat(
+        center,
+        vec3(PIXEL_RADIUS, PIXEL_RADIUS, PIXEL_RADIUS * 0.1),
+        vec4(0, 0, 0, 1),
+        rgba.rgb,
+        rgba.a,
+        index,
+      );
     },
     bind: (data) => {
       reader.bind(data.pixels, "pixels");
@@ -234,7 +280,10 @@ export class FrameSplats {
   // The screen in the world (free fly), else undefined
   worldObject?: SplatObject<FrameData>;
   private readonly generator = frameGenerator();
-  private readonly data = new ArrayData({ count: 320 * 240 }).addBundle("pixels", PIXELS);
+  private readonly data = new ArrayData({ count: 320 * 240 }).addBundle(
+    "pixels",
+    PIXELS,
+  );
   private readonly pixels: GpuArrays;
   private readonly matrixWorld = new THREE.Matrix4();
   private object?: SplatObject<FrameData>;
@@ -244,7 +293,11 @@ export class FrameSplats {
   constructor(renderer: WebGPURenderer, sortMode: "gpu" | "cpu") {
     this.pixels = GpuArrays.fromData(renderer, this.data);
     // One fixed viewpoint: on the CPU sort, sorted once and kept
-    this.splats = new SplatRenderer({ renderer, sortMode, viewKey: () => "hud" });
+    this.splats = new SplatRenderer({
+      renderer,
+      sortMode,
+      viewKey: () => "hud",
+    });
     this.scene.add(this.splats);
     this.camera.matrixAutoUpdate = false;
   }
@@ -256,7 +309,10 @@ export class FrameSplats {
       this.height = frame.height;
       this.data.setCapacity(frame.width * frame.height);
       this.object = SplatCollection.object({
-        generator: this.generator, data: { pixels: this.pixels, width: frame.width, height: frame.height }, count: frame.width * frame.height, matrixWorld: this.matrixWorld,
+        generator: this.generator,
+        data: { pixels: this.pixels, width: frame.width, height: frame.height },
+        count: frame.width * frame.height,
+        matrixWorld: this.matrixWorld,
       });
     }
     this.data.count = frame.width * frame.height;
@@ -266,18 +322,29 @@ export class FrameSplats {
 
   // Places the screen ahead of the camera, or of `frozen` in the world;
   // hidden unless `show`
-  place(camera: THREE.PerspectiveCamera, frozen: THREE.Matrix4 | undefined, rect: ViewRect, show: boolean) {
+  place(
+    camera: THREE.PerspectiveCamera,
+    frozen: THREE.Matrix4 | undefined,
+    rect: ViewRect,
+    show: boolean,
+  ) {
     const object = show ? this.object : undefined;
-    const pixel = (2 * FRAME_DISTANCE * Math.tan(THREE.MathUtils.degToRad(rect.fovX / 2))) / rect.width;
+    const pixel =
+      (2 * FRAME_DISTANCE * Math.tan(THREE.MathUtils.degToRad(rect.fovX / 2))) /
+      rect.width;
     const cx = rect.x + rect.width / 2;
     const cy = this.height - (rect.y + rect.height / 2);
-    this.matrixWorld.copy(frozen ?? IDENTITY)
+    this.matrixWorld
+      .copy(frozen ?? IDENTITY)
       .multiply(offset.makeTranslation(0, 0, -FRAME_DISTANCE))
       .multiply(scale.makeScale(pixel, pixel, pixel))
       .multiply(center.makeTranslation(-cx, -cy, 0));
     this.worldObject = frozen ? object : undefined;
     const collection = !frozen && object ? [object] : [];
-    if (collection[0] !== this.splats.collection.objects[0]?.object || collection.length !== this.splats.collection.objects.length) {
+    if (
+      collection[0] !== this.splats.collection.objects[0]?.object ||
+      collection.length !== this.splats.collection.objects.length
+    ) {
       this.splats.collection = new SplatCollection(collection);
     }
     this.camera.projectionMatrix.copy(camera.projectionMatrix);
@@ -319,17 +386,21 @@ export class LoadingPanel {
 
   constructor() {
     this.root = document.createElement("div");
-    this.root.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:340px;max-width:80vw;"
-      + "padding:14px 18px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.25);border-radius:4px;"
-      + "color:white;font:14px monospace;text-shadow:0 1px 2px black;pointer-events:none;display:none;z-index:10;";
+    this.root.style.cssText =
+      "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:340px;max-width:80vw;" +
+      "padding:14px 18px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.25);border-radius:4px;" +
+      "color:white;font:14px monospace;text-shadow:0 1px 2px black;pointer-events:none;display:none;z-index:10;";
     this.title = document.createElement("div");
     this.title.style.cssText = "font-size:16px;margin-bottom:8px;";
     this.detail = document.createElement("div");
-    this.detail.style.cssText = "opacity:0.85;margin-bottom:8px;white-space:pre-wrap;";
+    this.detail.style.cssText =
+      "opacity:0.85;margin-bottom:8px;white-space:pre-wrap;";
     this.bar = document.createElement("div");
-    this.bar.style.cssText = "height:8px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;";
+    this.bar.style.cssText =
+      "height:8px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;";
     this.fill = document.createElement("div");
-    this.fill.style.cssText = "height:100%;width:0%;background:#a63;transition:width 0.15s linear;";
+    this.fill.style.cssText =
+      "height:100%;width:0%;background:#a63;transition:width 0.15s linear;";
     this.bar.appendChild(this.fill);
     this.root.append(this.title, this.detail, this.bar);
     document.body.appendChild(this.root);

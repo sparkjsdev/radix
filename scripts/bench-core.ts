@@ -7,7 +7,15 @@
 //   --json <path>   also write the results as JSON
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import {
-  SortKeys, SplatFiles, Splats, type ArrayData, type ProgressStage, type SortKeyBits, type SplatFormat, type SplatLayout, type Vec3,
+  SortKeys,
+  SplatFiles,
+  Splats,
+  type ArrayData,
+  type ProgressStage,
+  type SortKeyBits,
+  type SplatFormat,
+  type SplatLayout,
+  type Vec3,
 } from "../src/core";
 
 // Local copies of the hosted samples (scripts/data.mjs); splats/ is gitignored
@@ -30,7 +38,12 @@ const files = args.flatMap((arg, i) => (args[i - 1] === "--file" ? [arg] : []));
 const only = option("--only");
 const rounds = Number(option("--rounds") ?? 15);
 const jsonPath = option("--json");
-const results: Record<string, unknown[]> = { load: [], encode: [], sort: [], quality: [] };
+const results: Record<string, unknown[]> = {
+  load: [],
+  encode: [],
+  sort: [],
+  quality: [],
+};
 
 function median(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -41,23 +54,34 @@ function median(values: number[]) {
 function table(title: string, header: string[], rows: (string | number)[][]) {
   console.log(`\n${title}\n`);
   console.log(`| ${header.join(" | ")} |`);
-  console.log(`|${header.map((_, i) => (i === 0 ? "---" : "---:")).join("|")}|`);
+  console.log(
+    `|${header.map((_, i) => (i === 0 ? "---" : "---:")).join("|")}|`,
+  );
   for (const row of rows) {
     console.log(`| ${row.join(" | ")} |`);
   }
 }
 
 const fixed = (value: number, digits = 1) => value.toFixed(digits);
-const short = (file: string) => file.split("/").pop()!.replace(/^fb1e7c73-a486-4247-adde-0bff9865d16d_/, "");
+const short = (file: string) =>
+  file
+    .split("/")
+    .pop()!
+    .replace(/^fb1e7c73-a486-4247-adde-0bff9865d16d_/, "");
 
 // A stage's time runs from its first progress report to the next stage's
-async function timedDecode(bytes: Uint8Array<ArrayBuffer>, name: string, layout: SplatLayout) {
+async function timedDecode(
+  bytes: Uint8Array<ArrayBuffer>,
+  name: string,
+  layout: SplatLayout,
+) {
   const stages: Partial<Record<ProgressStage, number>> = {};
   let stage: ProgressStage | undefined;
   let stageStart = performance.now();
   const start = stageStart;
   const { splats: data } = await SplatFiles.decode(bytes, {
-    name, layout,
+    name,
+    layout,
     progress: (_, next) => {
       if (next !== stage) {
         const now = performance.now();
@@ -79,7 +103,9 @@ async function timedDecode(bytes: Uint8Array<ArrayBuffer>, name: string, layout:
 async function benchLoad(file: string) {
   const size = statSync(file).size;
   if (size > MAX_FILE) {
-    console.log(`\n${file}: ${(size / 2 ** 30).toFixed(1)} GiB, past readFileSync's 2 GiB (skipped)`);
+    console.log(
+      `\n${file}: ${(size / 2 ** 30).toFixed(1)} GiB, past readFileSync's 2 GiB (skipped)`,
+    );
     return undefined;
   }
   const readStart = performance.now();
@@ -91,7 +117,8 @@ async function benchLoad(file: string) {
   let ext: ArrayData | undefined;
   for (const layout of ["extSplats", "packedSplats", "covSplats"] as const) {
     // Large files: one run, the default layout only
-    const runs = size > 4e8 ? (layout === "extSplats" ? 1 : 0) : size > 1e8 ? 1 : 3;
+    const runs =
+      size > 4e8 ? (layout === "extSplats" ? 1 : 0) : size > 1e8 ? 1 : 3;
     const times: number[] = [];
     let stages: Partial<Record<ProgressStage, number>> = {};
     let count = 0;
@@ -108,18 +135,54 @@ async function benchLoad(file: string) {
       continue;
     }
     const ms = median(times);
-    const stageText = Object.entries(stages).map(([name, value]) => `${name} ${fixed(value!, 0)}`).join(", ");
-    rows.push([short(file), format, layout, count.toLocaleString(), fixed(ms, 0), fixed(count / ms / 1000, 1), fixed(size / ms / 1000, 0), stageText]);
-    results.load.push({ file, format, layout, count, bytes: size, ms, stages, readMs });
+    const stageText = Object.entries(stages)
+      .map(([name, value]) => `${name} ${fixed(value!, 0)}`)
+      .join(", ");
+    rows.push([
+      short(file),
+      format,
+      layout,
+      count.toLocaleString(),
+      fixed(ms, 0),
+      fixed(count / ms / 1000, 1),
+      fixed(size / ms / 1000, 0),
+      stageText,
+    ]);
+    results.load.push({
+      file,
+      format,
+      layout,
+      count,
+      bytes: size,
+      ms,
+      stages,
+      readMs,
+    });
   }
-  table(`Decode ${file} (${(size / 2 ** 20).toFixed(0)} MiB, read ${fixed(readMs, 0)} ms)`,
-    ["file", "format", "layout", "splats", "ms", "M splats/s", "MB/s", "stages (ms)"], rows);
+  table(
+    `Decode ${file} (${(size / 2 ** 20).toFixed(0)} MiB, read ${fixed(readMs, 0)} ms)`,
+    [
+      "file",
+      "format",
+      "layout",
+      "splats",
+      "ms",
+      "M splats/s",
+      "MB/s",
+      "stages (ms)",
+    ],
+    rows,
+  );
   return ext;
 }
 
 async function benchEncode(file: string, data: ArrayData) {
   const rows: (string | number)[][] = [];
-  const writers: { label: string; format: SplatFormat; options?: Record<string, unknown> }[] = [
+  const writers: {
+    label: string;
+    format: SplatFormat;
+    options?: Record<string, unknown>;
+  }[] = [
     { label: "ply", format: "ply" },
     { label: "compressed ply", format: "compressed-ply" },
     { label: "spz v3", format: "spz", options: { version: 3 } },
@@ -132,11 +195,28 @@ async function benchEncode(file: string, data: ArrayData) {
     const bytes = await SplatFiles.encode(data, format, options);
     const encodeMs = performance.now() - start;
     const decoded = await timedDecode(bytes, `x.${format}`, "extSplats");
-    rows.push([label, (bytes.byteLength / 2 ** 20).toFixed(1), fixed(encodeMs, 0), fixed(data.count / encodeMs / 1000, 2), fixed(decoded.ms, 0), fixed(data.count / decoded.ms / 1000, 1)]);
-    results.encode.push({ file, writer: label, bytes: bytes.byteLength, encodeMs, decodeMs: decoded.ms, count: data.count });
+    rows.push([
+      label,
+      (bytes.byteLength / 2 ** 20).toFixed(1),
+      fixed(encodeMs, 0),
+      fixed(data.count / encodeMs / 1000, 2),
+      fixed(decoded.ms, 0),
+      fixed(data.count / decoded.ms / 1000, 1),
+    ]);
+    results.encode.push({
+      file,
+      writer: label,
+      bytes: bytes.byteLength,
+      encodeMs,
+      decodeMs: decoded.ms,
+      count: data.count,
+    });
   }
-  table(`Encode ${short(file)} (${data.count.toLocaleString()} splats), then decode the result to extSplats`,
-    ["writer", "MiB", "encode ms", "M splats/s", "decode ms", "M splats/s"], rows);
+  table(
+    `Encode ${short(file)} (${data.count.toLocaleString()} splats), then decode the result to extSplats`,
+    ["writer", "MiB", "encode ms", "M splats/s", "decode ms", "M splats/s"],
+    rows,
+  );
 }
 
 // In float32, as the GPU computes them
@@ -164,7 +244,11 @@ function distancesOf(data: ArrayData) {
     hi.push(sample[Math.floor(sample.length * 0.95)]);
   }
   const extent = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
-  const camera = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2] + 1.5 * extent];
+  const camera = [
+    (lo[0] + hi[0]) / 2,
+    (lo[1] + hi[1]) / 2,
+    hi[2] + 1.5 * extent,
+  ];
   const distances = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
     const x = centers[i * 3] - camera[0];
@@ -175,7 +259,11 @@ function distancesOf(data: ArrayData) {
   return distances;
 }
 
-type SortFn = (keys: Uint32Array, count: number, ordering: Uint32Array) => number;
+type SortFn = (
+  keys: Uint32Array,
+  count: number,
+  ordering: Uint32Array,
+) => number;
 
 // Two LSD passes over digits of lo and hi bits, each key read once per pass
 function makeTwoPass(loBits: number, hiBits: number, capacity: number): SortFn {
@@ -184,8 +272,14 @@ function makeTwoPass(loBits: number, hiBits: number, capacity: number): SortFn {
   const hLo = new Uint32Array(loMask + 1);
   const hHi = new Uint32Array(hiMask + 1);
   const index = new Uint32Array(capacity);
-  const digit = hiBits <= 16 ? new Uint16Array(capacity) : new Uint32Array(capacity);
-  return new Function("hLo", "hHi", "index", "digit", `
+  const digit =
+    hiBits <= 16 ? new Uint16Array(capacity) : new Uint32Array(capacity);
+  return new Function(
+    "hLo",
+    "hHi",
+    "index",
+    "digit",
+    `
     return function sort(keys, count, ordering) {
       hLo.fill(0); hHi.fill(0);
       for (let i = 0; i < count; ++i) { const k = keys[i]; hLo[k & ${loMask}]++; hHi[(k >>> ${loBits}) & ${hiMask}]++; }
@@ -195,7 +289,8 @@ function makeTwoPass(loBits: number, hiBits: number, capacity: number): SortFn {
       for (let i = 0; i < count; ++i) { const k = keys[i]; const p = hLo[k & ${loMask}]++; index[p] = i; digit[p] = (k >>> ${loBits}) & ${hiMask}; }
       for (let j = 0; j < count; ++j) { ordering[hHi[digit[j]]++] = index[j]; }
       return visible;
-    };`)(hLo, hHi, index, digit) as SortFn;
+    };`,
+  )(hLo, hHi, index, digit) as SortFn;
 }
 
 // Three LSD passes of 8 bits (24-bit keys): smaller histograms, one more pass
@@ -255,12 +350,29 @@ function benchSort(file: string, data: ArrayData) {
 
   const variants: { label: string; bits: SortKeyBits; run: SortFn }[] = [];
   for (const bits of [16, 24, 32] as const) {
-    variants.push({ label: `SortKeys.sort ${bits}`, bits, run: (k, n, o) => SortKeys.sort({ keys: k, count: n, bits, ordering: o }).visible });
+    variants.push({
+      label: `SortKeys.sort ${bits}`,
+      bits,
+      run: (k, n, o) =>
+        SortKeys.sort({ keys: k, count: n, bits, ordering: o }).visible,
+    });
   }
-  variants.push({ label: "24: 2x12, one read", bits: 24, run: makeTwoPass(12, 12, count) });
+  variants.push({
+    label: "24: 2x12, one read",
+    bits: 24,
+    run: makeTwoPass(12, 12, count),
+  });
   variants.push({ label: "24: 3x8", bits: 24, run: makeThreePass8(count) });
-  variants.push({ label: "24: 11+13", bits: 24, run: makeTwoPass(11, 13, count) });
-  variants.push({ label: "32: 2x16, one read", bits: 32, run: makeTwoPass(16, 16, count) });
+  variants.push({
+    label: "24: 11+13",
+    bits: 24,
+    run: makeTwoPass(11, 13, count),
+  });
+  variants.push({
+    label: "32: 2x16, one read",
+    bits: 32,
+    run: makeTwoPass(16, 16, count),
+  });
 
   // Every variant's order equals SortKeys.sort's
   const reference = {} as Record<SortKeyBits, Uint32Array>;
@@ -291,10 +403,21 @@ function benchSort(file: string, data: ArrayData) {
   }
   const rows = variants.map(({ label, bits }, v) => {
     const ms = median(times[v]);
-    results.sort.push({ file, count, variant: label, bits, ms, status: status[v] });
+    results.sort.push({
+      file,
+      count,
+      variant: label,
+      bits,
+      ms,
+      status: status[v],
+    });
     return [label, fixed(ms, 2), fixed(count / ms / 1000, 0), status[v]];
   });
-  table(`Sort ${short(file)} (${count.toLocaleString()} splats, median of ${rounds})`, ["variant", "ms", "M keys/s", "order"], rows);
+  table(
+    `Sort ${short(file)} (${count.toLocaleString()} splats, median of ${rounds})`,
+    ["variant", "ms", "M keys/s", "order"],
+    rows,
+  );
 
   // Neighbours in each width's order whose distances run front to back
   const qualityRows = ([32, 24, 16] as const).map((bits) => {
@@ -310,13 +433,23 @@ function benchSort(file: string, data: ArrayData) {
       }
     }
     results.quality.push({ file, bits, inverted: inverted / count, gapMax });
-    return [`${bits}`, `${fixed((inverted / count) * 100, 1)}%`, gapMax.toExponential(1)];
+    return [
+      `${bits}`,
+      `${fixed((inverted / count) * 100, 1)}%`,
+      gapMax.toExponential(1),
+    ];
   });
-  table(`Order quality ${short(file)}`, ["bits", "neighbours out of order", "max relative gap"], qualityRows);
+  table(
+    `Order quality ${short(file)}`,
+    ["bits", "neighbours out of order", "max relative gap"],
+    qualityRows,
+  );
 }
 
 if (files.length === 0 && CORPUS.length === 0) {
-  throw new Error("No splat files: pass --file <path>, or put the samples in splats/ (see CORPUS)");
+  throw new Error(
+    "No splat files: pass --file <path>, or put the samples in splats/ (see CORPUS)",
+  );
 }
 
 for (const file of files.length > 0 ? files : CORPUS) {
@@ -327,7 +460,12 @@ for (const file of files.length > 0 ? files : CORPUS) {
       await benchEncode(file, data);
     }
   } else if (statSync(file).size <= MAX_FILE) {
-    data = (await SplatFiles.decode(new Uint8Array(readFileSync(file)) as Uint8Array<ArrayBuffer>, { name: file })).splats;
+    data = (
+      await SplatFiles.decode(
+        new Uint8Array(readFileSync(file)) as Uint8Array<ArrayBuffer>,
+        { name: file },
+      )
+    ).splats;
   }
   if (data && only !== "load") {
     benchSort(file, data);
@@ -335,6 +473,13 @@ for (const file of files.length > 0 ? files : CORPUS) {
 }
 
 if (jsonPath) {
-  writeFileSync(jsonPath, JSON.stringify({ date: new Date().toISOString(), node: process.version, results }, null, 2));
+  writeFileSync(
+    jsonPath,
+    JSON.stringify(
+      { date: new Date().toISOString(), node: process.version, results },
+      null,
+      2,
+    ),
+  );
   console.log(`\nWrote ${jsonPath}`);
 }

@@ -28,13 +28,30 @@ export class AirScore extends Score {
   // --- Melodic ---
 
   // A hollow FM bell (ratio 2) that blooms bright and settles to a sine
-  glass(at: number, note: number, level = 0.05, { decay = 4, pan = 0, delay = 0.42 } = {}) {
+  glass(
+    at: number,
+    note: number,
+    level = 0.05,
+    { decay = 4, pan = 0, delay = 0.42 } = {},
+  ) {
     const f = midi(note);
     this.add({
       start: at,
       stop: at + decay,
-      oscs: [{ wave: "sine", freq: f }, { wave: "sine", freq: f * 2.002, gain: 0.1 }],
-      fm: { ratio: 2, index: { initial: f * 1.1, points: [[at, f * 1.1, "set"], [at + decay * 0.35, f * 0.03, "exp"]] } },
+      oscs: [
+        { wave: "sine", freq: f },
+        { wave: "sine", freq: f * 2.002, gain: 0.1 },
+      ],
+      fm: {
+        ratio: 2,
+        index: {
+          initial: f * 1.1,
+          points: [
+            [at, f * 1.1, "set"],
+            [at + decay * 0.35, f * 0.03, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.004, 0, decay, level),
       reverb: 0.75,
       delay,
@@ -44,13 +61,31 @@ export class AirScore extends Score {
   }
 
   // A plucked tine: a triangle and its octave, and a short inharmonic ping
-  kalimba(at: number, note: number, level = 0.05, { pan = 0, decay = 0.8, mark = 0.6 } = {}) {
+  kalimba(
+    at: number,
+    note: number,
+    level = 0.05,
+    { pan = 0, decay = 0.8, mark = 0.6 } = {},
+  ) {
     const f = midi(note);
     this.add({
       start: at,
       stop: at + decay + 0.1,
-      oscs: [{ wave: "triangle", freq: f, filtered: true }, { wave: "sine", freq: f * 2, gain: 0.25, filtered: true }],
-      filter: { type: "lowpass", q: 0.7, freq: { initial: 4200, points: [[at, 4200, "set"], [at + decay, 1200, "exp"]] } },
+      oscs: [
+        { wave: "triangle", freq: f, filtered: true },
+        { wave: "sine", freq: f * 2, gain: 0.25, filtered: true },
+      ],
+      filter: {
+        type: "lowpass",
+        q: 0.7,
+        freq: {
+          initial: 4200,
+          points: [
+            [at, 4200, "set"],
+            [at + decay, 1200, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.002, 0, decay, level),
       reverb: 0.45,
       delay: 0.3,
@@ -70,23 +105,49 @@ export class AirScore extends Score {
   }
 
   // Detuned saws and a sine, opening slowly, with a long tail into the reverb
-  air(at: number, length: number, notes: number[], level = 0.03, bright = 1800, { ducked = false, spread = 0.9 } = {}) {
-    notes.forEach((note, i) => this.add({
-      start: at,
-      stop: at + length + 4,
-      oscs: [
-        { wave: "saw", freq: midi(note), cents: -11, filtered: true },
-        { wave: "saw", freq: midi(note), cents: 9, filtered: true },
-        { wave: "sine", freq: midi(note), gain: 0.6, filtered: true },
-      ],
-      filter: { type: "lowpass", q: 0.3, freq: { initial: bright * 0.3, points: [[at, bright * 0.25, "set"], [at + length * 0.6, bright, "linear"], [at + length + 3, bright * 0.4, "linear"]] } },
-      gain: env(at, Math.min(2.5, length * 0.5), Math.max(0, length - 2.5), 3.5, level),
-      dry: 0.5,
-      reverb: 0.9,
-      delay: 0.12,
-      pan: (i / Math.max(1, notes.length - 1) - 0.5) * spread,
-      ducked,
-    }));
+  air(
+    at: number,
+    length: number,
+    notes: number[],
+    level = 0.03,
+    bright = 1800,
+    { ducked = false, spread = 0.9 } = {},
+  ) {
+    notes.forEach((note, i) =>
+      this.add({
+        start: at,
+        stop: at + length + 4,
+        oscs: [
+          { wave: "saw", freq: midi(note), cents: -11, filtered: true },
+          { wave: "saw", freq: midi(note), cents: 9, filtered: true },
+          { wave: "sine", freq: midi(note), gain: 0.6, filtered: true },
+        ],
+        filter: {
+          type: "lowpass",
+          q: 0.3,
+          freq: {
+            initial: bright * 0.3,
+            points: [
+              [at, bright * 0.25, "set"],
+              [at + length * 0.6, bright, "linear"],
+              [at + length + 3, bright * 0.4, "linear"],
+            ],
+          },
+        },
+        gain: env(
+          at,
+          Math.min(2.5, length * 0.5),
+          Math.max(0, length - 2.5),
+          3.5,
+          level,
+        ),
+        dry: 0.5,
+        reverb: 0.9,
+        delay: 0.12,
+        pan: (i / Math.max(1, notes.length - 1) - 0.5) * spread,
+        ducked,
+      }),
+    );
   }
 
   // Saws through a moving vowel (a bandpass from "oo" to "ah"), with vibrato
@@ -96,10 +157,31 @@ export class AirScore extends Score {
       this.add({
         start: at,
         stop: at + length + 3,
-        oscs: [{ wave: "saw", freq: f, filtered: true }, { wave: "saw", freq: f, cents: 7, filtered: true }, { wave: "triangle", freq: f / 2, gain: 0.3, filtered: true }],
+        oscs: [
+          { wave: "saw", freq: f, filtered: true },
+          { wave: "saw", freq: f, cents: 7, filtered: true },
+          { wave: "triangle", freq: f / 2, gain: 0.3, filtered: true },
+        ],
         fm: { ratio: 5.2 / f, index: { initial: f * 0.004 } },
-        filter: { type: "bandpass", q: 1.6, freq: { initial: 650, points: [[at, 600, "set"], [at + length * 0.5, 1100, "linear"], [at + length + 2.5, 700, "linear"]] } },
-        gain: env(at, Math.min(1.8, length * 0.5), Math.max(0, length - 1.8), 2.6, level),
+        filter: {
+          type: "bandpass",
+          q: 1.6,
+          freq: {
+            initial: 650,
+            points: [
+              [at, 600, "set"],
+              [at + length * 0.5, 1100, "linear"],
+              [at + length + 2.5, 700, "linear"],
+            ],
+          },
+        },
+        gain: env(
+          at,
+          Math.min(1.8, length * 0.5),
+          Math.max(0, length - 1.8),
+          2.6,
+          level,
+        ),
         dry: 0.4,
         reverb: 0.95,
         pan: (i / Math.max(1, notes.length - 1) - 0.5) * 1.2,
@@ -116,8 +198,27 @@ export class AirScore extends Score {
       stop: at + length + 0.35,
       oscs: [{ wave: "saw", freq: f, filtered: true }],
       noise: { gain: 0.12, filtered: true },
-      pitch: { initial: f * 0.89, points: [[at, f * 0.89, "set"], [at + 0.06, f, "exp"], [at + length, f, "set"], [at + length + 0.25, f * 0.94, "exp"]] },
-      filter: { type: "bandpass", q: 3, freq: { initial: 600, points: [[at, 600, "set"], [at + length * 0.5, 1500, "exp"], [at + length + 0.3, 800, "exp"]] } },
+      pitch: {
+        initial: f * 0.89,
+        points: [
+          [at, f * 0.89, "set"],
+          [at + 0.06, f, "exp"],
+          [at + length, f, "set"],
+          [at + length + 0.25, f * 0.94, "exp"],
+        ],
+      },
+      filter: {
+        type: "bandpass",
+        q: 3,
+        freq: {
+          initial: 600,
+          points: [
+            [at, 600, "set"],
+            [at + length * 0.5, 1500, "exp"],
+            [at + length + 0.3, 800, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.012, length * 0.6, 0.28, level),
       reverb: 0.6,
       delay: 0.5,
@@ -127,13 +228,32 @@ export class AirScore extends Score {
   }
 
   // A sine under the bass line, ducked by the kick; it can glide to the next note
-  sub(at: number, note: number, length: number, level = 0.16, glideTo?: number) {
+  sub(
+    at: number,
+    note: number,
+    length: number,
+    level = 0.16,
+    glideTo?: number,
+  ) {
     const f = midi(note - 12);
     this.add({
       start: at,
       stop: at + length + 0.1,
-      oscs: [{ wave: "sine", freq: f }, { wave: "triangle", freq: f, gain: 0.12 }],
-      pitch: glideTo === undefined ? undefined : { initial: f, points: [[at, f, "set"], [at + length - 0.12, f, "set"], [at + length, midi(glideTo - 12), "exp"]] },
+      oscs: [
+        { wave: "sine", freq: f },
+        { wave: "triangle", freq: f, gain: 0.12 },
+      ],
+      pitch:
+        glideTo === undefined
+          ? undefined
+          : {
+              initial: f,
+              points: [
+                [at, f, "set"],
+                [at + length - 0.12, f, "set"],
+                [at + length, midi(glideTo - 12), "exp"],
+              ],
+            },
       gain: env(at, 0.02, Math.max(0, length - 0.1), 0.12, level),
       ducked: true,
     });
@@ -142,13 +262,37 @@ export class AirScore extends Score {
   // --- Air ---
 
   // Noise through a slowly sweeping band: wind, or the sea
-  breath(at: number, until: number, level = 0.03, { from = 350, to = 1500, pan = 0 } = {}) {
+  breath(
+    at: number,
+    until: number,
+    level = 0.03,
+    { from = 350, to = 1500, pan = 0 } = {},
+  ) {
     this.add({
       start: at,
       stop: until,
       noise: { gain: 1, filtered: true },
-      filter: { type: "bandpass", q: 0.9, freq: { initial: from, points: [[at, from, "set"], [(at + until) / 2, to, "exp"], [until, from, "exp"]] } },
-      gain: { initial: 0, points: [[at, 1e-4, "set"], [at + (until - at) * 0.4, level, "exp"], [until - 0.5, level * 0.8, "linear"], [until, 1e-4, "exp"]] },
+      filter: {
+        type: "bandpass",
+        q: 0.9,
+        freq: {
+          initial: from,
+          points: [
+            [at, from, "set"],
+            [(at + until) / 2, to, "exp"],
+            [until, from, "exp"],
+          ],
+        },
+      },
+      gain: {
+        initial: 0,
+        points: [
+          [at, 1e-4, "set"],
+          [at + (until - at) * 0.4, level, "exp"],
+          [until - 0.5, level * 0.8, "linear"],
+          [until, 1e-4, "exp"],
+        ],
+      },
       reverb: 0.6,
       pan,
     });
@@ -160,8 +304,25 @@ export class AirScore extends Score {
       start: at,
       stop: until + 0.02,
       noise: { gain: 1, filtered: true },
-      filter: { type: "highpass", q: 0.6, freq: { initial: 2500, points: [[at, 2500, "set"], [until, 8000, "exp"]] } },
-      gain: { initial: 0, points: [[at, 1e-4, "set"], [until - 0.01, level, "exp"], [until, 0, "linear"]] },
+      filter: {
+        type: "highpass",
+        q: 0.6,
+        freq: {
+          initial: 2500,
+          points: [
+            [at, 2500, "set"],
+            [until, 8000, "exp"],
+          ],
+        },
+      },
+      gain: {
+        initial: 0,
+        points: [
+          [at, 1e-4, "set"],
+          [until - 0.01, level, "exp"],
+          [until, 0, "linear"],
+        ],
+      },
       reverb: 0.3,
       pan: -0.2,
     });
@@ -173,7 +334,17 @@ export class AirScore extends Score {
       start: at,
       stop: at + length,
       noise: { gain: 1, filtered: true },
-      filter: { type: "bandpass", q: 1.6, freq: { initial: 7000, points: [[at, 7000, "set"], [at + length, 250, "exp"]] } },
+      filter: {
+        type: "bandpass",
+        q: 1.6,
+        freq: {
+          initial: 7000,
+          points: [
+            [at, 7000, "set"],
+            [at + length, 250, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.01, 0.1, length - 0.15, level),
       reverb: 0.5,
       pan: 0.25,
@@ -203,7 +374,13 @@ export class AirScore extends Score {
       start: at,
       stop: at + 0.7,
       oscs: [{ wave: "sine", freq: 120 }],
-      pitch: { initial: 120, points: [[at, 132, "set"], [at + 0.09, 46, "exp"]] },
+      pitch: {
+        initial: 120,
+        points: [
+          [at, 132, "set"],
+          [at + 0.09, 46, "exp"],
+        ],
+      },
       gain: env(at, 0.003, 0.04, 0.5, level),
     });
     this.add({
@@ -245,29 +422,39 @@ export class AirScore extends Score {
 
   // Two quick bursts into a long room
   snap(at: number, level = 0.12) {
-    [0, 0.014].forEach((offset, i) => this.add({
-      start: at + offset,
-      stop: at + offset + 0.35,
-      noise: { gain: 1, filtered: true },
-      filter: { type: "bandpass", q: 1.4, freq: { initial: 1800 } },
-      gain: env(at + offset, 0.001, 0, i ? 0.22 : 0.03, level),
-      reverb: 0.65,
-      delay: 0.1,
-      pan: i ? 0.1 : -0.1,
-    }));
+    [0, 0.014].forEach((offset, i) =>
+      this.add({
+        start: at + offset,
+        stop: at + offset + 0.35,
+        noise: { gain: 1, filtered: true },
+        filter: { type: "bandpass", q: 1.4, freq: { initial: 1800 } },
+        gain: env(at + offset, 0.001, 0, i ? 0.22 : 0.03, level),
+        reverb: 0.65,
+        delay: 0.1,
+        pan: i ? 0.1 : -0.1,
+      }),
+    );
   }
 
   // Three noise bursts a few milliseconds apart, through a bandpass
   clap(at: number, level = 0.2) {
-    [0, 0.011, 0.023].forEach((offset, i) => this.add({
-      start: at + offset,
-      stop: at + offset + (i === 2 ? 0.3 : 0.04),
-      noise: { gain: 1, filtered: true },
-      filter: { type: "bandpass", q: 1.1, freq: { initial: 1450 } },
-      gain: env(at + offset, 0.001, 0, i === 2 ? 0.22 : 0.02, level * (i === 2 ? 1 : 0.7)),
-      reverb: 0.4,
-      pan: (i - 1) * 0.15,
-    }));
+    [0, 0.011, 0.023].forEach((offset, i) =>
+      this.add({
+        start: at + offset,
+        stop: at + offset + (i === 2 ? 0.3 : 0.04),
+        noise: { gain: 1, filtered: true },
+        filter: { type: "bandpass", q: 1.1, freq: { initial: 1450 } },
+        gain: env(
+          at + offset,
+          0.001,
+          0,
+          i === 2 ? 0.22 : 0.02,
+          level * (i === 2 ? 1 : 0.7),
+        ),
+        reverb: 0.4,
+        pan: (i - 1) * 0.15,
+      }),
+    );
   }
 
   crash(at: number, level = 0.12) {
@@ -275,7 +462,17 @@ export class AirScore extends Score {
       start: at,
       stop: at + 2.6,
       noise: { gain: 1, filtered: true },
-      filter: { type: "highpass", q: 0.5, freq: { initial: 5200, points: [[at, 7000, "set"], [at + 2.5, 3500, "exp"]] } },
+      filter: {
+        type: "highpass",
+        q: 0.5,
+        freq: {
+          initial: 5200,
+          points: [
+            [at, 7000, "set"],
+            [at + 2.5, 3500, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.002, 0.05, 2.4, level),
       reverb: 0.5,
       pan: 0.2,
@@ -287,7 +484,11 @@ export class AirScore extends Score {
   roll(at: number, until: number, level = 0.14) {
     const third = (until - at) / 3;
     [1, 2, 4].forEach((per, k) => {
-      for (let t = at + k * third; t < at + (k + 1) * third - 1e-6; t += this.beat / per) {
+      for (
+        let t = at + k * third;
+        t < at + (k + 1) * third - 1e-6;
+        t += this.beat / per
+      ) {
         this.snare(t, level * (0.4 + (0.6 * (t - at)) / (until - at)));
       }
     });
@@ -296,21 +497,33 @@ export class AirScore extends Score {
   // --- The house kit ---
 
   stab(at: number, notes: number[], level = 0.035, bright = 3200) {
-    notes.forEach((note, i) => this.add({
-      start: at,
-      stop: at + 0.45,
-      oscs: [
-        { wave: "saw", freq: midi(note + 12), cents: -14, filtered: true },
-        { wave: "saw", freq: midi(note + 12), cents: 14, filtered: true },
-        { wave: "saw", freq: midi(note), gain: 0.6, filtered: true },
-      ],
-      filter: { type: "lowpass", q: 1, freq: { initial: bright, points: [[at, bright, "set"], [at + 0.3, bright * 0.35, "exp"]] } },
-      gain: env(at, 0.004, 0.06, 0.24, level),
-      reverb: 0.35,
-      delay: 0.15,
-      pan: (i / (notes.length - 1) - 0.5) * 0.9,
-      ducked: true,
-    }));
+    notes.forEach((note, i) =>
+      this.add({
+        start: at,
+        stop: at + 0.45,
+        oscs: [
+          { wave: "saw", freq: midi(note + 12), cents: -14, filtered: true },
+          { wave: "saw", freq: midi(note + 12), cents: 14, filtered: true },
+          { wave: "saw", freq: midi(note), gain: 0.6, filtered: true },
+        ],
+        filter: {
+          type: "lowpass",
+          q: 1,
+          freq: {
+            initial: bright,
+            points: [
+              [at, bright, "set"],
+              [at + 0.3, bright * 0.35, "exp"],
+            ],
+          },
+        },
+        gain: env(at, 0.004, 0.06, 0.24, level),
+        reverb: 0.35,
+        delay: 0.15,
+        pan: (i / (notes.length - 1) - 0.5) * 0.9,
+        ducked: true,
+      }),
+    );
   }
 
   lead(at: number, note: number, length: number, level = 0.06) {
@@ -322,7 +535,17 @@ export class AirScore extends Score {
         { wave: "saw", freq: midi(note), cents: 8, filtered: true },
         { wave: "square", freq: midi(note + 12), gain: 0.25, filtered: true },
       ],
-      filter: { type: "lowpass", q: 3, freq: { initial: 5200, points: [[at, 6500, "set"], [at + length + 0.3, 900, "exp"]] } },
+      filter: {
+        type: "lowpass",
+        q: 3,
+        freq: {
+          initial: 5200,
+          points: [
+            [at, 6500, "set"],
+            [at + length + 0.3, 900, "exp"],
+          ],
+        },
+      },
       gain: env(at, 0.003, length * 0.4, 0.32, level),
       reverb: 0.35,
       delay: 0.45,

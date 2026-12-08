@@ -19,7 +19,9 @@ canvas {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.6);
   color: #ddd;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
   white-space: pre-wrap;
   pointer-events: none;
 }

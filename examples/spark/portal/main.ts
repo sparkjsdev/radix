@@ -9,30 +9,98 @@
 // second viewpoint's sort.
 import GUI from "lil-gui";
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatProjection, SplatRenderer, TSL, type AnySplatObject } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatProjection,
+  SplatRenderer,
+  TSL,
+  type AnySplatObject,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
 
-const { Discard, If, abs, bool, dot, float, length, max, normalize, select, uint, uniform } = TSL;
+const {
+  Discard,
+  If,
+  abs,
+  bool,
+  dot,
+  float,
+  length,
+  max,
+  normalize,
+  select,
+  uint,
+  uniform,
+} = TSL;
 
 const RENDER_TIMEOUT_MS = 120 * 1000;
 const PORTAL_RADIUS = 1.0;
 const PORTAL_CROSS_EPS = 1e-6;
 
-const UNIVERSE: { name: string; file: string; position: number[]; quaternion: number[] }[] = [
-  { name: "cozy cottage", file: "cozy-cottage-lod.rad", position: [0, -1, 0], quaternion: [0, 0, 0, 1] },
-  { name: "toad", file: "toad-lod.rad", position: [0.5, 0, -0.5], quaternion: [0.15645282834721824, -0.04146967440804525, 0.9867925564627197, 0.00657488527784835] },
-  { name: "turkey", file: "turkey-lod.rad", position: [0, 0, -2], quaternion: [-0.443958268524857, -0.050133086580300315, 0.8942976756110581, -0.02488768440417606] },
-  { name: "butterfly", file: "butterfly-ai-lod.rad", position: [-1, 0, -4.5], quaternion: [-0.28968658389767193, -0.00646881131936965, 0.9570976983098036, -0.0019579274470059634] },
-  { name: "snowbot", file: "snowbot-lod.rad", position: [-3.5, 0, -5], quaternion: [1, 0, 0, 0] },
+const UNIVERSE: {
+  name: string;
+  file: string;
+  position: number[];
+  quaternion: number[];
+}[] = [
+  {
+    name: "cozy cottage",
+    file: "cozy-cottage-lod.rad",
+    position: [0, -1, 0],
+    quaternion: [0, 0, 0, 1],
+  },
+  {
+    name: "toad",
+    file: "toad-lod.rad",
+    position: [0.5, 0, -0.5],
+    quaternion: [
+      0.15645282834721824, -0.04146967440804525, 0.9867925564627197,
+      0.00657488527784835,
+    ],
+  },
+  {
+    name: "turkey",
+    file: "turkey-lod.rad",
+    position: [0, 0, -2],
+    quaternion: [
+      -0.443958268524857, -0.050133086580300315, 0.8942976756110581,
+      -0.02488768440417606,
+    ],
+  },
+  {
+    name: "butterfly",
+    file: "butterfly-ai-lod.rad",
+    position: [-1, 0, -4.5],
+    quaternion: [
+      -0.28968658389767193, -0.00646881131936965, 0.9570976983098036,
+      -0.0019579274470059634,
+    ],
+  },
+  {
+    name: "snowbot",
+    file: "snowbot-lod.rad",
+    position: [-3.5, 0, -5],
+    quaternion: [1, 0, 0, 0],
+  },
 ];
 
-const page = examplePage("portal", { note: "no skinning: the characters stand still" });
-page.legend("WASD + mouse to move, go through a portal to come out of the other");
+const page = examplePage("portal", {
+  note: "no skinning: the characters stand still",
+});
+page.legend(
+  "WASD + mouse to move, go through a portal to come out of the other",
+);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(90, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  90,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 // The view through the portal, from the camera carried to the other disk
 const camera2 = camera.clone();
 scene.add(camera2);
@@ -43,7 +111,10 @@ localFrame.add(camera);
 scene.add(localFrame);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 addEventListener("resize", () => {
   camera2.aspect = camera.aspect;
   camera2.updateProjectionMatrix();
@@ -52,7 +123,12 @@ addEventListener("resize", () => {
 // The disk in the view space of the camera being rendered. A radius above 0
 // keeps only what shows through the disk behind its plane, one below 0 drops
 // what lies behind the disk, and 0 clips nothing.
-const disk = { center: uniform(new THREE.Vector3()), normal: uniform(new THREE.Vector3(0, 0, 1)), radius: uniform(0), twoSided: uniform(0, "uint") };
+const disk = {
+  center: uniform(new THREE.Vector3()),
+  normal: uniform(new THREE.Vector3(0, 0, 1)),
+  radius: uniform(0),
+  twoSided: uniform(0, "uint"),
+};
 const ewa = SplatProjection.get("ewa");
 
 SplatProjection.define("portalDisk", {
@@ -63,7 +139,15 @@ SplatProjection.define("portalDisk", {
       ewa.vertex.placeCorner(ctx);
       // A quad lies at its splat's view depth, so its view-space position interpolates exactly
       const clip = ctx.out.get("position");
-      ctx.out.get("viewPosition").assign(SplatProjection.unproject(clip.xy.div(clip.w), clip.w.negate(), ctx.view.projection));
+      ctx.out
+        .get("viewPosition")
+        .assign(
+          SplatProjection.unproject(
+            clip.xy.div(clip.w),
+            clip.w.negate(),
+            ctx.view.projection,
+          ),
+        );
     },
   },
   fragment: {
@@ -75,7 +159,11 @@ SplatProjection.define("portalDisk", {
         const rayT = length(position).toVar();
         const diskNormal = normalize(disk.normal).toVar();
         const denom = dot(direction, diskNormal).toVar();
-        const allowed = select(disk.twoSided.equal(uint(1)), abs(denom).greaterThan(1e-6), denom.lessThan(-1e-6));
+        const allowed = select(
+          disk.twoSided.equal(uint(1)),
+          abs(denom).greaterThan(1e-6),
+          denom.lessThan(-1e-6),
+        );
 
         const hitsDisk = bool(false).toVar();
         const t = float(0.0).toVar();
@@ -83,7 +171,9 @@ SplatProjection.define("portalDisk", {
           t.assign(dot(disk.center, diskNormal).div(denom));
           If(t.greaterThan(0.0), () => {
             const q = direction.mul(t).sub(disk.center).toVar();
-            hitsDisk.assign(dot(q, q).lessThanEqual(disk.radius.mul(disk.radius)));
+            hitsDisk.assign(
+              dot(q, q).lessThanEqual(disk.radius.mul(disk.radius)),
+            );
           });
         });
 
@@ -104,7 +194,11 @@ SplatProjection.define("portalDisk", {
   },
 });
 
-const splats = new SplatRenderer({ renderer, method: "portalDisk", params: { maxStdDev: Math.sqrt(4) } });
+const splats = new SplatRenderer({
+  renderer,
+  method: "portalDisk",
+  params: { maxStdDev: Math.sqrt(4) },
+});
 scene.add(splats);
 
 const portal1 = new THREE.Object3D();
@@ -115,19 +209,32 @@ const portal2 = new THREE.Object3D();
 portal2.position.set(-3, 0, -4.5);
 scene.add(portal2);
 
-function setDisk(from: THREE.Camera, portal: THREE.Object3D, radius: number, twoSided: boolean) {
+function setDisk(
+  from: THREE.Camera,
+  portal: THREE.Object3D,
+  radius: number,
+  twoSided: boolean,
+) {
   from.updateMatrixWorld(true);
   portal.updateMatrixWorld(true);
-  const portalInCamera = portal.matrixWorld.clone().premultiply(from.matrixWorld.clone().invert());
+  const portalInCamera = portal.matrixWorld
+    .clone()
+    .premultiply(from.matrixWorld.clone().invert());
   const turn = new THREE.Quaternion();
-  portalInCamera.decompose(disk.center.value as THREE.Vector3, turn, new THREE.Vector3());
+  portalInCamera.decompose(
+    disk.center.value as THREE.Vector3,
+    turn,
+    new THREE.Vector3(),
+  );
   (disk.normal.value as THREE.Vector3).set(0, 0, 1).applyQuaternion(turn);
   disk.radius.value = radius;
   disk.twoSided.value = twoSided ? 1 : 0;
 }
 
-const portal1to2 = () => portal1.matrixWorld.clone().invert().premultiply(portal2.matrixWorld);
-const portal2to1 = () => portal2.matrixWorld.clone().invert().premultiply(portal1.matrixWorld);
+const portal1to2 = () =>
+  portal1.matrixWorld.clone().invert().premultiply(portal2.matrixWorld);
+const portal2to1 = () =>
+  portal2.matrixWorld.clone().invert().premultiply(portal1.matrixWorld);
 
 // Where the camera was a frame ago, to find crossings
 const lastCameraWorld = new THREE.Vector3().setScalar(Number.NaN);
@@ -136,15 +243,27 @@ function portalPlane(matrixWorld: THREE.Matrix4) {
   const center = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   matrixWorld.decompose(center, turn, new THREE.Vector3());
-  return { center, normal: new THREE.Vector3(0, 0, 1).applyQuaternion(turn).normalize() };
+  return {
+    center,
+    normal: new THREE.Vector3(0, 0, 1).applyQuaternion(turn).normalize(),
+  };
 }
 
 // Where along the camera's step it crossed the disk of a portal that moved meanwhile, or null
-function crossing(p0: THREE.Vector3, p1: THREE.Vector3, before: THREE.Matrix4, after: THREE.Matrix4, radius: number): number | null {
+function crossing(
+  p0: THREE.Vector3,
+  p1: THREE.Vector3,
+  before: THREE.Matrix4,
+  after: THREE.Matrix4,
+  radius: number,
+): number | null {
   const [plane0, plane1] = [portalPlane(before), portalPlane(after)];
   const d0 = p0.clone().sub(plane0.center).dot(plane0.normal);
   const d1 = p1.clone().sub(plane1.center).dot(plane1.normal);
-  if ((d0 > PORTAL_CROSS_EPS && d1 > PORTAL_CROSS_EPS) || (d0 < -PORTAL_CROSS_EPS && d1 < -PORTAL_CROSS_EPS)) {
+  if (
+    (d0 > PORTAL_CROSS_EPS && d1 > PORTAL_CROSS_EPS) ||
+    (d0 < -PORTAL_CROSS_EPS && d1 < -PORTAL_CROSS_EPS)
+  ) {
     return null;
   }
   const denom = d0 - d1;
@@ -170,7 +289,9 @@ function teleport(through: THREE.Matrix4) {
   camera.updateMatrixWorld(true);
   localFrame.updateMatrixWorld(true);
   const cameraWorld = camera.matrixWorld.clone().premultiply(through);
-  cameraWorld.multiply(camera.matrix.clone().invert()).decompose(localFrame.position, localFrame.quaternion, localFrame.scale);
+  cameraWorld
+    .multiply(camera.matrix.clone().invert())
+    .decompose(localFrame.position, localFrame.quaternion, localFrame.scale);
   localFrame.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
 }
@@ -183,13 +304,27 @@ function maybeTeleport(before1: THREE.Matrix4, before2: THREE.Matrix4) {
   }
   portal1.updateMatrixWorld(true);
   portal2.updateMatrixWorld(true);
-  const t1 = crossing(lastCameraWorld, now, before1, portal1.matrixWorld, PORTAL_RADIUS);
-  const t2 = crossing(lastCameraWorld, now, before2, portal2.matrixWorld, PORTAL_RADIUS);
+  const t1 = crossing(
+    lastCameraWorld,
+    now,
+    before1,
+    portal1.matrixWorld,
+    PORTAL_RADIUS,
+  );
+  const t2 = crossing(
+    lastCameraWorld,
+    now,
+    before2,
+    portal2.matrixWorld,
+    PORTAL_RADIUS,
+  );
   if (t1 === null && t2 === null) {
     lastCameraWorld.copy(now);
     return;
   }
-  teleport(t2 === null || (t1 !== null && t1 <= t2) ? portal1to2() : portal2to1());
+  teleport(
+    t2 === null || (t1 !== null && t1 <= t2) ? portal1to2() : portal2to1(),
+  );
   camera.getWorldPosition(lastCameraWorld);
 }
 
@@ -199,17 +334,27 @@ const lastPosition = new THREE.Vector3().setScalar(Number.NEGATIVE_INFINITY);
 const lastDirection = new THREE.Vector3();
 
 const gui = new GUI({ title: "Settings" });
-gui.add({ disableRender: () => (renderEnabled = false) }, "disableRender").name("Disable render");
+gui
+  .add({ disableRender: () => (renderEnabled = false) }, "disableRender")
+  .name("Disable render");
 
 // The cottage first, then each character as it arrives
 const objects: AnySplatObject[] = [];
-async function load({ name, file, position, quaternion }: (typeof UNIVERSE)[number]) {
+async function load({
+  name,
+  file,
+  position,
+  quaternion,
+}: (typeof UNIVERSE)[number]) {
   const holder = new THREE.Object3D();
   holder.position.fromArray(position);
   holder.quaternion.fromArray(quaternion);
   scene.add(holder);
   holder.updateMatrixWorld(true);
-  const loaded = await loadSplatFile(renderer, asset(file), { layout: "packedSplats", onProgress: page.progress(name) });
+  const loaded = await loadSplatFile(renderer, asset(file), {
+    layout: "packedSplats",
+    onProgress: page.progress(name),
+  });
   objects.push(fileObject(loaded, { matrixWorld: holder.matrixWorld }));
   splats.collection = new SplatCollection(objects);
 }
@@ -242,7 +387,10 @@ renderer.setAnimationLoop((time) => {
   const now = performance.now();
   const cameraWorld = camera.getWorldPosition(new THREE.Vector3());
   const viewDirection = camera.getWorldDirection(new THREE.Vector3());
-  if (cameraWorld.distanceTo(lastPosition) > 0.0001 || viewDirection.dot(lastDirection) < 0.9999) {
+  if (
+    cameraWorld.distanceTo(lastPosition) > 0.0001 ||
+    viewDirection.dot(lastDirection) < 0.9999
+  ) {
     lastMoved = now;
     renderEnabled = true;
     lastPosition.copy(cameraWorld);
@@ -263,7 +411,10 @@ renderer.setAnimationLoop((time) => {
   });
   const usePortal1 = toward[0] > toward[1];
   const [far, near] = usePortal1 ? [portal2, portal1] : [portal1, portal2];
-  camera.matrixWorld.clone().premultiply(usePortal1 ? portal1to2() : portal2to1()).decompose(camera2.position, camera2.quaternion, camera2.scale);
+  camera.matrixWorld
+    .clone()
+    .premultiply(usePortal1 ? portal1to2() : portal2to1())
+    .decompose(camera2.position, camera2.quaternion, camera2.scale);
   camera2.updateMatrixWorld(true);
 
   // What lies behind the far disk, from the carried camera

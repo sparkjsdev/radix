@@ -1,6 +1,11 @@
 // A modifier run in a fromSplats generator in a page frame, faster on WebGL2 than the renderer's
 import * as THREE from "three";
-import { GpuSplatMath, GpuSplats, TSL, type SplatModifier } from "@sparkjsdev/radix";
+import {
+  GpuSplatMath,
+  GpuSplats,
+  TSL,
+  type SplatModifier,
+} from "@sparkjsdev/radix";
 
 const { uniform } = TSL;
 
@@ -18,7 +23,12 @@ const scale = new THREE.Vector3();
 // The frame of a similarity matrix (its scale's x stands for all three)
 export function setFrame(matrix: THREE.Matrix4) {
   matrix.decompose(position, quaternion, scale);
-  Frame.quaternion.value.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w);
+  Frame.quaternion.value.set(
+    quaternion.x,
+    quaternion.y,
+    quaternion.z,
+    quaternion.w,
+  );
   Frame.scale.value = scale.x;
   Frame.translate.value.copy(position);
 }

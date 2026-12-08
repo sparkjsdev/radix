@@ -1,7 +1,13 @@
 import * as THREE from "three/webgpu";
 import { WebGPURenderer } from "three/webgpu";
 import { backendOf } from "./backend";
-import { WEBGL2_BASELINE, WEBGL2_OPTIONAL_EXTENSIONS, WEBGL2_REQUIRED_EXTENSIONS, WEBGPU_BASELINE_LIMITS, WEBGPU_DEFAULT_LIMITS } from "./baseline";
+import {
+  WEBGL2_BASELINE,
+  WEBGL2_OPTIONAL_EXTENSIONS,
+  WEBGL2_REQUIRED_EXTENSIONS,
+  WEBGPU_BASELINE_LIMITS,
+  WEBGPU_DEFAULT_LIMITS,
+} from "./baseline";
 import { GpuProfiler } from "./GpuProfiler";
 import { Hdr } from "./hdr";
 
@@ -77,7 +83,9 @@ export interface CreateRendererOptions {
  *
  * @return The renderer, once initialized.
  */
-export async function createRenderer(options: CreateRendererOptions = {}): Promise<WebGPURenderer> {
+export async function createRenderer(
+  options: CreateRendererOptions = {},
+): Promise<WebGPURenderer> {
   const requested = options.backend ?? "auto";
   const profile = options.profile ?? false;
   const timing = profile || (options.timing ?? false);
@@ -87,8 +95,12 @@ export async function createRenderer(options: CreateRendererOptions = {}): Promi
   const xr = options.xr ?? false;
 
   const forceWebGL = requested === "webgpu-gl" || !navigator.gpu;
-  const hdr = !forceWebGL && (hdrOption === true || (hdrOption === "auto" && Hdr.displaySupports()));
-  const requiredLimits = forceWebGL ? undefined : await adapterLimits(xr, options.limits);
+  const hdr =
+    !forceWebGL &&
+    (hdrOption === true || (hdrOption === "auto" && Hdr.displaySupports()));
+  const requiredLimits = forceWebGL
+    ? undefined
+    : await adapterLimits(xr, options.limits);
   const renderer = new WebGPURenderer({
     canvas: options.canvas,
     antialias: options.antialias,
@@ -104,17 +116,24 @@ export async function createRenderer(options: CreateRendererOptions = {}): Promi
   await renderer.init();
 
   // three falls back to WebGL2 when device creation fails
-  const internals = backendOf(renderer) as { trackTimestamp?: boolean; gl?: WebGL2RenderingContext };
+  const internals = backendOf(renderer) as {
+    trackTimestamp?: boolean;
+    gl?: WebGL2RenderingContext;
+  };
   if (internals.gl) {
     if (requested === "webgpu") {
       console.warn("WebGPU unavailable, using the WebGL2 backend");
     }
     // WebGL2 timer queries cannot nest, so only profiling keeps them
-    internals.trackTimestamp = profile && internals.gl.getExtension("EXT_disjoint_timer_query_webgl2") !== null;
+    internals.trackTimestamp =
+      profile &&
+      internals.gl.getExtension("EXT_disjoint_timer_query_webgl2") !== null;
     checkWebGL2(internals.gl);
   }
   if (hdrOption === true && !Hdr.canvasSupports(renderer)) {
-    console.info("HDR canvas unavailable (needs the WebGPU backend and canvas tone mapping)");
+    console.info(
+      "HDR canvas unavailable (needs the WebGPU backend and canvas tone mapping)",
+    );
   }
 
   if (directCanvas) {
@@ -130,8 +149,14 @@ export async function createRenderer(options: CreateRendererOptions = {}): Promi
 // Each limit is capped at the adapter's so requestDevice cannot fail, and the
 // adapter is requested as WebGPUBackend.init does. Unknown keys, which
 // requestDevice rejects, and values no better than the default are dropped.
-async function adapterLimits(xrCompatible: boolean, overrides: Record<string, LimitRequest> = {}) {
-  const adapter = await navigator.gpu.requestAdapter({ featureLevel: "compatibility", xrCompatible } as GPURequestAdapterOptions);
+async function adapterLimits(
+  xrCompatible: boolean,
+  overrides: Record<string, LimitRequest> = {},
+) {
+  const adapter = await navigator.gpu.requestAdapter({
+    featureLevel: "compatibility",
+    xrCompatible,
+  } as GPURequestAdapterOptions);
   if (!adapter) {
     return undefined;
   }
@@ -139,7 +164,10 @@ async function adapterLimits(xrCompatible: boolean, overrides: Record<string, Li
   const supported = adapter.limits as unknown as Record<string, number>;
   const limits: Record<string, number> = {};
   const short: string[] = [];
-  for (const [name, request] of Object.entries({ ...WEBGPU_BASELINE_LIMITS, ...overrides })) {
+  for (const [name, request] of Object.entries({
+    ...WEBGPU_BASELINE_LIMITS,
+    ...overrides,
+  })) {
     if (!(name in adapter.limits)) {
       continue;
     }
@@ -149,20 +177,27 @@ async function adapterLimits(xrCompatible: boolean, overrides: Record<string, Li
     const available = supported[name];
     let value = available;
     if (request !== "adapter") {
-      value = lowerIsBetter ? Math.max(request, available) : Math.min(request, available);
+      value = lowerIsBetter
+        ? Math.max(request, available)
+        : Math.min(request, available);
       if (value !== request) {
         short.push(`${name} ${available} (baseline ${request})`);
       }
     }
 
     const fallback = WEBGPU_DEFAULT_LIMITS[name];
-    if (fallback === undefined || (lowerIsBetter ? value < fallback : value > fallback)) {
+    if (
+      fallback === undefined ||
+      (lowerIsBetter ? value < fallback : value > fallback)
+    ) {
       limits[name] = value;
     }
   }
 
   if (short.length > 0) {
-    console.info(`WebGPU adapter below the limit baseline: ${short.join(", ")}`);
+    console.info(
+      `WebGPU adapter below the limit baseline: ${short.join(", ")}`,
+    );
   }
   return Object.keys(limits).length > 0 ? limits : undefined;
 }
@@ -170,7 +205,9 @@ async function adapterLimits(xrCompatible: boolean, overrides: Record<string, Li
 function checkWebGL2(gl: WebGL2RenderingContext) {
   for (const name of WEBGL2_REQUIRED_EXTENSIONS) {
     if (!gl.getExtension(name)) {
-      console.warn(`WebGL2 extension ${name} missing: float16 / float32 targets and readback will fail`);
+      console.warn(
+        `WebGL2 extension ${name} missing: float16 / float32 targets and readback will fail`,
+      );
     }
   }
   for (const name of WEBGL2_OPTIONAL_EXTENSIONS) {
@@ -178,9 +215,20 @@ function checkWebGL2(gl: WebGL2RenderingContext) {
   }
 
   const short = Object.entries(WEBGL2_BASELINE)
-    .map(([name, baseline]) => [name, baseline, gl.getParameter(gl[name as keyof WebGL2RenderingContext] as number) as number] as const)
+    .map(
+      ([name, baseline]) =>
+        [
+          name,
+          baseline,
+          gl.getParameter(
+            gl[name as keyof WebGL2RenderingContext] as number,
+          ) as number,
+        ] as const,
+    )
     .filter(([, baseline, value]) => value < baseline)
-    .map(([name, baseline, value]) => `${name} ${value} (baseline ${baseline})`);
+    .map(
+      ([name, baseline, value]) => `${name} ${value} (baseline ${baseline})`,
+    );
   if (short.length > 0) {
     console.info(`WebGL2 device below the baseline: ${short.join(", ")}`);
   }
@@ -245,7 +293,10 @@ export function getGpuCaps(renderer: WebGPURenderer): GpuCaps {
     maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
     maxTextureLayers: gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS),
     maxColorAttachments: gl.getParameter(gl.MAX_DRAW_BUFFERS),
-    maxTexturesPerStage: Math.min(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)),
+    maxTexturesPerStage: Math.min(
+      gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),
+      gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS),
+    ),
     maxStorageTexturesPerStage: 0,
     maxStorageBuffersPerStage: 0,
     maxWorkgroupStorage: 0,

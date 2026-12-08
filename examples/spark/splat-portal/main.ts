@@ -3,29 +3,65 @@
 // it is the fireplace scan.
 import * as THREE from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { CameraControls, SplatCollection, SplatRenderer, TSL } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
 
-const { Discard, Fn, clamp, float, length, max, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, vec2, vec4 } = TSL;
+const {
+  Discard,
+  Fn,
+  clamp,
+  float,
+  length,
+  max,
+  normalize,
+  positionLocal,
+  positionWorld,
+  sin,
+  smoothstep,
+  texture,
+  uniform,
+  vec2,
+  vec4,
+} = TSL;
 
 const page = examplePage("splat-portal");
 page.legend("WASD + mouse to move, go through the portal to switch worlds");
 
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 2000);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.01,
+  2000,
+);
 camera.position.set(0, 1, 3);
 
-const renderer = await windowRenderer(camera, { antialias: true, pixelRatio: devicePixelRatio });
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const renderer = await windowRenderer(camera, {
+  antialias: true,
+  pixelRatio: devicePixelRatio,
+});
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 controls.lookAt(new THREE.Vector3(0, 1, 0));
 
 async function world(name: string, holder: THREE.Object3D) {
-  const file = await loadSplatFile(renderer, asset(name), { onProgress: page.progress(name) });
+  const file = await loadSplatFile(renderer, asset(name), {
+    onProgress: page.progress(name),
+  });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
   const splats = new SplatRenderer({ renderer });
-  splats.collection = new SplatCollection([fileObject(file, { matrixWorld: holder.matrixWorld })]);
+  splats.collection = new SplatCollection([
+    fileObject(file, { matrixWorld: holder.matrixWorld }),
+  ]);
   scene.add(splats, holder);
   return scene;
 }
@@ -41,7 +77,10 @@ const sceneB = await world("fireplace.spz", fireplace);
 
 const RADIUS = 0.6;
 const time = uniform(0);
-const size = (): [number, number] => [Math.max(1, Math.floor(innerWidth * renderer.getPixelRatio())), Math.max(1, Math.floor(innerHeight * renderer.getPixelRatio()))];
+const size = (): [number, number] => [
+  Math.max(1, Math.floor(innerWidth * renderer.getPixelRatio())),
+  Math.max(1, Math.floor(innerHeight * renderer.getPixelRatio())),
+];
 
 // toOther maps this world's points through the portal into the other's;
 // clip is the linked camera's world to clip transform
@@ -55,11 +94,17 @@ function portal(world: THREE.Scene, position: THREE.Vector3, turn: number) {
     const local = positionLocal.xy;
     const r = length(local).toVar();
     Discard(r.greaterThan(RADIUS));
-    const offset = normalize(local).mul(sin(r.mul(50).sub(time.mul(10))).mul(0.001)).toVar();
+    const offset = normalize(local)
+      .mul(sin(r.mul(50).sub(time.mul(10))).mul(0.001))
+      .toVar();
     const projected = clip.mul(toOther.mul(vec4(positionWorld, 1))).toVar();
     const ndc = projected.xy.div(max(projected.w, 1e-6)).toVar();
     // TSL samples render targets with v down on both backends (Spark's GLSL: up)
-    const uv = clamp(vec2(ndc.x, ndc.y.negate()).mul(0.5).add(0.5).add(offset), 0, 1);
+    const uv = clamp(
+      vec2(ndc.x, ndc.y.negate()).mul(0.5).add(0.5).add(offset),
+      0,
+      1,
+    );
     const color = texture(target.texture, uv).add(offset.x.mul(50)).toVar();
     const edgeFade = float(1).sub(smoothstep(RADIUS * 0.8, RADIUS, r));
     return vec4(color.xyz.mul(edgeFade.add(0.1)), 1);
@@ -71,31 +116,54 @@ function portal(world: THREE.Scene, position: THREE.Vector3, turn: number) {
   mesh.rotation.y = turn;
   mesh.updateMatrixWorld(true);
   world.add(mesh);
-  return { mesh, world, target, toOther: toOther.value as THREE.Matrix4, clip: clip.value as THREE.Matrix4, camera: new THREE.PerspectiveCamera() };
+  return {
+    mesh,
+    world,
+    target,
+    toOther: toOther.value as THREE.Matrix4,
+    clip: clip.value as THREE.Matrix4,
+    camera: new THREE.PerspectiveCamera(),
+  };
 }
 
 type Portal = ReturnType<typeof portal>;
 const portalA = portal(sceneA, new THREE.Vector3(0, 1, -2), 0);
 const portalB = portal(sceneB, new THREE.Vector3(-1, 1, -5), Math.PI);
-const pairs = [[portalA, portalB], [portalB, portalA]] as const;
-addEventListener("resize", () => [portalA, portalB].forEach(({ target }) => target.setSize(...size())));
+const pairs = [
+  [portalA, portalB],
+  [portalB, portalA],
+] as const;
+addEventListener("resize", () =>
+  [portalA, portalB].forEach(({ target }) => target.setSize(...size())),
+);
 
 // Through a portal: other * Ry(PI) * this^-1 (the portals do not move)
 const rotY180 = new THREE.Matrix4().makeRotationY(Math.PI);
 for (const [from, to] of pairs) {
-  from.toOther.copy(from.mesh.matrixWorld).invert().premultiply(rotY180).premultiply(to.mesh.matrixWorld);
+  from.toOther
+    .copy(from.mesh.matrixWorld)
+    .invert()
+    .premultiply(rotY180)
+    .premultiply(to.mesh.matrixWorld);
 }
 
 // The main camera carried through one portal, kept within 3 of the other
 function linkCamera(from: Portal, to: Portal) {
   const linked = from.camera;
   linked.matrixWorld.copy(camera.matrixWorld).premultiply(from.toOther);
-  linked.matrixWorld.decompose(linked.position, linked.quaternion, linked.scale);
+  linked.matrixWorld.decompose(
+    linked.position,
+    linked.quaternion,
+    linked.scale,
+  );
   linked.position.sub(to.mesh.position).clampLength(0, 3).add(to.mesh.position);
   linked.projectionMatrix.copy(camera.projectionMatrix);
   linked.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
   linked.updateMatrixWorld(true);
-  from.clip.multiplyMatrices(linked.projectionMatrix, linked.matrixWorldInverse);
+  from.clip.multiplyMatrices(
+    linked.projectionMatrix,
+    linked.matrixWorldInverse,
+  );
 }
 
 let here = portalA;
@@ -111,11 +179,21 @@ function crossPortal(delta: number) {
   }
   const local = here.mesh.worldToLocal(camera.position.clone());
   const side = Math.sign(local.z);
-  const close = Math.abs(local.z) < 0.3 && Math.hypot(local.x, local.y) <= RADIUS * 1.2;
-  if (close && ((lastSide !== 0 && side !== lastSide) || Math.abs(local.z) < 0.1)) {
+  const close =
+    Math.abs(local.z) < 0.3 && Math.hypot(local.x, local.y) <= RADIUS * 1.2;
+  if (
+    close &&
+    ((lastSide !== 0 && side !== lastSide) || Math.abs(local.z) < 0.1)
+  ) {
     camera.matrixWorld.premultiply(here.toOther);
-    camera.matrixWorld.decompose(camera.position, camera.quaternion, camera.scale);
-    camera.position.add(new THREE.Vector3(0, 0, -0.2).applyQuaternion(camera.quaternion));
+    camera.matrixWorld.decompose(
+      camera.position,
+      camera.quaternion,
+      camera.scale,
+    );
+    camera.position.add(
+      new THREE.Vector3(0, 0, -0.2).applyQuaternion(camera.quaternion),
+    );
     camera.updateMatrixWorld(true);
     here = here === portalA ? portalB : portalA;
     cooldown = 0.5;

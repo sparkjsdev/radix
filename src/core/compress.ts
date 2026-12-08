@@ -1,7 +1,10 @@
 import type { TypedArray } from "./formats";
 
 /** A file's bytes, whole or as a stream. */
-export type BytesInput = Uint8Array<ArrayBuffer> | ArrayBuffer | ReadableStream<Uint8Array>;
+export type BytesInput =
+  | Uint8Array<ArrayBuffer>
+  | ArrayBuffer
+  | ReadableStream<Uint8Array>;
 
 function transposeBytes(data: Uint8Array, stride: number) {
   if (data.byteLength % stride !== 0) {
@@ -18,7 +21,10 @@ function transposeBytes(data: Uint8Array, stride: number) {
   return output;
 }
 
-export async function pipe(data: Uint8Array<ArrayBuffer>, transform: CompressionStream | DecompressionStream) {
+export async function pipe(
+  data: Uint8Array<ArrayBuffer>,
+  transform: CompressionStream | DecompressionStream,
+) {
   const stream = new Blob([data]).stream().pipeThrough(transform);
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
@@ -79,7 +85,10 @@ export class ByteReader {
     if (n === 0) {
       out = new Uint8Array(0);
     } else if (first.byteLength - this.offset >= n) {
-      out = first.subarray(this.offset, this.offset + n) as Uint8Array<ArrayBuffer>;
+      out = first.subarray(
+        this.offset,
+        this.offset + n,
+      ) as Uint8Array<ArrayBuffer>;
     } else {
       out = new Uint8Array(n);
       let at = 0;
@@ -158,7 +167,9 @@ export class ByteReader {
           controller.close();
           return;
         }
-        controller.enqueue(this.take(this.chunks[this.head].byteLength - this.offset, true));
+        controller.enqueue(
+          this.take(this.chunks[this.head].byteLength - this.offset, true),
+        );
       },
       cancel: () => this.cancel(),
     });
@@ -195,7 +206,11 @@ export class Compression {
     if (input instanceof Uint8Array) {
       return input;
     }
-    return new Uint8Array(await new Response(input as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer());
+    return new Uint8Array(
+      await new Response(
+        input as ReadableStream<Uint8Array<ArrayBuffer>>,
+      ).arrayBuffer(),
+    );
   }
 
   /**
@@ -205,9 +220,19 @@ export class Compression {
    * @param values Whole elements.
    * @param elementBytes The size of an element, in bytes.
    */
-  static async compressTransposed(values: TypedArray, elementBytes: number): Promise<Uint8Array<ArrayBuffer>> {
-    const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-    return pipe(transposeBytes(bytes, elementBytes), new CompressionStream("gzip"));
+  static async compressTransposed(
+    values: TypedArray,
+    elementBytes: number,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const bytes = new Uint8Array(
+      values.buffer,
+      values.byteOffset,
+      values.byteLength,
+    );
+    return pipe(
+      transposeBytes(bytes, elementBytes),
+      new CompressionStream("gzip"),
+    );
   }
 
   /**
@@ -215,12 +240,19 @@ export class Compression {
    *
    * @param elementBytes The size of an element, in bytes.
    */
-  static async decompressTransposed(bytes: Uint8Array<ArrayBuffer>, elementBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+  static async decompressTransposed(
+    bytes: Uint8Array<ArrayBuffer>,
+    elementBytes: number,
+  ): Promise<Uint8Array<ArrayBuffer>> {
     const transposed = await pipe(bytes, new DecompressionStream("gzip"));
     if (transposed.byteLength % elementBytes !== 0) {
-      throw new Error("Decompressed length must be divisible by the element size");
+      throw new Error(
+        "Decompressed length must be divisible by the element size",
+      );
     }
     // The inverse is a transpose with the element count as stride
-    return transposed.byteLength === 0 ? transposed : transposeBytes(transposed, transposed.byteLength / elementBytes);
+    return transposed.byteLength === 0
+      ? transposed
+      : transposeBytes(transposed, transposed.byteLength / elementBytes);
   }
 }

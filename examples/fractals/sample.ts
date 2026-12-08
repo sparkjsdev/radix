@@ -3,9 +3,27 @@
 // its normal (or tangent, for elongated splats), orbit traps, occlusion,
 // shadow and how it moves. Positions are in display units (the fractal fits
 // a ball of about 1.1), so a new bake can dissolve into the last one.
-import { GpuArrayWriter, TSL, defineBundle, type TslNode, type WriterOutputs } from "@sparkjsdev/radix";
+import {
+  GpuArrayWriter,
+  TSL,
+  defineBundle,
+  type TslNode,
+  type WriterOutputs,
+} from "@sparkjsdev/radix";
 
-const { cos, float, packHalf2x16, pow, sin, sqrt, uint, uvec2, uvec4, vec2, vec3 } = TSL;
+const {
+  cos,
+  float,
+  packHalf2x16,
+  pow,
+  sin,
+  sqrt,
+  uint,
+  uvec2,
+  uvec4,
+  vec2,
+  vec3,
+} = TSL;
 
 export const SAMPLES = defineBundle({
   // x, y, z, w (w: the 4th coordinate, rotated away by the draw)
@@ -41,24 +59,37 @@ export interface Sample {
 
 export function storeSample(out: SampleOutputs, s: Sample) {
   out.samples.pos.assign(s.pos);
-  out.samples.attr.assign(uvec4(
-    packHalf2x16(vec2(s.normal.x, s.normal.y)),
-    packHalf2x16(vec2(s.normal.z, s.shape)),
-    packHalf2x16(vec2(s.trapA, s.trapB)),
-    packHalf2x16(vec2(s.ao, s.shadow)),
-  ));
-  out.samples.extra.assign(uvec2(packHalf2x16(vec2(s.motion, s.lit)), packHalf2x16(vec2(s.size, s.alpha))));
+  out.samples.attr.assign(
+    uvec4(
+      packHalf2x16(vec2(s.normal.x, s.normal.y)),
+      packHalf2x16(vec2(s.normal.z, s.shape)),
+      packHalf2x16(vec2(s.trapA, s.trapB)),
+      packHalf2x16(vec2(s.ao, s.shadow)),
+    ),
+  );
+  out.samples.extra.assign(
+    uvec2(
+      packHalf2x16(vec2(s.motion, s.lit)),
+      packHalf2x16(vec2(s.size, s.alpha)),
+    ),
+  );
 }
 
 // A writer of samples
-export function sampleWriter(write: (index: TslNode, out: SampleOutputs) => void) {
+export function sampleWriter(
+  write: (index: TslNode, out: SampleOutputs) => void,
+) {
   return new GpuArrayWriter({ outputs: { samples: SAMPLES }, write });
 }
 
 // PCG hash (O'Neill; Jarzynski and Olano's GPU variant)
 export function pcg(v: TslNode) {
   const state = uint(v).mul(uint(747796405)).add(uint(2891336453)).toVar();
-  const word = state.shiftRight(state.shiftRight(uint(28)).add(uint(4))).bitXor(state).mul(uint(277803737)).toVar();
+  const word = state
+    .shiftRight(state.shiftRight(uint(28)).add(uint(4)))
+    .bitXor(state)
+    .mul(uint(277803737))
+    .toVar();
   return word.shiftRight(uint(22)).bitXor(word);
 }
 
@@ -74,7 +105,9 @@ export class Rng {
   // Uniform in [0, 1)
   next(): TslNode {
     this.state.assign(pcg(this.state));
-    return float(this.state.shiftRight(uint(8))).mul(1 / 16777216).toVar();
+    return float(this.state.shiftRight(uint(8)))
+      .mul(1 / 16777216)
+      .toVar();
   }
 
   // A unit vector, uniform on the sphere
@@ -87,13 +120,17 @@ export class Rng {
 
   // Uniform in the unit ball
   ball(): TslNode {
-    return this.direction().mul(pow(this.next(), 1 / 3)).toVar();
+    return this.direction()
+      .mul(pow(this.next(), 1 / 3))
+      .toVar();
   }
 }
 
 // The same hash on the CPU, for seeds
 export function pcgCpu(v: number) {
   const state = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
-  const word = Math.imul(((state >>> ((state >>> 28) + 4)) ^ state) >>> 0, 277803737) >>> 0;
+  const word =
+    Math.imul(((state >>> ((state >>> 28) + 4)) ^ state) >>> 0, 277803737) >>>
+    0;
   return ((word >>> 22) ^ word) >>> 0;
 }

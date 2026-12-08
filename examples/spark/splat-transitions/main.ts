@@ -8,7 +8,11 @@ import { asset } from "../js/assets.js";
 import { SplatModel, SplatSet } from "../js/objects.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { loadSplatFile, type LoadedFile } from "../js/files.js";
-import { effectModel, worldEffectGenerator, type EffectPayload } from "../js/worldEffect.js";
+import {
+  effectModel,
+  worldEffectGenerator,
+  type EffectPayload,
+} from "../js/worldEffect.js";
 
 type WorldEffect = Parameters<typeof worldEffectGenerator>[0];
 
@@ -21,7 +25,11 @@ export interface EffectContext {
   // In the scene while the effect is shown, with its splat models
   group: THREE.Group;
   // Scan i of files as object i of one world effect, upright, in the group
-  scans(files: string[], effect: WorldEffect, perObject?: (data: EffectPayload) => void): Promise<SplatModel[]>;
+  scans(
+    files: string[],
+    effect: WorldEffect,
+    perObject?: (data: EffectPayload) => void,
+  ): Promise<SplatModel[]>;
   // A scan, loaded once for every effect
   loadScan(file: string): Promise<LoadedFile>;
 }
@@ -36,11 +44,24 @@ const page = examplePage("splat-transitions");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 2000);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.01,
+  2000,
+);
 
-const renderer = await windowRenderer(camera, { antialias: true, directCanvas: false, pixelRatio: devicePixelRatio });
+const renderer = await windowRenderer(camera, {
+  antialias: true,
+  directCanvas: false,
+  pixelRatio: devicePixelRatio,
+});
 
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { moveSpeed: 3 } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { moveSpeed: 3 },
+});
 controls.enabled = false;
 
 const splats = new SplatSet({ renderer, scene, animate: true });
@@ -48,14 +69,21 @@ const splats = new SplatSet({ renderer, scene, animate: true });
 const loaded = new Map<string, Promise<LoadedFile>>();
 function loadScan(file: string) {
   if (!loaded.has(file)) {
-    loaded.set(file, loadSplatFile(renderer, asset(file), { onProgress: page.progress(file) }));
+    loaded.set(
+      file,
+      loadSplatFile(renderer, asset(file), { onProgress: page.progress(file) }),
+    );
   }
   return loaded.get(file)!;
 }
 
 function contextFor(group: THREE.Group): EffectContext {
   return {
-    renderer, camera, controls, group, loadScan,
+    renderer,
+    camera,
+    controls,
+    group,
+    loadScan,
     async scans(files, effect, perObject) {
       const generator = worldEffectGenerator(effect, { perObject });
       const scans = await Promise.all(files.map(loadScan));
@@ -108,7 +136,9 @@ async function show(name: EffectName) {
   page.status("");
 }
 
-gui.add({ Effect: "Spherical" }, "Effect", Object.keys(EFFECTS)).onChange((name: EffectName) => show(name));
+gui
+  .add({ Effect: "Spherical" }, "Effect", Object.keys(EFFECTS))
+  .onChange((name: EffectName) => show(name));
 await show("Spherical");
 page.ready(renderer);
 

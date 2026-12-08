@@ -3,7 +3,16 @@
 // SplatRenderer over a pool of morphing splats.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { GpuSplats, SplatCollection, SplatRenderer, TSL, createRenderer, getGpuCaps, type AnySplatObject, type SplatGenerator } from "@sparkjsdev/radix";
+import {
+  GpuSplats,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  createRenderer,
+  getGpuCaps,
+  type AnySplatObject,
+  type SplatGenerator,
+} from "@sparkjsdev/radix";
 import { glassLight, glassLook } from "./glass.js";
 import { STAGE_LOOKS, heldLooks, lookOf } from "./looks.js";
 import { Pool } from "./morph.js";
@@ -26,12 +35,20 @@ export interface Tier {
 
 function deviceTier(params: URLSearchParams): Tier {
   const agent = navigator.userAgent;
-  const touch = /iPhone|iPad|iPod|Android/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const touch =
+    /iPhone|iPad|iPod|Android/.test(agent) ||
+    (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
   const phone = params.get("tier") ? params.get("tier") === "phone" : touch;
   // ?ratio= fixes the ratio. Otherwise the page starts at up to 2 and tries more, up to the screen's or 3.
   const asked = Math.max(0, Math.min(4, Number(params.get("ratio")) || 0));
   const pixelRatio = asked || Math.min(devicePixelRatio || 1, 2);
-  return { phone, pixelRatio, mostRatio: asked || Math.min(devicePixelRatio || 1, 3), fixedRatio: asked > 0, splats: Number(params.get("splats")) || (phone ? 60_000 : 120_000) };
+  return {
+    phone,
+    pixelRatio,
+    mostRatio: asked || Math.min(devicePixelRatio || 1, 3),
+    fixedRatio: asked > 0,
+    splats: Number(params.get("splats")) || (phone ? 60_000 : 120_000),
+  };
 }
 
 export interface Rect {
@@ -112,16 +129,35 @@ export class Stage {
   private readonly glowTime = uniform(0);
   private readonly aura: SplatRenderer;
   private readonly behind = new THREE.Matrix4();
-  private readonly lean = { x: new Spring(0, 40, 12), y: new Spring(0, 40, 12) };
+  private readonly lean = {
+    x: new Spring(0, 40, 12),
+    y: new Spring(0, 40, 12),
+  };
   // The lens under the pointer: its place in units, its strength, and the pointer's recent
   // motion, 0 to 1, which the strength follows and which fades as soon as the pointer rests
-  private readonly lens = { x: new Spring(0, 340, 26), y: new Spring(0, 340, 26), strength: new Spring(0, 160, 20), motion: 0, gentle: false, on: false };
+  private readonly lens = {
+    x: new Spring(0, 340, 26),
+    y: new Spring(0, 340, 26),
+    strength: new Spring(0, 160, 20),
+    motion: 0,
+    gentle: false,
+    on: false,
+  };
   private readonly lensAt = new THREE.Vector3();
   // Frame times since the pixel ratio last changed, whether that change was a step up, and whether it has gone down, after which it stays
-  private readonly pace = { times: [] as number[], wait: 90, raised: false, settled: false };
+  private readonly pace = {
+    times: [] as number[],
+    wait: 90,
+    raised: false,
+    settled: false,
+  };
   private readonly lightRest = new THREE.Vector3();
   private readonly lensAxis = new THREE.Vector3(0, 0, -1);
-  private readonly rectNow = { x: new Spring(0, 120, 22), y: new Spring(0, 120, 22), size: new Spring(1, 120, 22) };
+  private readonly rectNow = {
+    x: new Spring(0, 120, 22),
+    y: new Spring(0, 120, 22),
+    size: new Spring(1, 120, 22),
+  };
   private placed = false;
 
   private constructor(renderer: WebGPURenderer, tier: Tier) {
@@ -130,12 +166,34 @@ export class Stage {
     this.pixelRatio = tier.pixelRatio;
     this.webgpu = getGpuCaps(renderer).backend === "webgpu";
 
-    this.pool = new Pool(renderer, { capacity: tier.splats + 8192, planar: false, ripple: [3.2, 0.16, 0.05, 0.9], lens: [0.32, 0, 0.05], scatter: 0.7, looks: STAGE_LOOKS });
-    this.splats = new SplatRenderer({ renderer, objectParams: { maxPixelRadius: 4096 } });
+    this.pool = new Pool(renderer, {
+      capacity: tier.splats + 8192,
+      planar: false,
+      ripple: [3.2, 0.16, 0.05, 0.9],
+      lens: [0.32, 0, 0.05],
+      scatter: 0.7,
+      looks: STAGE_LOOKS,
+    });
+    this.splats = new SplatRenderer({
+      renderer,
+      objectParams: { maxPixelRadius: 4096 },
+    });
     this.scene.add(this.splats);
 
-    this.uiPool = new Pool(renderer, { capacity: 240_000, planar: true, ripple: [1100, 46, 5, 0.8], lens: [54, 0.5, 0.09], scatter: 60, looks: [glassLook] });
-    this.ui = new SplatRenderer({ renderer, method: "primer-ink", sortRadial: false, objectParams: { blurAmount: 0, preBlurAmount: 0, maxPixelRadius: 4096 } });
+    this.uiPool = new Pool(renderer, {
+      capacity: 240_000,
+      planar: true,
+      ripple: [1100, 46, 5, 0.8],
+      lens: [54, 0.5, 0.09],
+      scatter: 60,
+      looks: [glassLook],
+    });
+    this.ui = new SplatRenderer({
+      renderer,
+      method: "primer-ink",
+      sortRadial: false,
+      objectParams: { blurAmount: 0, preBlurAmount: 0, maxPixelRadius: 4096 },
+    });
     this.uiScene.add(this.ui);
     this.uiCamera.position.z = 100;
 
@@ -144,17 +202,41 @@ export class Stage {
       generateSplat: (index) => {
         const i = float(uint(index));
         const random = (k: number) => hash(i.mul(8).add(k));
-        const angle = random(0).mul(Math.PI * 2).add(this.glowTime.mul(random(1).sub(0.5)).mul(0.5));
+        const angle = random(0)
+          .mul(Math.PI * 2)
+          .add(this.glowTime.mul(random(1).sub(0.5)).mul(0.5));
         const reach = random(2).mul(1.6).add(0.5);
-        const center = vec3(cos(angle).mul(reach).mul(1.5), sin(angle.mul(1.3)).mul(reach), random(3).mul(-2).sub(1.6));
-        const warm = vec3(random(4), random(5), random(6)).sub(0.5).mul(0.5).add(1);
-        return GpuSplats.Splat(center, vec3(random(7).mul(0.6).add(0.7)), vec4(0, 0, 0, 1), this.glowColor.mul(warm), float(0.5), uint(index));
+        const center = vec3(
+          cos(angle).mul(reach).mul(1.5),
+          sin(angle.mul(1.3)).mul(reach),
+          random(3).mul(-2).sub(1.6),
+        );
+        const warm = vec3(random(4), random(5), random(6))
+          .sub(0.5)
+          .mul(0.5)
+          .add(1);
+        return GpuSplats.Splat(
+          center,
+          vec3(random(7).mul(0.6).add(0.7)),
+          vec4(0, 0, 0, 1),
+          this.glowColor.mul(warm),
+          float(0.5),
+          uint(index),
+        );
       },
     };
     // Its frame is the camera's, moved to the origin, so the glow stays behind whatever the view
     this.aura = new SplatRenderer({
-      renderer, method: "primer-glow", objectParams: { maxPixelRadius: 4096, clipXY: 3 },
-      collection: new SplatCollection([{ generator: blobs, count: tier.phone ? 6 : BLOBS, matrixWorld: this.behind }]),
+      renderer,
+      method: "primer-glow",
+      objectParams: { maxPixelRadius: 4096, clipXY: 3 },
+      collection: new SplatCollection([
+        {
+          generator: blobs,
+          count: tier.phone ? 6 : BLOBS,
+          matrixWorld: this.behind,
+        },
+      ]),
     });
     this.aura.renderOrder = -1;
     this.scene.add(this.aura);
@@ -166,7 +248,9 @@ export class Stage {
 
   static async create(params: URLSearchParams) {
     const gpu = params.get("gpu");
-    const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto" });
+    const renderer = await createRenderer({
+      backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+    });
     return new Stage(renderer, deviceTier(params));
   }
 
@@ -178,7 +262,8 @@ export class Stage {
   // The lesson's hue, 0 to 360, for the background and the glow
   setHue(hue: number) {
     // The short way around
-    this.hue.target = this.hue.value + ((((hue - this.hue.value) % 360) + 540) % 360) - 180;
+    this.hue.target =
+      this.hue.value + ((((hue - this.hue.value) % 360) + 540) % 360) - 180;
   }
 
   // The pointer's place, -1 to 1, which the camera leans toward
@@ -195,7 +280,10 @@ export class Stage {
       this.lens.y.set(y);
     }
     const moved = Math.hypot(x - this.lens.x.target, y - this.lens.y.target);
-    this.lens.motion = Math.min(1, this.lens.motion + moved / 50 + (tapped ? 0.7 : 0));
+    this.lens.motion = Math.min(
+      1,
+      this.lens.motion + moved / 50 + (tapped ? 0.7 : 0),
+    );
     this.lens.on = true;
     this.lens.gentle = gentle;
     this.lens.x.target = x;
@@ -223,9 +311,14 @@ export class Stage {
     // when tall, which the layouts fit, so small windows get small text and no text is cut off
     this.wide = innerWidth > innerHeight * 1.15;
     this.low = this.wide && innerHeight < 500;
-    const fit = this.low ? Math.min(innerWidth / 860, innerHeight / 440) : this.wide ? Math.min(innerWidth / 1000, innerHeight / 540) : Math.min(innerWidth / 380, innerHeight / 660);
+    const fit = this.low
+      ? Math.min(innerWidth / 860, innerHeight / 440)
+      : this.wide
+        ? Math.min(innerWidth / 1000, innerHeight / 540)
+        : Math.min(innerWidth / 380, innerHeight / 660);
     // A large tall window, as a tablet held upright, keeps its text smaller, so the stage has room
-    this.scale = Math.max(0.4, Math.min(this.wide ? 1.6 : 1.3, fit)) * this.shrink;
+    this.scale =
+      Math.max(0.4, Math.min(this.wide ? 1.6 : 1.3, fit)) * this.shrink;
     this.width = innerWidth / this.scale;
     this.height = innerHeight / this.scale;
     this.renderer.setSize(innerWidth, innerHeight);
@@ -238,7 +331,11 @@ export class Stage {
   toScreen(point: THREE.Vector3, out = new THREE.Vector3()) {
     out.copy(point).project(this.camera);
     const front = out.z < 1;
-    out.set((out.x + 1) * 0.5 * this.width, (1 - out.y) * 0.5 * this.height, front ? 1 : 0);
+    out.set(
+      (out.x + 1) * 0.5 * this.width,
+      (1 - out.y) * 0.5 * this.height,
+      front ? 1 : 0,
+    );
     return out;
   }
 
@@ -246,7 +343,12 @@ export class Stage {
   // half a step back for good if they then do not, or whenever fewer than about 45 arrive a second
   private tune(dt: number) {
     const { pace } = this;
-    if (this.tier.fixedRatio || (pace.wait -= 1) > 0 || dt <= 0 || this.tier.mostRatio <= 1.5) {
+    if (
+      this.tier.fixedRatio ||
+      (pace.wait -= 1) > 0 ||
+      dt <= 0 ||
+      this.tier.mostRatio <= 1.5
+    ) {
       return;
     }
     // A frame as long as the page allows is a pause, as after the tab was hidden
@@ -259,8 +361,11 @@ export class Stage {
       return;
     }
     // The screen's period: a short frame, though not the shortest, which may have caught up after a long one
-    const period = [...pace.times].sort((a, b) => a - b)[Math.floor(pace.times.length / 10)];
-    const mean = pace.times.reduce((sum, time) => sum + time, 0) / pace.times.length;
+    const period = [...pace.times].sort((a, b) => a - b)[
+      Math.floor(pace.times.length / 10)
+    ];
+    const mean =
+      pace.times.reduce((sum, time) => sum + time, 0) / pace.times.length;
     pace.times.length = 0;
     let ratio = this.pixelRatio;
     if (pace.raised && mean > period * 1.3) {
@@ -269,7 +374,11 @@ export class Stage {
     } else if (mean > Math.max(period * 1.5, 1 / 45) && ratio > 1.5) {
       ratio = Math.max(1.5, ratio - 0.5);
       pace.settled = true;
-    } else if (mean < period * 1.12 && !pace.settled && ratio < this.tier.mostRatio) {
+    } else if (
+      mean < period * 1.12 &&
+      !pace.settled &&
+      ratio < this.tier.mostRatio
+    ) {
       // All the way at once, so the text is made again only once
       ratio = this.tier.mostRatio;
     }
@@ -287,7 +396,10 @@ export class Stage {
   // The point under a place of the screen, on the plane through the origin that faces the camera
   toWorld(x: number, y: number, out = new THREE.Vector3()) {
     const forward = this.camera.getWorldDirection(new THREE.Vector3());
-    const ray = out.set((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(this.camera).sub(this.camera.position);
+    const ray = out
+      .set((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5)
+      .unproject(this.camera)
+      .sub(this.camera.position);
     const along = -this.camera.position.dot(forward) / ray.dot(forward);
     return out.multiplyScalar(along).add(this.camera.position);
   }
@@ -299,7 +411,17 @@ export class Stage {
 
   frame(dt: number, time: number) {
     this.tune(dt);
-    for (const spring of [this.yaw, this.pitch, this.zoom, this.hue, this.lean.x, this.lean.y, this.rectNow.x, this.rectNow.y, this.rectNow.size]) {
+    for (const spring of [
+      this.yaw,
+      this.pitch,
+      this.zoom,
+      this.hue,
+      this.lean.x,
+      this.lean.y,
+      this.rectNow.x,
+      this.rectNow.y,
+      this.rectNow.size,
+    ]) {
       spring.step(dt);
     }
     this.hold = Math.max(0, this.hold - dt);
@@ -319,20 +441,47 @@ export class Stage {
       this.rectNow.size.set(this.rectNow.size.target);
     }
     const focal = this.height / 2 / Math.tan((FOV * Math.PI) / 360);
-    const distance = (FIT * focal) / Math.max(this.rectNow.size.value, 1) / this.zoom.value;
+    const distance =
+      (FIT * focal) / Math.max(this.rectNow.size.value, 1) / this.zoom.value;
     const yaw = this.yaw.value + this.lean.x.value * 0.07;
-    const pitch = Math.max(-1.4, Math.min(1.4, this.pitch.value - this.lean.y.value * 0.05));
-    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(distance);
+    const pitch = Math.max(
+      -1.4,
+      Math.min(1.4, this.pitch.value - this.lean.y.value * 0.05),
+    );
+    this.camera.position
+      .set(
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch),
+      )
+      .multiplyScalar(distance);
     this.camera.lookAt(0, 0, 0);
     this.camera.aspect = this.width / this.height;
-    this.camera.setViewOffset(this.width, this.height, this.width / 2 - this.rectNow.x.value, this.height / 2 - this.rectNow.y.value, this.width, this.height);
+    this.camera.setViewOffset(
+      this.width,
+      this.height,
+      this.width / 2 - this.rectNow.x.value,
+      this.height / 2 - this.rectNow.y.value,
+      this.width,
+      this.height,
+    );
     this.camera.updateMatrixWorld();
-    this.behind.makeTranslation(0, 0, -distance).premultiply(this.camera.matrixWorld);
+    this.behind
+      .makeTranslation(0, 0, -distance)
+      .premultiply(this.camera.matrixWorld);
 
     const hue = this.hue.value;
     // The canvas shows colors as they are, and a post-processing target decodes them
-    this.backNow.lerp(this.backTo.setRGB(...hsl(...(this.backdrop ?? [hue, 0.45, 0.035]))), 1 - 0.5 ** (dt / 0.12));
-    this.background.setRGB(this.backNow.r, this.backNow.g, this.backNow.b, this.post ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace);
+    this.backNow.lerp(
+      this.backTo.setRGB(...hsl(...(this.backdrop ?? [hue, 0.45, 0.035]))),
+      1 - 0.5 ** (dt / 0.12),
+    );
+    this.background.setRGB(
+      this.backNow.r,
+      this.backNow.g,
+      this.backNow.b,
+      this.post ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace,
+    );
     // The page takes the same color, for the strips beside the canvas where a phone held sideways keeps clear of its notch
     const page = `#${this.backNow.getHexString(THREE.LinearSRGBColorSpace)}`;
     if (page !== this.pageColor) {
@@ -341,12 +490,15 @@ export class Stage {
       document.body.style.backgroundColor = page;
     }
     (this.glowColor.value as THREE.Color).setRGB(...hsl(hue, 0.8, 0.42));
-    glow.level.value += ((this.backdrop ? 0 : 0.1) - (glow.level.value as number)) * Math.min(1, dt * 8);
+    glow.level.value +=
+      ((this.backdrop ? 0 : 0.1) - (glow.level.value as number)) *
+      Math.min(1, dt * 8);
     this.glowTime.value = reducedMotion ? 0 : time;
 
     // The pointer's motion fades by half every 0.2 s, so splats settle back once it rests, held down or not
     this.lens.motion *= 0.5 ** (dt / 0.2);
-    this.lens.strength.target = this.lens.motion * LENS * (this.lens.gentle ? 0.3 : 1);
+    this.lens.strength.target =
+      this.lens.motion * LENS * (this.lens.gentle ? 0.3 : 1);
     for (const spring of [this.lens.x, this.lens.y, this.lens.strength]) {
       spring.step(dt);
     }
@@ -356,12 +508,23 @@ export class Stage {
     if (this.lens.on) {
       light.set(this.lens.x.value, -this.lens.y.value, 110);
     } else {
-      light.lerp(this.lightRest.set(this.width * 0.2, 80, 110), Math.min(1, dt * 3));
+      light.lerp(
+        this.lightRest.set(this.width * 0.2, 80, 110),
+        Math.min(1, dt * 3),
+      );
     }
-    this.uiPool.setLens(this.lensAt.set(this.lens.x.value, -this.lens.y.value, 0), this.lensAxis.set(0, 0, -1), open);
+    this.uiPool.setLens(
+      this.lensAt.set(this.lens.x.value, -this.lens.y.value, 0),
+      this.lensAxis.set(0, 0, -1),
+      open,
+    );
     // On the stage the lens is about the ray under the pointer
     this.toWorld(this.lens.x.value, this.lens.y.value, this.lensAt);
-    this.pool.setLens(this.camera.position, this.lensAxis.copy(this.lensAt).sub(this.camera.position).normalize(), open);
+    this.pool.setLens(
+      this.camera.position,
+      this.lensAxis.copy(this.lensAt).sub(this.camera.position).normalize(),
+      open,
+    );
 
     this.pool.held = heldLooks(this.textured);
     this.pool.update(dt, time);

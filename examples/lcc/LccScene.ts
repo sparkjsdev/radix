@@ -76,7 +76,13 @@ function urlOf(source: Extract<LccSource, { kind: "url" }>, name: string) {
 }
 
 // The bytes [start, end) of a scene file
-export async function readRange(source: LccSource, name: string, start: number, end: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+export async function readRange(
+  source: LccSource,
+  name: string,
+  start: number,
+  end: number,
+  signal?: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (end <= start) {
     return new Uint8Array(0);
   }
@@ -87,7 +93,10 @@ export async function readRange(source: LccSource, name: string, start: number, 
     }
     return new Uint8Array(await file.slice(start, end).arrayBuffer());
   }
-  const response = await fetch(urlOf(source, name), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
+  const response = await fetch(urlOf(source, name), {
+    headers: { Range: `bytes=${start}-${end - 1}` },
+    signal,
+  });
   if (!response.ok) {
     throw new Error(`${name}: HTTP ${response.status}`);
   }
@@ -97,7 +106,11 @@ export async function readRange(source: LccSource, name: string, start: number, 
 }
 
 // A whole small file, or undefined when it is not there
-export async function readOptional(source: LccSource, name: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer> | undefined> {
+export async function readOptional(
+  source: LccSource,
+  name: string,
+  signal?: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
   if (source.kind === "files") {
     const file = fileOf(source, name);
     return file ? new Uint8Array(await file.arrayBuffer()) : undefined;
@@ -114,8 +127,14 @@ async function exists(source: LccSource, name: string) {
   return response.ok;
 }
 
-const vec3 = (values: number[] | undefined, fallback: number): [number, number, number] =>
-  [values?.[0] ?? fallback, values?.[1] ?? fallback, values?.[2] ?? fallback];
+const vec3 = (
+  values: number[] | undefined,
+  fallback: number,
+): [number, number, number] => [
+  values?.[0] ?? fallback,
+  values?.[1] ?? fallback,
+  values?.[2] ?? fallback,
+];
 
 export class LccScene {
   readonly source: LccSource;
@@ -129,13 +148,20 @@ export class LccScene {
   readonly envRanges: LccRanges;
   readonly spawn?: LccSpawn;
 
-  private constructor(source: LccSource, meta: LccMeta, cells: LccCell[], sh: boolean, spawn?: LccSpawn) {
+  private constructor(
+    source: LccSource,
+    meta: LccMeta,
+    cells: LccCell[],
+    sh: boolean,
+    spawn?: LccSpawn,
+  ) {
     this.source = source;
     this.meta = meta;
     this.cells = cells;
     this.sh = sh;
     this.spawn = spawn;
-    const attribute = (name: string) => meta.attributes?.find((a) => a.name === name);
+    const attribute = (name: string) =>
+      meta.attributes?.find((a) => a.name === name);
     this.ranges = {
       scaleMin: vec3(attribute("scale")?.min, 0),
       scaleMax: vec3(attribute("scale")?.max, 1),
@@ -143,12 +169,23 @@ export class LccScene {
       shMax: vec3(attribute("shcoef")?.max, 1),
     };
     this.envRanges = {
-      scaleMin: attribute("envscale") ? vec3(attribute("envscale")?.min, 0) : this.ranges.scaleMin,
-      scaleMax: attribute("envscale") ? vec3(attribute("envscale")?.max, 1) : this.ranges.scaleMax,
-      shMin: attribute("envshcoef") ? vec3(attribute("envshcoef")?.min, -1) : this.ranges.shMin,
-      shMax: attribute("envshcoef") ? vec3(attribute("envshcoef")?.max, 1) : this.ranges.shMax,
+      scaleMin: attribute("envscale")
+        ? vec3(attribute("envscale")?.min, 0)
+        : this.ranges.scaleMin,
+      scaleMax: attribute("envscale")
+        ? vec3(attribute("envscale")?.max, 1)
+        : this.ranges.scaleMax,
+      shMin: attribute("envshcoef")
+        ? vec3(attribute("envshcoef")?.min, -1)
+        : this.ranges.shMin,
+      shMax: attribute("envshcoef")
+        ? vec3(attribute("envshcoef")?.max, 1)
+        : this.ranges.shMax,
     };
-    this.environment = source.kind === "files" ? fileOf(source, "environment.bin") !== undefined : attribute("envscale") !== undefined;
+    this.environment =
+      source.kind === "files"
+        ? fileOf(source, "environment.bin") !== undefined
+        : attribute("envscale") !== undefined;
   }
 
   // The normal ranges of the grid's splats and of the environment's
@@ -166,21 +203,29 @@ export class LccScene {
 
   // The scene's folder name, else the meta's name
   get name() {
-    const path = this.source.kind === "url"
-      ? decodeURIComponent(new URL(this.source.meta).pathname)
-      : this.source.files.find((entry) => entry.path.toLowerCase().endsWith(".lcc"))?.path ?? "";
+    const path =
+      this.source.kind === "url"
+        ? decodeURIComponent(new URL(this.source.meta).pathname)
+        : (this.source.files.find((entry) =>
+            entry.path.toLowerCase().endsWith(".lcc"),
+          )?.path ?? "");
     return path.split("/").filter(Boolean).slice(-2, -1)[0] ?? this.meta.name;
   }
 
   static async open(source: LccSource): Promise<LccScene> {
-    const metaBytes = source.kind === "url"
-      ? await fetch(source.meta).then((response) => {
-        if (!response.ok) {
-          throw new Error(`${source.meta}: HTTP ${response.status}`);
-        }
-        return response.arrayBuffer();
-      })
-      : await (fileOf(source, "meta.lcc") ?? source.files.find(({ path }) => path.toLowerCase().endsWith(".lcc"))?.file)?.arrayBuffer();
+    const metaBytes =
+      source.kind === "url"
+        ? await fetch(source.meta).then((response) => {
+            if (!response.ok) {
+              throw new Error(`${source.meta}: HTTP ${response.status}`);
+            }
+            return response.arrayBuffer();
+          })
+        : await (
+            fileOf(source, "meta.lcc") ??
+            source.files.find(({ path }) => path.toLowerCase().endsWith(".lcc"))
+              ?.file
+          )?.arrayBuffer();
     if (!metaBytes) {
       throw new Error("No .lcc meta file among the files");
     }
@@ -193,12 +238,25 @@ export class LccScene {
     const cells = LccScene.parseIndex(meta, index);
 
     const shAttribute = meta.attributes?.some((a) => a.name === "shcoef");
-    const sh = meta.fileType === "Quality" || (meta.fileType === undefined && shAttribute === true && await exists(source, "shcoef.bin"));
+    const sh =
+      meta.fileType === "Quality" ||
+      (meta.fileType === undefined &&
+        shAttribute === true &&
+        (await exists(source, "shcoef.bin")));
 
-    const attrs = await readOptional(source, "attrs.lcp") ?? await readOptional(source, "assets/attrs.json") ?? await readOptional(source, "attrs.json");
+    const attrs =
+      (await readOptional(source, "attrs.lcp")) ??
+      (await readOptional(source, "assets/attrs.json")) ??
+      (await readOptional(source, "attrs.json"));
     let spawn: LccSpawn | undefined;
     try {
-      const point = attrs && (JSON.parse(new TextDecoder().decode(attrs)) as { spawnPoint?: LccSpawn | null }).spawnPoint;
+      const point =
+        attrs &&
+        (
+          JSON.parse(new TextDecoder().decode(attrs)) as {
+            spawnPoint?: LccSpawn | null;
+          }
+        ).spawnPoint;
       spawn = point?.position && point.rotation ? point : undefined;
     } catch {
       spawn = undefined;
@@ -208,7 +266,10 @@ export class LccScene {
 
   static parseIndex(meta: LccMeta, bytes: Uint8Array): LccCell[] {
     const levels = meta.totalLevel;
-    const stride = meta.indexDataSize && meta.indexDataSize >= 4 + 16 * levels ? meta.indexDataSize : 4 + 16 * levels;
+    const stride =
+      meta.indexDataSize && meta.indexDataSize >= 4 + 16 * levels
+        ? meta.indexDataSize
+        : 4 + 16 * levels;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const { min, max } = meta.boundingBox;
     const cells: LccCell[] = [];
@@ -219,12 +280,28 @@ export class LccScene {
       const blocks: LccBlock[] = [];
       for (let level = 0; level < levels; level += 1) {
         const o = at + 4 + level * 16;
-        blocks.push({ cell, level, count: view.getUint32(o, true), offset: Number(view.getBigUint64(o + 4, true)), size: view.getUint32(o + 12, true) });
+        blocks.push({
+          cell,
+          level,
+          count: view.getUint32(o, true),
+          offset: Number(view.getBigUint64(o + 4, true)),
+          size: view.getUint32(o + 12, true),
+        });
       }
       cells.push({
-        x, y, blocks,
-        min: [min[0] + x * meta.cellLengthX, min[1] + y * meta.cellLengthY, min[2]],
-        max: [min[0] + (x + 1) * meta.cellLengthX, min[1] + (y + 1) * meta.cellLengthY, max[2]],
+        x,
+        y,
+        blocks,
+        min: [
+          min[0] + x * meta.cellLengthX,
+          min[1] + y * meta.cellLengthY,
+          min[2],
+        ],
+        max: [
+          min[0] + (x + 1) * meta.cellLengthX,
+          min[1] + (y + 1) * meta.cellLengthY,
+          max[2],
+        ],
       });
     }
     return cells;

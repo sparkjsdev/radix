@@ -4,7 +4,14 @@
 // votes (remixes/kept.ts) in an order drawn anew on every visit. A button in the
 // page's corner swaps the projection they extend, and while a vote is on another
 // lists the votes as text to copy.
-import { lightGalaxy, lightRemix, stageGalaxy, stageRemix, type Context, type Lesson } from "../lesson.js";
+import {
+  lightGalaxy,
+  lightRemix,
+  stageGalaxy,
+  stageRemix,
+  type Context,
+  type Lesson,
+} from "../lesson.js";
 import { BASES, based, fieldsOf, shuffled, sourceOver } from "../remixes.js";
 import { FRESH } from "../remixes/fresh.js";
 import { KEPT } from "../remixes/kept.js";
@@ -27,7 +34,10 @@ let failed = "";
 let shown: Context | undefined;
 const votes: Record<string, Vote> = (() => {
   try {
-    return JSON.parse(localStorage.getItem(STORE) ?? "{}") as Record<string, Vote>;
+    return JSON.parse(localStorage.getItem(STORE) ?? "{}") as Record<
+      string,
+      Vote
+    >;
   } catch {
     return {};
   }
@@ -37,16 +47,22 @@ const cast = () => NEW.filter(({ name }) => votes[name]).length;
 
 // The votes as text: the remixes voted up, those voted down, and the rest
 function report() {
-  const names = (vote?: Vote) => NEW.filter(({ name }) => votes[name] === vote).map(({ name }) => name).join(", ") || "none";
+  const names = (vote?: Vote) =>
+    NEW.filter(({ name }) => votes[name] === vote)
+      .map(({ name }) => name)
+      .join(", ") || "none";
   return `Remix votes, round ${ROUND}, ${cast()} of ${NEW.length}\nup: ${names("up")}\ndown: ${names("down")}\nnot voted: ${names()}`;
 }
 
 // The page's corner, for a review (?review=1): a button that swaps the base, and while a vote is
 // on one that opens the votes as text, with a button that copies them
 const panel = (() => {
-  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "") => Object.assign(document.createElement(tag), { textContent: text });
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "") =>
+    Object.assign(document.createElement(tag), { textContent: text });
   const root = Object.assign(make("div"), { id: "review", hidden: true });
-  const base = Object.assign(make("button"), { title: "The projection the remixes extend" });
+  const base = Object.assign(make("button"), {
+    title: "The projection the remixes extend",
+  });
   const open = Object.assign(make("button"), { hidden: NEW.length === 0 });
   const box = Object.assign(make("div"), { className: "box", hidden: true });
   const text = Object.assign(make("textarea"), { readOnly: true, rows: 7 });
@@ -55,12 +71,17 @@ const panel = (() => {
   box.append(text, copy, close);
   root.append(base, open, box);
   document.body.append(root);
-  base.onclick = () => shown && setRemixBase(BASES[(BASES.indexOf(based.base) + 1) % BASES.length], shown);
+  base.onclick = () =>
+    shown &&
+    setRemixBase(BASES[(BASES.indexOf(based.base) + 1) % BASES.length], shown);
   open.onclick = () => (box.hidden = !box.hidden);
   close.onclick = () => (box.hidden = true);
   copy.onclick = () => {
     text.select();
-    void navigator.clipboard?.writeText(text.value).then(() => (copy.textContent = "Copied"), () => document.execCommand("copy"));
+    void navigator.clipboard?.writeText(text.value).then(
+      () => (copy.textContent = "Copied"),
+      () => document.execCommand("copy"),
+    );
   };
   return {
     show(on: boolean) {
@@ -96,7 +117,10 @@ function stepTo(index: number, ctx: Context) {
 
 // Shows a remix by its number from 1 in the list or its name, and returns its name. Without such a remix it changes nothing.
 export function showRemix(which: number | string, ctx: Context) {
-  const index = typeof which === "number" ? which - 1 : REMIXES.findIndex(({ name }) => name === which);
+  const index =
+    typeof which === "number"
+      ? which - 1
+      : REMIXES.findIndex(({ name }) => name === which);
   if (!Number.isInteger(index) || index < 0 || index >= REMIXES.length) {
     return undefined;
   }
@@ -134,7 +158,9 @@ function vote(to: Vote, ctx: Context) {
     ctx.aha();
   }
   // On to the next without a vote, or after the last vote to the remix that follows
-  const next = NEW.findIndex((_, k) => !votes[NEW[(at + 1 + k) % NEW.length].name]);
+  const next = NEW.findIndex(
+    (_, k) => !votes[NEW[(at + 1 + k) % NEW.length].name],
+  );
   stepTo(next < 0 ? at + 1 : (at + 1 + next) % NEW.length, ctx);
 }
 
@@ -160,9 +186,18 @@ export const remix: Lesson = {
         next: "Remixes ›",
         caption: `Those are all the fields of a projection. This page uses them too: an \`alpha\` part draws the text, \`projectionData\` colors each chip, and \`material\` adds the glow. Next are ${KEPT.length} short projections with their source, to read and borrow from.`,
         code: "SplatProjection.define(name, {\n  extends,                                    // lesson 2\n  fragment: { distanceSquared, alpha, color,  // 2, 5\n    outputs },                                // 8\n  vertex: { decode, quadSize, placeCorner,    // 3\n    center },\n  input, project, headWords, eyeWords,\n    varyings,                                 // 4\n  bind,                                       // 6\n  sortDistance, material });                  // 7",
-        chips: [{ id: "docs", label: "Docs", name: "The projection docs", action: true }],
+        chips: [
+          {
+            id: "docs",
+            label: "Docs",
+            name: "The projection docs",
+            action: true,
+          },
+        ],
         prompt: "The full reference:",
-        hint: NEW.length ? `${NEW.length} new projections to vote on, then the ${KEPT.length} kept so far` : undefined,
+        hint: NEW.length
+          ? `${NEW.length} new projections to vote on, then the ${KEPT.length} kept so far`
+          : undefined,
       };
     }
     const { name, note } = REMIXES[at];
@@ -172,13 +207,30 @@ export const remix: Lesson = {
       code: `SplatProjection.define("${name}", ${sourceOver(REMIXES[at], based.base)});`,
       codeSize: 9.5,
       chips: [
-        ...(fresh ? [
-          { id: "down", label: "👎", name: "Vote this remix down", lit: votes[name] === "down" },
-          { id: "up", label: "👍", name: "Vote this remix up", lit: votes[name] === "up" },
-        ] : []),
+        ...(fresh
+          ? [
+              {
+                id: "down",
+                label: "👎",
+                name: "Vote this remix down",
+                lit: votes[name] === "down",
+              },
+              {
+                id: "up",
+                label: "👍",
+                name: "Vote this remix up",
+                lit: votes[name] === "up",
+              },
+            ]
+          : []),
         { id: "back", label: "‹", name: "The remix before", action: true },
         { id: "next", label: "›", name: "The next remix", action: true },
-        { id: "docs", label: "Docs", name: "The projection docs", action: true },
+        {
+          id: "docs",
+          label: "Docs",
+          name: "The projection docs",
+          action: true,
+        },
       ],
       prompt: fresh ? "Vote, or step through:" : "Step through them:",
       hint: "drag to rotate, scroll or pinch to zoom",
@@ -208,7 +260,11 @@ export const remix: Lesson = {
   },
   // Up and down vote on a remix under the vote, the comma and the period step through them all, and b swaps the base
   key(key, ctx) {
-    if ((key === "ArrowUp" || key === "ArrowDown") && at >= 0 && at < NEW.length) {
+    if (
+      (key === "ArrowUp" || key === "ArrowDown") &&
+      at >= 0 &&
+      at < NEW.length
+    ) {
       vote(key === "ArrowUp" ? "up" : "down", ctx);
     } else if (key === "." || key === ",") {
       stepTo(at + (key === "." ? 1 : -1), ctx);

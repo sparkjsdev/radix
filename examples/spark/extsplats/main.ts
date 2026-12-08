@@ -1,7 +1,11 @@
 // Spark's extsplats: an igloo stored 1000 units from its origin, blocky in
 // packedSplats with half-float centers and sharp in extSplats with float32 ones
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
@@ -9,23 +13,41 @@ import { fileObject, loadSplatFile } from "../js/files.js";
 const page = examplePage("extsplats");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.01, 1000);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.01,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 // The group undoes the files' offset
 const group = new THREE.Group();
 group.position.set(0, 0, 1000);
 scene.add(group);
 
-const copies = await Promise.all(([[-1.5, "packedSplats"], [1.5, "extSplats"]] as const).map(async ([y, layout]) => {
-  const holder = new THREE.Object3D();
-  holder.position.set(0, y, 0);
-  group.add(holder);
-  const file = await loadSplatFile(renderer, asset("distant-igloo.spz"), { layout, onProgress: page.progress(layout) });
-  return fileObject(file, { matrixWorld: holder.matrixWorld });
-}));
+const copies = await Promise.all(
+  (
+    [
+      [-1.5, "packedSplats"],
+      [1.5, "extSplats"],
+    ] as const
+  ).map(async ([y, layout]) => {
+    const holder = new THREE.Object3D();
+    holder.position.set(0, y, 0);
+    group.add(holder);
+    const file = await loadSplatFile(renderer, asset("distant-igloo.spz"), {
+      layout,
+      onProgress: page.progress(layout),
+    });
+    return fileObject(file, { matrixWorld: holder.matrixWorld });
+  }),
+);
 
 const splats = new SplatRenderer({ renderer });
 splats.collection = new SplatCollection(copies);

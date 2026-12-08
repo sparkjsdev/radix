@@ -7,8 +7,14 @@
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
     "camera": { "type": "input.camera" },
-    "reach": { "type": "field.distance", "note": "Scale: the hit point's distance to the camera" },
-    "ripple": { "type": "wl.ripple", "inputs": {"duration": 3, "outward": false, "amplitude": 0.3} },
+    "reach": {
+      "type": "field.distance",
+      "note": "Scale: the hit point's distance to the camera"
+    },
+    "ripple": {
+      "type": "wl.ripple",
+      "inputs": { "duration": 3, "outward": false, "amplitude": 0.3 }
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

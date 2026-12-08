@@ -7,19 +7,57 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  ArrayData, Encoding, GpuArrayReader, GpuArrays, GpuEncoding, GpuSplatMath, GpuSplats, SplatCollection, TSL, defineBundle,
-  SplatGenerator, type AnySplatObject, type SplatGeneratorContext, type SplatObjectParams, type TslNode,
+  ArrayData,
+  Encoding,
+  GpuArrayReader,
+  GpuArrays,
+  GpuEncoding,
+  GpuSplatMath,
+  GpuSplats,
+  SplatCollection,
+  TSL,
+  defineBundle,
+  SplatGenerator,
+  type AnySplatObject,
+  type SplatGeneratorContext,
+  type SplatObjectParams,
+  type TslNode,
 } from "@sparkjsdev/radix";
 import type { Rows } from "./glyphs.js";
 import { Spring, reducedMotion } from "./spring.js";
 
-const { If, clamp, cos, cross, dot, exp, float, hash, length, max, mix, normalize, pow, select, sin, uint, uniform, unpackHalf2x16, vec3, vec4 } = TSL;
+const {
+  If,
+  clamp,
+  cos,
+  cross,
+  dot,
+  exp,
+  float,
+  hash,
+  length,
+  max,
+  mix,
+  normalize,
+  pow,
+  select,
+  sin,
+  uint,
+  uniform,
+  unpackHalf2x16,
+  vec3,
+  vec4,
+} = TSL;
 const { quatMul, quatRotate } = GpuSplatMath;
 
 // A slot: x, y, z and its element's id; halves [sx, sy], halves [sz, delay], a QuatOct32 code, rgba8
 const SLOTS = defineBundle({ pos: "float32x4", shape: "uint32x4" });
 // An element: its place and scale, its turn, and [opacity, glow, breath, look]
-const ELEMENTS = defineBundle({ place: "float32x4", turn: "float32x4", fx: "float32x4" });
+const ELEMENTS = defineBundle({
+  place: "float32x4",
+  turn: "float32x4",
+  fx: "float32x4",
+});
 const MAX_ELEMENTS = 128;
 const RIPPLES = 3;
 // Toward the looks' light, in the head's frame: up and to the left of the camera
@@ -48,7 +86,11 @@ export interface LookInput {
 
 // A way to draw the splats of an element that has it, in the generator: its color, how far
 // it moves along its normal, in the element's units, and a factor of its size
-export type Look = (input: LookInput) => { rgb?: TslNode; push?: TslNode; grow?: TslNode };
+export type Look = (input: LookInput) => {
+  rgb?: TslNode;
+  push?: TslNode;
+  grow?: TslNode;
+};
 
 // What some elements draw as, when they are a SplatObject of their own
 export interface ObjectSpec {
@@ -134,13 +176,17 @@ function makeUniforms(options: PoolOptions) {
     time: uniform(0),
     lookTime: uniform(0),
     // x, y, z and the start time; then each one's strength
-    ripples: Array.from({ length: RIPPLES }, () => uniform(new THREE.Vector4(0, 0, 0, -100))),
+    ripples: Array.from({ length: RIPPLES }, () =>
+      uniform(new THREE.Vector4(0, 0, 0, -100)),
+    ),
     strengths: Array.from({ length: RIPPLES }, () => uniform(0)),
     ripple: uniform(new THREE.Vector4(...options.ripple)),
     // A point of the lens's axis, the axis, and [radius, its strength, the size gained at its middle, the stray there]
     lensAt: uniform(new THREE.Vector3()),
     lensAxis: uniform(new THREE.Vector3(0, 0, -1)),
-    lens: uniform(new THREE.Vector4(options.lens[0], 0, options.lens[1], options.lens[2])),
+    lens: uniform(
+      new THREE.Vector4(options.lens[0], 0, options.lens[1], options.lens[2]),
+    ),
   };
 }
 
@@ -226,7 +272,9 @@ function spatialOrder(world: Float32Array, count: number, planar: boolean) {
     const x = (world[i * 3] - lo[0]) * scale[0];
     const y = (world[i * 3 + 1] - lo[1]) * scale[1];
     const z = (world[i * 3 + 2] - lo[2]) * scale[2];
-    const code = planar ? (spread2(x) | (spread2(y) << 1)) >>> 0 : (spread3(x) | (spread3(y) << 1) | (spread3(z) << 2)) >>> 0;
+    const code = planar
+      ? (spread2(x) | (spread2(y) << 1)) >>> 0
+      : (spread3(x) | (spread3(y) << 1) | (spread3(z) << 2)) >>> 0;
     keys[i] = code * 1048576 + i;
   }
   keys.sort();
@@ -237,7 +285,8 @@ function spatialOrder(world: Float32Array, count: number, planar: boolean) {
   return order;
 }
 
-const pixelKey = (x: number, y: number) => (Math.round(x * 8) + 2097152) * 4194304 + Math.round(y * 8) + 2097152;
+const pixelKey = (x: number, y: number) =>
+  (Math.round(x * 8) + 2097152) * 4194304 + Math.round(y * 8) + 2097152;
 
 type PoolGenerator = SplatGenerator<{ start: number }>;
 
@@ -259,16 +308,25 @@ export class Pool {
 
   private readonly options: PoolOptions;
   private readonly u: ReturnType<typeof makeUniforms>;
-  private readonly readers = { from: new GpuArrayReader(SLOTS), to: new GpuArrayReader(SLOTS), elements: new GpuArrayReader(ELEMENTS) };
+  private readonly readers = {
+    from: new GpuArrayReader(SLOTS),
+    to: new GpuArrayReader(SLOTS),
+    elements: new GpuArrayReader(ELEMENTS),
+  };
   // A generator for each list of held looks, and the list the shown collection draws with
   private readonly generators = new Map<string, PoolGenerator>();
   private drawn = "";
   private readonly tables: [GpuArrays, GpuArrays];
   private readonly from: SlotData;
   private readonly to: SlotData;
-  private readonly elementData = new ArrayData({ count: MAX_ELEMENTS }).addBundle("elements", ELEMENTS);
+  private readonly elementData = new ArrayData({
+    count: MAX_ELEMENTS,
+  }).addBundle("elements", ELEMENTS);
   private readonly elementArrays: GpuArrays;
-  private readonly freeIds = Array.from({ length: MAX_ELEMENTS - 1 }, (_, i) => MAX_ELEMENTS - 1 - i);
+  private readonly freeIds = Array.from(
+    { length: MAX_ELEMENTS - 1 },
+    (_, i) => MAX_ELEMENTS - 1 - i,
+  );
   private shown: Element[] = [];
   private leaving: Element[] = [];
   private tail = 0;
@@ -280,11 +338,26 @@ export class Pool {
   constructor(renderer: WebGPURenderer, options: PoolOptions) {
     this.options = options;
     this.capacity = Math.ceil(options.capacity / 4096) * 4096;
-    const table = (): GpuArrays => new GpuArrays({ renderer, bundles: { slots: SLOTS }, capacity: this.capacity });
+    const table = (): GpuArrays =>
+      new GpuArrays({
+        renderer,
+        bundles: { slots: SLOTS },
+        capacity: this.capacity,
+      });
     this.tables = [table(), table()];
-    this.from = new ArrayData({ capacity: this.capacity }).addBundle("slots", SLOTS);
-    this.to = new ArrayData({ capacity: this.capacity }).addBundle("slots", SLOTS);
-    this.elementArrays = new GpuArrays({ renderer, bundles: { elements: ELEMENTS }, capacity: MAX_ELEMENTS });
+    this.from = new ArrayData({ capacity: this.capacity }).addBundle(
+      "slots",
+      SLOTS,
+    );
+    this.to = new ArrayData({ capacity: this.capacity }).addBundle(
+      "slots",
+      SLOTS,
+    );
+    this.elementArrays = new GpuArrays({
+      renderer,
+      bundles: { elements: ELEMENTS },
+      capacity: MAX_ELEMENTS,
+    });
 
     this.u = makeUniforms(options);
     this.held = (options.looks ?? []).map((_, k) => k + 1);
@@ -303,9 +376,19 @@ export class Pool {
     if (made) {
       return made;
     }
-    const { u, readers: { from, to, elements } } = this;
-    const looks = held.map((id) => ({ id, look: (this.options.looks ?? [])[id - 1] })).filter(({ look }) => look);
-    const side = (reader: GpuArrayReader<typeof SLOTS>, i: TslNode, chance: TslNode, context: SplatGeneratorContext) => {
+    const {
+      u,
+      readers: { from, to, elements },
+    } = this;
+    const looks = held
+      .map((id) => ({ id, look: (this.options.looks ?? [])[id - 1] }))
+      .filter(({ look }) => look);
+    const side = (
+      reader: GpuArrayReader<typeof SLOTS>,
+      i: TslNode,
+      chance: TslNode,
+      context: SplatGeneratorContext,
+    ) => {
       const pos = reader.fetch("pos", i).toVar();
       const shape = reader.fetch("shape", i).toVar();
       const id = uint(pos.w).toVar();
@@ -314,7 +397,13 @@ export class Pool {
       const fx = elements.fetch("fx", id).toVar();
       const depth = unpackHalf2x16(shape.y).toVar();
       const c = shape.w;
-      const rgb = vec3(float(c.bitAnd(uint(255))), float(c.shiftRight(uint(8)).bitAnd(uint(255))), float(c.shiftRight(uint(16)).bitAnd(uint(255)))).div(255).toVar();
+      const rgb = vec3(
+        float(c.bitAnd(uint(255))),
+        float(c.shiftRight(uint(8)).bitAnd(uint(255))),
+        float(c.shiftRight(uint(16)).bitAnd(uint(255))),
+      )
+        .div(255)
+        .toVar();
       const local = pos.xyz.toVar();
       const quat = GpuEncoding.decodeQuatOct32(shape.z).toVar();
       const scales = vec3(unpackHalf2x16(shape.x), depth.x).toVar();
@@ -323,13 +412,27 @@ export class Pool {
       if (looks.length > 0) {
         const back = vec4(turn.xyz.negate(), turn.w).toVar();
         const normal = quatRotate(quat, vec3(0, 0, 1)).toVar();
-        const eye = quatRotate(back, context.viewOrigin.sub(place.xyz)).div(max(place.w, 1e-6)).toVar();
-        const light = quatRotate(back, normalize(context.headToObject.mul(vec4(LIGHT, 0)).xyz)).toVar();
+        const eye = quatRotate(back, context.viewOrigin.sub(place.xyz))
+          .div(max(place.w, 1e-6))
+          .toVar();
+        const light = quatRotate(
+          back,
+          normalize(context.headToObject.mul(vec4(LIGHT, 0)).xyz),
+        ).toVar();
         looks.forEach(({ id, look }) => {
           If(fx.w.greaterThan(id - 0.5).and(fx.w.lessThan(id + 0.5)), () => {
             const out = look({
-              local, quat, scales, rgb, chance, normal, eye, light, time: u.lookTime,
-              center: place.xyz.add(quatRotate(turn, local.mul(place.w))), worldQuat: quatMul(turn, quat),
+              local,
+              quat,
+              scales,
+              rgb,
+              chance,
+              normal,
+              eye,
+              light,
+              time: u.lookTime,
+              center: place.xyz.add(quatRotate(turn, local.mul(place.w))),
+              worldQuat: quatMul(turn, quat),
             });
             if (out.push) {
               local.addAssign(normal.mul(out.push));
@@ -349,7 +452,10 @@ export class Pool {
         scales: scales.mul(place.w).toVar(),
         quat: quatMul(turn, quat).toVar(),
         rgb: rgb.mul(fx.y.add(1)).toVar(),
-        opacity: float(c.shiftRight(uint(24))).div(255).mul(fx.x).toVar(),
+        opacity: float(c.shiftRight(uint(24)))
+          .div(255)
+          .mul(fx.x)
+          .toVar(),
         delay: depth.y,
         breath: fx.z,
       };
@@ -363,26 +469,62 @@ export class Pool {
         const b = side(to, i, chance, context);
 
         // This splat's clock
-        const local = clamp(u.t.sub(b.delay.mul(u.spread)).div(float(1).sub(u.spread)), 0, 1).toVar();
-        const e = local.mul(local).mul(float(3).sub(local.mul(2))).toVar();
+        const local = clamp(
+          u.t.sub(b.delay.mul(u.spread)).div(float(1).sub(u.spread)),
+          0,
+          1,
+        ).toVar();
+        const e = local
+          .mul(local)
+          .mul(float(3).sub(local.mul(2)))
+          .toVar();
         const arc = e.mul(float(1).sub(e)).mul(4).toVar();
 
         // A quadratic Bezier whose midpoint leaves the line to one side and toward the viewer
         const step = b.center.sub(a.center).toVar();
         const reach = length(step).toVar();
-        const sideways = normalize(cross(step, vec3(0, 0, 1)).add(vec3(1e-6, 0, 0)));
-        const middle = mix(a.center, b.center, 0.5).add(sideways.mul(reach).mul(u.curl).mul(chance.sub(0.35))).add(vec3(0, 0, reach.mul(u.lift)));
+        const sideways = normalize(
+          cross(step, vec3(0, 0, 1)).add(vec3(1e-6, 0, 0)),
+        );
+        const middle = mix(a.center, b.center, 0.5)
+          .add(sideways.mul(reach).mul(u.curl).mul(chance.sub(0.35)))
+          .add(vec3(0, 0, reach.mul(u.lift)));
         const s = float(1).sub(e);
-        const flown = a.center.mul(s.mul(s)).add(middle.mul(e.mul(s).mul(2))).add(b.center.mul(e.mul(e)));
+        const flown = a.center
+          .mul(s.mul(s))
+          .add(middle.mul(e.mul(s).mul(2)))
+          .add(b.center.mul(e.mul(e)));
 
         // With reduced motion each splat fades out where it was and in where it goes
         const fades = u.fade.greaterThan(0.5);
         const before = e.lessThan(0.5);
-        const center = select(fades, select(before, a.center, b.center), flown).toVar();
-        const opacity = select(fades, select(before, a.opacity.mul(float(1).sub(e.mul(2))), b.opacity.mul(e.mul(2).sub(1))), mix(a.opacity, b.opacity, e));
-        const scales = select(fades, select(before, a.scales, b.scales), mix(a.scales, b.scales, e).mul(u.swell.mul(arc).add(1))).toVar();
-        const nearest = select(dot(a.quat, b.quat).lessThan(0), a.quat.negate(), a.quat);
-        const quat = normalize(mix(nearest, b.quat, e).add(vec4(0, 0, 0, 1e-6)));
+        const center = select(
+          fades,
+          select(before, a.center, b.center),
+          flown,
+        ).toVar();
+        const opacity = select(
+          fades,
+          select(
+            before,
+            a.opacity.mul(float(1).sub(e.mul(2))),
+            b.opacity.mul(e.mul(2).sub(1)),
+          ),
+          mix(a.opacity, b.opacity, e),
+        );
+        const scales = select(
+          fades,
+          select(before, a.scales, b.scales),
+          mix(a.scales, b.scales, e).mul(u.swell.mul(arc).add(1)),
+        ).toVar();
+        const nearest = select(
+          dot(a.quat, b.quat).lessThan(0),
+          a.quat.negate(),
+          a.quat,
+        );
+        const quat = normalize(
+          mix(nearest, b.quat, e).add(vec4(0, 0, 0, 1e-6)),
+        );
         const rgb = mix(a.rgb, b.rgb, e).mul(u.flash.mul(arc).add(1)).toVar();
 
         // Ripples push splats outward as a ring passes, and light them
@@ -393,7 +535,10 @@ export class Pool {
           const distance = length(away).toVar();
           const age = u.time.sub(ripple.w).toVar();
           const x = distance.sub(age.mul(u.ripple.x)).div(u.ripple.y);
-          const ring = exp(x.mul(x).negate()).mul(max(float(1).sub(age.mul(1.3)), 0)).mul(u.strengths[k]).toVar();
+          const ring = exp(x.mul(x).negate())
+            .mul(max(float(1).sub(age.mul(1.3)), 0))
+            .mul(u.strengths[k])
+            .toVar();
           push.addAssign(away.div(max(distance, 1e-4)).mul(ring));
           lit.addAssign(ring);
         });
@@ -411,13 +556,29 @@ export class Pool {
         const outward = offAxis.div(max(fromAxis, 1e-6)).toVar();
         const inner = float(1).sub(within).toVar();
         const around = chance.mul(44).add(u.time.mul(chance.mul(2).add(1.2)));
-        const stray = outward.mul(cos(around)).add(cross(u.lensAxis, outward).mul(sin(around))).mul(radius).mul(u.lens.w).mul(inner.mul(inner));
-        center.addAssign(outward.mul(max(radius.mul(pow(within, 0.5)).sub(fromAxis), 0)).add(stray).mul(u.lens.y));
+        const stray = outward
+          .mul(cos(around))
+          .add(cross(u.lensAxis, outward).mul(sin(around)))
+          .mul(radius)
+          .mul(u.lens.w)
+          .mul(inner.mul(inner));
+        center.addAssign(
+          outward
+            .mul(max(radius.mul(pow(within, 0.5)).sub(fromAxis), 0))
+            .add(stray)
+            .mul(u.lens.y),
+        );
         scales.mulAssign(inner.mul(inner).mul(u.lens.z).mul(u.lens.y).add(1));
 
         const breath = mix(a.breath, b.breath, e);
         const phase = chance.mul(40);
-        center.addAssign(vec3(sin(u.time.mul(1.1).add(phase)), sin(u.time.mul(1.3).add(phase.mul(1.7))), sin(u.time.mul(0.9).add(phase.mul(0.6)))).mul(breath));
+        center.addAssign(
+          vec3(
+            sin(u.time.mul(1.1).add(phase)),
+            sin(u.time.mul(1.3).add(phase.mul(1.7))),
+            sin(u.time.mul(0.9).add(phase.mul(0.6))),
+          ).mul(breath),
+        );
 
         return GpuSplats.Splat(center, scales, quat, rgb, opacity, uint(index));
       },
@@ -451,7 +612,12 @@ export class Pool {
   ripple(x: number, y: number, z = 0, strength = 1) {
     const k = this.nextRipple;
     this.nextRipple = (k + 1) % RIPPLES;
-    (this.u.ripples[k].value as THREE.Vector4).set(x, y, z, this.u.time.value as number);
+    (this.u.ripples[k].value as THREE.Vector4).set(
+      x,
+      y,
+      z,
+      this.u.time.value as number,
+    );
     this.u.strengths[k].value = reducedMotion ? strength * 0.25 : strength;
   }
 
@@ -484,7 +650,8 @@ export class Pool {
     }
     this.u.t.value = this.t;
     this.u.time.value = time;
-    (this.u.lookTime.value as number) += dt * this.lookSpeed * (reducedMotion ? 0.3 : 1);
+    (this.u.lookTime.value as number) +=
+      dt * this.lookSpeed * (reducedMotion ? 0.3 : 1);
 
     const { place, turn, fx } = this.elementData.bundles.elements.channels;
     for (const el of this.elements.values()) {
@@ -496,7 +663,13 @@ export class Pool {
     this.elementArrays.upload(this.elementData);
   }
 
-  private write(el: Element, dt: number, place: Float32Array, turn: Float32Array, fx: Float32Array) {
+  private write(
+    el: Element,
+    dt: number,
+    place: Float32Array,
+    turn: Float32Array,
+    fx: Float32Array,
+  ) {
     el.step(dt);
     const o = el.id * 4;
     place[o] = el.x.value;
@@ -534,7 +707,9 @@ export class Pool {
         const id = this.freeIds.pop();
         // Two elements of one id would share a place
         if (id === undefined) {
-          throw new Error(`Pool: more than ${MAX_ELEMENTS - 1} elements at once`);
+          throw new Error(
+            `Pool: more than ${MAX_ELEMENTS - 1} elements at once`,
+          );
         }
         el = new Element(id, spec.key);
         this.elements.set(spec.key, el);
@@ -543,7 +718,11 @@ export class Pool {
         el.y.set(spec.from?.y ?? spec.y ?? 0);
         el.z.set(spec.from?.z ?? spec.z ?? 0);
         el.scale.set(spec.from?.scale ?? spec.scale ?? 1);
-      } else if (el.hash !== hash && spec.inOrder && el.rows.count === spec.rows.count) {
+      } else if (
+        el.hash !== hash &&
+        spec.inOrder &&
+        el.rows.count === spec.rows.count
+      ) {
         successors.set(el, el.rows);
       } else if (el.hash !== hash) {
         changed.add(el);
@@ -580,8 +759,10 @@ export class Pool {
       for (let k = 0; k < rows.count; k += 1, f += 1) {
         freePos[f * 4 + 3] = el.id;
         freeWorld[f * 3] = el.x.value + rows.pos[k * 4] * el.scale.value;
-        freeWorld[f * 3 + 1] = el.y.value + rows.pos[k * 4 + 1] * el.scale.value;
-        freeWorld[f * 3 + 2] = el.z.value + rows.pos[k * 4 + 2] * el.scale.value;
+        freeWorld[f * 3 + 1] =
+          el.y.value + rows.pos[k * 4 + 1] * el.scale.value;
+        freeWorld[f * 3 + 2] =
+          el.z.value + rows.pos[k * 4 + 2] * el.scale.value;
       }
     }
 
@@ -606,8 +787,10 @@ export class Pool {
         for (let k = 0; k < count; k += 1, w += 1) {
           wantSlot[w] = n + k;
           wantWorld[w * 3] = el.x.target + el.rows.pos[k * 4] * el.scale.target;
-          wantWorld[w * 3 + 1] = el.y.target + el.rows.pos[k * 4 + 1] * el.scale.target;
-          wantWorld[w * 3 + 2] = el.z.target + el.rows.pos[k * 4 + 2] * el.scale.target;
+          wantWorld[w * 3 + 1] =
+            el.y.target + el.rows.pos[k * 4 + 1] * el.scale.target;
+          wantWorld[w * 3 + 2] =
+            el.z.target + el.rows.pos[k * 4 + 2] * el.scale.target;
         }
       } else {
         const before = successors.get(el) ?? el.rows;
@@ -622,25 +805,46 @@ export class Pool {
     wanted = w;
     const layoutCount = n;
     if (next.some((el) => el.start + el.rows.count > layoutCount)) {
-      console.warn(`Pool: a layout of ${next.reduce((sum, el) => sum + el.rows.count, 0)} splats is cut to the pool's ${this.capacity}`);
+      console.warn(
+        `Pool: a layout of ${next.reduce((sum, el) => sum + el.rows.count, 0)} splats is cut to the pool's ${this.capacity}`,
+      );
     }
 
     // A splat's delay, from where it lands
     const origin = style.origin ?? [0, 0, 0];
     const kind = style.delay ?? "random";
     let [lo, hi] = [Infinity, -Infinity];
-    const measure = (x: number, y: number, z: number) => (kind === "x" ? x : kind === "y" ? y : kind === "radial" ? Math.hypot(x - origin[0], y - origin[1], z - origin[2]) : 0);
+    const measure = (x: number, y: number, z: number) =>
+      kind === "x"
+        ? x
+        : kind === "y"
+          ? y
+          : kind === "radial"
+            ? Math.hypot(x - origin[0], y - origin[1], z - origin[2])
+            : 0;
     for (let i = 0; i < wanted; i += 1) {
-      const m = measure(wantWorld[i * 3], wantWorld[i * 3 + 1], wantWorld[i * 3 + 2]);
+      const m = measure(
+        wantWorld[i * 3],
+        wantWorld[i * 3 + 1],
+        wantWorld[i * 3 + 2],
+      );
       lo = Math.min(lo, m);
       hi = Math.max(hi, m);
     }
     const delayOf = (x: number, y: number, z: number) => {
-      const d = kind === "random" ? Math.random() : kind === "none" ? 0 : (measure(x, y, z) - lo) / Math.max(hi - lo, 1e-9);
-      return Encoding.encodeHalf(Math.round(Math.max(0, Math.min(1, d)) * 32) / 32);
+      const d =
+        kind === "random"
+          ? Math.random()
+          : kind === "none"
+            ? 0
+            : (measure(x, y, z) - lo) / Math.max(hi - lo, 1e-9);
+      return Encoding.encodeHalf(
+        Math.round(Math.max(0, Math.min(1, d)) * 32) / 32,
+      );
     };
     const setDelay = (slot: number, code: number) => {
-      toShape[slot * 4 + 1] = ((toShape[slot * 4 + 1] & 0xffff) | (code << 16)) >>> 0;
+      toShape[slot * 4 + 1] =
+        ((toShape[slot * 4 + 1] & 0xffff) | (code << 16)) >>> 0;
     };
     const hide = (shape: Uint32Array, slot: number) => {
       shape[slot * 4 + 3] &= 0x00ffffff;
@@ -656,8 +860,19 @@ export class Pool {
     };
 
     for (const el of successors.keys()) {
-      for (let k = 0; k < Math.min(el.rows.count, layoutCount - el.start); k += 1) {
-        setDelay(el.start + k, delayOf(el.x.target + el.rows.pos[k * 4] * el.scale.target, el.y.target + el.rows.pos[k * 4 + 1] * el.scale.target, el.z.target + el.rows.pos[k * 4 + 2] * el.scale.target));
+      for (
+        let k = 0;
+        k < Math.min(el.rows.count, layoutCount - el.start);
+        k += 1
+      ) {
+        setDelay(
+          el.start + k,
+          delayOf(
+            el.x.target + el.rows.pos[k * 4] * el.scale.target,
+            el.y.target + el.rows.pos[k * 4 + 1] * el.scale.target,
+            el.z.target + el.rows.pos[k * 4 + 2] * el.scale.target,
+          ),
+        );
       }
     }
 
@@ -705,8 +920,14 @@ export class Pool {
     const pairs = Math.max(freeLeft.length, wantLeft.length);
     let [lastFree, lastWant] = [-1, -1];
     for (let k = 0; k < pairs; k += 1) {
-      const fk = freeLeft.length > 0 ? freeOrder[Math.floor((k * freeLeft.length) / pairs)] : -1;
-      const wk = wantLeft.length > 0 ? wantOrder[Math.floor((k * wantLeft.length) / pairs)] : -1;
+      const fk =
+        freeLeft.length > 0
+          ? freeOrder[Math.floor((k * freeLeft.length) / pairs)]
+          : -1;
+      const wk =
+        wantLeft.length > 0
+          ? wantOrder[Math.floor((k * wantLeft.length) / pairs)]
+          : -1;
       const free = fk < 0 ? -1 : freeLeft[fk];
       const want = wk < 0 ? -1 : wantLeft[wk];
 
@@ -719,7 +940,11 @@ export class Pool {
         n += 1;
         if (want >= 0) {
           // It keeps its own size and color on the way, so a crowd landing on one splat stays a crowd
-          toPos.copyWithin(slot * 4, wantSlot[want] * 4, wantSlot[want] * 4 + 4);
+          toPos.copyWithin(
+            slot * 4,
+            wantSlot[want] * 4,
+            wantSlot[want] * 4 + 4,
+          );
           toShape.set(freeShape.subarray(free * 4, free * 4 + 4), slot * 4);
         } else {
           toPos.set(freePos.subarray(free * 4, free * 4 + 4), slot * 4);
@@ -769,7 +994,7 @@ export class Pool {
     this.t = moving ? 0 : 1;
     this.u.spread.value = style.spread ?? 0.35;
     this.u.curl.value = style.curl ?? 0.35;
-    this.u.lift.value = planar ? 0 : style.lift ?? 0.15;
+    this.u.lift.value = planar ? 0 : (style.lift ?? 0.15);
     this.u.swell.value = style.swell ?? 0;
     this.u.flash.value = style.flash ?? 0;
     if (!moving) {
@@ -803,7 +1028,14 @@ export class Pool {
     const close = () => {
       if (run && run.count > 0) {
         const { object, start, count } = run;
-        objects.push({ generator, data: { start }, count, matrixWorld: object?.matrixWorld, projectionData: object?.projectionData, params: object?.params });
+        objects.push({
+          generator,
+          data: { start },
+          count,
+          matrixWorld: object?.matrixWorld,
+          projectionData: object?.projectionData,
+          params: object?.params,
+        });
       }
     };
     for (const el of this.shown) {

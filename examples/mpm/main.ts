@@ -26,8 +26,17 @@ import * as THREE from "three";
 import GUI from "lil-gui";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import {
-  CameraControls, GpuArrays, GpuProfiler, SplatCollection, SplatRenderer, Splats, createRenderer, getGpuCaps, loadSplats,
-  type ArrayData, type GpuProfile,
+  CameraControls,
+  GpuArrays,
+  GpuProfiler,
+  SplatCollection,
+  SplatRenderer,
+  Splats,
+  createRenderer,
+  getGpuCaps,
+  loadSplats,
+  type ArrayData,
+  type GpuProfile,
 } from "@sparkjsdev/radix";
 import { BoxLines } from "./BoxLines.js";
 import { COLOR_MODES, MpmSim, waterSplats } from "./MpmSim.js";
@@ -36,13 +45,20 @@ import { SplatCollider, robustSplatBounds } from "./SplatCollider.js";
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
 
-const SPLATS = params.get("splats") ?? "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx";
-const SPLATS_SH = params.get("splatsSh") ?? "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261015/rdx-sh";
+const SPLATS =
+  params.get("splats") ??
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx";
+const SPLATS_SH =
+  params.get("splatsSh") ??
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261015/rdx-sh";
 const SAMPLES: Record<string, string> = {
-  ceramic: `${SPLATS}/ceramic.rdx`, butterfly: `${SPLATS}/butterfly-ai.rdx`, sutro: `${SPLATS_SH}/sutro-2m.rdx`,
+  ceramic: `${SPLATS}/ceramic.rdx`,
+  butterfly: `${SPLATS}/butterfly-ai.rdx`,
+  sutro: `${SPLATS_SH}/sutro-2m.rdx`,
 };
 const CREDITS: Record<string, string> = {
-  sutro: '<a href="https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/" target="_blank" rel="noopener">Sutro Tower</a> by Vincent Woo and Daylen Yang',
+  sutro:
+    '<a href="https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/" target="_blank" rel="noopener">Sutro Tower</a> by Vincent Woo and Daylen Yang',
 };
 
 function numberParam(name: string, fallback: number) {
@@ -51,7 +67,10 @@ function numberParam(name: string, fallback: number) {
 }
 
 const gpu = params.get("gpu");
-const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto", profile: true });
+const renderer = await createRenderer({
+  backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+  profile: true,
+});
 if (getGpuCaps(renderer).backend !== "webgpu") {
   renderer.dispose();
   status.textContent = "";
@@ -61,7 +80,8 @@ if (getGpuCaps(renderer).backend !== "webgpu") {
   await new Promise(() => {});
 }
 // Off unless ?timing=1, since timestamps cost frame time
-const profiler = renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
+const profiler =
+  renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
 if (profiler) {
   profiler.active = params.get("timing") === "1";
 }
@@ -70,8 +90,18 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 // The canvas takes values as they are (createRenderer's directCanvas)
-scene.background = new THREE.Color().setRGB(0.05, 0.06, 0.08, THREE.LinearSRGBColorSpace);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 100);
+scene.background = new THREE.Color().setRGB(
+  0.05,
+  0.06,
+  0.08,
+  THREE.LinearSRGBColorSpace,
+);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.01,
+  100,
+);
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -83,8 +113,15 @@ addEventListener("unhandledrejection", (event) => {
 });
 
 const boundsParam = params.get("bounds")?.split(",").map(Number);
-const boxSize = new THREE.Vector3(boundsParam?.[0] || 2, boundsParam?.[1] || 2, boundsParam?.[2] || 2);
-let bounds = new THREE.Box3(new THREE.Vector3(-boxSize.x / 2, 0, -boxSize.z / 2), new THREE.Vector3(boxSize.x / 2, boxSize.y, boxSize.z / 2));
+const boxSize = new THREE.Vector3(
+  boundsParam?.[0] || 2,
+  boundsParam?.[1] || 2,
+  boundsParam?.[2] || 2,
+);
+let bounds = new THREE.Box3(
+  new THREE.Vector3(-boxSize.x / 2, 0, -boxSize.z / 2),
+  new THREE.Vector3(boxSize.x / 2, boxSize.y, boxSize.z / 2),
+);
 
 // Interior LoD nodes merge their children, so they would draw and collide twice
 function leafSplats(data: ArrayData): ArrayData {
@@ -105,7 +142,12 @@ function leafSplats(data: ArrayData): ArrayData {
       end += 1;
     }
     if (end > start) {
-      leaves.copyFrom(data, { bundles: ["extSplats"], srcStart: start, dstStart: at, count: end - start });
+      leaves.copyFrom(data, {
+        bundles: ["extSplats"],
+        srcStart: start,
+        dstStart: at,
+        count: end - start,
+      });
       at += end - start;
       start = end;
     }
@@ -123,7 +165,8 @@ let sceneSplatCount = 0;
 if (sceneName !== "none") {
   const url = SAMPLES[sceneName] ?? sceneName;
   const data = await loadSplats(url, {
-    onProgress: (fraction, stage) => (status.textContent = `${sceneName}: ${stage} ${Math.round(fraction * 100)}%`),
+    onProgress: (fraction, stage) =>
+      (status.textContent = `${sceneName}: ${stage} ${Math.round(fraction * 100)}%`),
   });
   const leaves = leafSplats(data);
   sceneSplatCount = leaves.count;
@@ -133,7 +176,12 @@ if (sceneName !== "none") {
     holder.quaternion.set(1, 0, 0, 0);
   }
   holder.scale.setScalar(Math.max(1e-3, numberParam("sceneScale", 1.0)));
-  collider = new SplatCollider({ renderer, target: holder, data: leaves, splats: scan });
+  collider = new SplatCollider({
+    renderer,
+    target: holder,
+    data: leaves,
+    splats: scan,
+  });
   holder.updateMatrixWorld();
   const extent = robustSplatBounds(leaves, 0.01);
   const placed = extent.clone().applyMatrix4(holder.matrixWorld);
@@ -176,14 +224,23 @@ if (profiler) {
 // Before the gizmo and the box lines
 splats.renderOrder = -1;
 scene.add(splats);
-const scanObject = scan && SplatCollection.arrays(scan, { matrixWorld: holder.matrixWorld });
+const scanObject =
+  scan && SplatCollection.arrays(scan, { matrixWorld: holder.matrixWorld });
 let showScan = true;
-let waterObject = SplatCollection.object({ generator: water.generator, count: sim.count });
+let waterObject = SplatCollection.object({
+  generator: water.generator,
+  count: sim.count,
+});
 function updateCollection() {
   if (waterObject.count !== sim.count) {
-    waterObject = SplatCollection.object({ generator: water.generator, count: sim.count });
+    waterObject = SplatCollection.object({
+      generator: water.generator,
+      count: sim.count,
+    });
   }
-  splats.collection = new SplatCollection(scanObject && showScan ? [scanObject, waterObject] : [waterObject]);
+  splats.collection = new SplatCollection(
+    scanObject && showScan ? [scanObject, waterObject] : [waterObject],
+  );
 }
 updateCollection();
 
@@ -196,8 +253,13 @@ async function rebake() {
   }
   baking = true;
   try {
-    const bake = await collider.bake((voxelCells * sim.cellSize) / holder.scale.x);
-    console.log("collider", `${bake.dims.toArray().join("x")} voxels of ${bake.voxelSize.toFixed(4)}, ${bake.ms.toFixed(1)} ms`);
+    const bake = await collider.bake(
+      (voxelCells * sim.cellSize) / holder.scale.x,
+    );
+    console.log(
+      "collider",
+      `${bake.dims.toArray().join("x")} voxels of ${bake.voxelSize.toFixed(4)}, ${bake.ms.toFixed(1)} ms`,
+    );
   } finally {
     baking = false;
   }
@@ -213,7 +275,11 @@ scene.add(boxLines);
 // Made before the camera controls so its pointerdown runs first, and kept at
 // uniform scale, the only one the distance field is exact for
 let gizmo: TransformControls | undefined;
-const initialPose = { position: holder.position.clone(), quaternion: holder.quaternion.clone(), scale: holder.scale.x };
+const initialPose = {
+  position: holder.position.clone(),
+  quaternion: holder.quaternion.clone(),
+  scale: holder.scale.x,
+};
 if (scan) {
   const transform = new TransformControls(camera, renderer.domElement);
   gizmo = transform;
@@ -225,7 +291,9 @@ if (scan) {
       return;
     }
     const { x, y, z } = holder.scale;
-    const changed = [x, y, z].reduce((a, b) => (Math.abs(b - uniformScale) > Math.abs(a - uniformScale) ? b : a));
+    const changed = [x, y, z].reduce((a, b) =>
+      Math.abs(b - uniformScale) > Math.abs(a - uniformScale) ? b : a,
+    );
     uniformScale = Math.max(1e-3, changed);
     holder.scale.setScalar(uniformScale);
   });
@@ -237,10 +305,18 @@ if (scan) {
   });
   // Digits, since the fly controls own the letter keys
   addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLSelectElement
+    ) {
       return;
     }
-    const mode = ({ Digit1: "translate", Digit2: "rotate", Digit3: "scale" } as Record<string, string>)[event.code];
+    const mode = (
+      { Digit1: "translate", Digit2: "rotate", Digit3: "scale" } as Record<
+        string,
+        string
+      >
+    )[event.code];
     if (mode) {
       sceneSettings.gizmo = mode;
       gui.controllersRecursive().forEach((c) => c.updateDisplay());
@@ -254,40 +330,86 @@ camera.position.set(center.x, center.y + 0.1 * extent, center.z + 0.1 * extent);
 const controls = new CameraControls({
   canvas: renderer.domElement,
   object: camera,
-  settings: { mode: params.get("controls") === "orbit" ? "orbit" : "fly", minDistance: extent * 0.02, maxDistance: extent * 10 },
+  settings: {
+    mode: params.get("controls") === "orbit" ? "orbit" : "fly",
+    minDistance: extent * 0.02,
+    maxDistance: extent * 10,
+  },
 });
 controls.lookAt(center);
 
 // The particle count waits for reset, which refills the resized buffers; the grid needs a reload
 const settings = {
-  get camera() { return controls.mode; },
-  set camera(mode: "orbit" | "fly") { controls.mode = mode; },
+  get camera() {
+    return controls.mode;
+  },
+  set camera(mode: "orbit" | "fly") {
+    controls.mode = mode;
+  },
   paused: params.get("paused") === "1",
   particles: sim.count,
-  step: () => { sim.step(); },
+  step: () => {
+    sim.step();
+  },
   reset: () => {
     sim.setCount(settings.particles);
     sim.reset(drop);
     updateCollection();
   },
-  get dt() { return sim.uniforms.dt.value; },
-  set dt(v: number) { sim.uniforms.dt.value = v; },
-  get E() { return sim.uniforms.E.value; },
-  set E(v: number) { sim.uniforms.E.value = v; },
-  get gravity() { return sim.gravity; },
-  set gravity(v: number) { sim.gravity = v; },
-  get radius() { return water.uniforms.radius.value / sim.cellSize; },
-  set radius(v: number) { water.uniforms.radius.value = v * sim.cellSize; },
-  get opacity() { return water.uniforms.opacity.value; },
-  set opacity(v: number) { water.uniforms.opacity.value = v; },
-  get variation() { return water.uniforms.variation.value; },
-  set variation(v: number) { water.uniforms.variation.value = v; },
-  get color() { return COLOR_MODES[water.uniforms.colorMode.value]; },
-  set color(mode: (typeof COLOR_MODES)[number]) { water.uniforms.colorMode.value = COLOR_MODES.indexOf(mode); },
-  get speedRange() { return water.uniforms.speedRange.value; },
-  set speedRange(v: number) { water.uniforms.speedRange.value = v; },
-  get pressureRange() { return water.uniforms.pressureRange.value; },
-  set pressureRange(v: number) { water.uniforms.pressureRange.value = v; },
+  get dt() {
+    return sim.uniforms.dt.value;
+  },
+  set dt(v: number) {
+    sim.uniforms.dt.value = v;
+  },
+  get E() {
+    return sim.uniforms.E.value;
+  },
+  set E(v: number) {
+    sim.uniforms.E.value = v;
+  },
+  get gravity() {
+    return sim.gravity;
+  },
+  set gravity(v: number) {
+    sim.gravity = v;
+  },
+  get radius() {
+    return water.uniforms.radius.value / sim.cellSize;
+  },
+  set radius(v: number) {
+    water.uniforms.radius.value = v * sim.cellSize;
+  },
+  get opacity() {
+    return water.uniforms.opacity.value;
+  },
+  set opacity(v: number) {
+    water.uniforms.opacity.value = v;
+  },
+  get variation() {
+    return water.uniforms.variation.value;
+  },
+  set variation(v: number) {
+    water.uniforms.variation.value = v;
+  },
+  get color() {
+    return COLOR_MODES[water.uniforms.colorMode.value];
+  },
+  set color(mode: (typeof COLOR_MODES)[number]) {
+    water.uniforms.colorMode.value = COLOR_MODES.indexOf(mode);
+  },
+  get speedRange() {
+    return water.uniforms.speedRange.value;
+  },
+  set speedRange(v: number) {
+    water.uniforms.speedRange.value = v;
+  },
+  get pressureRange() {
+    return water.uniforms.pressureRange.value;
+  },
+  set pressureRange(v: number) {
+    water.uniforms.pressureRange.value = v;
+  },
 };
 const gui = new GUI({ title: "MPM water" });
 gui.add(settings, "camera", ["orbit", "fly"]).listen();
@@ -298,7 +420,9 @@ gui.add(settings, "particles", 4096, 524288, 4096).name("particles (on reset)");
 gui.add(settings, "dt", 1e-5, 2e-3, 1e-5).name("dt (s/substep)");
 gui.add(sim, "substeps", 1, 100, 1);
 gui.add(settings, "E", 1e4, 1e7, 1e4).name("E (stiffness)");
-gui.add(sim.uniforms.densityRate, "value", 0, 1, 0.01).name("density correction");
+gui
+  .add(sim.uniforms.densityRate, "value", 0, 1, 0.01)
+  .name("density correction");
 gui.add(settings, "gravity", -20, 20, 0.1).name("gravity (m/s^2)");
 gui.add(settings, "radius", 0.05, 2, 0.01).name("splat radius (cells)");
 gui.add(settings, "opacity", 0.05, 1, 0.01);
@@ -313,7 +437,9 @@ perfFolder.add(sim, "sortEvery", 0, 120, 1).name("sort every (steps)");
 perfFolder.add(sim, "tiledP2G").name("tiled P2G");
 if (profiler?.supported) {
   const timing = {
-    get gpu() { return profiler.active; },
+    get gpu() {
+      return profiler.active;
+    },
     set gpu(on: boolean) {
       profiler.active = on;
       sim.batched = !on;
@@ -330,16 +456,31 @@ for (const axis of ["x", "y", "z"] as const) {
   const lo = bounds.min[axis];
   const hi = bounds.max[axis];
   const step = (hi - lo) / 200;
-  wallsFolder.add(sim.walls.min, axis, lo, hi - wallGap, step).name(`min ${axis}`).onChange((v: number) => {
-    sim.walls.min[axis] = Math.min(v, sim.walls.max[axis] - wallGap);
-    wallsFolder.controllers.forEach((c) => c.updateDisplay());
-  });
-  wallsFolder.add(sim.walls.max, axis, lo + wallGap, hi, step).name(`max ${axis}`).onChange((v: number) => {
-    sim.walls.max[axis] = Math.max(v, sim.walls.min[axis] + wallGap);
-    wallsFolder.controllers.forEach((c) => c.updateDisplay());
-  });
+  wallsFolder
+    .add(sim.walls.min, axis, lo, hi - wallGap, step)
+    .name(`min ${axis}`)
+    .onChange((v: number) => {
+      sim.walls.min[axis] = Math.min(v, sim.walls.max[axis] - wallGap);
+      wallsFolder.controllers.forEach((c) => c.updateDisplay());
+    });
+  wallsFolder
+    .add(sim.walls.max, axis, lo + wallGap, hi, step)
+    .name(`max ${axis}`)
+    .onChange((v: number) => {
+      sim.walls.max[axis] = Math.max(v, sim.walls.min[axis] + wallGap);
+      wallsFolder.controllers.forEach((c) => c.updateDisplay());
+    });
 }
-wallsFolder.add({ restore: () => { sim.walls.copy(bounds); wallsFolder.controllers.forEach((c) => c.updateDisplay()); } }, "restore")
+wallsFolder
+  .add(
+    {
+      restore: () => {
+        sim.walls.copy(bounds);
+        wallsFolder.controllers.forEach((c) => c.updateDisplay());
+      },
+    },
+    "restore",
+  )
   .name("restore box");
 
 const boxFolder = gui.addFolder("Box");
@@ -352,7 +493,9 @@ boxFolder.add(boxLines.settings, "midlines").name("face midlines");
 boxFolder.add(boxLines, "visible").name("show box");
 
 const sceneSettings = {
-  get gizmo() { return !gizmo?.enabled ? "off" : gizmo.mode; },
+  get gizmo() {
+    return !gizmo?.enabled ? "off" : gizmo.mode;
+  },
   set gizmo(mode: string) {
     if (!gizmo) {
       return;
@@ -363,18 +506,34 @@ const sceneSettings = {
       gizmo.setMode(mode as "translate" | "rotate" | "scale");
     }
   },
-  get show() { return showScan; },
+  get show() {
+    return showScan;
+  },
   set show(v: boolean) {
     showScan = v;
     updateCollection();
   },
-  get collide() { return (collider?.uniforms.enabled.value ?? 0) > 0.5; },
-  set collide(v: boolean) { if (collider) collider.uniforms.enabled.value = v ? 1 : 0; },
-  get friction() { return sim.uniforms.friction.value; },
-  set friction(v: number) { sim.uniforms.friction.value = v; },
-  get voxel() { return voxelCells; },
-  set voxel(v: number) { voxelCells = v; },
-  rebake: () => { void rebake(); },
+  get collide() {
+    return (collider?.uniforms.enabled.value ?? 0) > 0.5;
+  },
+  set collide(v: boolean) {
+    if (collider) collider.uniforms.enabled.value = v ? 1 : 0;
+  },
+  get friction() {
+    return sim.uniforms.friction.value;
+  },
+  set friction(v: number) {
+    sim.uniforms.friction.value = v;
+  },
+  get voxel() {
+    return voxelCells;
+  },
+  set voxel(v: number) {
+    voxelCells = v;
+  },
+  rebake: () => {
+    void rebake();
+  },
   resetPose: () => {
     const rescaled = holder.scale.x !== initialPose.scale;
     holder.position.copy(initialPose.position);
@@ -387,20 +546,35 @@ const sceneSettings = {
 };
 if (collider) {
   const sceneFolder = gui.addFolder("Scene");
-  sceneFolder.add(sceneSettings, "gizmo", ["translate", "rotate", "scale", "off"]).name("gizmo (1/2/3)");
+  sceneFolder
+    .add(sceneSettings, "gizmo", ["translate", "rotate", "scale", "off"])
+    .name("gizmo (1/2/3)");
   sceneFolder.add(sceneSettings, "collide");
   sceneFolder.add(sceneSettings, "show").name("show scene");
   sceneFolder.add(sceneSettings, "friction", 0, 2, 0.01);
   sceneFolder.add(sceneSettings, "resetPose").name("reset pose");
-  sceneFolder.add(sceneSettings, "voxel", 0.25, 4, 0.05).name("voxel (cells, bake)");
-  sceneFolder.add(collider.settings, "minOpacity", 0, 1, 0.01).name("min opacity (bake)");
-  sceneFolder.add(collider.settings, "threshold", 0.05, 4, 0.05).name("coverage (bake)");
-  sceneFolder.add(collider.settings, "shell", 0.5, 3, 0.1).name("shell voxels (bake)");
-  sceneFolder.add(collider.settings, "band", 2, 8, 1).name("band voxels (bake)");
+  sceneFolder
+    .add(sceneSettings, "voxel", 0.25, 4, 0.05)
+    .name("voxel (cells, bake)");
+  sceneFolder
+    .add(collider.settings, "minOpacity", 0, 1, 0.01)
+    .name("min opacity (bake)");
+  sceneFolder
+    .add(collider.settings, "threshold", 0.05, 4, 0.05)
+    .name("coverage (bake)");
+  sceneFolder
+    .add(collider.settings, "shell", 0.5, 3, 0.1)
+    .name("shell voxels (bake)");
+  sceneFolder
+    .add(collider.settings, "band", 2, 8, 1)
+    .name("band voxels (bake)");
   sceneFolder.add(sceneSettings, "rebake");
 }
 
-interface GpuAccumulator { sums: Record<string, number>; frames: number }
+interface GpuAccumulator {
+  sums: Record<string, number>;
+  frames: number;
+}
 const newAccumulator = (): GpuAccumulator => ({ sums: {}, frames: 0 });
 let statusGpu = newAccumulator();
 let benchGpu: GpuAccumulator | undefined;
@@ -410,21 +584,30 @@ function collectGpuProfile() {
     return;
   }
   collecting = true;
-  void profiler.collect().then((profile) => {
-    if (!profile) {
-      return;
-    }
-    for (const accumulator of [statusGpu, benchGpu]) {
-      if (accumulator) {
-        for (const [phase, ms] of Object.entries(profile.gpu)) {
-          accumulator.sums[phase] = (accumulator.sums[phase] ?? 0) + ms * profile.frames;
-        }
-        accumulator.frames += profile.frames;
+  void profiler
+    .collect()
+    .then((profile) => {
+      if (!profile) {
+        return;
       }
-    }
-  }).catch((error) => console.error("GPU profile", error)).finally(() => { collecting = false; });
+      for (const accumulator of [statusGpu, benchGpu]) {
+        if (accumulator) {
+          for (const [phase, ms] of Object.entries(profile.gpu)) {
+            accumulator.sums[phase] =
+              (accumulator.sums[phase] ?? 0) + ms * profile.frames;
+          }
+          accumulator.frames += profile.frames;
+        }
+      }
+    })
+    .catch((error) => console.error("GPU profile", error))
+    .finally(() => {
+      collecting = false;
+    });
 }
-function averageGpu(accumulator: GpuAccumulator): GpuProfile & { total: number } {
+function averageGpu(
+  accumulator: GpuAccumulator,
+): GpuProfile & { total: number } {
   const gpu: Record<string, number> = {};
   let total = 0;
   for (const [phase, sum] of Object.entries(accumulator.sums)) {
@@ -443,7 +626,11 @@ async function stats() {
   let nan = 0;
   const ys: number[] = [];
   for (let i = 0; i < p.length; i += 4) {
-    if (![p[i], p[i + 1], p[i + 2], p[i + 3], v[i], v[i + 1], v[i + 2]].every(Number.isFinite)) {
+    if (
+      ![p[i], p[i + 1], p[i + 2], p[i + 3], v[i], v[i + 1], v[i + 2]].every(
+        Number.isFinite,
+      )
+    ) {
       nan++;
       continue;
     }
@@ -455,14 +642,22 @@ async function stats() {
   ys.sort((a, b) => a - b);
   const quantile = (q: number) => ys[Math.floor(q * (ys.length - 1))] ?? NaN;
   return {
-    jMin, jMax, cellsPerSubstep: vMax * sim.uniforms.dt.value, nan, y10: quantile(0.1), y50: quantile(0.5),
+    jMin,
+    jMax,
+    cellsPerSubstep: vMax * sim.uniforms.dt.value,
+    nan,
+    y10: quantile(0.1),
+    y50: quantile(0.5),
   };
 }
 
 // CPU ms, summed while a benchmark runs
 let bench: { frames: number; stepMs: number; renderMs: number } | undefined;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-async function benchmark({ warmup = 2, seconds = 5 }: { warmup?: number; seconds?: number } = {}) {
+async function benchmark({
+  warmup = 2,
+  seconds = 5,
+}: { warmup?: number; seconds?: number } = {}) {
   settings.reset();
   settings.paused = false;
   await sleep(warmup * 1000);
@@ -475,12 +670,17 @@ async function benchmark({ warmup = 2, seconds = 5 }: { warmup?: number; seconds
   bench = undefined;
   // Timestamps resolve a frame or two late
   await sleep(200);
-  const gpu = benchGpu && benchGpu.frames > 0 ? averageGpu(benchGpu) : undefined;
+  const gpu =
+    benchGpu && benchGpu.frames > 0 ? averageGpu(benchGpu) : undefined;
   benchGpu = undefined;
   const result = {
     config: {
-      particles: sim.count, E: sim.uniforms.E.value, dt: sim.uniforms.dt.value, substeps: sim.substeps,
-      scene: !!scanObject && showScan, sceneSplats: sceneSplatCount,
+      particles: sim.count,
+      E: sim.uniforms.E.value,
+      dt: sim.uniforms.dt.value,
+      substeps: sim.substeps,
+      scene: !!scanObject && showScan,
+      sceneSplats: sceneSplatCount,
     },
     fps: measured.frames / elapsed,
     stepMs: measured.stepMs / measured.frames,
@@ -493,9 +693,25 @@ async function benchmark({ warmup = 2, seconds = 5 }: { warmup?: number; seconds
 }
 
 const handle = {
-  ready: false, webgpu: true,
-  renderer, scene, camera, controls, sim, water, splats, scan, holder, collider, gizmo, boxLines, settings, profiler,
-  rebake, stats, benchmark,
+  ready: false,
+  webgpu: true,
+  renderer,
+  scene,
+  camera,
+  controls,
+  sim,
+  water,
+  splats,
+  scan,
+  holder,
+  collider,
+  gizmo,
+  boxLines,
+  settings,
+  profiler,
+  rebake,
+  stats,
+  benchmark,
 };
 Object.assign(window, { radixMpm: handle });
 
@@ -550,11 +766,16 @@ renderer.setAnimationLoop(() => {
     const simMsPerFrame = sim.uniforms.dt.value * sim.substeps * 1000;
     const bake = collider?.lastBake;
     const voxelCm = bake ? bake.voxelSize * holder.scale.x * 100 : 0;
-    status.textContent = `${sim.count.toLocaleString()} particles | grid ${res.x}x${res.y}x${res.z} (${(sim.cellSize * 100).toFixed(1)} cm cells)`
-      + ` | ${fps.toFixed(0)} fps | ${simMsPerFrame.toFixed(1)} sim ms/frame${settings.paused ? " (paused)" : ""}`
-      + (scan ? `\nscan ${sceneName}: ${sceneSplatCount.toLocaleString()} splats${showScan ? "" : " (hidden)"}` : "")
-      + (bake ? `\ncollider ${bake.dims.toArray().join("x")} (${voxelCm.toFixed(1)} cm voxels), baked in ${bake.ms.toFixed(0)} ms` : "")
-      + (baking ? " (baking)" : "")
-      + gpuLine;
+    status.textContent =
+      `${sim.count.toLocaleString()} particles | grid ${res.x}x${res.y}x${res.z} (${(sim.cellSize * 100).toFixed(1)} cm cells)` +
+      ` | ${fps.toFixed(0)} fps | ${simMsPerFrame.toFixed(1)} sim ms/frame${settings.paused ? " (paused)" : ""}` +
+      (scan
+        ? `\nscan ${sceneName}: ${sceneSplatCount.toLocaleString()} splats${showScan ? "" : " (hidden)"}`
+        : "") +
+      (bake
+        ? `\ncollider ${bake.dims.toArray().join("x")} (${voxelCm.toFixed(1)} cm voxels), baked in ${bake.ms.toFixed(0)} ms`
+        : "") +
+      (baking ? " (baking)" : "") +
+      gpuLine;
   }
 });

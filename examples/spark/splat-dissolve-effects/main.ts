@@ -1,20 +1,48 @@
 // Spark's splat-dissolve-effects: a fly whose splats one by one drift off, flash
 // white and fade, Spark's GLSL rewritten in TSL
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer, TSL, type SplatNode, type TslNode } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  type SplatNode,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
 
-const { clamp, dot, float, fract, mix, normalize, sin, step, uniform, vec3, vec4 } = TSL;
+const {
+  clamp,
+  dot,
+  float,
+  fract,
+  mix,
+  normalize,
+  sin,
+  step,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 const page = examplePage("splat-dissolve-effects");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit" },
+});
 controls.lookAt(new THREE.Vector3(0, 0, -0.5));
 
 // Seconds since the scan loaded
@@ -28,16 +56,34 @@ const dissolve = (s: SplatNode) => {
   const h = hash(center).toVar();
   const startTime = h.x.mul(100);
   const shouldOscillate = step(startTime, t).toVar();
-  const oscillation = sin(t.mul(2).add(h.y.mul(6.28))).mul(0.5).add(0.5);
-  const moveDirection = normalize(vec3(1, h.y.sub(0.5).mul(0.9), h.z.sub(0.5).mul(0.9)));
+  const oscillation = sin(t.mul(2).add(h.y.mul(6.28)))
+    .mul(0.5)
+    .add(0.5);
+  const moveDirection = normalize(
+    vec3(1, h.y.sub(0.5).mul(0.9), h.z.sub(0.5).mul(0.9)),
+  );
   const randomSpeed = fract(sin(dot(center, vec3(12, 78, 45))).mul(43758));
   const moveAmount = t.mul(0.1).mul(randomSpeed).mul(shouldOscillate).toVar();
   out.get("center").assign(center.add(moveDirection.mul(moveAmount)));
 
   const rgba = vec4(s.get("rgb"), s.get("opacity"));
-  const flashed = mix(rgba, mix(rgba, vec4(1), oscillation), shouldOscillate).toVar();
+  const flashed = mix(
+    rgba,
+    mix(rgba, vec4(1), oscillation),
+    shouldOscillate,
+  ).toVar();
   out.get("rgb").assign(flashed.xyz);
-  out.get("opacity").assign(flashed.w.mul(mix(float(1), float(1).sub(clamp(moveAmount.div(2), 0, 1)), shouldOscillate)));
+  out
+    .get("opacity")
+    .assign(
+      flashed.w.mul(
+        mix(
+          float(1),
+          float(1).sub(clamp(moveAmount.div(2), 0, 1)),
+          shouldOscillate,
+        ),
+      ),
+    );
   return out;
 };
 
@@ -46,16 +92,25 @@ fly.rotation.x = Math.PI;
 fly.position.set(0, 0, -0.5);
 scene.add(fly);
 
-const file = await loadSplatFile(renderer, asset("fly.spz"), { onProgress: page.progress("fly") });
-const splats = new SplatRenderer({ renderer, modifier: dissolve, modifierSpace: "object" });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: fly.matrixWorld })]);
+const file = await loadSplatFile(renderer, asset("fly.spz"), {
+  onProgress: page.progress("fly"),
+});
+const splats = new SplatRenderer({
+  renderer,
+  modifier: dissolve,
+  modifierSpace: "object",
+});
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: fly.matrixWorld }),
+]);
 scene.add(splats);
 page.ready(renderer);
 
 let last: number | undefined;
 renderer.setAnimationLoop((time) => {
   controls.update();
-  animateT.value += last === undefined ? 0 : Math.min((time - last) / 1000, 0.1);
+  animateT.value +=
+    last === undefined ? 0 : Math.min((time - last) / 1000, 0.1);
   last = time;
   // The modifier moves splats by a uniform the CPU sort cannot see
   if (splats.sortMode === "cpu") {

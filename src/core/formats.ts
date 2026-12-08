@@ -2,9 +2,16 @@
  * A scalar type of an array format. float16 holds raw half-float bits.
  */
 export type ScalarType =
-  | "uint8" | "sint8" | "unorm8" | "snorm8"
-  | "uint16" | "sint16" | "float16"
-  | "uint32" | "sint32" | "float32";
+  | "uint8"
+  | "sint8"
+  | "unorm8"
+  | "snorm8"
+  | "uint16"
+  | "sint16"
+  | "float16"
+  | "uint32"
+  | "sint32"
+  | "float32";
 
 // Names follow WebGPU's vertex formats
 /**
@@ -15,16 +22,22 @@ export type ArrayFormat = ScalarType | `${ScalarType}x${number}`;
 
 /** A typed array that holds an array format. */
 export type TypedArray =
-  | Uint8Array<ArrayBuffer> | Int8Array<ArrayBuffer>
-  | Uint16Array<ArrayBuffer> | Int16Array<ArrayBuffer>
-  | Uint32Array<ArrayBuffer> | Int32Array<ArrayBuffer>
+  | Uint8Array<ArrayBuffer>
+  | Int8Array<ArrayBuffer>
+  | Uint16Array<ArrayBuffer>
+  | Int16Array<ArrayBuffer>
+  | Uint32Array<ArrayBuffer>
+  | Int32Array<ArrayBuffer>
   | Float32Array<ArrayBuffer>;
 
 /** The class of a TypedArray. */
 export type TypedArrayConstructor =
-  | Uint8ArrayConstructor | Int8ArrayConstructor
-  | Uint16ArrayConstructor | Int16ArrayConstructor
-  | Uint32ArrayConstructor | Int32ArrayConstructor
+  | Uint8ArrayConstructor
+  | Int8ArrayConstructor
+  | Uint16ArrayConstructor
+  | Int16ArrayConstructor
+  | Uint32ArrayConstructor
+  | Int32ArrayConstructor
   | Float32ArrayConstructor;
 
 interface ScalarArrays {
@@ -43,9 +56,13 @@ interface ScalarArrays {
 type ScalarOf<F extends string> = F extends `${infer S}x${number}` ? S : F;
 
 /** The CPU array type of a format. */
-export type ArrayOf<F extends ArrayFormat> = ScalarArrays[ScalarOf<F> & ScalarType];
+export type ArrayOf<F extends ArrayFormat> = ScalarArrays[ScalarOf<F> &
+  ScalarType];
 
-const SCALARS: Record<ScalarType, { bytes: number; array: TypedArrayConstructor }> = {
+const SCALARS: Record<
+  ScalarType,
+  { bytes: number; array: TypedArrayConstructor }
+> = {
   uint8: { bytes: 1, array: Uint8Array },
   sint8: { bytes: 1, array: Int8Array },
   unorm8: { bytes: 1, array: Uint8Array },
@@ -80,7 +97,10 @@ export class ArrayFormats {
   static info(format: string): FormatInfo {
     let info = cache.get(format);
     if (!info) {
-      const [scalar, count] = format.split("x") as [ScalarType, string | undefined];
+      const [scalar, count] = format.split("x") as [
+        ScalarType,
+        string | undefined,
+      ];
       const spec = SCALARS[scalar];
       const components = count === undefined ? 1 : Number(count);
       if (!spec || !Number.isInteger(components) || components < 1) {

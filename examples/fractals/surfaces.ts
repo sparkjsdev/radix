@@ -7,12 +7,42 @@
 // light (iq's k h / t penumbra). The surface detail matches the sample
 // spacing: rays stop within half a spacing of the set.
 import { TSL, type TslNode } from "@sparkjsdev/radix";
-import { paramUniforms, type BakeUniforms, type Kind, type Param } from "./kind.js";
+import {
+  paramUniforms,
+  type BakeUniforms,
+  type Kind,
+  type Param,
+} from "./kind.js";
 import { Rng, pcg, sampleWriter, storeSample } from "./sample.js";
 
 const {
-  Break, Fn, If, Loop, abs, acos, atan, clamp, cos, dot, float, fract, int, length, log, max, min, mix, normalize, pow, select, sin, sqrt, uint,
-  uniform, vec3, vec4,
+  Break,
+  Fn,
+  If,
+  Loop,
+  abs,
+  acos,
+  atan,
+  clamp,
+  cos,
+  dot,
+  float,
+  fract,
+  int,
+  length,
+  log,
+  max,
+  min,
+  mix,
+  normalize,
+  pow,
+  select,
+  sin,
+  sqrt,
+  uint,
+  uniform,
+  vec3,
+  vec4,
 } = TSL;
 
 type U = Record<string, TslNode>;
@@ -31,11 +61,25 @@ interface Formula {
   fill?: number;
 }
 
-const iterations = (value: number, min = 2, max = 24): Param => ({ value, min, max, step: 1 });
-const angle = (value = 0): Param => ({ value, min: -Math.PI, max: Math.PI, step: 0.01 });
+const iterations = (value: number, min = 2, max = 24): Param => ({
+  value,
+  min,
+  max,
+  step: 1,
+});
+const angle = (value = 0): Param => ({
+  value,
+  min: -Math.PI,
+  max: Math.PI,
+  step: 0.01,
+});
 
 // Loop over the `iterations` uniform
-const iterate = (u: U, body: () => void) => Loop({ start: int(0), end: int(u.iterations), type: "int", condition: "<" }, body);
+const iterate = (u: U, body: () => void) =>
+  Loop(
+    { start: int(0), end: int(u.iterations), type: "int", condition: "<" },
+    body,
+  );
 
 // Rotations in the xy and yz planes
 const turnXY = (z: TslNode, a: TslNode) => {
@@ -63,7 +107,13 @@ export const FORMULAS: Formula[] = [
     params: {
       power: { value: 8, min: 2, max: 16, step: 0.01 },
       iterations: iterations(8, 2, 16),
-      twist: { value: 0, min: -3.2, max: 3.2, step: 0.01, label: "phase twist" },
+      twist: {
+        value: 0,
+        min: -3.2,
+        max: 3.2,
+        step: 0.01,
+        label: "phase twist",
+      },
       julia: { value: 0, min: 0, max: 1, step: 0.01, label: "julia mix" },
       cx: { value: 0.35, min: -1.5, max: 1.5, step: 0.01, label: "julia x" },
       cy: { value: -0.6, min: -1.5, max: 1.5, step: 0.01, label: "julia y" },
@@ -82,15 +132,31 @@ export const FORMULAS: Formula[] = [
         If(r.greaterThan(2), () => {
           Break();
         });
-        const theta = acos(clamp(z.y.div(max(r, 1e-6)), -1, 1)).mul(u.power).toVar();
+        const theta = acos(clamp(z.y.div(max(r, 1e-6)), -1, 1))
+          .mul(u.power)
+          .toVar();
         const phi = atan(z.z, z.x).mul(u.power).add(u.twist).toVar();
-        dr.assign(pow(r, u.power.sub(1)).mul(u.power).mul(dr).add(float(1).sub(u.julia)));
-        z.assign(vec3(sin(theta).mul(cos(phi)), cos(theta), sin(theta).mul(sin(phi))).mul(pow(r, u.power)).add(c));
+        dr.assign(
+          pow(r, u.power.sub(1))
+            .mul(u.power)
+            .mul(dr)
+            .add(float(1).sub(u.julia)),
+        );
+        z.assign(
+          vec3(sin(theta).mul(cos(phi)), cos(theta), sin(theta).mul(sin(phi)))
+            .mul(pow(r, u.power))
+            .add(c),
+        );
         trap.assign(min(trap, trapOf(z)));
       });
       r.assign(length(z));
       const d = log(max(r, 1e-6)).mul(r).mul(0.5).div(dr);
-      return vec4(d, clamp(sqrt(trap.w).mul(1.1), 0, 1), clamp(trap.y.mul(3), 0, 1), 0);
+      return vec4(
+        d,
+        clamp(sqrt(trap.w).mul(1.1), 0, 1),
+        clamp(trap.y.mul(3), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -98,13 +164,26 @@ export const FORMULAS: Formula[] = [
     label: "Mandelbox",
     params: {
       scale: { value: -1.5, min: -3, max: 3, step: 0.01 },
-      minRadius: { value: 0.5, min: 0.05, max: 1, step: 0.01, label: "min radius" },
-      fixedRadius: { value: 1, min: 0.5, max: 2, step: 0.01, label: "fixed radius" },
+      minRadius: {
+        value: 0.5,
+        min: 0.05,
+        max: 1,
+        step: 0.01,
+        label: "min radius",
+      },
+      fixedRadius: {
+        value: 1,
+        min: 0.5,
+        max: 2,
+        step: 0.01,
+        label: "fixed radius",
+      },
       fold: { value: 1, min: 0.5, max: 2, step: 0.01, label: "fold limit" },
       iterations: iterations(12, 4, 24),
     },
     // A cube of side 4 (s + 1) / (s - 1) for s > 1, about 4 for s < -1
-    bound: (v) => (v.scale > 1 ? (2 * (v.scale + 1)) / (v.scale - 1) : 2.1) * 1.5,
+    bound: (v) =>
+      (v.scale > 1 ? (2 * (v.scale + 1)) / (v.scale - 1) : 2.1) * 1.5,
     de: (p, u) => {
       const z = p.toVar();
       const dr = float(1).toVar();
@@ -114,14 +193,23 @@ export const FORMULAS: Formula[] = [
       iterate(u, () => {
         z.assign(clamp(z, u.fold.negate(), u.fold).mul(2).sub(z));
         const r2 = dot(z, z).toVar();
-        const k = select(r2.lessThan(minR2), fixedR2.div(minR2), select(r2.lessThan(fixedR2), fixedR2.div(r2), float(1))).toVar();
+        const k = select(
+          r2.lessThan(minR2),
+          fixedR2.div(minR2),
+          select(r2.lessThan(fixedR2), fixedR2.div(r2), float(1)),
+        ).toVar();
         z.mulAssign(k);
         dr.mulAssign(k);
         z.assign(z.mul(u.scale).add(p));
         dr.assign(dr.mul(abs(u.scale)).add(1));
         trap.assign(min(trap, trapOf(z)));
       });
-      return vec4(length(z).div(abs(dr)), clamp(sqrt(trap.w).mul(0.45), 0, 1), clamp(trap.x.mul(0.8), 0, 1), 0);
+      return vec4(
+        length(z).div(abs(dr)),
+        clamp(sqrt(trap.w).mul(0.45), 0, 1),
+        clamp(trap.x.mul(0.8), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -153,15 +241,28 @@ export const FORMULAS: Formula[] = [
           z.assign(z.xzy);
         });
         turnXY(z, u.angleA);
-        z.assign(vec3(z.x.mul(u.scale).sub(u.cx.mul(s1)), z.y.mul(u.scale).sub(u.cy.mul(s1)), z.z.mul(u.scale)));
+        z.assign(
+          vec3(
+            z.x.mul(u.scale).sub(u.cx.mul(s1)),
+            z.y.mul(u.scale).sub(u.cy.mul(s1)),
+            z.z.mul(u.scale),
+          ),
+        );
         If(z.z.greaterThan(u.cz.mul(s1).mul(0.5)), () => {
           z.z.subAssign(u.cz.mul(s1));
         });
         turnYZ(z, u.angleB);
         trap.assign(min(trap, trapOf(z)));
       });
-      const d = sdBox(z, vec3(1)).mul(pow(u.scale, float(u.iterations).negate()));
-      return vec4(d, clamp(sqrt(trap.w).mul(0.5), 0, 1), clamp(trap.z.mul(1.5), 0, 1), 0);
+      const d = sdBox(z, vec3(1)).mul(
+        pow(u.scale, float(u.iterations).negate()),
+      );
+      return vec4(
+        d,
+        clamp(sqrt(trap.w).mul(0.5), 0, 1),
+        clamp(trap.z.mul(1.5), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -194,7 +295,12 @@ export const FORMULAS: Formula[] = [
         trap.assign(min(trap, trapOf(z)));
       });
       const d = length(z).mul(pow(u.scale, float(u.iterations).negate()));
-      return vec4(d, clamp(sqrt(trap.w).mul(0.5), 0, 1), clamp(trap.x.mul(1.2), 0, 1), 0);
+      return vec4(
+        d,
+        clamp(sqrt(trap.w).mul(0.5), 0, 1),
+        clamp(trap.x.mul(1.2), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -225,12 +331,19 @@ export const FORMULAS: Formula[] = [
           z.assign(z.xzy);
         });
         turnXY(z, u.angleA);
-        z.assign(z.mul(u.scale).sub(vec3(u.ox, u.oy, u.oz).mul(u.scale.sub(1))));
+        z.assign(
+          z.mul(u.scale).sub(vec3(u.ox, u.oy, u.oz).mul(u.scale.sub(1))),
+        );
         turnYZ(z, u.angleB);
         trap.assign(min(trap, trapOf(z)));
       });
       const d = length(z).mul(pow(u.scale, float(u.iterations).negate()));
-      return vec4(d, clamp(sqrt(trap.w).mul(0.5), 0, 1), clamp(trap.y.mul(1.5), 0, 1), 0);
+      return vec4(
+        d,
+        clamp(sqrt(trap.w).mul(0.5), 0, 1),
+        clamp(trap.y.mul(1.5), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -253,15 +366,26 @@ export const FORMULAS: Formula[] = [
       const c = vec4(u.cx, u.cy, u.cz, u.cw);
       iterate(u, () => {
         md2.mulAssign(mz2.mul(4));
-        z.assign(vec4(z.x.mul(z.x).sub(dot(z.yzw, z.yzw)), z.yzw.mul(z.x.mul(2))).add(c));
+        z.assign(
+          vec4(z.x.mul(z.x).sub(dot(z.yzw, z.yzw)), z.yzw.mul(z.x.mul(2))).add(
+            c,
+          ),
+        );
         mz2.assign(dot(z, z));
         trap.assign(min(trap, vec4(abs(z.xyz), mz2)));
         If(mz2.greaterThan(16), () => {
           Break();
         });
       });
-      const d = sqrt(mz2.div(md2)).mul(log(max(mz2, 1e-6))).mul(0.25);
-      return vec4(d, clamp(sqrt(trap.w).mul(1.2), 0, 1), clamp(trap.x.mul(2.5), 0, 1), 0);
+      const d = sqrt(mz2.div(md2))
+        .mul(log(max(mz2, 1e-6)))
+        .mul(0.25);
+      return vec4(
+        d,
+        clamp(sqrt(trap.w).mul(1.2), 0, 1),
+        clamp(trap.x.mul(2.5), 0, 1),
+        0,
+      );
     },
   },
   {
@@ -287,16 +411,39 @@ export const FORMULAS: Formula[] = [
         scale.mulAssign(k);
       });
       const d = max(abs(z.y).mul(0.25).div(scale), length(p).sub(u.cut));
-      return vec4(d, clamp(trap.w.mul(1.2), 0, 1), clamp(trap.y.mul(2.5), 0, 1), 0);
+      return vec4(
+        d,
+        clamp(trap.w.mul(1.2), 0, 1),
+        clamp(trap.y.mul(2.5), 0, 1),
+        0,
+      );
     },
   },
   {
     id: "kleinian",
     label: "Pseudo-Kleinian",
     params: {
-      sizeX: { value: 0.92436, min: 0.3, max: 1.5, step: 0.001, label: "box x" },
-      sizeY: { value: 0.90756, min: 0.3, max: 1.5, step: 0.001, label: "box y" },
-      sizeZ: { value: 0.92436, min: 0.3, max: 1.5, step: 0.001, label: "box z" },
+      sizeX: {
+        value: 0.92436,
+        min: 0.3,
+        max: 1.5,
+        step: 0.001,
+        label: "box x",
+      },
+      sizeY: {
+        value: 0.90756,
+        min: 0.3,
+        max: 1.5,
+        step: 0.001,
+        label: "box y",
+      },
+      sizeZ: {
+        value: 0.92436,
+        min: 0.3,
+        max: 1.5,
+        step: 0.001,
+        label: "box z",
+      },
       size: { value: 1, min: 0.5, max: 1.6, step: 0.001, label: "inversion" },
       iterations: iterations(10, 3, 16),
       cut: { value: 2.6, min: 1, max: 5, step: 0.01, label: "ball radius" },
@@ -317,8 +464,16 @@ export const FORMULAS: Formula[] = [
         trap.assign(min(trap, trapOf(z)));
       });
       const rxy = length(z.xy);
-      const d = max(rxy.sub(0.92784), abs(rxy.mul(z.z)).div(max(length(z), 1e-6))).div(factor);
-      return vec4(max(d, length(p).sub(u.cut)), clamp(sqrt(trap.w).mul(0.8), 0, 1), clamp(trap.z.mul(3), 0, 1), 0);
+      const d = max(
+        rxy.sub(0.92784),
+        abs(rxy.mul(z.z)).div(max(length(z), 1e-6)),
+      ).div(factor);
+      return vec4(
+        max(d, length(p).sub(u.cut)),
+        clamp(sqrt(trap.w).mul(0.8), 0, 1),
+        clamp(trap.z.mul(3), 0, 1),
+        0,
+      );
     },
   },
 ];
@@ -333,7 +488,11 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
   let writer: ReturnType<typeof sampleWriter> | undefined;
 
   const make = () => {
-    const de = Fn(([p]: [TslNode]) => formula.de(p, u)).setLayout({ name: `de_${formula.id}`, type: "vec4", inputs: [{ name: "p", type: "vec3" }] });
+    const de = Fn(([p]: [TslNode]) => formula.de(p, u)).setLayout({
+      name: `de_${formula.id}`,
+      type: "vec4",
+      inputs: [{ name: "p", type: "vec3" }],
+    });
     const distance = (p: TslNode) => de(p).x.mul(fudge);
     return sampleWriter((index, out) => {
       const rng = new Rng(uint(index).bitXor(pcg(bake.seed)));
@@ -355,7 +514,13 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
             const sx = rng.next().mul(2.3).sub(1.15);
             const sy = rng.next().mul(2.3).sub(1.15);
             o.assign(bake.eye.div(scale));
-            dir.assign(normalize(bake.forward.add(bake.right.mul(sx.mul(bake.tanX))).add(bake.up.mul(sy.mul(bake.tanY)))));
+            dir.assign(
+              normalize(
+                bake.forward
+                  .add(bake.right.mul(sx.mul(bake.tanX)))
+                  .add(bake.up.mul(sy.mul(bake.tanY))),
+              ),
+            );
           }).Else(() => {
             o.assign(rng.direction().mul(R.mul(1.02)));
             dir.assign(normalize(rng.ball().mul(R.mul(0.85)).sub(o)));
@@ -366,18 +531,26 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
           If(h.greaterThan(0), () => {
             const far = b.negate().add(sqrt(h)).toVar();
             t.assign(max(b.negate().sub(sqrt(h)), 0));
-            Loop({ start: int(0), end: int(bake.maxSteps), type: "int", condition: "<" }, () => {
-              spacing.assign(select(fromCamera, t.mul(angle), orbitSpacing));
-              const d = distance(o.add(dir.mul(t)));
-              If(d.lessThan(spacing.mul(0.5)), () => {
-                hit.assign(1);
-                Break();
-              });
-              t.addAssign(max(d, spacing.mul(0.05)));
-              If(t.greaterThan(far), () => {
-                Break();
-              });
-            });
+            Loop(
+              {
+                start: int(0),
+                end: int(bake.maxSteps),
+                type: "int",
+                condition: "<",
+              },
+              () => {
+                spacing.assign(select(fromCamera, t.mul(angle), orbitSpacing));
+                const d = distance(o.add(dir.mul(t)));
+                If(d.lessThan(spacing.mul(0.5)), () => {
+                  hit.assign(1);
+                  Break();
+                });
+                t.addAssign(max(d, spacing.mul(0.05)));
+                If(t.greaterThan(far), () => {
+                  Break();
+                });
+              },
+            );
           });
         });
       });
@@ -389,8 +562,14 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
       const k1 = vec3(-1, -1, 1);
       const k2 = vec3(-1, 1, -1);
       const k3 = vec3(1, 1, 1);
-      const n = normalize(k0.mul(distance(p.add(k0.mul(eps)))).add(k1.mul(distance(p.add(k1.mul(eps)))))
-        .add(k2.mul(distance(p.add(k2.mul(eps))))).add(k3.mul(distance(p.add(k3.mul(eps))))).add(vec3(0, 1e-9, 0))).toVar();
+      const n = normalize(
+        k0
+          .mul(distance(p.add(k0.mul(eps))))
+          .add(k1.mul(distance(p.add(k1.mul(eps)))))
+          .add(k2.mul(distance(p.add(k2.mul(eps)))))
+          .add(k3.mul(distance(p.add(k3.mul(eps)))))
+          .add(vec3(0, 1e-9, 0)),
+      ).toVar();
       const trap = de(p).toVar();
 
       // Occlusion: how far the set stays from the normal, out to 7% of R
@@ -398,7 +577,12 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
       const weight = float(1).toVar();
       Loop(5, ({ i }: { i: TslNode }) => {
         const h = R.mul(0.07).mul(float(i).add(1).div(5)).add(eps);
-        occ.addAssign(h.sub(distance(p.add(n.mul(h)))).mul(weight).div(h));
+        occ.addAssign(
+          h
+            .sub(distance(p.add(n.mul(h))))
+            .mul(weight)
+            .div(h),
+        );
         weight.mulAssign(0.6);
       });
       const ao = clamp(float(1).sub(occ.mul(0.45)), 0, 1);
@@ -422,7 +606,9 @@ export function surfaceKind(formula: Formula, bake: BakeUniforms): Kind {
         trapA: trap.y,
         trapB: trap.z,
         ao,
-        shadow: clamp(shade, 0, 1).mul(clamp(shade, 0, 1)).mul(float(3).sub(clamp(shade, 0, 1).mul(2))),
+        shadow: clamp(shade, 0, 1)
+          .mul(clamp(shade, 0, 1))
+          .mul(float(3).sub(clamp(shade, 0, 1).mul(2))),
         motion: rng.next(),
         lit: float(1),
         size: spacing.mul(scale).mul(0.62).mul(bake.coverage),

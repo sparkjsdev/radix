@@ -208,7 +208,9 @@ export interface QuakeModuleOptions {
   locateFile?: (path: string, prefix: string) => string;
 }
 
-export type CreateQuakeModule = (options?: QuakeModuleOptions) => Promise<QuakeModule>;
+export type CreateQuakeModule = (
+  options?: QuakeModuleOptions,
+) => Promise<QuakeModule>;
 
 export interface SimSnapshot {
   // Wall-clock time (performance.now) when this snapshot was taken.
@@ -296,8 +298,10 @@ export class QuakeSim {
     this.namesPtr = module._malloc(this.namesCapacity);
     this.commandPtr = module._malloc(this.commandCapacity);
     if (
-      this.infoCount !== INFO.COUNT || this.entityStride !== ENT.STRIDE ||
-      this.dlightStride !== DLIGHT.STRIDE || this.particleStride !== PARTICLE.STRIDE ||
+      this.infoCount !== INFO.COUNT ||
+      this.entityStride !== ENT.STRIDE ||
+      this.dlightStride !== DLIGHT.STRIDE ||
+      this.particleStride !== PARTICLE.STRIDE ||
       module._radix_lightstyle_count() !== MAX_LIGHTSTYLES
     ) {
       throw new Error("quake.wasm snapshot layout does not match QuakeSim.ts");
@@ -308,13 +312,17 @@ export class QuakeSim {
   }
 
   static async create(options: QuakeSimOptions): Promise<QuakeSim> {
-    const factoryModule = (await import(/* @vite-ignore */ options.moduleUrl)) as { default: CreateQuakeModule };
-    const wasmUrl = options.wasmUrl ?? new URL("quake.wasm", options.moduleUrl).href;
+    const factoryModule = (await import(
+      /* @vite-ignore */ options.moduleUrl
+    )) as { default: CreateQuakeModule };
+    const wasmUrl =
+      options.wasmUrl ?? new URL("quake.wasm", options.moduleUrl).href;
 
     const module = await factoryModule.default({
       print: options.print ?? (() => {}),
       printErr: options.printErr ?? ((text) => console.warn("[quake]", text)),
-      locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasmUrl : prefix + path),
+      locateFile: (path, prefix) =>
+        path.endsWith(".wasm") ? wasmUrl : prefix + path,
       preRun: [
         (m) => {
           m.FS.mkdir("/id1");
@@ -332,7 +340,9 @@ export class QuakeSim {
       return ptr;
     });
     const argvPtr = module._malloc(argPtrs.length * 4);
-    argPtrs.forEach((ptr, index) => module.setValue(argvPtr + index * 4, ptr, "i32"));
+    argPtrs.forEach((ptr, index) =>
+      module.setValue(argvPtr + index * 4, ptr, "i32"),
+    );
     // Host_Init; argv must stay alive because Quake keeps com_argv pointing at it.
     module._radix_create(argv.length, argvPtr, options.memoryMb ?? 32);
 
@@ -355,7 +365,10 @@ export class QuakeSim {
       this.lastTickTime = nowMs - TIC_MS;
     }
     let ticks = 0;
-    while (nowMs - this.lastTickTime >= TIC_MS && ticks < MAX_TICKS_PER_UPDATE) {
+    while (
+      nowMs - this.lastTickTime >= TIC_MS &&
+      ticks < MAX_TICKS_PER_UPDATE
+    ) {
       this.flushMouse();
       this.module._radix_tick(TIC_DT);
       this.lastTickTime += TIC_MS;
@@ -396,7 +409,11 @@ export class QuakeSim {
 
   get inLevel(): boolean {
     const info = this.curr.info;
-    return info[INFO.STATE] === ClientState.Connected && info[INFO.SIGNON] === SIGNONS && this.curr.mapName !== "";
+    return (
+      info[INFO.STATE] === ClientState.Connected &&
+      info[INFO.SIGNON] === SIGNONS &&
+      this.curr.mapName !== ""
+    );
   }
 
   // ---- input -------------------------------------------------------------
@@ -441,12 +458,21 @@ export class QuakeSim {
 
   // Copies the paletted framebuffer into RGBA pixels. With `alphaFromMask`
   // the alpha is 255 where 2D drawing covers the frame and 0 in the 3D view.
-  blitFramebuffer(target: ImageData | { data: Uint8ClampedArray | Uint8Array }, alphaFromMask = false) {
+  blitFramebuffer(
+    target: ImageData | { data: Uint8ClampedArray | Uint8Array },
+    alphaFromMask = false,
+  ) {
     const count = this.width * this.height;
     const scratch = this.module._malloc(count * 4);
     this.module._radix_frame_rgba(scratch, alphaFromMask ? 1 : 0);
-    const dst = new Uint32Array(target.data.buffer, target.data.byteOffset, count);
-    dst.set(this.module.HEAPU32.subarray(scratch >>> 2, (scratch >>> 2) + count));
+    const dst = new Uint32Array(
+      target.data.buffer,
+      target.data.byteOffset,
+      count,
+    );
+    dst.set(
+      this.module.HEAPU32.subarray(scratch >>> 2, (scratch >>> 2) + count),
+    );
     this.module._free(scratch);
   }
 
@@ -480,8 +506,18 @@ export class QuakeSim {
   }
 
   private ensureScratch(kind: "entity" | "dlight" | "particle", count: number) {
-    const stride = kind === "entity" ? this.entityStride : kind === "dlight" ? this.dlightStride : this.particleStride;
-    const capacity = kind === "entity" ? this.entityCapacity : kind === "dlight" ? this.dlightCapacity : this.particleCapacity;
+    const stride =
+      kind === "entity"
+        ? this.entityStride
+        : kind === "dlight"
+          ? this.dlightStride
+          : this.particleStride;
+    const capacity =
+      kind === "entity"
+        ? this.entityCapacity
+        : kind === "dlight"
+          ? this.dlightCapacity
+          : this.particleCapacity;
     if (count <= capacity) {
       return;
     }
@@ -508,7 +544,12 @@ export class QuakeSim {
     out.tick = this.ticksRun;
 
     m._radix_info(this.infoPtr);
-    out.info.set(m.HEAP32.subarray(this.infoPtr >>> 2, (this.infoPtr >>> 2) + this.infoCount));
+    out.info.set(
+      m.HEAP32.subarray(
+        this.infoPtr >>> 2,
+        (this.infoPtr >>> 2) + this.infoCount,
+      ),
+    );
 
     const generation = out.info[INFO.LEVEL_GENERATION];
     out.mapName = m.UTF8ToString(m._radix_map_name());
@@ -530,27 +571,61 @@ export class QuakeSim {
 
     const numEntities = out.info[INFO.ENTITY_COUNT];
     this.ensureScratch("entity", numEntities);
-    out.entityCount = numEntities > 0 ? m._radix_snapshot_entities(this.entityPtr, this.entityCapacity) : 0;
-    out.entities = copyInts(m, out.entities, this.entityPtr, out.entityCount * this.entityStride);
+    out.entityCount =
+      numEntities > 0
+        ? m._radix_snapshot_entities(this.entityPtr, this.entityCapacity)
+        : 0;
+    out.entities = copyInts(
+      m,
+      out.entities,
+      this.entityPtr,
+      out.entityCount * this.entityStride,
+    );
 
     const numDlights = out.info[INFO.DLIGHT_COUNT];
     this.ensureScratch("dlight", numDlights);
-    out.dlightCount = numDlights > 0 ? m._radix_snapshot_dlights(this.dlightPtr, this.dlightCapacity) : 0;
-    out.dlights = copyInts(m, out.dlights, this.dlightPtr, out.dlightCount * this.dlightStride);
+    out.dlightCount =
+      numDlights > 0
+        ? m._radix_snapshot_dlights(this.dlightPtr, this.dlightCapacity)
+        : 0;
+    out.dlights = copyInts(
+      m,
+      out.dlights,
+      this.dlightPtr,
+      out.dlightCount * this.dlightStride,
+    );
 
     m._radix_lightstyles(this.lightstylePtr);
-    out.lightstyles.set(m.HEAP32.subarray(this.lightstylePtr >>> 2, (this.lightstylePtr >>> 2) + MAX_LIGHTSTYLES));
+    out.lightstyles.set(
+      m.HEAP32.subarray(
+        this.lightstylePtr >>> 2,
+        (this.lightstylePtr >>> 2) + MAX_LIGHTSTYLES,
+      ),
+    );
 
     const numParticles = out.info[INFO.PARTICLE_COUNT];
     this.ensureScratch("particle", numParticles);
-    out.particleCount = numParticles > 0 ? m._radix_snapshot_particles(this.particlePtr, this.particleCapacity) : 0;
-    out.particles = copyInts(m, out.particles, this.particlePtr, out.particleCount * this.particleStride);
+    out.particleCount =
+      numParticles > 0
+        ? m._radix_snapshot_particles(this.particlePtr, this.particleCapacity)
+        : 0;
+    out.particles = copyInts(
+      m,
+      out.particles,
+      this.particlePtr,
+      out.particleCount * this.particleStride,
+    );
   }
 }
 
 // Copies `length` int32 values from the heap into `target`, reallocating it
 // only when the size changes. Returns the (possibly new) target array.
-function copyInts(module: QuakeModule, target: Int32Array, ptr: number, length: number): Int32Array {
+function copyInts(
+  module: QuakeModule,
+  target: Int32Array,
+  ptr: number,
+  length: number,
+): Int32Array {
   if (target.length !== length) {
     target = new Int32Array(length);
   }
@@ -573,7 +648,10 @@ export interface ViewState {
   hasView: boolean;
 }
 
-export function readView(snapshot: SimSnapshot, out: ViewState = {} as ViewState): ViewState {
+export function readView(
+  snapshot: SimSnapshot,
+  out: ViewState = {} as ViewState,
+): ViewState {
   const d = snapshot.info;
   out.x = bitsToFloat(d[INFO.VIEWORG_X]);
   out.y = bitsToFloat(d[INFO.VIEWORG_Y]);
@@ -605,7 +683,11 @@ export interface EntityView {
   shade: number;
 }
 
-export function readEntity(snapshot: SimSnapshot, index: number, out: EntityView = {} as EntityView): EntityView {
+export function readEntity(
+  snapshot: SimSnapshot,
+  index: number,
+  out: EntityView = {} as EntityView,
+): EntityView {
   const o = index * ENT.STRIDE;
   const d = snapshot.entities;
   out.id = d[o + ENT.ID];
@@ -636,7 +718,11 @@ export interface DlightView {
   die: number;
 }
 
-export function readDlight(snapshot: SimSnapshot, index: number, out: DlightView = {} as DlightView): DlightView {
+export function readDlight(
+  snapshot: SimSnapshot,
+  index: number,
+  out: DlightView = {} as DlightView,
+): DlightView {
   const o = index * DLIGHT.STRIDE;
   const d = snapshot.dlights;
   out.x = bitsToFloat(d[o + DLIGHT.ORIGIN_X]);
@@ -650,20 +736,27 @@ export function readDlight(snapshot: SimSnapshot, index: number, out: DlightView
 
 // Blend color the software renderer applies to the whole screen
 // (V_UpdatePalette's cshift chain), as [r, g, b, alpha] in 0..1.
-export function readBlend(snapshot: SimSnapshot): [number, number, number, number] {
+export function readBlend(
+  snapshot: SimSnapshot,
+): [number, number, number, number] {
   const d = snapshot.info;
-  let r = 0, g = 0, b = 0, a = 0;
+  let r = 0,
+    g = 0,
+    b = 0,
+    a = 0;
   for (let i = 0; i < 4; i += 1) {
     const percent = d[INFO.CSHIFT + i * 4 + 3];
     if (percent <= 0) continue;
     const a2 = Math.min(1, percent / 255);
-    const dr = d[INFO.CSHIFT + i * 4], dg = d[INFO.CSHIFT + i * 4 + 1], db = d[INFO.CSHIFT + i * 4 + 2];
+    const dr = d[INFO.CSHIFT + i * 4],
+      dg = d[INFO.CSHIFT + i * 4 + 1],
+      db = d[INFO.CSHIFT + i * 4 + 2];
     // Composite the shifts in order like the palette pass does.
     const total = a + a2 * (1 - a);
     if (total > 0) {
-      r = (r * a * (1 - a2) + dr / 255 * a2) / total;
-      g = (g * a * (1 - a2) + dg / 255 * a2) / total;
-      b = (b * a * (1 - a2) + db / 255 * a2) / total;
+      r = (r * a * (1 - a2) + (dr / 255) * a2) / total;
+      g = (g * a * (1 - a2) + (dg / 255) * a2) / total;
+      b = (b * a * (1 - a2) + (db / 255) * a2) / total;
     }
     a = total;
   }

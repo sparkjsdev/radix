@@ -1,6 +1,10 @@
 // Spark's multiple-splats: six copies of one butterfly scan circling a bobbing cat
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
@@ -9,16 +13,29 @@ const page = examplePage("multiple-splats");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffffff);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 camera.position.set(0, 0, 6.5);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit" },
+});
 controls.lookAt(new THREE.Vector3(0, 0, 0));
 
 const [butterfly, cat] = await Promise.all([
-  loadSplatFile(renderer, asset("butterfly-ai.spz"), { onProgress: page.progress("butterfly") }),
-  loadSplatFile(renderer, asset("cat.spz"), { onProgress: page.progress("cat") }),
+  loadSplatFile(renderer, asset("butterfly-ai.spz"), {
+    onProgress: page.progress("butterfly"),
+  }),
+  loadSplatFile(renderer, asset("cat.spz"), {
+    onProgress: page.progress("cat"),
+  }),
 ]);
 
 // The scans are stored upside down
@@ -35,7 +52,9 @@ catHolder.scale.setScalar(0.5);
 const splats = new SplatRenderer({ renderer });
 splats.collection = new SplatCollection([
   fileObject(cat, { matrixWorld: catHolder.matrixWorld }),
-  ...butterflies.map((holder) => fileObject(butterfly, { matrixWorld: holder.matrixWorld })),
+  ...butterflies.map((holder) =>
+    fileObject(butterfly, { matrixWorld: holder.matrixWorld }),
+  ),
 ]);
 scene.add(splats);
 page.ready(renderer);
@@ -45,7 +64,11 @@ renderer.setAnimationLoop((time) => {
   controls.update();
   butterflies.forEach((holder, i) => {
     const angle = -time / 10000 + (i / butterflies.length) * Math.PI * 2;
-    holder.position.set(Math.cos(angle) * RADIUS, Math.sin(angle) * RADIUS - 0.2, 0);
+    holder.position.set(
+      Math.cos(angle) * RADIUS,
+      Math.sin(angle) * RADIUS - 0.2,
+      0,
+    );
     holder.rotation.y = i + time / 4000;
   });
   catHolder.position.y = -0.8 + Math.sin(time / 1000) * 0.1;

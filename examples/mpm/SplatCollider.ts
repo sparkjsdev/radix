@@ -1,12 +1,39 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  GpuExtSplatReader, GpuSplatMath, Splats, TSL, WgpuBuffer, WgpuCompute, type ArrayData, type GpuArrays, type TslNode,
+  GpuExtSplatReader,
+  GpuSplatMath,
+  Splats,
+  TSL,
+  WgpuBuffer,
+  WgpuCompute,
+  type ArrayData,
+  type GpuArrays,
+  type TslNode,
 } from "@sparkjsdev/radix";
 
 const {
-  If, Loop, atomicAdd, atomicLoad, clamp, dot, exp, float, floor, int, ivec3, length, max, min, mix, normalize, select,
-  sqrt, uniform, vec3, vec4,
+  If,
+  Loop,
+  atomicAdd,
+  atomicLoad,
+  clamp,
+  dot,
+  exp,
+  float,
+  floor,
+  int,
+  ivec3,
+  length,
+  max,
+  min,
+  mix,
+  normalize,
+  select,
+  sqrt,
+  uniform,
+  vec3,
+  vec4,
 } = TSL;
 
 const quatVec = GpuSplatMath.quatRotate;
@@ -50,15 +77,30 @@ export class SplatCollider {
   splats: GpuArrays;
   // Object-space box of the splat centres without outliers, before the band margin
   robustBounds: THREE.Box3;
-  settings: SplatColliderSettings = { minOpacity: 0.05, threshold: 0.5, shell: 1.0, band: 4 };
+  settings: SplatColliderSettings = {
+    minOpacity: 0.05,
+    threshold: 0.5,
+    shell: 1.0,
+    band: 4,
+  };
   lastBake?: SplatColliderBake;
 
   uniforms: {
     // Bake frame in object space, dims as floats
-    bakeMin: TslNode; voxelSize: TslNode; dims: TslNode; numVoxels: TslNode;
-    minOpacity: TslNode; threshold: TslNode; shell: TslNode; band: TslNode;
+    bakeMin: TslNode;
+    voxelSize: TslNode;
+    dims: TslNode;
+    numVoxels: TslNode;
+    minOpacity: TslNode;
+    threshold: TslNode;
+    shell: TslNode;
+    band: TslNode;
     // Pose: world to object, object to world normals, and the step in seconds
-    invMatrix: TslNode; normalMatrix: TslNode; worldScale: TslNode; prevFromCurrent: TslNode; stepTime: TslNode;
+    invMatrix: TslNode;
+    normalMatrix: TslNode;
+    worldScale: TslNode;
+    prevFromCurrent: TslNode;
+    stepTime: TslNode;
     // 1: collide, 0: sample() reports no collision
     enabled: TslNode;
   };
@@ -78,7 +120,17 @@ export class SplatCollider {
   private hasPrev = false;
 
   // data gives the bounds on the CPU; splats, the same on the GPU, need an extSplats bundle
-  constructor({ renderer, target, data, splats }: { renderer: WebGPURenderer; target: THREE.Object3D; data: ArrayData; splats: GpuArrays }) {
+  constructor({
+    renderer,
+    target,
+    data,
+    splats,
+  }: {
+    renderer: WebGPURenderer;
+    target: THREE.Object3D;
+    data: ArrayData;
+    splats: GpuArrays;
+  }) {
     this.renderer = renderer;
     this.target = target;
     this.splats = splats;
@@ -99,7 +151,12 @@ export class SplatCollider {
       stepTime: uniform(1, "float"),
       enabled: uniform(1, "float"),
     };
-    this.coverage = new WgpuBuffer({ renderer, format: "sint32", count: 1, atomic: true });
+    this.coverage = new WgpuBuffer({
+      renderer,
+      format: "sint32",
+      count: 1,
+      atomic: true,
+    });
     this.distA = new WgpuBuffer({ renderer, format: "float32", count: 1 });
     this.distB = new WgpuBuffer({ renderer, format: "float32", count: 1 });
     this.splatKernel = this.makeSplatKernel();
@@ -121,7 +178,11 @@ export class SplatCollider {
   private voxelOf(index: TslNode): TslNode {
     const dims = ivec3(this.uniforms.dims);
     const flat = int(index);
-    return ivec3(flat.div(dims.y.mul(dims.z)), flat.div(dims.z).mod(dims.y), flat.mod(dims.z));
+    return ivec3(
+      flat.div(dims.y.mul(dims.z)),
+      flat.div(dims.z).mod(dims.y),
+      flat.mod(dims.z),
+    );
   }
 
   private makeSplatKernel() {
@@ -131,49 +192,98 @@ export class SplatCollider {
       label: "colliderSplats",
       body: ({ index }) => {
         const splat = reader.loadSplat(index).toVar();
-        If(index.lessThan(reader.count).and(splat.get("opacity").greaterThanEqual(u.minOpacity)), () => {
-          const s = max(splat.get("scales"), vec3(1e-9)).toVar();
-          const q = splat.get("quaternion").toVar();
-          const sMin = min(s.x, min(s.y, s.z));
-          const area = s.x.mul(s.y).mul(s.z).div(sMin).mul(2 * Math.PI);
-          const amount = splat.get("opacity").mul(area).div(u.voxelSize.mul(u.voxelSize)).mul(COVERAGE_SCALE).toVar();
-          // 3-sigma half-extent of the rotated ellipsoid per axis, in voxels
-          const ax = quatVec(q, vec3(s.x, 0.0, 0.0));
-          const ay = quatVec(q, vec3(0.0, s.y, 0.0));
-          const az = quatVec(q, vec3(0.0, 0.0, s.z));
-          const extent = sqrt(ax.mul(ax).add(ay.mul(ay)).add(az.mul(az))).mul(3.0).div(u.voxelSize).toVar();
-          // Voxel coordinates: voxel v spans [v, v + 1)
-          const g = splat.get("center").sub(u.bakeMin).div(u.voxelSize).toVar();
-          const dims = ivec3(u.dims).toVar();
-          const cell = ivec3(floor(g)).toVar();
-          const inside = cell.x.greaterThanEqual(int(0)).and(cell.y.greaterThanEqual(int(0))).and(cell.z.greaterThanEqual(int(0)))
-            .and(cell.x.lessThan(dims.x)).and(cell.y.lessThan(dims.y)).and(cell.z.lessThan(dims.z));
-          If(inside, () => {
-            const lo = max(ivec3(floor(g.sub(extent))), max(cell.sub(ivec3(FOOTPRINT)), ivec3(0))).toVar();
-            const hi = min(ivec3(floor(g.add(extent))), min(cell.add(ivec3(FOOTPRINT)), dims.sub(ivec3(1)))).toVar();
-            const single = lo.x.equal(hi.x).and(lo.y.equal(hi.y)).and(lo.z.equal(hi.z));
-            If(single, () => {
-              atomicAdd(coverage.element(this.voxelIndex(cell)), int(amount.add(0.5)));
-            }).Else(() => {
-              // The offset to a voxel centre in the splat's frame, in standard deviations
-              const qInv = vec4(q.xyz.negate(), q.w).toVar();
-              const weight = (voxel: TslNode) => {
-                const d = quatVec(qInv, vec3(voxel).add(0.5).sub(g).mul(u.voxelSize)).div(s);
-                return exp(dot(d, d).mul(-0.5));
-              };
-              const total = float(0.0).toVar();
-              loop3(lo, hi, (voxel) => { total.addAssign(weight(voxel)); });
-              If(total.greaterThan(1e-6), () => {
-                const scale = amount.div(total).toVar();
-                loop3(lo, hi, (voxel) => {
-                  atomicAdd(coverage.element(this.voxelIndex(voxel)), int(weight(voxel).mul(scale).add(0.5)));
-                });
+        If(
+          index
+            .lessThan(reader.count)
+            .and(splat.get("opacity").greaterThanEqual(u.minOpacity)),
+          () => {
+            const s = max(splat.get("scales"), vec3(1e-9)).toVar();
+            const q = splat.get("quaternion").toVar();
+            const sMin = min(s.x, min(s.y, s.z));
+            const area = s.x
+              .mul(s.y)
+              .mul(s.z)
+              .div(sMin)
+              .mul(2 * Math.PI);
+            const amount = splat
+              .get("opacity")
+              .mul(area)
+              .div(u.voxelSize.mul(u.voxelSize))
+              .mul(COVERAGE_SCALE)
+              .toVar();
+            // 3-sigma half-extent of the rotated ellipsoid per axis, in voxels
+            const ax = quatVec(q, vec3(s.x, 0.0, 0.0));
+            const ay = quatVec(q, vec3(0.0, s.y, 0.0));
+            const az = quatVec(q, vec3(0.0, 0.0, s.z));
+            const extent = sqrt(ax.mul(ax).add(ay.mul(ay)).add(az.mul(az)))
+              .mul(3.0)
+              .div(u.voxelSize)
+              .toVar();
+            // Voxel coordinates: voxel v spans [v, v + 1)
+            const g = splat
+              .get("center")
+              .sub(u.bakeMin)
+              .div(u.voxelSize)
+              .toVar();
+            const dims = ivec3(u.dims).toVar();
+            const cell = ivec3(floor(g)).toVar();
+            const inside = cell.x
+              .greaterThanEqual(int(0))
+              .and(cell.y.greaterThanEqual(int(0)))
+              .and(cell.z.greaterThanEqual(int(0)))
+              .and(cell.x.lessThan(dims.x))
+              .and(cell.y.lessThan(dims.y))
+              .and(cell.z.lessThan(dims.z));
+            If(inside, () => {
+              const lo = max(
+                ivec3(floor(g.sub(extent))),
+                max(cell.sub(ivec3(FOOTPRINT)), ivec3(0)),
+              ).toVar();
+              const hi = min(
+                ivec3(floor(g.add(extent))),
+                min(cell.add(ivec3(FOOTPRINT)), dims.sub(ivec3(1))),
+              ).toVar();
+              const single = lo.x
+                .equal(hi.x)
+                .and(lo.y.equal(hi.y))
+                .and(lo.z.equal(hi.z));
+              If(single, () => {
+                atomicAdd(
+                  coverage.element(this.voxelIndex(cell)),
+                  int(amount.add(0.5)),
+                );
               }).Else(() => {
-                atomicAdd(coverage.element(this.voxelIndex(cell)), int(amount.add(0.5)));
+                // The offset to a voxel centre in the splat's frame, in standard deviations
+                const qInv = vec4(q.xyz.negate(), q.w).toVar();
+                const weight = (voxel: TslNode) => {
+                  const d = quatVec(
+                    qInv,
+                    vec3(voxel).add(0.5).sub(g).mul(u.voxelSize),
+                  ).div(s);
+                  return exp(dot(d, d).mul(-0.5));
+                };
+                const total = float(0.0).toVar();
+                loop3(lo, hi, (voxel) => {
+                  total.addAssign(weight(voxel));
+                });
+                If(total.greaterThan(1e-6), () => {
+                  const scale = amount.div(total).toVar();
+                  loop3(lo, hi, (voxel) => {
+                    atomicAdd(
+                      coverage.element(this.voxelIndex(voxel)),
+                      int(weight(voxel).mul(scale).add(0.5)),
+                    );
+                  });
+                }).Else(() => {
+                  atomicAdd(
+                    coverage.element(this.voxelIndex(cell)),
+                    int(amount.add(0.5)),
+                  );
+                });
               });
             });
-          });
-        });
+          },
+        );
       },
     });
   }
@@ -185,7 +295,9 @@ export class SplatCollider {
       label: "colliderInit",
       body: ({ index }) => {
         If(index.lessThan(u.numVoxels), () => {
-          const covered = float(atomicLoad(coverage.element(index))).greaterThanEqual(u.threshold.mul(COVERAGE_SCALE));
+          const covered = float(
+            atomicLoad(coverage.element(index)),
+          ).greaterThanEqual(u.threshold.mul(COVERAGE_SCALE));
           distA.element(index).assign(select(covered, float(0.0), u.band));
         });
       },
@@ -228,7 +340,13 @@ export class SplatCollider {
           const top = ivec3(u.dims).sub(ivec3(1)).toVar();
           const sum = float(0.0).toVar();
           forNeighbours((offset) => {
-            sum.addAssign(distA.element(this.voxelIndex(clamp(voxel.add(ivec3(...offset)), ivec3(0), top))));
+            sum.addAssign(
+              distA.element(
+                this.voxelIndex(
+                  clamp(voxel.add(ivec3(...offset)), ivec3(0), top),
+                ),
+              ),
+            );
           });
           distB.element(index).assign(sum.div(27.0).sub(u.shell));
         });
@@ -244,7 +362,13 @@ export class SplatCollider {
     const band = Math.max(1, Math.round(settings.band));
     const size = this.robustBounds.getSize(new THREE.Vector3());
     const margin = band + Math.ceil(settings.shell) + 1;
-    const dimsFor = (voxel: number) => size.clone().divideScalar(voxel).ceil().addScalar(2 * margin).max(new THREE.Vector3(2, 2, 2));
+    const dimsFor = (voxel: number) =>
+      size
+        .clone()
+        .divideScalar(voxel)
+        .ceil()
+        .addScalar(2 * margin)
+        .max(new THREE.Vector3(2, 2, 2));
     let voxel = voxelSize;
     let dims = dimsFor(voxel);
     while (dims.x * dims.y * dims.z > MAX_VOXELS) {
@@ -252,13 +376,17 @@ export class SplatCollider {
       dims = dimsFor(voxel);
     }
     if (voxel !== voxelSize) {
-      console.warn(`SplatCollider: voxel size ${voxelSize.toFixed(4)} needs too many voxels, using ${voxel.toFixed(4)}`);
+      console.warn(
+        `SplatCollider: voxel size ${voxelSize.toFixed(4)} needs too many voxels, using ${voxel.toFixed(4)}`,
+      );
     }
     const numVoxels = dims.x * dims.y * dims.z;
     for (const buffer of [this.coverage, this.distA, this.distB]) {
       buffer.setCapacity(numVoxels);
     }
-    (u.bakeMin.value as THREE.Vector3).copy(this.robustBounds.min).subScalar(margin * voxel);
+    (u.bakeMin.value as THREE.Vector3)
+      .copy(this.robustBounds.min)
+      .subScalar(margin * voxel);
     u.voxelSize.value = voxel;
     (u.dims.value as THREE.Vector3).copy(dims);
     u.numVoxels.value = numVoxels;
@@ -293,7 +421,10 @@ export class SplatCollider {
       this.hasPrev = true;
     }
     const inverse = (u.invMatrix.value as THREE.Matrix4).copy(matrix).invert();
-    (u.prevFromCurrent.value as THREE.Matrix4).multiplyMatrices(this.prevMatrix, inverse);
+    (u.prevFromCurrent.value as THREE.Matrix4).multiplyMatrices(
+      this.prevMatrix,
+      inverse,
+    );
     (u.normalMatrix.value as THREE.Matrix3).getNormalMatrix(matrix);
     u.worldScale.value = matrix.getMaxScaleOnAxis();
     u.stepTime.value = stepTime;
@@ -309,14 +440,25 @@ export class SplatCollider {
     const normal = vec3(0.0).toVar();
     const velocity = vec3(0.0).toVar();
     // Voxel coordinates with voxel centres at integers
-    const g = u.invMatrix.mul(vec4(world, 1.0)).xyz.sub(u.bakeMin).div(u.voxelSize).sub(0.5).toVar();
+    const g = u.invMatrix
+      .mul(vec4(world, 1.0))
+      .xyz.sub(u.bakeMin)
+      .div(u.voxelSize)
+      .sub(0.5)
+      .toVar();
     const top = u.dims.sub(1.0);
-    const inside = g.x.greaterThanEqual(0.0).and(g.y.greaterThanEqual(0.0)).and(g.z.greaterThanEqual(0.0))
-      .and(g.x.lessThanEqual(top.x)).and(g.y.lessThanEqual(top.y)).and(g.z.lessThanEqual(top.z));
+    const inside = g.x
+      .greaterThanEqual(0.0)
+      .and(g.y.greaterThanEqual(0.0))
+      .and(g.z.greaterThanEqual(0.0))
+      .and(g.x.lessThanEqual(top.x))
+      .and(g.y.lessThanEqual(top.y))
+      .and(g.z.lessThanEqual(top.z));
     If(u.enabled.greaterThan(0.5).and(inside), () => {
       const base = min(ivec3(floor(g)), ivec3(u.dims).sub(ivec3(2))).toVar();
       const f = g.sub(vec3(base)).toVar();
-      const load = (dx: number, dy: number, dz: number) => sdf.element(this.voxelIndex(base.add(ivec3(dx, dy, dz)))).toVar();
+      const load = (dx: number, dy: number, dz: number) =>
+        sdf.element(this.voxelIndex(base.add(ivec3(dx, dy, dz)))).toVar();
       const c000 = load(0, 0, 0);
       const c100 = load(1, 0, 0);
       const c010 = load(0, 1, 0);
@@ -333,7 +475,11 @@ export class SplatCollider {
       const y1 = mix(x01, x11, f.y).toVar();
       // Analytic gradient of the trilinear interpolant (per voxel)
       const grad = vec3(
-        mix(mix(c100.sub(c000), c110.sub(c010), f.y), mix(c101.sub(c001), c111.sub(c011), f.y), f.z),
+        mix(
+          mix(c100.sub(c000), c110.sub(c010), f.y),
+          mix(c101.sub(c001), c111.sub(c011), f.y),
+          f.z,
+        ),
         mix(x10.sub(x00), x11.sub(x01), f.z),
         y1.sub(y0),
       ).toVar();
@@ -341,8 +487,13 @@ export class SplatCollider {
       If(length(grad).greaterThan(1e-3), () => {
         normal.assign(normalize(u.normalMatrix.mul(grad)));
       });
-      const v = world.sub(u.prevFromCurrent.mul(vec4(world, 1.0)).xyz).div(u.stepTime).toVar();
-      velocity.assign(v.mul(min(1.0, float(MAX_COLLIDER_SPEED).div(max(length(v), 1e-6)))));
+      const v = world
+        .sub(u.prevFromCurrent.mul(vec4(world, 1.0)).xyz)
+        .div(u.stepTime)
+        .toVar();
+      velocity.assign(
+        v.mul(min(1.0, float(MAX_COLLIDER_SPEED).div(max(length(v), 1e-6)))),
+      );
     });
     return { phi, normal, velocity };
   }
@@ -361,12 +512,16 @@ function loop3(lo: TslNode, hi: TslNode, body: (voxel: TslNode) => void) {
     { start: lo.x, end: hi.x, type: "int", condition: "<=", name: "vx" },
     { start: lo.y, end: hi.y, type: "int", condition: "<=", name: "vy" },
     { start: lo.z, end: hi.z, type: "int", condition: "<=", name: "vz" },
-    ({ vx, vy, vz }: { vx: TslNode; vy: TslNode; vz: TslNode }) => { body(ivec3(vx, vy, vz)); },
+    ({ vx, vy, vz }: { vx: TslNode; vy: TslNode; vz: TslNode }) => {
+      body(ivec3(vx, vy, vz));
+    },
   );
 }
 
 // The 27 offsets with their lengths, unrolled at build time
-function forNeighbours(body: (offset: [number, number, number], length: number) => void) {
+function forNeighbours(
+  body: (offset: [number, number, number], length: number) => void,
+) {
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
@@ -382,7 +537,11 @@ export function robustSplatBounds(data: ArrayData, tail = BOUNDS_TAIL) {
   const center = { x: 0, y: 0, z: 0 };
   const stride = Math.max(1, Math.floor(data.count / BOUNDS_SAMPLES));
   const samples = Math.ceil(data.count / stride);
-  const axes = [new Float32Array(samples), new Float32Array(samples), new Float32Array(samples)];
+  const axes = [
+    new Float32Array(samples),
+    new Float32Array(samples),
+    new Float32Array(samples),
+  ];
   for (let n = 0; n < samples; n++) {
     Splats.loadCenter(bundle, n * stride, center);
     axes[0][n] = center.x;

@@ -50,7 +50,10 @@ function splitChars(element: HTMLElement) {
           fragment.append(w);
         }
         child.replaceWith(fragment);
-      } else if (child.nodeType === Node.ELEMENT_NODE && !(child as HTMLElement).classList.contains("keep")) {
+      } else if (
+        child.nodeType === Node.ELEMENT_NODE &&
+        !(child as HTMLElement).classList.contains("keep")
+      ) {
         walk(child);
       }
     }
@@ -74,8 +77,18 @@ export class Captions {
     element.style.visibility = "hidden";
     this.root.append(element);
     const anim = spec.anim ?? "letters";
-    const chars = anim === "letters" || anim === "type" ? splitChars(element) : [];
-    const caption: Caption = { stagger: anim === "type" ? 0.028 : 0.022, enter: 0.7, exit: 0.45, className: "", anim, ...spec, element, chars };
+    const chars =
+      anim === "letters" || anim === "type" ? splitChars(element) : [];
+    const caption: Caption = {
+      stagger: anim === "type" ? 0.028 : 0.022,
+      enter: 0.7,
+      exit: 0.45,
+      className: "",
+      anim,
+      ...spec,
+      element,
+      chars,
+    };
     this.list.push(caption);
     return element;
   }
@@ -93,14 +106,18 @@ export class Captions {
       if (c.anim === "letters") {
         c.chars.forEach((char, i) => {
           const p = easeOut((local - i * c.stagger) / c.enter);
-          const q = smooth((t - (c.until - c.exit) - i * c.stagger * 0.4) / c.exit);
+          const q = smooth(
+            (t - (c.until - c.exit) - i * c.stagger * 0.4) / c.exit,
+          );
           char.style.opacity = String(p * (1 - q));
           char.style.filter = `blur(${((1 - p) * 0.35 + q * 0.25).toFixed(3)}em)`;
           char.style.transform = `translateY(${((1 - p) * 0.35 - q * 0.15).toFixed(3)}em)`;
         });
       } else if (c.anim === "type") {
         const shown = Math.floor(local / c.stagger);
-        c.chars.forEach((char, i) => (char.style.opacity = i < shown ? "1" : "0"));
+        c.chars.forEach(
+          (char, i) => (char.style.opacity = i < shown ? "1" : "0"),
+        );
         style.opacity = String(1 - out);
       } else {
         const p = easeOut(local / c.enter);

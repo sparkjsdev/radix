@@ -28,7 +28,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   neon: {
     name: "neon",
     label: "Neon Circuit",
-    motion: { stiffness: 340, damping: 0.7, tilt: 0.012, squash: 3, stagger: 0.25 },
+    motion: {
+      stiffness: 340,
+      damping: 0.7,
+      tilt: 0.012,
+      squash: 3,
+      stagger: 0.25,
+    },
     wire: "bezier",
     burst: "sparks",
     overlay: false,
@@ -37,7 +43,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   toybox: {
     name: "toybox",
     label: "Toybox",
-    motion: { stiffness: 230, damping: 0.45, tilt: 0.025, squash: 6, stagger: 0.6 },
+    motion: {
+      stiffness: 230,
+      damping: 0.45,
+      tilt: 0.025,
+      squash: 6,
+      stagger: 0.6,
+    },
     wire: "rope",
     burst: "confetti",
     overlay: false,
@@ -54,6 +66,8 @@ export const THEMES: Record<ThemeName, Theme> = {
   },
 };
 
-export function themeByName(name: string | null | undefined): Theme | undefined {
+export function themeByName(
+  name: string | null | undefined,
+): Theme | undefined {
   return name && name in THEMES ? THEMES[name as ThemeName] : undefined;
 }

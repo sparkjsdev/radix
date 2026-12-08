@@ -49,7 +49,16 @@
 // camera, controls, splatRenderer, hud, selector, lighting, level }.
 import * as THREE from "three";
 import GUI from "lil-gui";
-import { CameraControls, GpuProfiler, SplatCollection, SplatRenderer, createRenderer, getGpuCaps, type AnySplatObject, type GpuProfile } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  GpuProfiler,
+  SplatCollection,
+  SplatRenderer,
+  createRenderer,
+  getGpuCaps,
+  type AnySplatObject,
+  type GpuProfile,
+} from "@sparkjsdev/radix";
 import { dataBase } from "./data.js";
 import { LodSelector } from "./lod/LodSelector.js";
 import { DoomGame } from "./game.js";
@@ -66,7 +75,9 @@ const TAN_HALF_FOV = 1;
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
-const page: { ready: boolean; error?: string; [key: string]: unknown } = { ready: false };
+const page: { ready: boolean; error?: string; [key: string]: unknown } = {
+  ready: false,
+};
 (window as unknown as { radixDoom: typeof page }).radixDoom = page;
 const panel = new LoadingPanel();
 
@@ -77,19 +88,36 @@ function fail(message: string) {
   console.error(message);
 }
 
-addEventListener("unhandledrejection", (event) => fail(event.reason instanceof Error ? event.reason.message : String(event.reason)));
+addEventListener("unhandledrejection", (event) =>
+  fail(
+    event.reason instanceof Error ? event.reason.message : String(event.reason),
+  ),
+);
 
-const renderer = await createRenderer({ profile: params.get("timing") === "1" || params.get("profile") === "1" });
+const renderer = await createRenderer({
+  profile: params.get("timing") === "1" || params.get("profile") === "1",
+});
 const webgpu = getGpuCaps(renderer).backend === "webgpu";
 renderer.setPixelRatio(Number(params.get("dpr") ?? 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x000000);
 document.body.prepend(renderer.domElement);
-const profiler = webgpu && renderer.inspector instanceof GpuProfiler && renderer.inspector.supported ? renderer.inspector : undefined;
+const profiler =
+  webgpu &&
+  renderer.inspector instanceof GpuProfiler &&
+  renderer.inspector.supported
+    ? renderer.inspector
+    : undefined;
 
-const cpuSort = !webgpu || params.get("sort") === "cpu" || params.get("gpusort") === "0";
+const cpuSort =
+  !webgpu || params.get("sort") === "cpu" || params.get("gpusort") === "0";
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 20000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.05,
+  20000,
+);
 camera.rotation.order = "YXZ";
 const base = dataBase("doom");
 const simEnabled = params.get("sim") !== "0";
@@ -122,7 +150,11 @@ splatRenderer.phase = <T>(name: string, run: () => T): T => {
   }
 };
 
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "fly", moveSpeed: WALK_SPEED } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "fly", moveSpeed: WALK_SPEED },
+});
 
 // --- The game (sim worker), sprites, HUD ---
 
@@ -130,11 +162,22 @@ let game: DoomGame | undefined;
 let atlas: SpriteAtlas;
 try {
   if (simEnabled) {
-    panel.step("Fetching doom1.wad and starting the simulation worker...", 0.05);
-    game = await DoomGame.create({ base, params, canvas: renderer.domElement, log: (message) => console.log(`[doom] ${message}`) });
+    panel.step(
+      "Fetching doom1.wad and starting the simulation worker...",
+      0.05,
+    );
+    game = await DoomGame.create({
+      base,
+      params,
+      canvas: renderer.domElement,
+      log: (message) => console.log(`[doom] ${message}`),
+    });
     game.onFreeLook = (dx, dy) => {
       camera.rotation.y -= dx * 0.003;
-      camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x - dy * 0.003));
+      camera.rotation.x = Math.max(
+        -1.5,
+        Math.min(1.5, camera.rotation.x - dy * 0.003),
+      );
     };
   }
   panel.step("Loading the sprite atlas...", 0.1);
@@ -144,7 +187,9 @@ try {
   throw error;
 }
 const things = new ThingManager(atlas, lighting, renderer);
-const hud = game ? new DoomHud(game, renderer, lighting, atlas, splatRenderer.sortMode) : undefined;
+const hud = game
+  ? new DoomHud(game, renderer, lighting, atlas, splatRenderer.sortMode)
+  : undefined;
 if (hud) {
   hud.splatRenderer.params.maxStdDev = splatRenderer.params.maxStdDev;
   hud.splatRenderer.params.falloff = splatRenderer.params.falloff;
@@ -161,13 +206,20 @@ function updateProjection() {
   if (!game) {
     camera.clearViewOffset();
     camera.aspect = W / H;
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(TAN_HALF_FOV / camera.aspect));
+    camera.fov = THREE.MathUtils.radToDeg(
+      2 * Math.atan(TAN_HALF_FOV / camera.aspect),
+    );
     camera.updateProjectionMatrix();
     return;
   }
   const info = game.curr.info;
   if (game.inLevel && info[INFO.VIEW_W] > 0 && info[INFO.VIEW_H] > 0) {
-    Object.assign(viewRect, { x: info[INFO.VIEW_X], y: info[INFO.VIEW_Y], width: info[INFO.VIEW_W], height: info[INFO.VIEW_H] });
+    Object.assign(viewRect, {
+      x: info[INFO.VIEW_X],
+      y: info[INFO.VIEW_Y],
+      width: info[INFO.VIEW_W],
+      height: info[INFO.VIEW_H],
+    });
   }
   const { x: vx, y: vy, width: vw, height: vh } = viewRect;
   let w = W;
@@ -178,9 +230,18 @@ function updateProjection() {
   }
   const sx = w / game.width;
   const sy = h / game.height;
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((vh / vw) * TAN_HALF_FOV));
+  camera.fov = THREE.MathUtils.radToDeg(
+    2 * Math.atan((vh / vw) * TAN_HALF_FOV),
+  );
   camera.aspect = vw / vh;
-  camera.setViewOffset(vw * sx, vh * sy, -((W - w) / 2 + vx * sx), -((H - h) / 2 + vy * sy), W, H);
+  camera.setViewOffset(
+    vw * sx,
+    vh * sy,
+    -((W - w) / 2 + vx * sx),
+    -((H - h) / 2 + vy * sy),
+    W,
+    H,
+  );
   camera.updateProjectionMatrix();
 }
 updateProjection();
@@ -207,7 +268,10 @@ selector.onSelect = () => {
 };
 loader.onProgress = ({ url, loaded, total }) => {
   if (switching && url === switchingUrl) {
-    panel.step(`Decoding objects ${loaded}/${total}`, 0.1 + 0.4 * (loaded / total));
+    panel.step(
+      `Decoding objects ${loaded}/${total}`,
+      0.1 + 0.4 * (loaded / total),
+    );
   }
 };
 
@@ -216,7 +280,12 @@ loader.onProgress = ({ url, loaded, total }) => {
 // the sort
 function lodShown() {
   const view = splatRenderer.views.get(camera);
-  return splatRenderer.sortMode === "gpu" || !view || splatRenderer.collection.count === 0 || serials.get(view.order?.collection ?? SplatCollection.EMPTY) === lodSerial;
+  return (
+    splatRenderer.sortMode === "gpu" ||
+    !view ||
+    splatRenderer.collection.count === 0 ||
+    serials.get(view.order?.collection ?? SplatCollection.EMPTY) === lodSerial
+  );
 }
 
 let switchingUrl: string | undefined;
@@ -225,7 +294,12 @@ async function switchLevel(url: string, label: string) {
   switchingUrl = url;
   game?.pause(true);
   panel.show(`Loading ${label}`);
-  panel.step(loader.pendingUrl === url ? "Waiting for the decoded level..." : "Fetching scene.json...", 0.05);
+  panel.step(
+    loader.pendingUrl === url
+      ? "Waiting for the decoded level..."
+      : "Fetching scene.json...",
+    0.05,
+  );
   try {
     const started = performance.now();
     const decoded = await loader.take(url);
@@ -248,7 +322,12 @@ async function switchLevel(url: string, label: string) {
     } else {
       game.applyCamera(camera, 1, file.unitsPerMeter);
     }
-    await next.upload(decoded, renderer, (done, total) => panel.step(`Uploading to the GPU ${done}/${total}`, 0.5 + 0.4 * (done / total)));
+    await next.upload(decoded, renderer, (done, total) =>
+      panel.step(
+        `Uploading to the GPU ${done}/${total}`,
+        0.5 + 0.4 * (done / total),
+      ),
+    );
     panel.step("Selecting detail...", 0.95);
     while (!selector.update(camera, { force: true })) {
       await nextFrame();
@@ -259,10 +338,14 @@ async function switchLevel(url: string, label: string) {
     for (let frames = 0; frames < 600 && !lodShown(); frames += 1) {
       await nextFrame();
     }
-    console.log(`[doom] ${label}: ${file.objects.length} objects, ${next.resident.toLocaleString()} splats; decode wait ${((decodedAt - started) / 1000).toFixed(1)} s, upload and first selection ${((performance.now() - decodedAt) / 1000).toFixed(1)} s`);
+    console.log(
+      `[doom] ${label}: ${file.objects.length} objects, ${next.resident.toLocaleString()} splats; decode wait ${((decodedAt - started) / 1000).toFixed(1)} s, upload and first selection ${((performance.now() - decodedAt) / 1000).toFixed(1)} s`,
+    );
     panel.hide();
   } catch (error) {
-    fail(`Could not load ${label}: ${error instanceof Error ? error.message : String(error)}`);
+    fail(
+      `Could not load ${label}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   } finally {
     game?.pause(false);
     switching = false;
@@ -282,15 +365,27 @@ function nextMapHint(): string | undefined {
   if (game.gameState === GameState.Intermission) {
     return game.nextMap;
   }
-  if (game.gameState === GameState.DemoScreen || (game.gameState === GameState.Level && game.demoPlayback)) {
-    return game.demoMaps.length > 0 ? game.demoMaps[(demoIndex + 1) % game.demoMaps.length] : undefined;
+  if (
+    game.gameState === GameState.DemoScreen ||
+    (game.gameState === GameState.Level && game.demoPlayback)
+  ) {
+    return game.demoMaps.length > 0
+      ? game.demoMaps[(demoIndex + 1) % game.demoMaps.length]
+      : undefined;
   }
-  const match = game.gameState === GameState.Level && currentMap ? /^e(\d+)m(\d+)$/.exec(currentMap) : null;
+  const match =
+    game.gameState === GameState.Level && currentMap
+      ? /^e(\d+)m(\d+)$/.exec(currentMap)
+      : null;
   if (!match) {
     return undefined;
   }
   const map = Number(match[2]);
-  return map === 9 ? `e${match[1]}m4` : map >= 8 ? undefined : `e${match[1]}m${map + 1}`;
+  return map === 9
+    ? `e${match[1]}m4`
+    : map >= 8
+      ? undefined
+      : `e${match[1]}m${map + 1}`;
 }
 
 function updateLevelState() {
@@ -309,7 +404,11 @@ function updateLevelState() {
   }
   const hint = nextMapHint();
   if (hint && hint !== currentMap && loader.pendingUrl !== levelUrl(hint)) {
-    loader.prefetch(levelUrl(hint)).catch((error: unknown) => console.warn(`Prefetch of ${hint} failed`, error));
+    loader
+      .prefetch(levelUrl(hint))
+      .catch((error: unknown) =>
+        console.warn(`Prefetch of ${hint} failed`, error),
+      );
   }
 }
 
@@ -318,14 +417,20 @@ let shownThings: AnySplatObject[] = [];
 let hudVersion = -1;
 function updateCollection() {
   const thingObjects = things.objects();
-  const thingsChanged = thingObjects.length !== shownThings.length || thingObjects.some((object, i) => object !== shownThings[i]);
+  const thingsChanged =
+    thingObjects.length !== shownThings.length ||
+    thingObjects.some((object, i) => object !== shownThings[i]);
   if (!dirty && !thingsChanged && (hud?.version ?? -1) === hudVersion) {
     return;
   }
   dirty = false;
   shownThings = thingObjects;
   hudVersion = hud?.version ?? -1;
-  const collection = new SplatCollection([...(level?.objects() ?? []), ...thingObjects, ...(hud?.worldObjects() ?? [])]);
+  const collection = new SplatCollection([
+    ...(level?.objects() ?? []),
+    ...thingObjects,
+    ...(hud?.worldObjects() ?? []),
+  ]);
   serials.set(collection, lodSerial);
   splatRenderer.collection = collection;
 }
@@ -334,19 +439,35 @@ function updateCollection() {
 
 const gui = new GUI({ title: "Doom" });
 gui.close();
-const settings = { budget: selector.budget, detail: Math.log10(selector.sizeLimit), foveation: selector.minDot < 1, sort: splatRenderer.sortMode, flatten };
+const settings = {
+  budget: selector.budget,
+  detail: Math.log10(selector.sizeLimit),
+  foveation: selector.minDot < 1,
+  sort: splatRenderer.sortMode,
+  flatten,
+};
 const lodFolder = gui.addFolder("LoD");
-lodFolder.add(settings, "budget", 100_000, 8_000_000, 100_000).name("splat budget").onChange((value: number) => (selector.budget = value));
-lodFolder.add(settings, "detail", -3.5, -1.5, 0.05).name("finest size (log10)").onChange((value: number) => (selector.sizeLimit = 10 ** value));
-lodFolder.add(settings, "foveation").onChange((on: boolean) => (selector.minDot = on ? 0.2 : 1));
-const sortControl = lodFolder.add(settings, "sort", ["gpu", "cpu"]).onChange((mode: "gpu" | "cpu") => {
-  splatRenderer.sortMode = mode;
-  if (hud) {
-    hud.splatRenderer.sortMode = mode;
-    hud.splatRenderer.requestSort();
-  }
-  dirty = true;
-});
+lodFolder
+  .add(settings, "budget", 100_000, 8_000_000, 100_000)
+  .name("splat budget")
+  .onChange((value: number) => (selector.budget = value));
+lodFolder
+  .add(settings, "detail", -3.5, -1.5, 0.05)
+  .name("finest size (log10)")
+  .onChange((value: number) => (selector.sizeLimit = 10 ** value));
+lodFolder
+  .add(settings, "foveation")
+  .onChange((on: boolean) => (selector.minDot = on ? 0.2 : 1));
+const sortControl = lodFolder
+  .add(settings, "sort", ["gpu", "cpu"])
+  .onChange((mode: "gpu" | "cpu") => {
+    splatRenderer.sortMode = mode;
+    if (hud) {
+      hud.splatRenderer.sortMode = mode;
+      hud.splatRenderer.requestSort();
+    }
+    dirty = true;
+  });
 if (!webgpu) {
   sortControl.disable();
 }
@@ -354,20 +475,42 @@ const lightingFolder = gui.addFolder("Lighting");
 for (const key of ["enabled", "quantize", "diminish", "contrast"] as const) {
   lightingFolder.add(lighting.options, key);
 }
-const facingControl = gui.addFolder("Sprites").add(spriteOptions, "idealFacing").name("ideal facing (])");
-gui.addFolder("Splats").add(settings, "flatten", 0, 1, 0.01).onChange((f: number) => {
-  for (const r of [splatRenderer, hud?.splatRenderer]) {
-    if (r) {
-      r.params.maxStdDev = 2.5 - 1.5 * f;
-      r.params.falloff = 1 - f;
+const facingControl = gui
+  .addFolder("Sprites")
+  .add(spriteOptions, "idealFacing")
+  .name("ideal facing (])");
+gui
+  .addFolder("Splats")
+  .add(settings, "flatten", 0, 1, 0.01)
+  .onChange((f: number) => {
+    for (const r of [splatRenderer, hud?.splatRenderer]) {
+      if (r) {
+        r.params.maxStdDev = 2.5 - 1.5 * f;
+        r.params.falloff = 1 - f;
+      }
     }
-  }
-});
+  });
 if (game && hud) {
   const g = game;
   const gameFolder = gui.addFolder("Game");
-  gameFolder.add({ get paused() { return g.userPaused; }, set paused(v: boolean) { g.setUserPaused(v); } }, "paused").name("paused (\\)").listen();
-  gameFolder.add(hud, "frameMode", ["splats", "canvas", "off"]).name("overlay (menus, HUD)").onChange(() => hud.redraw());
+  gameFolder
+    .add(
+      {
+        get paused() {
+          return g.userPaused;
+        },
+        set paused(v: boolean) {
+          g.setUserPaused(v);
+        },
+      },
+      "paused",
+    )
+    .name("paused (\\)")
+    .listen();
+  gameFolder
+    .add(hud, "frameMode", ["splats", "canvas", "off"])
+    .name("overlay (menus, HUD)")
+    .onChange(() => hud.redraw());
   gameFolder.add(hud, "showWeapon").name("weapon");
   gameFolder.add(hud, "vanilla").name("vanilla frame (compare)");
 }
@@ -392,13 +535,39 @@ interface Sample {
 let sampling: { sample: Sample; frames: number; done: () => void } | undefined;
 const stats = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
-  const at = (q: number) => +(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0).toFixed(2);
-  return { mean: +(values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length)).toFixed(2), p50: at(0.5), p95: at(0.95), max: at(1) };
+  const at = (q: number) =>
+    +(
+      sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
+    ).toFixed(2);
+  return {
+    mean: +(
+      values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length)
+    ).toFixed(2),
+    p50: at(0.5),
+    p95: at(0.95),
+    max: at(1),
+  };
 };
 async function measure({ frames = 120 }: { frames?: number } = {}) {
-  const sample: Sample = { frameMs: [], loopMs: [], project: [], splats: [], orders: [], gpu: {}, gpuFrames: 0 };
+  const sample: Sample = {
+    frameMs: [],
+    loopMs: [],
+    project: [],
+    splats: [],
+    orders: [],
+    gpu: {},
+    gpuFrames: 0,
+  };
   await new Promise<void>((done) => (sampling = { sample, frames, done }));
-  const gpu = sample.gpuFrames > 0 ? Object.fromEntries(Object.entries(sample.gpu).map(([name, ms]) => [name, +(ms / sample.gpuFrames).toFixed(3)])) : undefined;
+  const gpu =
+    sample.gpuFrames > 0
+      ? Object.fromEntries(
+          Object.entries(sample.gpu).map(([name, ms]) => [
+            name,
+            +(ms / sample.gpuFrames).toFixed(3),
+          ]),
+        )
+      : undefined;
   return {
     backend: webgpu ? "webgpu" : "webgl2",
     sortMode: splatRenderer.sortMode,
@@ -415,23 +584,40 @@ async function measure({ frames = 120 }: { frames?: number } = {}) {
     projectCpuMs: stats(sample.project),
     gpuMs: gpu,
     lod: { ...selector.stats },
-    cpuSort: sample.orders.length > 0 ? {
-      sorts: sample.orders.length,
-      keysAndReadbackMs: stats(sample.orders.map((o) => o.keysMs)),
-      workerSortMs: stats(sample.orders.map((o) => o.sortMs)),
-      latencyMs: stats(sample.orders.map((o) => o.keysMs + o.sortMs)),
-      sorted: stats(sample.orders.map((o) => o.count)),
-      kept: stats(sample.orders.map((o) => o.visible)),
-    } : undefined,
+    cpuSort:
+      sample.orders.length > 0
+        ? {
+            sorts: sample.orders.length,
+            keysAndReadbackMs: stats(sample.orders.map((o) => o.keysMs)),
+            workerSortMs: stats(sample.orders.map((o) => o.sortMs)),
+            latencyMs: stats(sample.orders.map((o) => o.keysMs + o.sortMs)),
+            sorted: stats(sample.orders.map((o) => o.count)),
+            kept: stats(sample.orders.map((o) => o.visible)),
+          }
+        : undefined,
   };
 }
-Object.assign(page, { measure, camera, controls, splatRenderer, selector, lighting, things, renderer, game, hud });
+Object.assign(page, {
+  measure,
+  camera,
+  controls,
+  splatRenderer,
+  selector,
+  lighting,
+  things,
+  renderer,
+  game,
+  hud,
+});
 Object.defineProperty(page, "level", { get: () => level });
 
 // --- The loop ---
 
 if (!game) {
-  await switchLevel(levelUrl(params.get("level") ?? "e1m1"), (params.get("level") ?? "e1m1").toUpperCase());
+  await switchLevel(
+    levelUrl(params.get("level") ?? "e1m1"),
+    (params.get("level") ?? "e1m1").toUpperCase(),
+  );
 } else {
   panel.hide();
 }
@@ -475,7 +661,12 @@ renderer.setAnimationLoop((now) => {
 
   if (game && game.inLevel && level) {
     const { curr } = game;
-    lighting.setSectorLights(curr.sectors, SECTOR.STRIDE, SECTOR.LIGHT, curr.sectorCount);
+    lighting.setSectorLights(
+      curr.sectors,
+      SECTOR.STRIDE,
+      SECTOR.LIGHT,
+      curr.sectorCount,
+    );
     lighting.extraLight = curr.player[PLAYER.EXTRALIGHT];
     lighting.fixedColormap = curr.player[PLAYER.FIXEDCOLORMAP];
   } else {
@@ -484,7 +675,11 @@ renderer.setAnimationLoop((now) => {
   }
   lighting.update(camera);
   if (level) {
-    level.updateMovers(game?.inLevel ? game.prev : undefined, game?.inLevel ? game.curr : undefined, alpha);
+    level.updateMovers(
+      game?.inLevel ? game.prev : undefined,
+      game?.inLevel ? game.curr : undefined,
+      alpha,
+    );
     if (game) {
       if (game.inLevel) {
         things.updateFromSim(game.prev, game.curr, alpha);
@@ -518,7 +713,8 @@ renderer.setAnimationLoop((now) => {
         gpuLine = GpuProfiler.format(report);
         if (sampling) {
           for (const [name, ms] of Object.entries(report.gpu)) {
-            sampling.sample.gpu[name] = (sampling.sample.gpu[name] ?? 0) + ms * report.frames;
+            sampling.sample.gpu[name] =
+              (sampling.sample.gpu[name] ?? 0) + ms * report.frames;
           }
           sampling.sample.gpuFrames += report.frames;
         }
@@ -528,9 +724,15 @@ renderer.setAnimationLoop((now) => {
 
   const order = splatRenderer.views.get(camera)?.order;
   const count = splatRenderer.collection.count;
-  const drawn = count > 0 && (splatRenderer.sortMode === "gpu" || order !== undefined);
+  const drawn =
+    count > 0 && (splatRenderer.sortMode === "gpu" || order !== undefined);
   drawnFrames = drawn && !switching ? drawnFrames + 1 : 0;
-  if (!page.ready && level && drawnFrames > 3 && (!game || (game.inLevel && game.curr.gametic > 0))) {
+  if (
+    !page.ready &&
+    level &&
+    drawnFrames > 3 &&
+    (!game || (game.inLevel && game.curr.gametic > 0))
+  ) {
     page.ready = true;
   }
 
@@ -541,7 +743,12 @@ renderer.setAnimationLoop((now) => {
     sample.project.push(phaseMs.project);
     sample.splats.push(count);
     if (order && order.version !== lastOrder) {
-      sample.orders.push({ keysMs: order.keysMs, sortMs: order.sortMs, visible: order.visible, count: order.collection.count });
+      sample.orders.push({
+        keysMs: order.keysMs,
+        sortMs: order.sortMs,
+        visible: order.visible,
+        count: order.collection.count,
+      });
     }
     if (sample.frameMs.length >= sampling.frames) {
       const done = sampling.done;
@@ -554,7 +761,9 @@ renderer.setAnimationLoop((now) => {
   frameTimes.push(frameMs);
   if (now - statusAt > 500) {
     statusAt = now;
-    const mean = frameTimes.reduce((sum, v) => sum + v, 0) / Math.max(1, frameTimes.length);
+    const mean =
+      frameTimes.reduce((sum, v) => sum + v, 0) /
+      Math.max(1, frameTimes.length);
     frameTimes = [];
     if (splatRenderer.sortMode === "gpu" && !countingVisible && count > 0) {
       countingVisible = true;
@@ -564,24 +773,45 @@ renderer.setAnimationLoop((now) => {
       });
     }
     const s = selector.stats;
-    const sortLine = splatRenderer.sortMode === "gpu"
-      ? `GPU sort: ${visible.toLocaleString()} in view`
-      : order ? `CPU sort: keys + readback ${order.keysMs.toFixed(1)} ms, worker ${order.sortMs.toFixed(1)} ms, ${order.visible.toLocaleString()} of ${order.collection.count.toLocaleString()} kept` : "CPU sort: waiting for the first order";
+    const sortLine =
+      splatRenderer.sortMode === "gpu"
+        ? `GPU sort: ${visible.toLocaleString()} in view`
+        : order
+          ? `CPU sort: keys + readback ${order.keysMs.toFixed(1)} ms, worker ${order.sortMs.toFixed(1)} ms, ${order.visible.toLocaleString()} of ${order.collection.count.toLocaleString()} kept`
+          : "CPU sort: waiting for the first order";
     const lines = [];
     if (page.error) {
       lines.push(`Error: ${page.error}`);
     }
-    lines.push(level
-      ? `${level.file.map}: ${level.parts.length} objects, ${things.count} things, ${level.resident.toLocaleString()} splats resident${switching ? " (switching...)" : ""}`
-      : switching ? "Loading..." : "No level");
-    lines.push(`drawing ${count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (budget ${selector.budget.toLocaleString()}, finest ${selector.sizeLimit.toPrecision(2)}, foveation ${selector.minDot < 1 ? "on" : "off"}); LoD ${s.workerMs.toFixed(1)} ms worker, ${s.changed} lists changed`);
+    lines.push(
+      level
+        ? `${level.file.map}: ${level.parts.length} objects, ${things.count} things, ${level.resident.toLocaleString()} splats resident${switching ? " (switching...)" : ""}`
+        : switching
+          ? "Loading..."
+          : "No level",
+    );
+    lines.push(
+      `drawing ${count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (budget ${selector.budget.toLocaleString()}, finest ${selector.sizeLimit.toPrecision(2)}, foveation ${selector.minDot < 1 ? "on" : "off"}); LoD ${s.workerMs.toFixed(1)} ms worker, ${s.changed} lists changed`,
+    );
     lines.push(`${webgpu ? "WebGPU" : "WebGL2"}, ${sortLine}`);
     if (game) {
-      const pause = game.holdPaused ? " (held for loading)" : game.userPaused ? " (paused)" : "";
-      lines.push(`sim: gametic ${game.curr.gametic}, ${game.ticksPerSecond} tics/s${pause}, ${["level", "intermission", "finale", "title"][game.gameState] ?? game.gameState}${game.mapId ? ` ${game.mapId}` : ""}${game.demoPlayback ? " demo" : ""}, ${game.follow ? "following the player" : "free fly"}`);
+      const pause = game.holdPaused
+        ? " (held for loading)"
+        : game.userPaused
+          ? " (paused)"
+          : "";
+      lines.push(
+        `sim: gametic ${game.curr.gametic}, ${game.ticksPerSecond} tics/s${pause}, ${["level", "intermission", "finale", "title"][game.gameState] ?? game.gameState}${game.mapId ? ` ${game.mapId}` : ""}${game.demoPlayback ? " demo" : ""}, ${game.follow ? "following the player" : "free fly"}`,
+      );
     }
-    lines.push(`frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), project ${phaseMs.project.toFixed(2)} ms CPU${gpuLine ? `; ${gpuLine}` : ""}`);
-    lines.push(game?.playing ? "WASD/arrows, mouse, Ctrl fire, Space use; \\ pauses (free camera), Esc releases the mouse and opens the menu" : "WASD/arrows move, drag to look, Q/E down/up, shift to run");
+    lines.push(
+      `frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), project ${phaseMs.project.toFixed(2)} ms CPU${gpuLine ? `; ${gpuLine}` : ""}`,
+    );
+    lines.push(
+      game?.playing
+        ? "WASD/arrows, mouse, Ctrl fire, Space use; \\ pauses (free camera), Esc releases the mouse and opens the menu"
+        : "WASD/arrows move, drag to look, Q/E down/up, shift to run",
+    );
     status.textContent = lines.join("\n");
   }
 });

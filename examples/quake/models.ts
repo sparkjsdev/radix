@@ -15,13 +15,41 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  GpuArrayReader, GpuArrays, GpuExtSplatReader, GpuSplatMath, GpuSplats, RdxFile, TSL, defineBundle, loadSplats, type SplatGenerator, type TslNode,
+  GpuArrayReader,
+  GpuArrays,
+  GpuExtSplatReader,
+  GpuSplatMath,
+  GpuSplats,
+  RdxFile,
+  TSL,
+  defineBundle,
+  loadSplats,
+  type SplatGenerator,
+  type TslNode,
 } from "@sparkjsdev/radix";
 import { fetchData } from "./data.js";
 import type { QuakeLighting } from "./lighting.js";
 import { LIGHTSTYLE_NORMAL } from "./sim/QuakeSim.js";
 
-const { If, abs, cross, dot, float, int, length, mat3, max, mix, normalize, sqrt, transpose, uint, uniform, vec3, vec4 } = TSL;
+const {
+  If,
+  abs,
+  cross,
+  dot,
+  float,
+  int,
+  length,
+  mat3,
+  max,
+  mix,
+  normalize,
+  sqrt,
+  transpose,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 export interface AtlasFrame {
   name?: string;
@@ -115,7 +143,13 @@ export class ModelAtlas {
   // One object per key: entities compare ranges by identity
   private readonly ranges = new Map<string, AtlasRange>();
 
-  private constructor(info: ModelAtlasFile, splats: GpuArrays, frames: GpuArrays, bytes: number, lighting: QuakeLighting) {
+  private constructor(
+    info: ModelAtlasFile,
+    splats: GpuArrays,
+    frames: GpuArrays,
+    bytes: number,
+    lighting: QuakeLighting,
+  ) {
     this.info = info;
     this.splats = splats;
     this.frames = frames;
@@ -126,14 +160,26 @@ export class ModelAtlas {
     this.generator = entityGenerator(this, lighting);
   }
 
-  static async load(url: string, renderer: WebGPURenderer, lighting: QuakeLighting): Promise<ModelAtlas> {
-    const info = await (await fetchData(url)).json() as ModelAtlasFile;
+  static async load(
+    url: string,
+    renderer: WebGPURenderer,
+    lighting: QuakeLighting,
+  ): Promise<ModelAtlas> {
+    const info = (await (await fetchData(url)).json()) as ModelAtlasFile;
     const [splats, frames] = await Promise.all([
       loadSplats(new URL(info.file, url).href),
-      fetchData(new URL(info.framesFile, url).href).then(async (response) => RdxFile.decode(new Uint8Array(await response.arrayBuffer()))),
+      fetchData(new URL(info.framesFile, url).href).then(async (response) =>
+        RdxFile.decode(new Uint8Array(await response.arrayBuffer())),
+      ),
     ]);
     const bytes = splats.capacity * 48 + frames.capacity * 4;
-    return new ModelAtlas(info, GpuArrays.fromData(renderer, splats), GpuArrays.fromData(renderer, frames), bytes, lighting);
+    return new ModelAtlas(
+      info,
+      GpuArrays.fromData(renderer, splats),
+      GpuArrays.fromData(renderer, frames),
+      bytes,
+      lighting,
+    );
   }
 
   model(name: string) {
@@ -143,7 +189,11 @@ export class ModelAtlas {
   // Palette RGB 0..1
   color(index: number, out: THREE.Color) {
     const p = this.info.palette;
-    return out.setRGB(p[index * 3] / 255, p[index * 3 + 1] / 255, p[index * 3 + 2] / 255);
+    return out.setRGB(
+      p[index * 3] / 255,
+      p[index * 3 + 1] / 255,
+      p[index * 3 + 2] / 255,
+    );
   }
 
   // Splat range of a model, or of one sprite pose; the same object every
@@ -173,7 +223,10 @@ export class ModelAtlas {
 }
 
 // Splat i of an entity: atlas splat range.offset + i, deformed and lit
-function entityGenerator(atlas: ModelAtlas, lighting: QuakeLighting): SplatGenerator<EntityDraw> {
+function entityGenerator(
+  atlas: ModelAtlas,
+  lighting: QuakeLighting,
+): SplatGenerator<EntityDraw> {
   const reader = new GpuExtSplatReader().bind(atlas.splats);
   const binds = new GpuArrayReader(BIND).bind(atlas.splats, "mdlBind");
   const vertices = new GpuArrayReader(VERTICES).bind(atlas.frames, "mdlFrames");
@@ -196,8 +249,12 @@ function entityGenerator(atlas: ModelAtlas, lighting: QuakeLighting): SplatGener
 
   // Vertex v of pose `pose` in object (three) space
   const vertex = (pose: TslNode, v: TslNode): TslNode => {
-    const bytes = vertices.fetch("vertex", u.vertBase.add(pose.mul(u.numVerts)).add(v)).toVar();
-    const q = vec3(float(bytes.x), float(bytes.y), float(bytes.z)).mul(u.scale).add(u.origin);
+    const bytes = vertices
+      .fetch("vertex", u.vertBase.add(pose.mul(u.numVerts)).add(v))
+      .toVar();
+    const q = vec3(float(bytes.x), float(bytes.y), float(bytes.z))
+      .mul(u.scale)
+      .add(u.origin);
     return vec3(q.x, q.z, q.y.negate()).div(u.units);
   };
 
@@ -213,10 +270,16 @@ function entityGenerator(atlas: ModelAtlas, lighting: QuakeLighting): SplatGener
 
   const deform = (cov: TslNode, index: TslNode) => {
     const packed = binds.fetch("bind", index).x.toVar();
-    const v = [packed.bitAnd(uint(0x3ff)), packed.shiftRight(uint(10)).bitAnd(uint(0x3ff)), packed.shiftRight(uint(20)).bitAnd(uint(0x3ff))];
+    const v = [
+      packed.bitAnd(uint(0x3ff)),
+      packed.shiftRight(uint(10)).bitAnd(uint(0x3ff)),
+      packed.shiftRight(uint(20)).bitAnd(uint(0x3ff)),
+    ];
     // The reference pose (pose 0, where the splats were baked) and the blend of A and B
     const p = v.map((each) => vertex(uint(0), each).toVar());
-    const q = v.map((each) => mix(vertex(u.poseA, each), vertex(u.poseB, each), u.lerp).toVar());
+    const q = v.map((each) =>
+      mix(vertex(u.poseA, each), vertex(u.poseB, each), u.lerp).toVar(),
+    );
     const [c0, c1, c2] = basis(p[0], p[1], p[2]);
     const f = basis(q[0], q[1], q[2]);
     const center = cov.get("center");
@@ -224,19 +287,42 @@ function entityGenerator(atlas: ModelAtlas, lighting: QuakeLighting): SplatGener
     // reference pose (common in weapon models) translates with its centroid
     const det = dot(c0, cross(c1, c2)).toVar();
     const reference = length(c0).mul(length(c1)).mul(length(c2)).toVar();
-    If(abs(det).lessThan(reference.mul(1e-3)).or(reference.lessThan(1e-18)), () => {
-      center.addAssign(q[0].add(q[1]).add(q[2]).sub(p[0]).sub(p[1]).sub(p[2]).div(3.0));
-    }).Else(() => {
+    If(
+      abs(det).lessThan(reference.mul(1e-3)).or(reference.lessThan(1e-18)),
+      () => {
+        center.addAssign(
+          q[0].add(q[1]).add(q[2]).sub(p[0]).sub(p[1]).sub(p[2]).div(3.0),
+        );
+      },
+    ).Else(() => {
       const r0 = cross(c1, c2).div(det).toVar();
       const r1 = cross(c2, c0).div(det).toVar();
       const r2 = cross(c0, c1).div(det).toVar();
       const F = mat3(f[0], f[1], f[2]);
-      const M = mat3(F.mul(vec3(r0.x, r1.x, r2.x)), F.mul(vec3(r0.y, r1.y, r2.y)), F.mul(vec3(r0.z, r1.z, r2.z))).toVar();
+      const M = mat3(
+        F.mul(vec3(r0.x, r1.x, r2.x)),
+        F.mul(vec3(r0.y, r1.y, r2.y)),
+        F.mul(vec3(r0.z, r1.z, r2.z)),
+      ).toVar();
       center.assign(M.mul(center.sub(p[0])).add(q[0]));
-      const sigma = M.mul(GpuSplatMath.covMatrix(cov.get("xxyyzz"), cov.get("xyxzyz"))).mul(transpose(M)).toVar();
-      cov.get("xxyyzz").assign(vec3(sigma.element(0).x, sigma.element(1).y, sigma.element(2).z));
-      cov.get("xyxzyz").assign(vec3(sigma.element(0).y, sigma.element(0).z, sigma.element(1).z));
-      cov.get("normal").assign(normalize(cross(q[1].sub(q[0]), q[2].sub(q[0]))));
+      const sigma = M.mul(
+        GpuSplatMath.covMatrix(cov.get("xxyyzz"), cov.get("xyxzyz")),
+      )
+        .mul(transpose(M))
+        .toVar();
+      cov
+        .get("xxyyzz")
+        .assign(
+          vec3(sigma.element(0).x, sigma.element(1).y, sigma.element(2).z),
+        );
+      cov
+        .get("xyxzyz")
+        .assign(
+          vec3(sigma.element(0).y, sigma.element(0).z, sigma.element(1).z),
+        );
+      cov
+        .get("normal")
+        .assign(normalize(cross(q[1].sub(q[0]), q[2].sub(q[0]))));
     });
   };
 
@@ -245,26 +331,53 @@ function entityGenerator(atlas: ModelAtlas, lighting: QuakeLighting): SplatGener
       const at = u.offset.add(i);
       const cov = GpuSplats.toCov(reader.loadSplat(at)).toVar();
       const bz = reader.load("extB", at).z;
-      const fullbright = float(bz.shiftRight(uint(16)).bitAnd(uint(0xff))).greaterThan(254.5);
+      const fullbright = float(
+        bz.shiftRight(uint(16)).bitAnd(uint(0xff)),
+      ).greaterThan(254.5);
       cov.get("normal").assign(reader.loadPbr(at).get("normal"));
       If(u.mode.equal(int(MODE.mdl)), () => {
         deform(cov, at);
         If(lighting.enabledNode.and(fullbright.not()), () => {
           const facing = max(dot(cov.get("normal"), u.lightDir), 0.0);
-          cov.get("rgb").mulAssign(lighting.lightFactor(u.ambient.add(u.shade.mul(facing))));
+          cov
+            .get("rgb")
+            .mulAssign(
+              lighting.lightFactor(u.ambient.add(u.shade.mul(facing))),
+            );
         });
       });
       // Ammo boxes carry their own lightmaps (mode static)
-      If(u.mode.equal(int(MODE.bsp)).and(lighting.enabledNode).and(fullbright.not()), () => {
-        const world = u.toWorld.mul(vec4(cov.get("center"), 1.0)).xyz;
-        cov.get("rgb").mulAssign(lighting.surfaceLight(world, float(bz.shiftRight(uint(24))), float(0.0), float(LIGHTSTYLE_NORMAL), float(0.0)));
-      });
+      If(
+        u.mode
+          .equal(int(MODE.bsp))
+          .and(lighting.enabledNode)
+          .and(fullbright.not()),
+        () => {
+          const world = u.toWorld.mul(vec4(cov.get("center"), 1.0)).xyz;
+          cov
+            .get("rgb")
+            .mulAssign(
+              lighting.surfaceLight(
+                world,
+                float(bz.shiftRight(uint(24))),
+                float(0.0),
+                float(LIGHTSTYLE_NORMAL),
+                float(0.0),
+              ),
+            );
+        },
+      );
       return cov;
     },
     bind: ({ entity, range }) => {
       const { model } = entity;
       u.offset.value = range.offset;
-      u.mode.value = model.kind === "mdl" ? MODE.mdl : model.kind === "bsp" ? MODE.bsp : MODE.sprite;
+      u.mode.value =
+        model.kind === "mdl"
+          ? MODE.mdl
+          : model.kind === "bsp"
+            ? MODE.bsp
+            : MODE.sprite;
       if (model.kind === "mdl") {
         u.vertBase.value = model.vertBase;
         u.numVerts.value = model.numVerts;

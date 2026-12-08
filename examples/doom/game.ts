@@ -19,7 +19,12 @@ import {
   type SimSnapshot,
 } from "./sim/DoomSim.js";
 import { DoomKey, mouseButtonMask, translateKey } from "./sim/doomkeys.js";
-import type { DoomWorkerIn, DoomWorkerOut, SaveFile, TickMessage } from "./simWorker.js";
+import type {
+  DoomWorkerIn,
+  DoomWorkerOut,
+  SaveFile,
+  TickMessage,
+} from "./simWorker.js";
 
 export interface DoomGameOptions {
   // The data folder (dataBase("doom")): engine/ holds the WAD, the engine
@@ -83,7 +88,15 @@ export class DoomGame {
   // The initial pause is applied once the title screen has been drawn
   private startupHold = true;
 
-  private constructor(worker: Worker, audio: DoomAudio, canvas: HTMLCanvasElement, width: number, height: number, demoMaps: string[], log: (message: string) => void) {
+  private constructor(
+    worker: Worker,
+    audio: DoomAudio,
+    canvas: HTMLCanvasElement,
+    width: number,
+    height: number,
+    demoMaps: string[],
+    log: (message: string) => void,
+  ) {
     this.worker = worker;
     this.audio = audio;
     this.canvas = canvas;
@@ -93,19 +106,29 @@ export class DoomGame {
     this.log = log;
     this.prev = emptySnapshot();
     this.curr = emptySnapshot();
-    worker.onmessage = (event: MessageEvent<DoomWorkerOut>) => this.onMessage(event.data);
+    worker.onmessage = (event: MessageEvent<DoomWorkerOut>) =>
+      this.onMessage(event.data);
     this.bindInput();
   }
 
-  static async create({ base, params, canvas, log = () => {} }: DoomGameOptions) {
+  static async create({
+    base,
+    params,
+    canvas,
+    log = () => {},
+  }: DoomGameOptions) {
     const engine = new URL("engine/", base).href;
-    const wadResponse = await fetchData(params.get("wad") ?? `${engine}doom1.wad`);
+    const wadResponse = await fetchData(
+      params.get("wad") ?? `${engine}doom1.wad`,
+    );
     const wad = new Uint8Array(await wadResponse.arrayBuffer());
     const demoMaps = readDemoMaps(wad);
     const music = !params.has("nomusic") && !params.has("nosound");
     const audio = new DoomAudio({
       oplModuleUrl: `${engine}libadlmidi.js`,
-      oplProcessorUrl: music ? `${engine}libadlmidi.nuked.processor.js` : undefined,
+      oplProcessorUrl: music
+        ? `${engine}libadlmidi.nuked.processor.js`
+        : undefined,
       oplWasmUrl: `${engine}libadlmidi.nuked.core.wasm`,
       // 4x DoomAudio's default (0.6) on top of Doom's own music volume: the
       // OPL3 synth is quiet next to the sound effects at the default settings
@@ -113,27 +136,37 @@ export class DoomGame {
       log,
     });
     const args = buildArgs(params);
-    const worker = new Worker(new URL("./simWorker.js", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./simWorker.js", import.meta.url), {
+      type: "module",
+    });
     // D_DoomMain already registers/plays music and sounds (with -warp) before
     // the worker reports ready; keep those messages for the game object
     const early: DoomWorkerOut[] = [];
-    const ready = new Promise<{ width: number; height: number }>((resolve, reject) => {
-      worker.onmessage = (event: MessageEvent<DoomWorkerOut>) => {
-        const message = event.data;
-        if (message.type === "ready") {
-          resolve(message);
-        } else if (message.type === "error") {
-          reject(new Error(message.message));
-        } else if (message.type === "log") {
-          log(message.text);
-        } else {
-          early.push(message);
-        }
-      };
-      worker.onerror = (event) => reject(new Error(`Doom worker: ${event.message || "failed to start"}`));
-    });
+    const ready = new Promise<{ width: number; height: number }>(
+      (resolve, reject) => {
+        worker.onmessage = (event: MessageEvent<DoomWorkerOut>) => {
+          const message = event.data;
+          if (message.type === "ready") {
+            resolve(message);
+          } else if (message.type === "error") {
+            reject(new Error(message.message));
+          } else if (message.type === "log") {
+            log(message.text);
+          } else {
+            early.push(message);
+          }
+        };
+        worker.onerror = (event) =>
+          reject(
+            new Error(`Doom worker: ${event.message || "failed to start"}`),
+          );
+      },
+    );
     const saves = loadSaves();
-    if (saves.length) log(`savegames restored from localStorage: ${saves.map((s) => s.name).join(", ")}`);
+    if (saves.length)
+      log(
+        `savegames restored from localStorage: ${saves.map((s) => s.name).join(", ")}`,
+      );
     const init: DoomWorkerIn = {
       type: "init",
       moduleUrl: `${engine}doom.js`,
@@ -144,13 +177,24 @@ export class DoomGame {
     };
     worker.postMessage(init, { transfer: [wad.buffer] });
     const { width, height } = await ready;
-    log(`Doom started in worker: args ${args.join(" ") || "(none)"}; demos ${demoMaps.join(", ")}`);
-    const game = new DoomGame(worker, audio, canvas, width, height, demoMaps, log);
+    log(
+      `Doom started in worker: args ${args.join(" ") || "(none)"}; demos ${demoMaps.join(", ")}`,
+    );
+    const game = new DoomGame(
+      worker,
+      audio,
+      canvas,
+      width,
+      height,
+      demoMaps,
+      log,
+    );
     for (const message of early) {
       game.onMessage(message);
     }
     // ?sensitivity= overrides the default set on the field (2.0)
-    game.sensitivity = Number(params.get("sensitivity") ?? game.sensitivity) || game.sensitivity;
+    game.sensitivity =
+      Number(params.get("sensitivity") ?? game.sensitivity) || game.sensitivity;
     return game;
   }
 
@@ -196,7 +240,11 @@ export class DoomGame {
     c.mobjs = tick.mobjs;
     c.visibleSubsectors = tick.visibleSubsectors;
     this.levelGeneration = tick.levelGeneration;
-    if (!this.frame || this.frame.width !== tick.width || this.frame.height !== tick.height) {
+    if (
+      !this.frame ||
+      this.frame.width !== tick.width ||
+      this.frame.height !== tick.height
+    ) {
       this.frame = new ImageData(tick.width, tick.height);
     }
     this.frame.data.set(tick.frame);
@@ -220,7 +268,13 @@ export class DoomGame {
     const { audio } = this;
     switch (message.event) {
       case "sfxStart":
-        audio.startSfx(message.channel, message.lumpnum, message.bytes ?? null, message.vol, message.sep);
+        audio.startSfx(
+          message.channel,
+          message.lumpnum,
+          message.bytes ?? null,
+          message.vol,
+          message.sep,
+        );
         break;
       case "sfxUpdate":
         audio.updateSfx(message.channel, message.vol, message.sep);
@@ -259,7 +313,10 @@ export class DoomGame {
     // Pointer lock first: it needs the click's activation, audio can wait
     this.requestCapture();
     await this.audio.unlock();
-    this.send({ type: "audioState", running: this.audio.context.state === "running" });
+    this.send({
+      type: "audioState",
+      running: this.audio.context.state === "running",
+    });
   }
 
   get mouseCaptured() {
@@ -272,7 +329,9 @@ export class DoomGame {
     try {
       const result = this.canvas.requestPointerLock?.() as unknown;
       if (result && typeof (result as Promise<void>).catch === "function") {
-        (result as Promise<void>).catch((error: unknown) => this.captureFailed(error));
+        (result as Promise<void>).catch((error: unknown) =>
+          this.captureFailed(error),
+        );
       }
     } catch (error) {
       this.captureFailed(error);
@@ -280,7 +339,10 @@ export class DoomGame {
   }
 
   private captureFailed(error?: unknown) {
-    if (error) this.log(`pointer lock refused: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
+    if (error)
+      this.log(
+        `pointer lock refused: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`,
+      );
     else this.log("pointer lock refused (pointerlockerror)");
     this.captureRetry = true;
     window.setTimeout(() => {
@@ -411,7 +473,11 @@ export class DoomGame {
   playerView(alpha: number, out = { x: 0, y: 0, z: 0, angle: 0 }) {
     const { prev, curr } = this;
     const b = curr.player;
-    if (!prev.hasPlayer || prev.player[PLAYER.MO_PTR] !== b[PLAYER.MO_PTR] || curr.gametic - prev.gametic > 5) {
+    if (
+      !prev.hasPlayer ||
+      prev.player[PLAYER.MO_PTR] !== b[PLAYER.MO_PTR] ||
+      curr.gametic - prev.gametic > 5
+    ) {
       out.x = fixedToFloat(b[PLAYER.X]);
       out.y = fixedToFloat(b[PLAYER.Y]);
       out.z = fixedToFloat(b[PLAYER.VIEWZ]);
@@ -514,7 +580,11 @@ export class DoomGame {
     document.addEventListener("mousemove", (event) => {
       if (!this.mouseCaptured) return;
       if (this.follow) {
-        if (this.playing) this.send({ type: "mouse", dx: event.movementX * this.sensitivity * GAME_TURN_SCALE });
+        if (this.playing)
+          this.send({
+            type: "mouse",
+            dx: event.movementX * this.sensitivity * GAME_TURN_SCALE,
+          });
       } else {
         const scale = this.sensitivity * FREE_LOOK_SCALE;
         this.onFreeLook?.(event.movementX * scale, event.movementY * scale);
@@ -569,7 +639,10 @@ function buildArgs(params: URLSearchParams): string[] {
   const args: string[] = [];
   const warp = params.get("warp");
   if (warp) {
-    const parts = warp.split(/[,x.\s]+/).map(Number).filter(Number.isFinite);
+    const parts = warp
+      .split(/[,x.\s]+/)
+      .map(Number)
+      .filter(Number.isFinite);
     if (parts.length === 1) {
       args.push("-warp", "1", String(parts[0]));
     } else if (parts.length >= 2) {

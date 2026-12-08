@@ -1,12 +1,39 @@
-import type { IndirectStorageBufferAttribute, WebGPURenderer } from "three/webgpu";
+import type {
+  IndirectStorageBufferAttribute,
+  WebGPURenderer,
+} from "three/webgpu";
 import type { SortKeyBits } from "../core/sort";
 import { getGpuCaps } from "../gpu/createRenderer";
 import { TSL, type TslNode } from "../gpu/tsl";
 import { WgpuBuffer } from "./WgpuBuffer";
-import { WgpuCompute, WgpuComputeBatch, requireWebGPU, type DispatchSize } from "./WgpuCompute";
-import { SCAN_WORKGROUP, scanTier, threadRank, workgroupExclusiveScan, type ScanTier } from "./workgroupScan";
+import {
+  WgpuCompute,
+  WgpuComputeBatch,
+  requireWebGPU,
+  type DispatchSize,
+} from "./WgpuCompute";
+import {
+  SCAN_WORKGROUP,
+  scanTier,
+  threadRank,
+  workgroupExclusiveScan,
+  type ScanTier,
+} from "./workgroupScan";
 
-const { If, Loop, atomicAdd, atomicLoad, atomicStore, max, min, select, uint, uniform, workgroupArray, workgroupBarrier } = TSL;
+const {
+  If,
+  Loop,
+  atomicAdd,
+  atomicLoad,
+  atomicStore,
+  max,
+  min,
+  select,
+  uint,
+  uniform,
+  workgroupArray,
+  workgroupBarrier,
+} = TSL;
 
 /** The keys each thread of a WgpuRadixSort sorts. */
 export type RadixKeysPerThread = 8 | 16;
@@ -64,7 +91,11 @@ export class WgpuRadixSort {
   private capacity = uniform(0, "uint");
   private maxBlocks = uniform(0, "uint");
   private direct?: Kernels;
-  private indirect?: Kernels & { countBuffer: WgpuBuffer<"uint32">; args: WgpuCompute; argsBuffer: WgpuBuffer<"uint32"> };
+  private indirect?: Kernels & {
+    countBuffer: WgpuBuffer<"uint32">;
+    args: WgpuCompute;
+    argsBuffer: WgpuBuffer<"uint32">;
+  };
 
   /**
    * Builds the sort over the caller's buffers.
@@ -73,7 +104,13 @@ export class WgpuRadixSort {
    *   if the device has subgroups.
    * @param [options.keysPerThread=8] The keys each thread sorts.
    */
-  constructor({ renderer, keys, values, tier = "auto", keysPerThread = 8 }: {
+  constructor({
+    renderer,
+    keys,
+    values,
+    tier = "auto",
+    keysPerThread = 8,
+  }: {
     renderer: WebGPURenderer;
     keys: WgpuBuffer<"uint32">;
     values: WgpuBuffer<"uint32">;
@@ -87,23 +124,42 @@ export class WgpuRadixSort {
     this.keysPerThread = keysPerThread;
     this.blockSize = SCAN_WORKGROUP * this.keysPerThread;
     if (scatterWorkgroupBytes(this.blockSize) > limit) {
-      throw new Error(`WgpuRadixSort: ${this.keysPerThread} keys per thread need ${scatterWorkgroupBytes(this.blockSize)} bytes of workgroup memory (limit ${limit})`);
+      throw new Error(
+        `WgpuRadixSort: ${this.keysPerThread} keys per thread need ${scatterWorkgroupBytes(this.blockSize)} bytes of workgroup memory (limit ${limit})`,
+      );
     }
 
     this.keys = keys;
     this.values = values;
-    const scratch = (count: number, label: string) => new WgpuBuffer({ renderer, format: "uint32", count, gpuOnly: true, label });
+    const scratch = (count: number, label: string) =>
+      new WgpuBuffer({
+        renderer,
+        format: "uint32",
+        count,
+        gpuOnly: true,
+        label,
+      });
     this.keysB = scratch(keys.capacity, "radix_sortKeysB");
     this.valuesB = scratch(values.capacity, "radix_sortValuesB");
-    this.blockHistograms = scratch(BINS * this.blocksFor(keys.capacity), "radix_sortBlockHistograms");
-    this.digitTotals = new WgpuBuffer({ renderer, format: "uint32", count: BINS, label: "radix_sortDigitTotals" });
+    this.blockHistograms = scratch(
+      BINS * this.blocksFor(keys.capacity),
+      "radix_sortBlockHistograms",
+    );
+    this.digitTotals = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: BINS,
+      label: "radix_sortDigitTotals",
+    });
   }
 
   /** Grows the scratch buffers to the capacity of keys and values. */
   ensureCapacity() {
     this.keysB.ensureCapacity(this.keys.capacity);
     this.valuesB.ensureCapacity(this.values.capacity);
-    this.blockHistograms.ensureCapacity(BINS * this.blocksFor(this.keys.capacity));
+    this.blockHistograms.ensureCapacity(
+      BINS * this.blocksFor(this.keys.capacity),
+    );
   }
 
   /**
@@ -119,7 +175,11 @@ export class WgpuRadixSort {
     const numBlocks = this.blocksFor(count);
     this.count.value = count;
     this.numBlocks.value = numBlocks;
-    this.direct ??= this.makeKernels({ count: this.count, numBlocks: this.numBlocks, loopBlocks: this.numBlocks });
+    this.direct ??= this.makeKernels({
+      count: this.count,
+      numBlocks: this.numBlocks,
+      loopBlocks: this.numBlocks,
+    });
     this.run(this.direct, bits, [numBlocks]);
   }
 
@@ -129,7 +189,10 @@ export class WgpuRadixSort {
    * @param countBuffer Element 0 holds the count, at most the capacity.
    * @param [options.bits=32] The key width. Keys must be below 2^bits.
    */
-  sortIndirect(countBuffer: WgpuBuffer<"uint32">, { bits = 32 }: { bits?: SortKeyBits } = {}) {
+  sortIndirect(
+    countBuffer: WgpuBuffer<"uint32">,
+    { bits = 32 }: { bits?: SortKeyBits } = {},
+  ) {
     this.ensureCapacity();
     this.capacity.value = this.keys.capacity;
     this.maxBlocks.value = this.blocksFor(this.keys.capacity);
@@ -137,16 +200,28 @@ export class WgpuRadixSort {
       this.indirect?.dispose();
       this.indirect = this.makeIndirectKernels(countBuffer);
     }
-    this.run(this.indirect, bits, this.indirect.argsBuffer.attribute as IndirectStorageBufferAttribute, this.indirect.args);
+    this.run(
+      this.indirect,
+      bits,
+      this.indirect.argsBuffer.attribute as IndirectStorageBufferAttribute,
+      this.indirect.args,
+    );
   }
 
   dispose() {
     this.direct?.dispose();
     this.indirect?.dispose();
-    [this.keysB, this.valuesB, this.blockHistograms, this.digitTotals].forEach((buffer) => buffer.dispose());
+    [this.keysB, this.valuesB, this.blockHistograms, this.digitTotals].forEach(
+      (buffer) => buffer.dispose(),
+    );
   }
 
-  private run(kernels: Kernels, bits: SortKeyBits, blocks: DispatchSize, args?: WgpuCompute) {
+  private run(
+    kernels: Kernels,
+    bits: SortKeyBits,
+    blocks: DispatchSize,
+    args?: WgpuCompute,
+  ) {
     if (bits !== 16 && bits !== 24 && bits !== 32) {
       throw new Error(`WgpuRadixSort: bits must be 16, 24 or 32 (got ${bits})`);
     }
@@ -156,7 +231,10 @@ export class WgpuRadixSort {
       batch.add(args, [1]);
     }
     for (let pass = 0; pass < passes; pass += 1) {
-      batch.add(kernels.histogram[pass], blocks).add(kernels.scanBlocks, [BINS]).add(kernels.scatter[pass], blocks);
+      batch
+        .add(kernels.histogram[pass], blocks)
+        .add(kernels.scanBlocks, [BINS])
+        .add(kernels.scatter[pass], blocks);
     }
     batch.submit();
 
@@ -180,20 +258,42 @@ export class WgpuRadixSort {
       const forward = pass % 2 === 0;
       const shift = pass * RADIX_BITS;
       histogram.push(this.makeHistogram(counts, shift, forward ? keys : keysB));
-      scatter.push(forward ? this.makeScatter(counts, shift, keys, values, keysB, valuesB) : this.makeScatter(counts, shift, keysB, valuesB, keys, values));
+      scatter.push(
+        forward
+          ? this.makeScatter(counts, shift, keys, values, keysB, valuesB)
+          : this.makeScatter(counts, shift, keysB, valuesB, keys, values),
+      );
     }
     const scanBlocks = this.makeScanBlocks(counts);
     return {
-      histogram, scanBlocks, scatter,
-      dispose: () => [...histogram, ...scatter, scanBlocks].forEach((kernel) => kernel.dispose()),
+      histogram,
+      scanBlocks,
+      scatter,
+      dispose: () =>
+        [...histogram, ...scatter, scanBlocks].forEach((kernel) =>
+          kernel.dispose(),
+        ),
     };
   }
 
   private makeIndirectKernels(countBuffer: WgpuBuffer<"uint32">) {
     const count = min(countBuffer.element(uint(0)), this.capacity);
-    const numBlocks = max(count.add(uint(this.blockSize - 1)).div(uint(this.blockSize)), uint(1));
-    const kernels = this.makeKernels({ count, numBlocks, loopBlocks: this.maxBlocks });
-    const argsBuffer = new WgpuBuffer({ renderer: this.renderer, format: "uint32", count: 3, indirect: true, label: "radix_sortIndirectArgs" });
+    const numBlocks = max(
+      count.add(uint(this.blockSize - 1)).div(uint(this.blockSize)),
+      uint(1),
+    );
+    const kernels = this.makeKernels({
+      count,
+      numBlocks,
+      loopBlocks: this.maxBlocks,
+    });
+    const argsBuffer = new WgpuBuffer({
+      renderer: this.renderer,
+      format: "uint32",
+      count: 3,
+      indirect: true,
+      label: "radix_sortIndirectArgs",
+    });
     const args = new WgpuCompute({
       label: "radix_sortIndirectArgs",
       workgroupSize: [1],
@@ -204,7 +304,10 @@ export class WgpuRadixSort {
       },
     });
     return {
-      ...kernels, countBuffer, args, argsBuffer,
+      ...kernels,
+      countBuffer,
+      args,
+      argsBuffer,
       dispose: () => {
         kernels.dispose();
         args.dispose();
@@ -214,7 +317,11 @@ export class WgpuRadixSort {
   }
 
   // One workgroup per block
-  private makeHistogram({ count, numBlocks }: SortCounts, shift: number, keys: WgpuBuffer<"uint32">) {
+  private makeHistogram(
+    { count, numBlocks }: SortCounts,
+    shift: number,
+    keys: WgpuBuffer<"uint32">,
+  ) {
     const { tier, keysPerThread, blockSize, blockHistograms } = this;
     return new WgpuCompute({
       label: `radix_sortHistogram_${shift}`,
@@ -226,15 +333,28 @@ export class WgpuRadixSort {
         atomicStore(counts.element(rank), uint(0));
         workgroupBarrier();
 
-        const base = block.mul(uint(blockSize)).add(rank.mul(uint(keysPerThread))).toVar();
+        const base = block
+          .mul(uint(blockSize))
+          .add(rank.mul(uint(keysPerThread)))
+          .toVar();
         for (let j = 0; j < keysPerThread; j += 1) {
           const i = base.add(uint(j));
           If(i.lessThan(count), () => {
-            atomicAdd(counts.element(keys.element(i).shiftRight(uint(shift)).bitAnd(uint(BINS - 1))), uint(1));
+            atomicAdd(
+              counts.element(
+                keys
+                  .element(i)
+                  .shiftRight(uint(shift))
+                  .bitAnd(uint(BINS - 1)),
+              ),
+              uint(1),
+            );
           });
         }
         workgroupBarrier();
-        blockHistograms.element(rank.mul(numBlocks).add(block)).assign(atomicLoad(counts.element(rank)));
+        blockHistograms
+          .element(rank.mul(numBlocks).add(block))
+          .assign(atomicLoad(counts.element(rank)));
       },
     });
   }
@@ -253,16 +373,36 @@ export class WgpuRadixSort {
         const rowBase = digit.mul(numBlocks).toVar();
         const blocks = numBlocks.toVar();
 
-        Loop({ start: uint(0), end: loopBlocks, type: "uint", condition: "<", update: SCAN_WORKGROUP }, ({ i }: { i: TslNode }) => {
-          const index = i.add(rank).toVar();
-          const inRange = index.lessThan(blocks).toVar();
-          const value = select(inRange, blockHistograms.element(rowBase.add(index)), uint(0)).toVar();
-          const { exclusive, total } = workgroupExclusiveScan(tier, scratch, rank, value);
-          If(inRange, () => {
-            blockHistograms.element(rowBase.add(index)).assign(carry.add(exclusive));
-          });
-          carry.addAssign(total);
-        });
+        Loop(
+          {
+            start: uint(0),
+            end: loopBlocks,
+            type: "uint",
+            condition: "<",
+            update: SCAN_WORKGROUP,
+          },
+          ({ i }: { i: TslNode }) => {
+            const index = i.add(rank).toVar();
+            const inRange = index.lessThan(blocks).toVar();
+            const value = select(
+              inRange,
+              blockHistograms.element(rowBase.add(index)),
+              uint(0),
+            ).toVar();
+            const { exclusive, total } = workgroupExclusiveScan(
+              tier,
+              scratch,
+              rank,
+              value,
+            );
+            If(inRange, () => {
+              blockHistograms
+                .element(rowBase.add(index))
+                .assign(carry.add(exclusive));
+            });
+            carry.addAssign(total);
+          },
+        );
 
         If(rank.equal(uint(0)), () => {
           digitTotals.element(digit).assign(carry);
@@ -273,8 +413,16 @@ export class WgpuRadixSort {
 
   // One workgroup per block. Each repeats the digit totals' scan, which saves a
   // dispatch, sorts the block by digit locally, then scatters.
-  private makeScatter({ count, numBlocks }: SortCounts, shift: number, srcKeys: WgpuBuffer<"uint32">, srcValues: WgpuBuffer<"uint32">, dstKeys: WgpuBuffer<"uint32">, dstValues: WgpuBuffer<"uint32">) {
-    const { tier, keysPerThread, blockSize, blockHistograms, digitTotals } = this;
+  private makeScatter(
+    { count, numBlocks }: SortCounts,
+    shift: number,
+    srcKeys: WgpuBuffer<"uint32">,
+    srcValues: WgpuBuffer<"uint32">,
+    dstKeys: WgpuBuffer<"uint32">,
+    dstValues: WgpuBuffer<"uint32">,
+  ) {
+    const { tier, keysPerThread, blockSize, blockHistograms, digitTotals } =
+      this;
     const posMask = (1 << PACK_SHIFT) - 1;
     return new WgpuCompute({
       label: `radix_sortScatter_${shift}`,
@@ -289,18 +437,36 @@ export class WgpuRadixSort {
         const n = count.toVar();
 
         // rank covers each digit once, so the scan is indexed by digit
-        const { exclusive: binOffset } = workgroupExclusiveScan(tier, scratch, rank, digitTotals.element(rank).toVar());
+        const { exclusive: binOffset } = workgroupExclusiveScan(
+          tier,
+          scratch,
+          rank,
+          digitTotals.element(rank).toVar(),
+        );
         binOffsets.element(rank).assign(binOffset);
 
         const blockBase = block.mul(uint(blockSize)).toVar();
-        const blockCount = select(n.sub(blockBase).lessThan(uint(blockSize)), n.sub(blockBase), uint(blockSize)).toVar();
+        const blockCount = select(
+          n.sub(blockBase).lessThan(uint(blockSize)),
+          n.sub(blockBase),
+          uint(blockSize),
+        ).toVar();
         const threadBase = rank.mul(uint(keysPerThread)).toVar();
 
         for (let j = 0; j < keysPerThread; j += 1) {
           const p = threadBase.add(uint(j)).toVar();
           const i = blockBase.add(p);
-          const digit = select(i.lessThan(n), srcKeys.element(i).shiftRight(uint(shift)).bitAnd(uint(BINS - 1)), uint(PAD_DIGIT));
-          packedWords.element(p).assign(digit.shiftLeft(uint(PACK_SHIFT)).bitOr(p));
+          const digit = select(
+            i.lessThan(n),
+            srcKeys
+              .element(i)
+              .shiftRight(uint(shift))
+              .bitAnd(uint(BINS - 1)),
+            uint(PAD_DIGIT),
+          );
+          packedWords
+            .element(p)
+            .assign(digit.shiftLeft(uint(PACK_SHIFT)).bitOr(p));
         }
 
         // Stable one-bit splits, zeros first
@@ -311,15 +477,25 @@ export class WgpuRadixSort {
           const ones = uint(0).toVar();
           for (let j = 0; j < keysPerThread; j += 1) {
             words.push(packedWords.element(threadBase.add(uint(j))).toVar());
-            bits.push(words[j].shiftRight(uint(PACK_SHIFT + bit)).bitAnd(uint(1)).toVar());
+            bits.push(
+              words[j]
+                .shiftRight(uint(PACK_SHIFT + bit))
+                .bitAnd(uint(1))
+                .toVar(),
+            );
             ones.addAssign(bits[j]);
           }
-          const { exclusive: onesBefore, total: totalOnes } = workgroupExclusiveScan(tier, scratch, rank, ones);
+          const { exclusive: onesBefore, total: totalOnes } =
+            workgroupExclusiveScan(tier, scratch, rank, ones);
           const totalZeros = uint(blockSize).sub(totalOnes).toVar();
           const onesSoFar = onesBefore.toVar();
           for (let j = 0; j < keysPerThread; j += 1) {
             const p = threadBase.add(uint(j));
-            const dst = select(bits[j].equal(uint(1)), totalZeros.add(onesSoFar), p.sub(onesSoFar)).toVar();
+            const dst = select(
+              bits[j].equal(uint(1)),
+              totalZeros.add(onesSoFar),
+              p.sub(onesSoFar),
+            ).toVar();
             packedWords.element(dst).assign(words[j]);
             onesSoFar.addAssign(bits[j]);
           }
@@ -329,8 +505,15 @@ export class WgpuRadixSort {
         // First position of each digit
         for (let j = 0; j < keysPerThread; j += 1) {
           const p = threadBase.add(uint(j));
-          const digit = packedWords.element(p).shiftRight(uint(PACK_SHIFT)).toVar();
-          const previous = select(p.equal(uint(0)), digit.add(uint(1)), packedWords.element(p.sub(uint(1))).shiftRight(uint(PACK_SHIFT)));
+          const digit = packedWords
+            .element(p)
+            .shiftRight(uint(PACK_SHIFT))
+            .toVar();
+          const previous = select(
+            p.equal(uint(0)),
+            digit.add(uint(1)),
+            packedWords.element(p.sub(uint(1))).shiftRight(uint(PACK_SHIFT)),
+          );
           If(digit.notEqual(previous), () => {
             digitStart.element(digit).assign(p);
           });
@@ -344,7 +527,11 @@ export class WgpuRadixSort {
             const word = packedWords.element(p).toVar();
             const digit = word.shiftRight(uint(PACK_SHIFT)).toVar();
             const src = blockBase.add(word.bitAnd(uint(posMask))).toVar();
-            const dst = binOffsets.element(digit).add(blockHistograms.element(digit.mul(numBlocks).add(block))).add(p.sub(digitStart.element(digit))).toVar();
+            const dst = binOffsets
+              .element(digit)
+              .add(blockHistograms.element(digit.mul(numBlocks).add(block)))
+              .add(p.sub(digitStart.element(digit)))
+              .toVar();
             dstKeys.element(dst).assign(srcKeys.element(src));
             dstValues.element(dst).assign(srcValues.element(src));
           });

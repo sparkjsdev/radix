@@ -21,10 +21,38 @@
 // the screen warp's sines at their own depth, so sizes and sort order stay).
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrayReader, GpuArrays, GpuExtSplatReader, TSL, defineBundle, type SplatGenerator, type SplatNode, type TslNode } from "@sparkjsdev/radix";
+import {
+  ArrayData,
+  GpuArrayReader,
+  GpuArrays,
+  GpuExtSplatReader,
+  TSL,
+  defineBundle,
+  type SplatGenerator,
+  type SplatNode,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { LIGHTSTYLE_NORMAL, MAX_LIGHTSTYLES } from "./sim/QuakeSim.js";
 
-const { If, Loop, clamp, float, floor, int, length, max, min, mix, mod, select, sin, uint, uniform, vec2, vec4 } = TSL;
+const {
+  If,
+  Loop,
+  clamp,
+  float,
+  floor,
+  int,
+  length,
+  max,
+  min,
+  mix,
+  mod,
+  select,
+  sin,
+  uint,
+  uniform,
+  vec2,
+  vec4,
+} = TSL;
 
 export type LightMode = "static" | "styles" | "unlit";
 export type SurfaceEffect = "none" | "sky" | "liquid";
@@ -77,17 +105,35 @@ const VALUES = defineBundle({ value: "float32x4" });
 const TEXELS = defineBundle({ rgba: "uint8x4" });
 
 export class QuakeLighting {
-  options: LightingOptions = { enabled: true, effects: true, quantize: false, dlights: true, styles: true, waterWarp: true };
+  options: LightingOptions = {
+    enabled: true,
+    effects: true,
+    quantize: false,
+    dlights: true,
+    styles: true,
+    waterWarp: true,
+  };
   // Game time (cl.time) for the sky and liquid effects
   time = 0;
   // The view is inside water / slime / lava: the warp shows
   underwater = false;
   readonly generator: SplatGenerator<WorldData>;
 
-  private readonly styleValues = new Float32Array(MAX_LIGHTSTYLES).fill(LIGHTSTYLE_NORMAL);
-  private readonly lutData = new ArrayData({ count: LUT_ROWS }).addBundle("values", VALUES);
-  private readonly dlightData = new ArrayData({ count: MAX_DLIGHTS }).addBundle("values", VALUES);
-  private readonly skyData = new ArrayData({ count: 256 * 128 }).addBundle("texels", TEXELS);
+  private readonly styleValues = new Float32Array(MAX_LIGHTSTYLES).fill(
+    LIGHTSTYLE_NORMAL,
+  );
+  private readonly lutData = new ArrayData({ count: LUT_ROWS }).addBundle(
+    "values",
+    VALUES,
+  );
+  private readonly dlightData = new ArrayData({ count: MAX_DLIGHTS }).addBundle(
+    "values",
+    VALUES,
+  );
+  private readonly skyData = new ArrayData({ count: 256 * 128 }).addBundle(
+    "texels",
+    TEXELS,
+  );
   private readonly lut: GpuArrays;
   private readonly dlights: GpuArrays;
   private readonly sky: GpuArrays;
@@ -116,7 +162,9 @@ export class QuakeLighting {
   };
 
   constructor(renderer: WebGPURenderer) {
-    this.setLut(Array.from({ length: LUT_ROWS }, (_, i) => (LUT_ROWS - i) / 32));
+    this.setLut(
+      Array.from({ length: LUT_ROWS }, (_, i) => (LUT_ROWS - i) / 32),
+    );
     this.lut = GpuArrays.fromData(renderer, this.lutData);
     this.dlights = GpuArrays.fromData(renderer, this.dlightData);
     this.sky = GpuArrays.fromData(renderer, this.skyData);
@@ -169,7 +217,11 @@ export class QuakeLighting {
   setDlights(lights: { x: number; y: number; z: number; radius: number }[]) {
     const count = Math.min(MAX_DLIGHTS, lights.length);
     const values = this.dlightData.bundles.values.channels.value.data;
-    lights.slice(0, count).forEach((light, i) => values.set([light.x, light.y, light.z, light.radius], i * 4));
+    lights
+      .slice(0, count)
+      .forEach((light, i) =>
+        values.set([light.x, light.y, light.z, light.radius], i * 4),
+      );
     this.u.dlights.value = count;
     if (count > 0) {
       this.dlights.upload(this.dlightData);
@@ -199,24 +251,47 @@ export class QuakeLighting {
     });
     const lo = uint(floor(row)).toVar();
     const hi = min(lo.add(uint(1)), uint(LUT_ROWS - 1));
-    return mix(this.lutReader.fetch("value", lo).x, this.lutReader.fetch("value", hi).x, row.sub(floor(row)));
+    return mix(
+      this.lutReader.fetch("value", lo).x,
+      this.lutReader.fetch("value", hi).x,
+      row.sub(floor(row)),
+    );
   }
 
   // Brightness factor for a light value 0..255 (R_AliasSetupLighting's)
   lightFactor(light: TslNode): TslNode {
-    return this.lutFactor(float(255.0).sub(clamp(light, 0.0, 255.0)).div(4.0));
+    return this.lutFactor(
+      float(255.0)
+        .sub(clamp(light, 0.0, 255.0))
+        .div(4.0),
+    );
   }
 
   // R_BuildLightMap + R_AddDynamicLights: lightmap bytes (0..255) scaled by
   // the style values (256 = 1) plus every dynamic light in reach of `world`
   // (meters), as the brightness factor
-  surfaceLight(world: TslNode, lightmap0: TslNode, lightmap1: TslNode, style0: TslNode, style1: TslNode): TslNode {
+  surfaceLight(
+    world: TslNode,
+    lightmap0: TslNode,
+    lightmap1: TslNode,
+    style0: TslNode,
+    style1: TslNode,
+  ): TslNode {
     const { u } = this;
-    const light = lightmap0.mul(style0).add(lightmap1.mul(style1)).div(256.0).toVar();
-    Loop({ start: uint(0), end: u.dlights, type: "uint", condition: "<" }, ({ i }: { i: TslNode }) => {
-      const dl = this.dlightReader.fetch("value", i).toVar();
-      light.addAssign(max(dl.w.sub(length(world.sub(dl.xyz)).mul(u.units)), 0.0));
-    });
+    const light = lightmap0
+      .mul(style0)
+      .add(lightmap1.mul(style1))
+      .div(256.0)
+      .toVar();
+    Loop(
+      { start: uint(0), end: u.dlights, type: "uint", condition: "<" },
+      ({ i }: { i: TslNode }) => {
+        const dl = this.dlightReader.fetch("value", i).toVar();
+        light.addAssign(
+          max(dl.w.sub(length(world.sub(dl.xyz)).mul(u.units)), 0.0),
+        );
+      },
+    );
     return this.lightFactor(light);
   }
 
@@ -233,7 +308,9 @@ export class QuakeLighting {
     const world = o.toWorld.mul(vec4(center, 1.0)).xyz.toVar();
 
     If(this.enabledNode.and(o.mode.notEqual(int(MODE.unlit))), () => {
-      const fullbright = o.mode.equal(int(MODE.static)).and(e.greaterThan(254.5));
+      const fullbright = o.mode
+        .equal(int(MODE.static))
+        .and(e.greaterThan(254.5));
       If(fullbright.not(), () => {
         const second = select(o.mode.equal(int(MODE.styles)), e, float(0.0));
         rgb.mulAssign(this.surfaceLight(world, m, second, o.style0, o.style1));
@@ -246,7 +323,10 @@ export class QuakeLighting {
       const base = vec2(m, e).div(255.0).mul(SKY_SIZE);
       const back = mod(base.add(scroll), SKY_SIZE);
       const front = mod(base.add(scroll.mul(2.0)), SKY_SIZE);
-      const texel = (x: TslNode, y: TslNode) => vec4(this.skyReader.fetch("rgba", uint(y).mul(uint(256)).add(uint(x)))).div(255.0);
+      const texel = (x: TslNode, y: TslNode) =>
+        vec4(
+          this.skyReader.fetch("rgba", uint(y).mul(uint(256)).add(uint(x))),
+        ).div(255.0);
       const frontTexel = texel(front.x, front.y).toVar();
       const backTexel = texel(back.x.add(SKY_SIZE), back.y);
       rgb.assign(mix(backTexel.rgb, frontTexel.rgb, frontTexel.a));
@@ -259,8 +339,12 @@ export class QuakeLighting {
       const t = world.z.mul(u.units);
       const phase = u.time.mul(TURB_SPEED);
       const cycle = float((Math.PI * 2) / TURB_CYCLE);
-      world.x.subAssign(sin(t.add(phase).mul(cycle)).mul(TURB_AMP).div(u.units));
-      world.z.subAssign(sin(s.add(phase).mul(cycle)).mul(TURB_AMP).div(u.units));
+      world.x.subAssign(
+        sin(t.add(phase).mul(cycle)).mul(TURB_AMP).div(u.units),
+      );
+      world.z.subAssign(
+        sin(s.add(phase).mul(cycle)).mul(TURB_AMP).div(u.units),
+      );
     });
 
     // Underwater: x by a sine of y and y by a sine of x, in tan units at the
@@ -273,9 +357,17 @@ export class QuakeLighting {
         const tv = view.y.div(depth).toVar();
         const phase = u.time.mul(TURB_SPEED);
         const cycle = float((Math.PI * 2) / TURB_CYCLE);
-        const du = sin(tv.mul(WARP_PIXELS_PER_TAN).add(phase).mul(cycle)).mul(u.warp);
-        const dv = sin(tu.mul(WARP_PIXELS_PER_TAN).add(phase).mul(cycle)).mul(u.warp);
-        world.assign(u.viewInverse.mul(vec4(tu.add(du).mul(depth), tv.add(dv).mul(depth), view.z, 1.0)).xyz);
+        const du = sin(tv.mul(WARP_PIXELS_PER_TAN).add(phase).mul(cycle)).mul(
+          u.warp,
+        );
+        const dv = sin(tu.mul(WARP_PIXELS_PER_TAN).add(phase).mul(cycle)).mul(
+          u.warp,
+        );
+        world.assign(
+          u.viewInverse.mul(
+            vec4(tu.add(du).mul(depth), tv.add(dv).mul(depth), view.z, 1.0),
+          ).xyz,
+        );
       });
     });
     center.assign(o.toObject.mul(vec4(world, 1.0)).xyz);
@@ -291,7 +383,11 @@ export class QuakeLighting {
         const at = list.load("index", i);
         const splat = reader.loadSplat(at).toVar();
         const bz = reader.load("extB", at).z;
-        this.shade(splat, float(bz.shiftRight(uint(24))), float(bz.shiftRight(uint(16)).bitAnd(uint(0xff))));
+        this.shade(
+          splat,
+          float(bz.shiftRight(uint(24))),
+          float(bz.shiftRight(uint(16)).bitAnd(uint(0xff))),
+        );
         return splat;
       },
       bind: ({ source: { splats, light }, indices }) => {
@@ -299,8 +395,11 @@ export class QuakeLighting {
         list.bind(indices, "indices");
         o.mode.value = MODE[light.mode];
         o.style0.value = this.styleValue(light.styles[0]);
-        o.style1.value = light.styles[1] >= 0 ? this.styleValue(light.styles[1]) : 0;
-        o.effect.value = this.options.effects ? EFFECT[light.effect] : EFFECT.none;
+        o.style1.value =
+          light.styles[1] >= 0 ? this.styleValue(light.styles[1]) : 0;
+        o.effect.value = this.options.effects
+          ? EFFECT[light.effect]
+          : EFFECT.none;
         o.toWorld.value.copy(light.matrixWorld);
         o.toObject.value.copy(light.matrixWorld).invert();
       },

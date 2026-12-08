@@ -76,20 +76,61 @@ import * as THREE from "three";
 import { RenderPipeline } from "three/webgpu";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import GUI, { type Controller } from "lil-gui";
-import { CameraControls, GpuArrays, SplatCollection, SplatGenerator, SplatRenderer, TSL, createRenderer, getGpuCaps, type ArrayData } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  GpuArrays,
+  SplatCollection,
+  SplatGenerator,
+  SplatRenderer,
+  TSL,
+  createRenderer,
+  getGpuCaps,
+  type ArrayData,
+} from "@sparkjsdev/radix";
 import { ATTRACTORS, attractorKind } from "./attractors.js";
 import { flameKind, nebulaKind } from "./clouds.js";
 import type { DemoMode, Handoff } from "./demo/demo.js";
-import { Budget, FramePace, Resolution, deviceTier, pixelRatioOf, saveHiDpi, saveQuality, splatsOf, tableBytes, type Quality } from "./device.js";
+import {
+  Budget,
+  FramePace,
+  Resolution,
+  deviceTier,
+  pixelRatioOf,
+  saveHiDpi,
+  saveQuality,
+  splatsOf,
+  tableBytes,
+  type Quality,
+} from "./device.js";
 import { makeBakeUniforms, type Family, type Kind } from "./kind.js";
-import { TRANSITIONS, TableSorter, makeMorphUniforms, morphGenerator, setStyle as setTransitionStyle, type Ordered, type Pairing, type TransitionStyle } from "./morph.js";
+import {
+  TRANSITIONS,
+  TableSorter,
+  makeMorphUniforms,
+  morphGenerator,
+  setStyle as setTransitionStyle,
+  type Ordered,
+  type Pairing,
+  type TransitionStyle,
+} from "./morph.js";
 import { MOTIONS, Motion, type MotionName } from "./motion.js";
 import { PALETTES, paletteAt } from "./palettes.js";
 import { PRESETS, type Preset } from "./presets.js";
 import { Director, SHOTS, type ShotName } from "./shots.js";
 import { SAMPLES } from "./sample.js";
 import {
-  LOOK_DEFAULTS, STYLES, copyPaletteSlot, makeLookUniforms, setPalette, setPaletteSlot, setSky, shadeGenerator, skyNode, skyOf, type Look, type Sky,
+  LOOK_DEFAULTS,
+  STYLES,
+  copyPaletteSlot,
+  makeLookUniforms,
+  setPalette,
+  setPaletteSlot,
+  setSky,
+  shadeGenerator,
+  skyNode,
+  skyOf,
+  type Look,
+  type Sky,
 } from "./shade.js";
 import { FORMULAS, surfaceKind } from "./surfaces.js";
 import { treeKind } from "./tree.js";
@@ -108,7 +149,9 @@ if (params.get("ui") === "0") {
 }
 
 const gpu = params.get("gpu");
-const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto" });
+const renderer = await createRenderer({
+  backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+});
 const webgpu = getGpuCaps(renderer).backend === "webgpu";
 const tier = deviceTier(webgpu);
 const rendering = params.get("render") === "1";
@@ -134,18 +177,31 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 100);
+const camera = new THREE.PerspectiveCamera(
+  40,
+  innerWidth / innerHeight,
+  0.01,
+  100,
+);
 camera.position.set(0, 0.6, 3.4);
 // The page's camera settings. A drag turns the fractal with the finger or
 // mouse on every device (the defaults invert look on touch screens, which
 // suits fly mode, not an orbit)
 const CAMERA = {
-  mode: "orbit" as const, minDistance: 0.02, maxDistance: 20, moveSpeed: 0.6,
-  invertLookX: false, invertLookY: false,
+  mode: "orbit" as const,
+  minDistance: 0.02,
+  maxDistance: 20,
+  moveSpeed: 0.6,
+  invertLookX: false,
+  invertLookY: false,
   // A drag's turn and pan glide on after release (a flick spins the fractal)
   inertia: { look: 0.15, move: 0.15, pointerLook: 0.7, pointerMove: 0.45 },
 };
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: CAMERA });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: CAMERA,
+});
 controls.lookAt(new THREE.Vector3());
 const motion = new Motion(renderer.domElement);
 const director = new Director();
@@ -165,8 +221,13 @@ const KINDS: Kind[] = [
   treeKind(bakeU),
 ];
 const kindById = new Map(KINDS.map((kind) => [kind.id, kind]));
-const defaultsOf = (kind: Kind) => Object.fromEntries(Object.entries(kind.params).map(([key, param]) => [key, param.value]));
-const values: Record<string, Record<string, number>> = Object.fromEntries(KINDS.map((kind) => [kind.id, defaultsOf(kind)]));
+const defaultsOf = (kind: Kind) =>
+  Object.fromEntries(
+    Object.entries(kind.params).map(([key, param]) => [key, param.value]),
+  );
+const values: Record<string, Record<string, number>> = Object.fromEntries(
+  KINDS.map((kind) => [kind.id, defaultsOf(kind)]),
+);
 const presets = PRESETS;
 
 const u = makeLookUniforms();
@@ -184,7 +245,9 @@ const state = {
   coverage: 1,
   motion: motion.mode,
   motionSpeed: 1,
-  transition: TRANSITIONS[params.get("transition") ?? ""] ? params.get("transition")! : "random",
+  transition: TRANSITIONS[params.get("transition") ?? ""]
+    ? params.get("transition")!
+    : "random",
   pairing: "auto" as "auto" | Pairing,
   duration: 2,
   loop: false,
@@ -249,11 +312,18 @@ const sorter = new TableSorter(renderer, state.splats, 2);
 const steadyGenerator = shadeGenerator(u);
 const m = makeMorphUniforms();
 const transitionGenerator = morphGenerator(u, m);
-const splatRenderer = new SplatRenderer({ renderer, params: { maxStdDev: 2.6 } });
+const splatRenderer = new SplatRenderer({
+  renderer,
+  params: { maxStdDev: 2.6 },
+});
 scene.add(splatRenderer);
 
 const makeTable = (): Table => ({
-  arrays: new GpuArrays({ renderer, bundles: { samples: SAMPLES }, capacity: state.splats }),
+  arrays: new GpuArrays({
+    renderer,
+    bundles: { samples: SAMPLES },
+    capacity: state.splats,
+  }),
   ordered: { order: SplatGenerator.indices(renderer, [0]), visible: 0 },
   users: 0,
   retired: false,
@@ -261,10 +331,21 @@ const makeTable = (): Table => ({
 
 // How many tables to keep: the shown one, the next, and bakes ahead, within
 // a share of GPU memory (?cache= sets the count)
-const tablesFor = (splats: number) => Number(params.get("cache")) || Math.max(2, Math.min(8, Math.floor((tier.memory * 0.8) / tableBytes(splats))));
+const tablesFor = (splats: number) =>
+  Number(params.get("cache")) ||
+  Math.max(
+    2,
+    Math.min(8, Math.floor((tier.memory * 0.8) / tableBytes(splats))),
+  );
 let maxTables = tablesFor(state.splats);
 
-const emptyBake = (): Bake => ({ key: "", table: makeTable(), done: 0, inputs: undefined as never, used: 0 });
+const emptyBake = (): Bake => ({
+  key: "",
+  table: makeTable(),
+  done: 0,
+  inputs: undefined as never,
+  used: 0,
+});
 // Every table, a bake each: the shown one (empty at first), the next one,
 // those baked ahead and those kept
 let shownBake = emptyBake();
@@ -290,7 +371,14 @@ function tableFor(keep: Set<string>, force: boolean): Table | undefined {
     return makeTable();
   }
   const victims = bakes
-    .filter((bake) => bake !== shownBake && bake !== nextBake && bake.table.users === 0 && !bake.reading && !keep.has(bake.key))
+    .filter(
+      (bake) =>
+        bake !== shownBake &&
+        bake !== nextBake &&
+        bake.table.users === 0 &&
+        !bake.reading &&
+        !keep.has(bake.key),
+    )
     .sort((a, b) => a.used - b.used);
   const victim = victims[0];
   if (victim) {
@@ -305,7 +393,16 @@ function tableFor(keep: Set<string>, force: boolean): Table | undefined {
 function trim() {
   while (bakes.length > maxTables) {
     const keep = new Set(queue.map((q) => q.key));
-    const idle = bakes.filter((bake) => bake !== shownBake && bake !== nextBake && !keep.has(bake.key) && !bake.reading && bake.table.users === 0).sort((a, b) => a.used - b.used);
+    const idle = bakes
+      .filter(
+        (bake) =>
+          bake !== shownBake &&
+          bake !== nextBake &&
+          !keep.has(bake.key) &&
+          !bake.reading &&
+          bake.table.users === 0,
+      )
+      .sort((a, b) => a.used - b.used);
     if (!idle[0]) {
       return;
     }
@@ -336,31 +433,45 @@ function freeCache() {
 // The release of an object drawing these tables
 function use(...used: Table[]) {
   used.forEach((table) => (table.users += 1));
-  return () => used.forEach((table) => {
-    table.users -= 1;
-    if (table.retired && table.users === 0) {
-      table.arrays.dispose();
-      table.ordered.order.dispose();
-    }
-  });
+  return () =>
+    used.forEach((table) => {
+      table.users -= 1;
+      if (table.retired && table.users === 0) {
+        table.arrays.dispose();
+        table.ordered.order.dispose();
+      }
+    });
 }
 
 function showSteady() {
   const table = shown();
-  splatRenderer.collection = new SplatCollection([SplatCollection.object({
-    generator: steadyGenerator, data: { samples: table.arrays }, count: state.splats, matrixWorld: motion.holder.matrixWorld, release: use(table),
-  })]);
+  splatRenderer.collection = new SplatCollection([
+    SplatCollection.object({
+      generator: steadyGenerator,
+      data: { samples: table.arrays },
+      count: state.splats,
+      matrixWorld: motion.holder.matrixWorld,
+      release: use(table),
+    }),
+  ]);
 }
 
 function showTransition() {
   const [from, to] = [shown(), hidden()];
-  splatRenderer.collection = new SplatCollection([SplatCollection.object({
-    generator: transitionGenerator,
-    data: { from: from.arrays, to: to.arrays, fromOrder: from.ordered, toOrder: to.ordered },
-    count: state.splats,
-    matrixWorld: motion.holder.matrixWorld,
-    release: use(from, to),
-  })]);
+  splatRenderer.collection = new SplatCollection([
+    SplatCollection.object({
+      generator: transitionGenerator,
+      data: {
+        from: from.arrays,
+        to: to.arrays,
+        fromOrder: from.ordered,
+        toOrder: to.ordered,
+      },
+      count: state.splats,
+      matrixWorld: motion.holder.matrixWorld,
+      release: use(from, to),
+    }),
+  ]);
 }
 
 // --- Requests: bake, order, transition; or a change of look alone ---
@@ -443,8 +554,17 @@ function merge(a: Plan, b: Plan): Plan {
     return b;
   }
   return {
-    preset: a.preset, applied: a.applied, long: a.long || b.long, reshape: reshapes(a) || reshapes(b), fresh: a.fresh || b.fresh,
-    remix: { ...a.remix, ...b.remix, look: { ...a.remix?.look, ...b.remix?.look } }, shot: b.shot ?? a.shot,
+    preset: a.preset,
+    applied: a.applied,
+    long: a.long || b.long,
+    reshape: reshapes(a) || reshapes(b),
+    fresh: a.fresh || b.fresh,
+    remix: {
+      ...a.remix,
+      ...b.remix,
+      look: { ...a.remix?.look, ...b.remix?.look },
+    },
+    shot: b.shot ?? a.shot,
   };
 }
 
@@ -453,7 +573,9 @@ function request(change: Plan) {
     pending = pending ? merge(pending, change) : change;
   } else if (phase === "baking" || phase === "sorting") {
     // Into the transition on its way
-    begin(change.preset ? change : { ...merge(current, change), applied: true });
+    begin(
+      change.preset ? change : { ...merge(current, change), applied: true },
+    );
   } else if (reshapes(change)) {
     begin(change);
   } else {
@@ -467,7 +589,13 @@ function viewOf(preset: Preset): View {
   const center = new THREE.Vector3(...(view.target ?? [0, 0, 0]));
   const az = THREE.MathUtils.degToRad(view.azimuth ?? 30);
   const el = THREE.MathUtils.degToRad(view.elevation ?? 20);
-  const position = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(view.distance ?? 3.4).add(center);
+  const position = new THREE.Vector3(
+    Math.cos(el) * Math.sin(az),
+    Math.sin(el),
+    Math.cos(el) * Math.cos(az),
+  )
+    .multiplyScalar(view.distance ?? 3.4)
+    .add(center);
   return { position, target: center, fov: view.fov ?? 40 };
 }
 
@@ -475,30 +603,37 @@ function viewOf(preset: Preset): View {
 function targetOf(change: Plan): Target {
   const preset = change.preset;
   const kind = kindById.get(preset?.kind ?? state.kind)!;
-  const t: Target = preset ? {
-    kind: preset.kind,
-    look: { ...LOOK_DEFAULTS, ...kind.look, ...STYLES[preset.style], ...preset.look },
-    palette: preset.palette,
-    style: preset.style,
-    light: [preset.light?.azimuth ?? 35, preset.light?.elevation ?? 45],
-    bloom: preset.bloom ?? 0.5,
-    exposure: preset.exposure ?? 1,
-    aperture: preset.aperture ?? 0,
-    sampling: preset.sampling ?? "orbit",
-    turn: preset.turn ?? 0,
-    camera: viewOf(preset),
-  } : {
-    kind: state.kind,
-    look: { ...look },
-    palette: state.palette,
-    style: state.style,
-    light: [state.lightAzimuth, state.lightElevation],
-    bloom: state.bloom,
-    exposure: state.exposure,
-    aperture: state.aperture,
-    sampling: state.sampling,
-    turn: state.turn,
-  };
+  const t: Target = preset
+    ? {
+        kind: preset.kind,
+        look: {
+          ...LOOK_DEFAULTS,
+          ...kind.look,
+          ...STYLES[preset.style],
+          ...preset.look,
+        },
+        palette: preset.palette,
+        style: preset.style,
+        light: [preset.light?.azimuth ?? 35, preset.light?.elevation ?? 45],
+        bloom: preset.bloom ?? 0.5,
+        exposure: preset.exposure ?? 1,
+        aperture: preset.aperture ?? 0,
+        sampling: preset.sampling ?? "orbit",
+        turn: preset.turn ?? 0,
+        camera: viewOf(preset),
+      }
+    : {
+        kind: state.kind,
+        look: { ...look },
+        palette: state.palette,
+        style: state.style,
+        light: [state.lightAzimuth, state.lightElevation],
+        bloom: state.bloom,
+        exposure: state.exposure,
+        aperture: state.aperture,
+        sampling: state.sampling,
+        turn: state.turn,
+      };
   const remix = change.remix ?? {};
   if (remix.style) {
     t.style = remix.style;
@@ -519,26 +654,62 @@ const round = (value: number, digits = 4) => Number(value.toFixed(digits));
 // What a plan would bake, changing nothing: its writer's inputs and its key
 function bakeOf(change: Plan, t: Target): BakeInputs & { key: string } {
   const kind = kindById.get(t.kind)!;
-  const kindValues = change.preset && !change.applied ? { ...defaultsOf(kind), ...change.preset.params } : { ...values[kind.id] };
+  const kindValues =
+    change.preset && !change.applied
+      ? { ...defaultsOf(kind), ...change.preset.params }
+      : { ...values[kind.id] };
   // Camera sampling bakes for where the camera will be, seen from the
   // fractal at rest (idle motion only nudges it from there)
   const view = new THREE.Matrix4();
   if (t.camera) {
-    view.lookAt(t.camera.position, t.camera.target, camera.up).setPosition(t.camera.position);
+    view
+      .lookAt(t.camera.position, t.camera.target, camera.up)
+      .setPosition(t.camera.position);
   } else {
     camera.updateMatrixWorld();
     view.copy(camera.matrixWorld);
   }
-  const tanY = Math.tan(THREE.MathUtils.degToRad((t.camera?.fov ?? camera.fov) / 2));
+  const tanY = Math.tan(
+    THREE.MathUtils.degToRad((t.camera?.fov ?? camera.fov) / 2),
+  );
   const inputs: BakeInputs = {
-    kind, values: kindValues, seed: 0, view, tanY, aspect: camera.aspect, light: lightDirection(...t.light), sampling: t.sampling, coverage: state.coverage,
+    kind,
+    values: kindValues,
+    seed: 0,
+    view,
+    tanY,
+    aspect: camera.aspect,
+    light: lightDirection(...t.light),
+    sampling: t.sampling,
+    coverage: state.coverage,
   };
-  const sorted = Object.entries(kindValues).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, value]) => [name, round(value)]);
-  const seen = t.sampling === "camera" ? [...view.elements.map((value) => round(value, 3)), round(tanY), round(camera.aspect, 3)] : 0;
-  return { ...inputs, key: JSON.stringify([kind.id, sorted, t.sampling, t.light.map((value) => round(value, 2)), round(state.coverage), state.splats, seen]) };
+  const sorted = Object.entries(kindValues)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([name, value]) => [name, round(value)]);
+  const seen =
+    t.sampling === "camera"
+      ? [
+          ...view.elements.map((value) => round(value, 3)),
+          round(tanY),
+          round(camera.aspect, 3),
+        ]
+      : 0;
+  return {
+    ...inputs,
+    key: JSON.stringify([
+      kind.id,
+      sorted,
+      t.sampling,
+      t.light.map((value) => round(value, 2)),
+      round(state.coverage),
+      state.splats,
+      seen,
+    ]),
+  };
 }
 
-const presetKey = (preset: Preset) => bakeOf({ preset, long: true }, targetOf({ preset, long: true })).key;
+const presetKey = (preset: Preset) =>
+  bakeOf({ preset, long: true }, targetOf({ preset, long: true })).key;
 
 // Sets every uniform a bake's writer reads
 function applyInputs(b: BakeInputs) {
@@ -570,7 +741,10 @@ function begin(change: Plan) {
   if (preset && !change.applied) {
     state.preset = preset.name;
     state.kind = preset.kind;
-    values[preset.kind] = { ...defaultsOf(kindById.get(preset.kind)!), ...preset.params };
+    values[preset.kind] = {
+      ...defaultsOf(kindById.get(preset.kind)!),
+      ...preset.params,
+    };
     announce(preset);
   }
   target = targetOf(change);
@@ -589,8 +763,12 @@ function begin(change: Plan) {
   if (!bake) {
     bakeSeed += 1;
     bake = {
-      key, table: tableFor(new Set(), true)!, done: 0, inputs: { ...wanted, seed: bakeSeed },
-      preset: preset && key === presetKey(preset) ? preset : undefined, used: 0,
+      key,
+      table: tableFor(new Set(), true)!,
+      done: 0,
+      inputs: { ...wanted, seed: bakeSeed },
+      preset: preset && key === presetKey(preset) ? preset : undefined,
+      used: 0,
     };
     bakes.push(bake);
   }
@@ -600,7 +778,11 @@ function begin(change: Plan) {
   baked.add(target.kind);
 
   if (change.long) {
-    styleName = change.style ?? (state.transition === "random" ? pick(Object.keys(TRANSITIONS)) : state.transition);
+    styleName =
+      change.style ??
+      (state.transition === "random"
+        ? pick(Object.keys(TRANSITIONS))
+        : state.transition);
     style = TRANSITIONS[styleName];
     pairing = state.pairing === "auto" ? style.pairing : state.pairing;
     duration = state.duration;
@@ -626,7 +808,11 @@ const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 // Rows [done, done + count) of a bake
 function bakeChunk(bake: Bake, count: number) {
   applyInputs(bake.inputs);
-  bake.table.arrays.write(bake.inputs.kind.writer(), { at: bake.done, count, first: bake.done });
+  bake.table.arrays.write(bake.inputs.kind.writer(), {
+    at: bake.done,
+    count,
+    first: bake.done,
+  });
   bake.done += count;
 }
 
@@ -638,7 +824,13 @@ function bakeStep(dt: number) {
     return false;
   }
   if (phase === "baking" && nextBake) {
-    bakeChunk(nextBake, Math.min(nextBudget.next(dt, pace.base * 0.5 + 2), state.splats - nextBake.done));
+    bakeChunk(
+      nextBake,
+      Math.min(
+        nextBudget.next(dt, pace.base * 0.5 + 2),
+        state.splats - nextBake.done,
+      ),
+    );
     if (nextBake.done >= state.splats) {
       bakeSeconds = (performance.now() - bakeStart) / 1000;
       phase = "sorting";
@@ -646,7 +838,11 @@ function bakeStep(dt: number) {
     }
     return true;
   }
-  if ((phase === "idle" || phase === "morphing" || phase === "restyling") && firstShown && (!demo?.active || demo.idle)) {
+  if (
+    (phase === "idle" || phase === "morphing" || phase === "restyling") &&
+    firstShown &&
+    (!demo?.active || demo.idle)
+  ) {
     return bakeAhead(dt);
   }
   return false;
@@ -680,13 +876,21 @@ let surpriseNext = false;
 // holds 3 tables on the GPU (the shown one, the next, the bake under way)
 const stashQueue = tier.platform !== "desktop" || params.get("stash") === "1";
 const cpuBakes = new Map<string, { data: ArrayData; inputs: BakeInputs }>();
-const queueSize = () => (stashQueue ? 4 : Math.max(1, Math.min(4, maxTables - 2)));
+const queueSize = () =>
+  stashQueue ? 4 : Math.max(1, Math.min(4, maxTables - 2));
 // How long a kind takes to bake, roughly: sphere-traced surfaces the most
-const COST: Record<Family, number> = { surface: 4, tree: 2, cloud: 1, threads: 1 };
+const COST: Record<Family, number> = {
+  surface: 4,
+  tree: 2,
+  cloud: 1,
+  threads: 1,
+};
 const costOf = (preset: Preset) => COST[kindById.get(preset.kind)!.family];
 const light = (preset: Preset) => costOf(preset) < 4;
-const pairingOf = (name: string) => (state.pairing === "auto" ? TRANSITIONS[name].pairing : state.pairing);
-const bakeFor = (key: string) => bakes.find((bake) => bake.key === key && bake !== shownBake);
+const pairingOf = (name: string) =>
+  state.pairing === "auto" ? TRANSITIONS[name].pairing : state.pairing;
+const bakeFor = (key: string) =>
+  bakes.find((bake) => bake.key === key && bake !== shownBake);
 const onGpu = (q: Queued) => (bakeFor(q.key)?.done ?? 0) >= state.splats;
 const isReady = (q: Queued) => onGpu(q) || cpuBakes.has(q.key);
 
@@ -695,7 +899,14 @@ function restore(key: string, preset: Preset | undefined, table: Table): Bake {
   const saved = cpuBakes.get(key)!;
   table.arrays.upload(saved.data);
   table.pairing = undefined;
-  const bake: Bake = { key, table, done: state.splats, inputs: saved.inputs, preset, used: performance.now() };
+  const bake: Bake = {
+    key,
+    table,
+    done: state.splats,
+    inputs: saved.inputs,
+    preset,
+    used: performance.now(),
+  };
   bakes.push(bake);
   return bake;
 }
@@ -707,24 +918,36 @@ function settle(bake: Bake) {
     return;
   }
   bake.reading = true;
-  void bake.table.arrays.read({ start: 0, count: state.splats }).then((data) => {
-    cpuBakes.set(bake.key, { data, inputs: bake.inputs });
-  }).finally(() => {
-    bake.reading = false;
-    if (bake !== nextBake && bake !== shownBake && bake.table.users === 0) {
-      bakes = bakes.filter((each) => each !== bake);
-      retire(bake.table);
-    }
-  });
+  void bake.table.arrays
+    .read({ start: 0, count: state.splats })
+    .then((data) => {
+      cpuBakes.set(bake.key, { data, inputs: bake.inputs });
+    })
+    .finally(() => {
+      bake.reading = false;
+      if (bake !== nextBake && bake !== shownBake && bake.table.users === 0) {
+        bakes = bakes.filter((each) => each !== bake);
+        retire(bake.table);
+      }
+    });
 }
 
 function queued(preset: Preset): Queued {
-  const style = state.transition === "random" ? pick(Object.keys(TRANSITIONS)) : state.transition;
+  const style =
+    state.transition === "random"
+      ? pick(Object.keys(TRANSITIONS))
+      : state.transition;
   const remix = Math.random() < 0.35 ? randomLook() : {};
   if (preset.sampling !== "camera" && Math.random() < 0.5) {
     remix.camera = nudged(viewOf(preset));
   }
-  return { preset, style, remix, shot: preset.sampling === "camera" ? "hold" : randomShot(), key: presetKey(preset) };
+  return {
+    preset,
+    style,
+    remix,
+    shot: preset.sampling === "camera" ? "hold" : randomShot(),
+    key: presetKey(preset),
+  };
 }
 
 // New fractals up to the queue's size: never the one shown, a new kind
@@ -736,7 +959,9 @@ function fillQueue() {
     const taken = new Set([state.preset, ...queue.map((q) => q.preset.name)]);
     const fresh = presets.filter((preset) => !taken.has(preset.name));
     // At least one light fractal queued, so the first surprise lands soon
-    const pool = queue.some((q) => light(q.preset)) ? fresh : fresh.filter(light);
+    const pool = queue.some((q) => light(q.preset))
+      ? fresh
+      : fresh.filter(light);
     const varied = pool.filter((preset) => preset.kind !== last);
     if (pool.length === 0) {
       return;
@@ -756,9 +981,12 @@ function bakeAhead(dt: number) {
     return false;
   }
   // Until one is ready, the cheapest left; then each in turn
-  const left = (q: Queued) => costOf(q.preset) * (1 - (bakeFor(q.key)?.done ?? 0) / state.splats);
+  const left = (q: Queued) =>
+    costOf(q.preset) * (1 - (bakeFor(q.key)?.done ?? 0) / state.splats);
   turn = (turn + 1) % open.length;
-  const q = queue.some(isReady) ? open[turn] : open.reduce((a, b) => (left(b) < left(a) ? b : a));
+  const q = queue.some(isReady)
+    ? open[turn]
+    : open.reduce((a, b) => (left(b) < left(a) ? b : a));
   let bake = bakeFor(q.key);
   if (!bake) {
     const table = tableFor(new Set(queue.map((each) => each.key)), false);
@@ -766,9 +994,19 @@ function bakeAhead(dt: number) {
       presort();
       return false;
     }
-    const inputs = bakeOf({ preset: q.preset, long: true }, targetOf({ preset: q.preset, long: true }));
+    const inputs = bakeOf(
+      { preset: q.preset, long: true },
+      targetOf({ preset: q.preset, long: true }),
+    );
     bakeSeed += 1;
-    bake = { key: q.key, table, done: 0, inputs: { ...inputs, seed: bakeSeed }, preset: q.preset, used: performance.now() };
+    bake = {
+      key: q.key,
+      table,
+      done: 0,
+      inputs: { ...inputs, seed: bakeSeed },
+      preset: q.preset,
+      used: performance.now(),
+    };
     bakes.push(bake);
     baked.add(q.preset.kind);
   }
@@ -798,17 +1036,30 @@ function bakeAheadStashed(dt: number) {
   if (open.length === 0) {
     return false;
   }
-  const left = (q: Queued) => costOf(q.preset) * (1 - (bakeFor(q.key)?.done ?? 0) / state.splats);
-  const q = open.find((each) => bakeFor(each.key)) ?? open.reduce((a, b) => (left(b) < left(a) ? b : a));
+  const left = (q: Queued) =>
+    costOf(q.preset) * (1 - (bakeFor(q.key)?.done ?? 0) / state.splats);
+  const q =
+    open.find((each) => bakeFor(each.key)) ??
+    open.reduce((a, b) => (left(b) < left(a) ? b : a));
   let bake = bakeFor(q.key);
   if (!bake) {
     const table = tableFor(keep, false);
     if (!table) {
       return false;
     }
-    const inputs = bakeOf({ preset: q.preset, long: true }, targetOf({ preset: q.preset, long: true }));
+    const inputs = bakeOf(
+      { preset: q.preset, long: true },
+      targetOf({ preset: q.preset, long: true }),
+    );
     bakeSeed += 1;
-    bake = { key: q.key, table, done: 0, inputs: { ...inputs, seed: bakeSeed }, preset: q.preset, used: performance.now() };
+    bake = {
+      key: q.key,
+      table,
+      done: 0,
+      inputs: { ...inputs, seed: bakeSeed },
+      preset: q.preset,
+      used: performance.now(),
+    };
     bakes.push(bake);
     baked.add(q.preset.kind);
   }
@@ -832,21 +1083,29 @@ function presort() {
   }
   const p = pairingOf(head.style);
   const queuedTable = bakeFor(head.key)!.table;
-  const table = queuedTable.pairing !== p ? queuedTable : shown().pairing !== p && shown().ordered.visible > 0 ? shown() : undefined;
+  const table =
+    queuedTable.pairing !== p
+      ? queuedTable
+      : shown().pairing !== p && shown().ordered.visible > 0
+        ? shown()
+        : undefined;
   if (!table) {
     return;
   }
   presorting = true;
-  void sorter.sort(table.arrays, state.splats, p).then((ordered) => {
-    const drawn = table === shown() ? 1 : 0;
-    if (phase === "idle" && !table.retired && table.users <= drawn) {
-      table.ordered.order.dispose();
-      table.ordered = ordered;
-      table.pairing = p;
-    } else {
-      ordered.order.dispose();
-    }
-  }).finally(() => (presorting = false));
+  void sorter
+    .sort(table.arrays, state.splats, p)
+    .then((ordered) => {
+      const drawn = table === shown() ? 1 : 0;
+      if (phase === "idle" && !table.retired && table.users <= drawn) {
+        table.ordered.order.dispose();
+        table.ordered = ordered;
+        table.pairing = p;
+      } else {
+        ordered.order.dispose();
+      }
+    })
+    .finally(() => (presorting = false));
 }
 
 // Both tables in this transition's order (a table keeps the last one it
@@ -854,7 +1113,12 @@ function presort() {
 async function order(id: number) {
   const [from, to] = [shown(), hidden()];
   if (to.pairing !== pairing) {
-    const sorted = await sorter.sort(to.arrays, state.splats, pairing, to.ordered.order);
+    const sorted = await sorter.sort(
+      to.arrays,
+      state.splats,
+      pairing,
+      to.ordered.order,
+    );
     to.ordered = sorted;
     to.pairing = pairing;
     if (id !== generation) {
@@ -862,7 +1126,12 @@ async function order(id: number) {
     }
   }
   if (from.pairing !== pairing && from.ordered.visible > 0) {
-    from.ordered = await sorter.sort(from.arrays, state.splats, pairing, from.ordered.order);
+    from.ordered = await sorter.sort(
+      from.arrays,
+      state.splats,
+      pairing,
+      from.ordered.order,
+    );
     from.pairing = pairing;
     if (id !== generation) {
       return;
@@ -872,16 +1141,20 @@ async function order(id: number) {
 }
 
 // The look, sky, light and post values a transition or restyle runs between
-let tween: {
-  time: number;
-  reverse: boolean;
-  look: [Look, Look];
-  sky: [Sky, Sky];
-  light: [THREE.Vector3, THREE.Vector3];
-  post: [number[], number[]];
-} | undefined;
+let tween:
+  | {
+      time: number;
+      reverse: boolean;
+      look: [Look, Look];
+      sky: [Sky, Sky];
+      light: [THREE.Vector3, THREE.Vector3];
+      post: [number[], number[]];
+    }
+  | undefined;
 // The camera's own tween, which may outlast the look's; then the shot
-let cameraTween: { from: View; to: View; time: number; length: number } | undefined;
+let cameraTween:
+  | { from: View; to: View; time: number; length: number }
+  | undefined;
 let queuedShot: ShotName | undefined;
 
 function startTween(to: Target) {
@@ -898,11 +1171,18 @@ function startTween(to: Target) {
     look: [{ ...look }, { ...to.look }],
     sky: [sky, skyOf(PALETTES[to.palette])],
     light: [u.lightDir.value.clone(), lightDirection(...to.light)],
-    post: [[state.bloom, state.exposure, state.aperture], [to.bloom, to.exposure, to.aperture]],
+    post: [
+      [state.bloom, state.exposure, state.aperture],
+      [to.bloom, to.exposure, to.aperture],
+    ],
   };
   if (to.camera) {
     cameraTween = {
-      from: { position: camera.position.clone(), target: controls.getTarget(new THREE.Vector3()), fov: camera.fov },
+      from: {
+        position: camera.position.clone(),
+        target: controls.getTarget(new THREE.Vector3()),
+        fov: camera.fov,
+      },
       to: to.camera,
       time: 0,
       length: Math.max(duration, 1.4),
@@ -976,7 +1256,9 @@ function transitionStep(seconds: number) {
   }
   setSky(u, tween.sky[0], tween.sky[1], k);
   u.lightDir.value.lerpVectors(tween.light[0], tween.light[1], k).normalize();
-  [state.bloom, state.exposure, state.aperture] = tween.post[0].map((from, i) => mixNumbers(from, tween!.post[1][i], k));
+  [state.bloom, state.exposure, state.aperture] = tween.post[0].map((from, i) =>
+    mixNumbers(from, tween!.post[1][i], k),
+  );
 
   if (t >= 1 && !(state.loop && phase === "morphing" && !pending)) {
     finishTransition();
@@ -987,7 +1269,10 @@ function cameraStep(seconds: number) {
   if (!cameraTween) {
     return;
   }
-  cameraTween.time = Math.min(1, cameraTween.time + seconds / cameraTween.length);
+  cameraTween.time = Math.min(
+    1,
+    cameraTween.time + seconds / cameraTween.length,
+  );
   const c = THREE.MathUtils.smootherstep(cameraTween.time, 0, 1);
   const { from, to } = cameraTween;
   camera.position.lerpVectors(from.position, to.position, c);
@@ -1046,7 +1331,15 @@ function allocate() {
 // --- Surprises: the next queued fractal once it is baked (usually), else
 // a quick change of look or view for this one; then a shot ---
 
-const SHOT_WEIGHTS: [ShotName, number][] = [["hold", 2], ["spin", 2], ["zoom", 2], ["orbit", 3], ["truck", 1.5], ["crane", 1.5], ["push", 1.5]];
+const SHOT_WEIGHTS: [ShotName, number][] = [
+  ["hold", 2],
+  ["spin", 2],
+  ["zoom", 2],
+  ["orbit", 3],
+  ["truck", 1.5],
+  ["crane", 1.5],
+  ["push", 1.5],
+];
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 function randomShot(): ShotName {
@@ -1056,16 +1349,24 @@ function randomShot(): ShotName {
 
 function randomLook(): Partial<Remix> {
   const remix: Partial<Remix> = {
-    look: { frequency: rand(0.6, 2.2), shift: rand(0, 1), accent: rand(-0.4, 0.8) },
+    look: {
+      frequency: rand(0.6, 2.2),
+      shift: rand(0, 1),
+      accent: rand(-0.4, 0.8),
+    },
     bloom: rand(0.25, 1.2),
     exposure: rand(0.9, 1.12),
     aperture: Math.random() < 0.15 ? rand(0.004, 0.011) : 0,
   };
   if (Math.random() < 0.85) {
-    remix.palette = pick(Object.keys(PALETTES).filter((name) => name !== state.palette));
+    remix.palette = pick(
+      Object.keys(PALETTES).filter((name) => name !== state.palette),
+    );
   }
   if (Math.random() < 0.35) {
-    remix.style = pick(Object.keys(STYLES).filter((name) => name !== state.style));
+    remix.style = pick(
+      Object.keys(STYLES).filter((name) => name !== state.style),
+    );
   }
   return remix;
 }
@@ -1074,10 +1375,17 @@ function randomLook(): Partial<Remix> {
 function nudged(view: View): View {
   const offset = view.position.clone().sub(view.target);
   const distance = offset.length() * rand(0.75, 1.2);
-  const azimuth = Math.atan2(offset.x, offset.z) + (Math.random() < 0.5 ? -1 : 1) * THREE.MathUtils.degToRad(rand(25, 80));
+  const azimuth =
+    Math.atan2(offset.x, offset.z) +
+    (Math.random() < 0.5 ? -1 : 1) * THREE.MathUtils.degToRad(rand(25, 80));
   const elevation = THREE.MathUtils.degToRad(rand(-5, 45));
-  const position = new THREE.Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth))
-    .multiplyScalar(distance).add(view.target);
+  const position = new THREE.Vector3(
+    Math.cos(elevation) * Math.sin(azimuth),
+    Math.sin(elevation),
+    Math.cos(elevation) * Math.cos(azimuth),
+  )
+    .multiplyScalar(distance)
+    .add(view.target);
   return { position, target: view.target.clone(), fov: view.fov };
 }
 
@@ -1092,7 +1400,13 @@ function surprise() {
   if (ready && Math.random() < 0.85) {
     queue = queue.filter((q) => q !== ready);
     announce(ready.preset);
-    request({ preset: ready.preset, long: true, remix: ready.remix, shot: ready.shot, style: ready.style });
+    request({
+      preset: ready.preset,
+      long: true,
+      remix: ready.remix,
+      shot: ready.shot,
+      style: ready.style,
+    });
     cpuBakes.delete(ready.key);
     return;
   }
@@ -1100,15 +1414,28 @@ function surprise() {
   const fromCamera = state.sampling === "camera";
   const remix = randomLook();
   if (!fromCamera && Math.random() < 0.7) {
-    remix.camera = nudged({ position: camera.position.clone(), target: controls.getTarget(new THREE.Vector3()), fov: camera.fov });
+    remix.camera = nudged({
+      position: camera.position.clone(),
+      target: controls.getTarget(new THREE.Vector3()),
+      fov: camera.fov,
+    });
   }
-  request({ long: false, reshape: false, remix, shot: fromCamera ? "hold" : randomShot() });
+  request({
+    long: false,
+    reshape: false,
+    remix,
+    shot: fromCamera ? "hold" : randomShot(),
+  });
 }
 
 // Every kind's bake program, compiled while the first fractal bakes (the
 // screen shows only the sky) or later while nothing else happens, so a
 // first bake of a kind never stalls a frame
-const warmTable = new GpuArrays({ renderer, bundles: { samples: SAMPLES }, capacity: 4096 });
+const warmTable = new GpuArrays({
+  renderer,
+  bundles: { samples: SAMPLES },
+  capacity: 4096,
+});
 let warmAt = 0;
 
 function warmStep(now: number) {
@@ -1128,7 +1455,12 @@ function warmStep(now: number) {
 const pipeline = new RenderPipeline(renderer);
 const scenePass = pass(scene, camera);
 const sceneColor = scenePass.getTextureNode("output");
-const glow = bloom(sceneColor, state.bloom, state.bloomRadius, state.bloomThreshold);
+const glow = bloom(
+  sceneColor,
+  state.bloom,
+  state.bloomRadius,
+  state.bloomThreshold,
+);
 pipeline.outputNode = sceneColor.add(glow);
 scene.backgroundNode = skyNode(u);
 
@@ -1137,10 +1469,18 @@ scene.backgroundNode = skyNode(u);
 function lightDirection(azimuth: number, elevation: number) {
   const az = THREE.MathUtils.degToRad(azimuth);
   const el = THREE.MathUtils.degToRad(elevation);
-  return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  return new THREE.Vector3(
+    Math.cos(el) * Math.sin(az),
+    Math.sin(el),
+    Math.cos(el) * Math.cos(az),
+  );
 }
 
-const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 function announce(preset: Preset) {
   titleName.textContent = preset.name;
@@ -1149,7 +1489,10 @@ function announce(preset: Preset) {
   clearTimeout(fadeTimer);
   fadeTimer = setTimeout(() => title.classList.add("faded"), 5000);
   for (const chip of gallery.children) {
-    chip.classList.toggle("active", (chip as HTMLElement).dataset.name === preset.name);
+    chip.classList.toggle(
+      "active",
+      (chip as HTMLElement).dataset.name === preset.name,
+    );
   }
 }
 
@@ -1185,7 +1528,11 @@ for (const preset of presets) {
   const chip = document.createElement("button");
   chip.dataset.name = preset.name;
   const palette = PALETTES[preset.palette];
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => paletteAt(palette, t * 0.9).map((c) => Math.round(c * 255 * 0.8)).join(","));
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((t) =>
+    paletteAt(palette, t * 0.9)
+      .map((c) => Math.round(c * 255 * 0.8))
+      .join(","),
+  );
   chip.style.background = `linear-gradient(120deg, ${stops.map((rgb) => `rgb(${rgb})`).join(", ")})`;
   chip.innerHTML = `${preset.name}<small>${kindById.get(preset.kind)!.label}</small>`;
   chip.onclick = () => {
@@ -1204,10 +1551,13 @@ if (tier.platform !== "desktop") {
 }
 // The swipe direction, for this visit (the demos' camera too)
 const swipe = { reverse: false };
-gui.add(swipe, "reverse").name("reverse swipe").onChange((on: boolean) => {
-  controls.settings.invertLookX = on;
-  controls.settings.invertLookY = on;
-});
+gui
+  .add(swipe, "reverse")
+  .name("reverse swipe")
+  .onChange((on: boolean) => {
+    controls.settings.invertLookX = on;
+    controls.settings.invertLookY = on;
+  });
 let shapeFolder: GUI | undefined;
 const listeners: Controller[] = [];
 const edit = () => request({ long: false });
@@ -1220,11 +1570,17 @@ function rebuildGui() {
   shapeFolder = gui.addFolder(`Shape: ${kind.label}`);
   const kindValues = values[kind.id];
   for (const [key, param] of Object.entries(kind.params)) {
-    shapeFolder.add(kindValues, key, param.min, param.max, param.step ?? 0.01).name(param.label ?? key).onFinishChange(edit);
+    shapeFolder
+      .add(kindValues, key, param.min, param.max, param.step ?? 0.01)
+      .name(param.label ?? key)
+      .onFinishChange(edit);
   }
   shapeFolder.add({ reseed }, "reseed").name("new samples (R)");
   // Right under the gallery folder
-  gui.$children.insertBefore(shapeFolder.domElement, transitionFolder.domElement.nextSibling);
+  gui.$children.insertBefore(
+    shapeFolder.domElement,
+    transitionFolder.domElement.nextSibling,
+  );
 }
 
 const watch = <T extends Controller>(controller: T) => {
@@ -1233,30 +1589,75 @@ const watch = <T extends Controller>(controller: T) => {
 };
 
 const galleryFolder = gui.addFolder("Gallery");
-watch(galleryFolder.add(state, "preset", presets.map((preset) => preset.name)).onChange((name: string) => show(presets.find((preset) => preset.name === name)!)));
-watch(galleryFolder.add(state, "kind", Object.fromEntries(KINDS.map((kind) => [kind.label, kind.id]))).name("fractal").onChange((id: string) => {
-  request({ long: true, remix: { look: kindById.get(id)!.look } });
-  rebuildGui();
-}));
+watch(
+  galleryFolder
+    .add(
+      state,
+      "preset",
+      presets.map((preset) => preset.name),
+    )
+    .onChange((name: string) =>
+      show(presets.find((preset) => preset.name === name)!),
+    ),
+);
+watch(
+  galleryFolder
+    .add(
+      state,
+      "kind",
+      Object.fromEntries(KINDS.map((kind) => [kind.label, kind.id])),
+    )
+    .name("fractal")
+    .onChange((id: string) => {
+      request({ long: true, remix: { look: kindById.get(id)!.look } });
+      rebuildGui();
+    }),
+);
 galleryFolder.add({ surprise }, "surprise").name("surprise me (space)");
 watch(galleryFolder.add(state, "tour").name("tour (T)"));
-galleryFolder.add(state, "tourOrder", ["surprise", "in order"]).name("tour moves");
+galleryFolder
+  .add(state, "tourOrder", ["surprise", "in order"])
+  .name("tour moves");
 galleryFolder.add(state, "tourSeconds", 8, 90, 1).name("seconds each");
-watch(galleryFolder.add(state, "motion", [...MOTIONS]).onChange((mode: MotionName) => motion.setMode(mode)));
-galleryFolder.add(state, "motionSpeed", 0, 4, 0.01).name("motion speed").onChange((speed: number) => (motion.speed = speed));
+watch(
+  galleryFolder
+    .add(state, "motion", [...MOTIONS])
+    .onChange((mode: MotionName) => motion.setMode(mode)),
+);
+galleryFolder
+  .add(state, "motionSpeed", 0, 4, 0.01)
+  .name("motion speed")
+  .onChange((speed: number) => (motion.speed = speed));
 
 const transitionFolder = gui.addFolder("Transitions");
-watch(transitionFolder.add(state, "transition", [...Object.keys(TRANSITIONS), "random"]).name("style"));
-watch(transitionFolder.add(state, "pairing", { auto: "auto", "nearest (Hilbert curve)": "hilbert", "by height": "layers", "by radius": "radial", "by angle": "spiral", random: "random" }));
+watch(
+  transitionFolder
+    .add(state, "transition", [...Object.keys(TRANSITIONS), "random"])
+    .name("style"),
+);
+watch(
+  transitionFolder.add(state, "pairing", {
+    auto: "auto",
+    "nearest (Hilbert curve)": "hilbert",
+    "by height": "layers",
+    "by radius": "radial",
+    "by angle": "spiral",
+    random: "random",
+  }),
+);
 transitionFolder.add(state, "duration", 0.3, 10, 0.1).name("seconds");
 watch(transitionFolder.add(state, "loop").name("loop between the last two"));
 transitionFolder.close();
 
 const colorFolder = gui.addFolder("Color");
-watch(colorFolder.add(state, "palette", Object.keys(PALETTES)).onChange((name: string) => {
-  setPalette(u, PALETTES[name]);
-  sky = skyOf(PALETTES[name]);
-}));
+watch(
+  colorFolder
+    .add(state, "palette", Object.keys(PALETTES))
+    .onChange((name: string) => {
+      setPalette(u, PALETTES[name]);
+      sky = skyOf(PALETTES[name]);
+    }),
+);
 watch(colorFolder.add(look, "frequency", 0.1, 6, 0.01));
 watch(colorFolder.add(look, "shift", 0, 2, 0.001));
 watch(colorFolder.add(look, "cycle", -0.3, 0.3, 0.001).name("cycle speed"));
@@ -1265,33 +1666,81 @@ watch(colorFolder.add(look, "saturation", 0, 2, 0.01));
 watch(colorFolder.add(u.background, "value", 0, 2, 0.01).name("sky"));
 
 const lightFolder = gui.addFolder("Light");
-watch(lightFolder.add(state, "style", Object.keys(STYLES)).onChange((name: string) => {
-  Object.assign(look, STYLES[name]);
-  listeners.forEach((controller) => controller.updateDisplay());
-}));
+watch(
+  lightFolder
+    .add(state, "style", Object.keys(STYLES))
+    .onChange((name: string) => {
+      Object.assign(look, STYLES[name]);
+      listeners.forEach((controller) => controller.updateDisplay());
+    }),
+);
 const relight = () => {
-  u.lightDir.value.copy(lightDirection(state.lightAzimuth, state.lightElevation));
+  u.lightDir.value.copy(
+    lightDirection(state.lightAzimuth, state.lightElevation),
+  );
 };
-watch(lightFolder.add(state, "lightAzimuth", -180, 180, 1).name("azimuth").onChange(relight).onFinishChange(edit));
-watch(lightFolder.add(state, "lightElevation", -10, 90, 1).name("elevation").onChange(relight).onFinishChange(edit));
-for (const [key, min, max] of [["key", 0, 4], ["ambient", 0, 2], ["occlusion", 0, 1], ["shadows", 0, 1], ["specular", 0, 3], ["shininess", 2, 120], ["metal", 0, 1], ["rim", 0, 3], ["glow", 0, 4], ["crevices", 0, 4], ["fog", 0, 0.6]] as const) {
+watch(
+  lightFolder
+    .add(state, "lightAzimuth", -180, 180, 1)
+    .name("azimuth")
+    .onChange(relight)
+    .onFinishChange(edit),
+);
+watch(
+  lightFolder
+    .add(state, "lightElevation", -10, 90, 1)
+    .name("elevation")
+    .onChange(relight)
+    .onFinishChange(edit),
+);
+for (const [key, min, max] of [
+  ["key", 0, 4],
+  ["ambient", 0, 2],
+  ["occlusion", 0, 1],
+  ["shadows", 0, 1],
+  ["specular", 0, 3],
+  ["shininess", 2, 120],
+  ["metal", 0, 1],
+  ["rim", 0, 3],
+  ["glow", 0, 4],
+  ["crevices", 0, 4],
+  ["fog", 0, 0.6],
+] as const) {
   watch(lightFolder.add(look, key, min, max, 0.01));
 }
 lightFolder.close();
 
 const splatFolder = gui.addFolder("Splats");
-splatFolder.add(state, "splats", { "250k": 250_000, "500k": 500_000, "1M": 1_000_000, "1.5M": 1_500_000, "2M": 2_000_000, "3M": 3_000_000, "4M": 4_000_000 })
+splatFolder
+  .add(state, "splats", {
+    "250k": 250_000,
+    "500k": 500_000,
+    "1M": 1_000_000,
+    "1.5M": 1_500_000,
+    "2M": 2_000_000,
+    "3M": 3_000_000,
+    "4M": 4_000_000,
+  })
   .onChange(allocate);
 watch(splatFolder.add(look, "sizeScale", 0.2, 4, 0.01).name("size"));
 watch(splatFolder.add(look, "opacity", 0.02, 1, 0.01));
 watch(splatFolder.add(look, "flatness", 0.2, 5, 0.01).name("thickness"));
-watch(splatFolder.add(state, "sampling", { "all around": "orbit", "from the camera": "camera" }).onChange(edit));
+watch(
+  splatFolder
+    .add(state, "sampling", {
+      "all around": "orbit",
+      "from the camera": "camera",
+    })
+    .onChange(edit),
+);
 splatFolder.add(state, "autoRefocus").name("bake when still");
 splatFolder.add({ refocus: reseed }, "refocus").name("bake for this view");
-splatFolder.add(state, "coverage", 0.3, 3, 0.01).name("bake size").onFinishChange(edit);
+splatFolder
+  .add(state, "coverage", 0.3, 3, 0.01)
+  .name("bake size")
+  .onFinishChange(edit);
 splatFolder.add(tier, "hiDpi").name("HiDPI").onChange(setHiDpi).listen();
 splatFolder.close();
-
 
 const motionFolder = gui.addFolder("Effects");
 watch(motionFolder.add(look, "sway", 0, 3, 0.01));
@@ -1307,9 +1756,18 @@ watch(postFolder.add(state, "bloom", 0, 3, 0.01));
 postFolder.add(state, "bloomRadius", 0, 1, 0.01).name("radius");
 postFolder.add(state, "bloomThreshold", 0, 2, 0.01).name("threshold");
 watch(postFolder.add(state, "exposure", 0.2, 3, 0.01));
-watch(postFolder.add(state, "aperture", 0, 0.03, 0.0005).name("depth of field"));
-postFolder.add(renderer, "toneMapping", { neutral: THREE.NeutralToneMapping, AgX: THREE.AgXToneMapping, ACES: THREE.ACESFilmicToneMapping, none: THREE.NoToneMapping })
-  .name("tone mapping").onChange(() => (pipeline.needsUpdate = true));
+watch(
+  postFolder.add(state, "aperture", 0, 0.03, 0.0005).name("depth of field"),
+);
+postFolder
+  .add(renderer, "toneMapping", {
+    neutral: THREE.NeutralToneMapping,
+    AgX: THREE.AgXToneMapping,
+    ACES: THREE.ACESFilmicToneMapping,
+    none: THREE.NoToneMapping,
+  })
+  .name("tone mapping")
+  .onChange(() => (pipeline.needsUpdate = true));
 postFolder.close();
 
 gui.add({ save }, "save").name("save PNG (S)");
@@ -1317,13 +1775,21 @@ gui.add({ save }, "save").name("save PNG (S)");
 function save() {
   pipeline.render();
   renderer.domElement.toBlob((blob) => {
-    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob!), download: `${slug(state.preset || state.kind)}.png` });
+    const link = Object.assign(document.createElement("a"), {
+      href: URL.createObjectURL(blob!),
+      download: `${slug(state.preset || state.kind)}.png`,
+    });
     link.click();
   });
 }
 
 addEventListener("keydown", (event) => {
-  if ((event.target as HTMLElement).closest("input, select, textarea") || event.metaKey || event.ctrlKey || demo?.active) {
+  if (
+    (event.target as HTMLElement).closest("input, select, textarea") ||
+    event.metaKey ||
+    event.ctrlKey ||
+    demo?.active
+  ) {
     return;
   }
   const key = event.key.toLowerCase();
@@ -1359,13 +1825,33 @@ motion.onInput = () => {
 // --- Start ---
 
 const page = {
-  ready: false, renderer, scene, camera, controls, state, look, values, kinds: KINDS, uniforms: u, motion,
-  presets: presets.map((preset) => ({ name: preset.name, slug: slug(preset.name) })),
-  show: (name: string) => show(presets.find((preset) => slug(preset.name) === slug(name))!),
-  baked: () => (phase === "baking" && nextBake ? nextBake.done / state.splats : 1),
+  ready: false,
+  renderer,
+  scene,
+  camera,
+  controls,
+  state,
+  look,
+  values,
+  kinds: KINDS,
+  uniforms: u,
+  motion,
+  presets: presets.map((preset) => ({
+    name: preset.name,
+    slug: slug(preset.name),
+  })),
+  show: (name: string) =>
+    show(presets.find((preset) => slug(preset.name) === slug(name))!),
+  baked: () =>
+    phase === "baking" && nextBake ? nextBake.done / state.splats : 1,
   settled: () => phase === "idle" && !pending,
   // The bakes kept (the shown one first): preset, done (0..1)
-  cache: () => bakes.map((bake) => ({ preset: bake.preset?.name ?? (bake.key ? "edited" : "empty"), done: bake.done / state.splats, shown: bake === shownBake })),
+  cache: () =>
+    bakes.map((bake) => ({
+      preset: bake.preset?.name ?? (bake.key ? "edited" : "empty"),
+      done: bake.done / state.splats,
+      shown: bake === shownBake,
+    })),
   // Queued surprises kept in CPU memory
   cpu: () => cpuBakes.size,
   // The transition's progress, or -1 outside one
@@ -1392,7 +1878,9 @@ function setQuality(quality: Quality) {
   if (!params.get("splats") && state.splats !== tier.splats) {
     state.splats = tier.splats;
     allocate();
-    gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
+    gui
+      .controllersRecursive()
+      .forEach((controller) => controller.updateDisplay());
   }
 }
 
@@ -1405,10 +1893,18 @@ function adopt(h: Handoff) {
     h.arrays?.dispose();
     return;
   }
-  const view: View = { position: h.camera.position, target: h.camera.target, fov: h.camera.fov };
+  const view: View = {
+    position: h.camera.position,
+    target: h.camera.target,
+    fov: h.camera.fov,
+  };
   if (!h.arrays || h.count !== state.splats) {
     h.arrays?.dispose();
-    request({ preset, long: true, remix: { camera: view, palette: h.palette } });
+    request({
+      preset,
+      long: true,
+      remix: { camera: view, palette: h.palette },
+    });
     return;
   }
   // Whatever the gallery had under way stops
@@ -1423,7 +1919,10 @@ function adopt(h: Handoff) {
 
   state.preset = preset.name;
   state.kind = preset.kind;
-  values[preset.kind] = { ...defaultsOf(kindById.get(preset.kind)!), ...preset.params };
+  values[preset.kind] = {
+    ...defaultsOf(kindById.get(preset.kind)!),
+    ...preset.params,
+  };
   announce(preset);
   const t = targetOf({ preset, long: true, remix: { palette: h.palette } });
   current = { preset, long: true };
@@ -1431,8 +1930,17 @@ function adopt(h: Handoff) {
   const inputs = bakeOf({ preset, long: true, applied: true }, t);
   bakeSeed += 1;
   shownBake = {
-    key: inputs.key, table: { arrays: h.arrays, ordered: { order: SplatGenerator.indices(renderer, [0]), visible: 0 }, users: 0, retired: false },
-    done: state.splats, inputs: { ...inputs, seed: bakeSeed }, preset, used: performance.now(),
+    key: inputs.key,
+    table: {
+      arrays: h.arrays,
+      ordered: { order: SplatGenerator.indices(renderer, [0]), visible: 0 },
+      users: 0,
+      retired: false,
+    },
+    done: state.splats,
+    inputs: { ...inputs, seed: bakeSeed },
+    preset,
+    used: performance.now(),
   };
   bakes.push(shownBake);
   trim();
@@ -1448,7 +1956,13 @@ function adopt(h: Handoff) {
   u.paletteMix.value = 1;
   [state.lightAzimuth, state.lightElevation] = t.light;
   u.lightDir.value.copy(lightDirection(...t.light));
-  [state.bloom, state.exposure, state.aperture, state.turn, state.sampling] = [t.bloom, t.exposure, t.aperture, t.turn, t.sampling];
+  [state.bloom, state.exposure, state.aperture, state.turn, state.sampling] = [
+    t.bloom,
+    t.exposure,
+    t.aperture,
+    t.turn,
+    t.sampling,
+  ];
   u.turnXW.value = u.turnYW.value = u.turnZW.value = 0;
   camera.position.copy(view.position);
   camera.fov = view.fov;
@@ -1469,30 +1983,41 @@ let demo: DemoMode | undefined;
 async function loadDemo() {
   if (!demo) {
     const { DemoMode } = await import("./demo/demo.js");
-    demo = new DemoMode({
-      renderer, webgpu, canvas: renderer.domElement, kinds: KINDS, bakeU, get splats() {
-        return Number(params.get("splats")) || tier.splats;
-      }, memory: tier.memory, platform: tier.platform,
-      hiDpi: () => tier.hiDpi,
-      setHiDpi,
-      quality: () => tier.quality,
-      setQuality,
-      splatsAt: (quality: Quality) => splatsOf(tier.platform, webgpu, quality),
-      resolution: rendering ? undefined : resolution,
-      pace,
-      enter: () => {
-        controls.enabled = false;
-        director.stop(motion);
-        document.body.classList.add("demo");
+    demo = new DemoMode(
+      {
+        renderer,
+        webgpu,
+        canvas: renderer.domElement,
+        kinds: KINDS,
+        bakeU,
+        get splats() {
+          return Number(params.get("splats")) || tier.splats;
+        },
+        memory: tier.memory,
+        platform: tier.platform,
+        hiDpi: () => tier.hiDpi,
+        setHiDpi,
+        quality: () => tier.quality,
+        setQuality,
+        splatsAt: (quality: Quality) =>
+          splatsOf(tier.platform, webgpu, quality),
+        resolution: rendering ? undefined : resolution,
+        pace,
+        enter: () => {
+          controls.enabled = false;
+          director.stop(motion);
+          document.body.classList.add("demo");
+        },
+        yield: freeCache,
+        adopt,
+        reverse: () => swipe.reverse,
+        exit: () => {
+          controls.enabled = true;
+          document.body.classList.remove("demo");
+        },
       },
-      yield: freeCache,
-      adopt,
-      reverse: () => swipe.reverse,
-      exit: () => {
-        controls.enabled = true;
-        document.body.classList.remove("demo");
-      },
-    }, { sound: params.get("sound") !== "0" });
+      { sound: params.get("sound") !== "0" },
+    );
     Object.assign(page, { demo });
   }
   return demo;
@@ -1507,7 +2032,10 @@ const demoParam = params.get("demo");
 if (rendering && demoParam) {
   void loadDemo().then((mode) => mode.film(demoParam));
 } else {
-  show(presets.find((preset) => slug(preset.name) === params.get("preset")) ?? presets[0]);
+  show(
+    presets.find((preset) => slug(preset.name) === params.get("preset")) ??
+      presets[0],
+  );
   if (demoParam !== "0" && params.get("ui") !== "0" && !state.tour) {
     void openDemo(demoParam ?? undefined);
   }
@@ -1519,7 +2047,8 @@ let fps = 0;
 let fpsTime = last;
 const lastPose = new THREE.Matrix4();
 let stillSince = 0;
-const samePose = (a: THREE.Matrix4, b: THREE.Matrix4) => a.elements.every((value, i) => Math.abs(value - b.elements[i]) < 1e-4);
+const samePose = (a: THREE.Matrix4, b: THREE.Matrix4) =>
+  a.elements.every((value, i) => Math.abs(value - b.elements[i]) < 1e-4);
 const inverse = new THREE.Matrix4();
 
 renderer.setAnimationLoop((now) => {
@@ -1538,7 +2067,10 @@ renderer.setAnimationLoop((now) => {
     queuedShot = undefined;
   }
   director.update(seconds, camera, controls, motion);
-  motion.update(seconds, camera, controls, { held: Boolean(cameraTween) || director.holds, baked: state.sampling === "camera" });
+  motion.update(seconds, camera, controls, {
+    held: Boolean(cameraTween) || director.holds,
+    baked: state.sampling === "camera",
+  });
   controls.update();
   // Camera sampling follows the view: a new bake once the camera has moved
   // and held still
@@ -1547,7 +2079,14 @@ renderer.setAnimationLoop((now) => {
     lastPose.copy(camera.matrixWorld);
     stillSince = now;
   }
-  if (state.sampling === "camera" && state.autoRefocus && phase === "idle" && !cameraTween && !samePose(camera.matrixWorld, bakedPose) && now - stillSince > 400) {
+  if (
+    state.sampling === "camera" &&
+    state.autoRefocus &&
+    phase === "idle" &&
+    !cameraTween &&
+    !samePose(camera.matrixWorld, bakedPose) &&
+    now - stillSince > 400
+  ) {
     edit();
   }
   if (state.tour && phase === "idle") {
@@ -1593,9 +2132,11 @@ renderer.setAnimationLoop((now) => {
     frames = 0;
     fpsTime = now;
   }
-  const baking = phase === "baking" && nextBake ? nextBake.done / state.splats : 0;
+  const baking =
+    phase === "baking" && nextBake ? nextBake.done / state.splats : 0;
   progressBar.style.width = `${phase === "baking" ? 100 * baking : phase === "idle" ? 0 : 100}%`;
-  progressBar.style.opacity = phase === "baking" || phase === "sorting" ? "1" : "0";
+  progressBar.style.opacity =
+    phase === "baking" || phase === "sorting" ? "1" : "0";
   const readyCount = queue.filter(isReady).length;
   const ahead = ` · surprises ${readyCount}/${queue.length} ready`;
   const dots = queue.map((q) => (isReady(q) ? "\u25cf" : "\u25cb")).join("");
@@ -1609,8 +2150,12 @@ renderer.setAnimationLoop((now) => {
     morphing: `${styleName} ${Math.round(m.t.value * 100)}%${pending ? " · next waiting" : ""}`,
     restyling: `new look${pending ? " · next waiting" : ""}`,
   }[phase];
-  const scale = resolution.scale < 0.99 ? ` · ${Math.round(resolution.scale * 100)}% res` : "";
-  status.textContent = `${webgpu ? "WebGPU" : "WebGL2"} · ${(state.splats / 1e6).toFixed(2)}M splats · ${fps.toFixed(0)} fps${scale} · ${doing}` +
+  const scale =
+    resolution.scale < 0.99
+      ? ` · ${Math.round(resolution.scale * 100)}% res`
+      : "";
+  status.textContent =
+    `${webgpu ? "WebGPU" : "WebGL2"} · ${(state.splats / 1e6).toFixed(2)}M splats · ${fps.toFixed(0)} fps${scale} · ${doing}` +
     (director.holds || director.name === "spin" ? ` · ${director.name}` : "");
   if (!firstShown) {
     status.textContent += " · first bake";

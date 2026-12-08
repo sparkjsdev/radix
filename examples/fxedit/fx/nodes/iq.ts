@@ -23,8 +23,16 @@ import type { NodeSource } from "../types.js";
 
 const { abs, cos, dot, length, max, min } = TSL;
 
-export const IQ_DISTANCE: NodeSource = { name: "Inigo Quilez, distance functions", url: "https://iquilezles.org/articles/distfunctions/", license: "MIT" };
-export const IQ_PALETTE: NodeSource = { name: "Inigo Quilez, palettes", url: "https://iquilezles.org/articles/palettes/", license: "MIT" };
+export const IQ_DISTANCE: NodeSource = {
+  name: "Inigo Quilez, distance functions",
+  url: "https://iquilezles.org/articles/distfunctions/",
+  license: "MIT",
+};
+export const IQ_PALETTE: NodeSource = {
+  name: "Inigo Quilez, palettes",
+  url: "https://iquilezles.org/articles/palettes/",
+  license: "MIT",
+};
 
 export const sdSphere = (p: TslNode, radius: TslNode) => length(p).sub(radius);
 
@@ -37,5 +45,20 @@ export const sdBox = (p: TslNode, halfSize: TslNode) => {
 export const sdPlane = (p: TslNode, n: TslNode) => dot(p, n);
 
 // a + b cos(2 pi (c t + d))
-export const cosinePalette = (t: TslNode, a: TslNode, b: TslNode, c: TslNode, d: TslNode) =>
-  a.add(b.mul(cos(c.mul(t).add(d).mul(2 * Math.PI))));
+export const cosinePalette = (
+  t: TslNode,
+  a: TslNode,
+  b: TslNode,
+  c: TslNode,
+  d: TslNode,
+) =>
+  a.add(
+    b.mul(
+      cos(
+        c
+          .mul(t)
+          .add(d)
+          .mul(2 * Math.PI),
+      ),
+    ),
+  );

@@ -1,7 +1,14 @@
 export function bezierPath(x1: number, y1: number, x2: number, y2: number) {
   // Backward wires (to a wrapped row) get short handles instead of wide loops
   const dy = Math.abs(y2 - y1);
-  const dx = x2 < x1 ? Math.min(140, 50 + dy * 0.2) : Math.max(36, Math.min(Math.abs(x2 - x1) * 0.5, 260), Math.min(120, dy * 0.4));
+  const dx =
+    x2 < x1
+      ? Math.min(140, 50 + dy * 0.2)
+      : Math.max(
+          36,
+          Math.min(Math.abs(x2 - x1) * 0.5, 260),
+          Math.min(120, dy * 0.4),
+        );
   return `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + dx).toFixed(1)} ${y1.toFixed(1)} ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
@@ -48,8 +55,15 @@ function simplify(points: P[]) {
       continue;
     }
     const o = out[out.length - 2];
-    const straight = o && q && ((Math.abs(o[0] - q[0]) < 0.5 && Math.abs(q[0] - p[0]) < 0.5) || (Math.abs(o[1] - q[1]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5));
-    if (straight && (q[0] - o[0]) * (p[0] - q[0]) + (q[1] - o[1]) * (p[1] - q[1]) > 0) {
+    const straight =
+      o &&
+      q &&
+      ((Math.abs(o[0] - q[0]) < 0.5 && Math.abs(q[0] - p[0]) < 0.5) ||
+        (Math.abs(o[1] - q[1]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5));
+    if (
+      straight &&
+      (q[0] - o[0]) * (p[0] - q[0]) + (q[1] - o[1]) * (p[1] - q[1]) > 0
+    ) {
       out[out.length - 1] = p;
       continue;
     }
@@ -81,12 +95,24 @@ export function routeOk(route: P[], a: P, b: P, stub = 6) {
   }
   const first = route[1];
   const last = route[n - 2];
-  return Math.abs(first[1] - a[1]) < 1 && first[0] >= a[0] + stub && Math.abs(last[1] - b[1]) < 1 && last[0] <= b[0] - stub && reversals(route) === 0;
+  return (
+    Math.abs(first[1] - a[1]) < 1 &&
+    first[0] >= a[0] + stub &&
+    Math.abs(last[1] - b[1]) < 1 &&
+    last[0] <= b[0] - stub &&
+    reversals(route) === 0
+  );
 }
 
 // A right-angle route from a to b around the nodes: the best of a few
 // candidates by nodes crossed, then bends, then length
-export function orthoRoute(a: P, b: P, obstacles: Obstacle[], ends: [string, string], stub = 16): P[] {
+export function orthoRoute(
+  a: P,
+  b: P,
+  obstacles: Obstacle[],
+  ends: [string, string],
+  stub = 16,
+): P[] {
   const out = a[0] + stub;
   const into = b[0] - stub;
   const candidates: P[][] = [];
@@ -106,7 +132,9 @@ export function orthoRoute(a: P, b: P, obstacles: Obstacle[], ends: [string, str
     ys.add(o.y - stub);
     ys.add(o.y + o.h + stub);
   }
-  ys.forEach((y) => candidates.push([a, [out, a[1]], [out, y], [into, y], [into, b[1]], b]));
+  ys.forEach((y) =>
+    candidates.push([a, [out, a[1]], [out, y], [into, y], [into, b[1]], b]),
+  );
 
   // Nodes crossed. The first and last segments may touch their own node.
   const hits = (route: P[]) => {
@@ -118,10 +146,18 @@ export function orthoRoute(a: P, b: P, obstacles: Obstacle[], ends: [string, str
       const y0 = Math.min(p[1], q[1]);
       const y1 = Math.max(p[1], q[1]);
       for (const o of obstacles) {
-        if ((i === 0 && o.id === ends[0]) || (i === route.length - 2 && o.id === ends[1])) {
+        if (
+          (i === 0 && o.id === ends[0]) ||
+          (i === route.length - 2 && o.id === ends[1])
+        ) {
           continue;
         }
-        if (x1 > o.x - 2 && x0 < o.x + o.w + 2 && y1 > o.y - 2 && y0 < o.y + o.h + 2) {
+        if (
+          x1 > o.x - 2 &&
+          x0 < o.x + o.w + 2 &&
+          y1 > o.y - 2 &&
+          y0 < o.y + o.h + 2
+        ) {
           count += 1;
         }
       }
@@ -134,9 +170,15 @@ export function orthoRoute(a: P, b: P, obstacles: Obstacle[], ends: [string, str
     const route = simplify(candidate);
     let length = 0;
     for (let i = 0; i < route.length - 1; i += 1) {
-      length += Math.abs(route[i + 1][0] - route[i][0]) + Math.abs(route[i + 1][1] - route[i][1]);
+      length +=
+        Math.abs(route[i + 1][0] - route[i][0]) +
+        Math.abs(route[i + 1][1] - route[i][1]);
     }
-    const score = hits(route) * 10000 + reversals(route) * 5000 + (route.length - 2) * 60 + length;
+    const score =
+      hits(route) * 10000 +
+      reversals(route) * 5000 +
+      (route.length - 2) * 60 +
+      length;
     if (score < bestScore) {
       best = route;
       bestScore = score;
@@ -209,7 +251,8 @@ export class Rope {
       pin(p[1], x1 + reach, y1);
       pin(p[n - 1], x2 - reach, y2);
       pin(p[n], x2, y2);
-      const length = (Math.hypot(x2 - x1 - 2 * reach, y2 - y1) * SLACK + 12) / (n - 2);
+      const length =
+        (Math.hypot(x2 - x1 - 2 * reach, y2 - y1) * SLACK + 12) / (n - 2);
       for (let iteration = 0; iteration < 10; iteration += 1) {
         for (let i = 1; i < n - 1; i += 1) {
           const a = p[i];

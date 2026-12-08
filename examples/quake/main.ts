@@ -53,12 +53,27 @@
 // world, entities, selector, splatRenderer, camera, controls, lighting, hud }.
 import * as THREE from "three";
 import GUI from "lil-gui";
-import { CameraControls, GpuProfiler, SplatCollection, SplatRenderer, createRenderer, getGpuCaps, type AnySplatObject, type GpuProfile, type SplatOrder } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  GpuProfiler,
+  SplatCollection,
+  SplatRenderer,
+  createRenderer,
+  getGpuCaps,
+  type AnySplatObject,
+  type GpuProfile,
+  type SplatOrder,
+} from "@sparkjsdev/radix";
 import { dataBase } from "./data.js";
 import { LodSelector } from "./lod/LodSelector.js";
 import { EntityManager, lerpOptions, viewmodelOptions } from "./entities.js";
 import { QuakeGame } from "./game.js";
-import { LoadingPanel, QuakeHud, type FrameMode, type ViewRect } from "./hud.js";
+import {
+  LoadingPanel,
+  QuakeHud,
+  type FrameMode,
+  type ViewRect,
+} from "./hud.js";
 import { QuakeLighting } from "./lighting.js";
 import { ModelAtlas } from "./models.js";
 import { Contents, INFO, bitsToFloat, readDlight } from "./sim/QuakeSim.js";
@@ -72,7 +87,9 @@ const WALK_SPEED = 5;
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
-const page: { ready: boolean; error?: string; [key: string]: unknown } = { ready: false };
+const page: { ready: boolean; error?: string; [key: string]: unknown } = {
+  ready: false,
+};
 (window as unknown as { radixQuake: typeof page }).radixQuake = page;
 
 function fail(message: string) {
@@ -81,27 +98,44 @@ function fail(message: string) {
   status.textContent = message;
   panel.fail(message);
 }
-addEventListener("unhandledrejection", (event) => fail(event.reason instanceof Error ? event.reason.message : String(event.reason)));
+addEventListener("unhandledrejection", (event) =>
+  fail(
+    event.reason instanceof Error ? event.reason.message : String(event.reason),
+  ),
+);
 
 const panel = new LoadingPanel();
 panel.show("Splat Quake");
 
-const renderer = await createRenderer({ profile: params.get("timing") === "1" });
+const renderer = await createRenderer({
+  profile: params.get("timing") === "1",
+});
 const webgpu = getGpuCaps(renderer).backend === "webgpu";
 renderer.setPixelRatio(Number(params.get("dpr") ?? 1));
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
-const profiler = renderer.inspector instanceof GpuProfiler && renderer.inspector.supported && webgpu ? renderer.inspector : undefined;
+const profiler =
+  renderer.inspector instanceof GpuProfiler &&
+  renderer.inspector.supported &&
+  webgpu
+    ? renderer.inspector
+    : undefined;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 // Near 0.02 m: the view model scaled toward the eye keeps its grip inside
 // Quake's own 4-unit near clip only if ours is closer; the sky is 5 km out
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 20000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.02,
+  20000,
+);
 camera.rotation.order = "YXZ";
 
 const base = dataBase("quake");
-const cpuSort = !webgpu || params.get("sort") === "cpu" || params.get("gpusort") === "0";
+const cpuSort =
+  !webgpu || params.get("sort") === "cpu" || params.get("gpusort") === "0";
 const sortMode = cpuSort ? "cpu" : "gpu";
 const lighting = new QuakeLighting(renderer);
 // Splats drawn at most: models have no LoD, so the selection gets what the
@@ -113,8 +147,15 @@ const selector = new LodSelector({
   sizeLimit: Number(params.get("lod") ?? 0.003),
   minDot: params.get("foveate") === "0" ? 1 : 0.2,
 });
-const residentNodes = Number(params.get("resident") ?? (webgpu ? Infinity : 24_000_000));
-const splatRenderer = new SplatRenderer({ renderer, sortMode, viewKey: () => "main", objectParams: { sortGuard: Number(params.get("guard") ?? 0) } });
+const residentNodes = Number(
+  params.get("resident") ?? (webgpu ? Infinity : 24_000_000),
+);
+const splatRenderer = new SplatRenderer({
+  renderer,
+  sortMode,
+  viewKey: () => "main",
+  objectParams: { sortGuard: Number(params.get("guard") ?? 0) },
+});
 scene.add(splatRenderer);
 
 // CPU ms of the projection dispatches and the sort, per frame
@@ -135,7 +176,10 @@ if (params.has("animhz")) {
   lerpOptions.animHz = Number(params.get("animhz")) || 0;
 }
 if (params.has("gunscale")) {
-  viewmodelOptions.depthScale = Math.max(0.1, Math.min(1, Number(params.get("gunscale")) || 1));
+  viewmodelOptions.depthScale = Math.max(
+    0.1,
+    Math.min(1, Number(params.get("gunscale")) || 1),
+  );
 }
 
 // --- The game, the model atlas, the HUD ---
@@ -148,9 +192,18 @@ let atlas: ModelAtlas | undefined;
 try {
   if (simEnabled) {
     panel.step("Fetching pak0.pak and starting the simulation worker...", 0.05);
-    game = await QuakeGame.create({ base, params, canvas: renderer.domElement, log: (message) => console.log(`[quake] ${message}`) });
+    game = await QuakeGame.create({
+      base,
+      params,
+      canvas: renderer.domElement,
+      log: (message) => console.log(`[quake] ${message}`),
+    });
     panel.step("Loading the model atlas...", 0.1);
-    atlas = await ModelAtlas.load(`${base}models/models.json`, renderer, lighting);
+    atlas = await ModelAtlas.load(
+      `${base}models/models.json`,
+      renderer,
+      lighting,
+    );
     entities = new EntityManager(renderer, atlas);
     hud = new QuakeHud(game, renderer, sortMode);
   }
@@ -161,7 +214,11 @@ try {
 
 // --- Camera: the player's view, or free fly ---
 
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "fly", moveSpeed: WALK_SPEED } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "fly", moveSpeed: WALK_SPEED },
+});
 const freeLook = new THREE.Euler(0, 0, 0, "YXZ");
 if (game) {
   game.onFreeLook = (dx, dy) => {
@@ -175,7 +232,13 @@ if (game) {
 
 // The software renderer's 3D view inside the 320x240 frame (scr_vrect) and
 // its horizontal fov; viewsize 100 until the sim reports its own
-const viewRect: ViewRect = { x: 0, y: 0, width: 320, height: 192, fovX: HORIZONTAL_FOV };
+const viewRect: ViewRect = {
+  x: 0,
+  y: 0,
+  width: 320,
+  height: 192,
+  fovX: HORIZONTAL_FOV,
+};
 
 // Match the camera to the software frame: the frame is letterboxed 4:3
 // into the viewport, the engine projects `fovX` across the view rect's width
@@ -190,14 +253,25 @@ function updateCameraProjection() {
   if (!game) {
     camera.clearViewOffset();
     camera.aspect = W / H;
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(HORIZONTAL_FOV / 2)) / camera.aspect));
+    camera.fov = THREE.MathUtils.radToDeg(
+      2 *
+        Math.atan(
+          Math.tan(THREE.MathUtils.degToRad(HORIZONTAL_FOV / 2)) /
+            camera.aspect,
+        ),
+    );
     camera.updateProjectionMatrix();
     return;
   }
   if (game.inLevel) {
     const info = game.curr.info;
     if (info[INFO.VIEW_W] > 0 && info[INFO.VIEW_H] > 0) {
-      Object.assign(viewRect, { x: info[INFO.VIEW_X], y: info[INFO.VIEW_Y], width: info[INFO.VIEW_W], height: info[INFO.VIEW_H] });
+      Object.assign(viewRect, {
+        x: info[INFO.VIEW_X],
+        y: info[INFO.VIEW_Y],
+        width: info[INFO.VIEW_W],
+        height: info[INFO.VIEW_H],
+      });
     }
     const fov = bitsToFloat(info[INFO.FOV]);
     if (fov >= 10 && fov <= 170) {
@@ -215,9 +289,18 @@ function updateCameraProjection() {
   const y0 = (H - h) / 2;
   const sx = w / game.width;
   const sy = h / game.height;
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((vh / vw) * Math.tan(THREE.MathUtils.degToRad(fovX / 2))));
+  camera.fov = THREE.MathUtils.radToDeg(
+    2 * Math.atan((vh / vw) * Math.tan(THREE.MathUtils.degToRad(fovX / 2))),
+  );
   camera.aspect = vw / vh;
-  camera.setViewOffset(vw * sx, vh * sy, -(x0 + vx * sx), -(y0 + vy * sy), W, H);
+  camera.setViewOffset(
+    vw * sx,
+    vh * sy,
+    -(x0 + vx * sx),
+    -(y0 + vy * sy),
+    W,
+    H,
+  );
   camera.updateProjectionMatrix();
 }
 updateCameraProjection();
@@ -246,9 +329,16 @@ selector.onSelect = () => {
 };
 
 function rebuild() {
-  const objects = [...(world?.splatObjects() ?? []), ...(entities?.objects() ?? []), ...(hud?.frameSplats.worldObject ? [hud.frameSplats.worldObject] : [])];
+  const objects = [
+    ...(world?.splatObjects() ?? []),
+    ...(entities?.objects() ?? []),
+    ...(hud?.frameSplats.worldObject ? [hud.frameSplats.worldObject] : []),
+  ];
   dirty = false;
-  if (objects.length === lastObjects.length && objects.every((object, i) => object === lastObjects[i])) {
+  if (
+    objects.length === lastObjects.length &&
+    objects.every((object, i) => object === lastObjects[i])
+  ) {
     return;
   }
   lastObjects = objects;
@@ -262,8 +352,14 @@ function rebuild() {
 // 250k (a new budget selects again), at least a third of the total
 function setBudget(objects: AnySplatObject[]) {
   const generator = lighting.generator as unknown;
-  const models = objects.reduce((sum, object) => sum + (object.generator === generator ? 0 : object.count), 0);
-  selector.budget = Math.max(Math.round(budget / 3), budget - Math.ceil(models / 250_000) * 250_000);
+  const models = objects.reduce(
+    (sum, object) => sum + (object.generator === generator ? 0 : object.count),
+    0,
+  );
+  selector.budget = Math.max(
+    Math.round(budget / 3),
+    budget - Math.ceil(models / 250_000) * 250_000,
+  );
 }
 
 // Whether the latest selection is drawn (the CPU sort: an order of a
@@ -273,7 +369,9 @@ function lodShown() {
     return true;
   }
   const order = splatRenderer.views.get("main")?.order;
-  return order ? (builtAt.get(order.collection) ?? 0) >= lodBuilt : splatRenderer.collection.count === 0;
+  return order
+    ? (builtAt.get(order.collection) ?? 0) >= lodBuilt
+    : splatRenderer.collection.count === 0;
 }
 
 function sceneUrl(map: string) {
@@ -292,8 +390,15 @@ async function switchMap(map: string) {
     dirty = true;
     rebuild();
     const next = await World.load(sceneUrl(map), {
-      renderer, selector, lighting, residentNodes,
-      onProgress: (loaded, total) => panel.step(`Loading objects ${loaded}/${total}`, 0.15 + 0.75 * (loaded / total)),
+      renderer,
+      selector,
+      lighting,
+      residentNodes,
+      onProgress: (loaded, total) =>
+        panel.step(
+          `Loading objects ${loaded}/${total}`,
+          0.15 + 0.75 * (loaded / total),
+        ),
     });
     world = next;
     const { file } = next;
@@ -304,7 +409,12 @@ async function switchMap(map: string) {
     lighting.setSky(file.skyRgba);
     if (!game?.follow || !game.inLevel) {
       camera.position.fromArray(file.player.position);
-      camera.rotation.set(0, THREE.MathUtils.degToRad(file.player.yaw - 90), 0, "YXZ");
+      camera.rotation.set(
+        0,
+        THREE.MathUtils.degToRad(file.player.yaw - 90),
+        0,
+        "YXZ",
+      );
     } else {
       game.applyCamera(camera, 1, file.unitsPerMeter);
     }
@@ -320,7 +430,9 @@ async function switchMap(map: string) {
     }
     panel.hide();
   } catch (error) {
-    fail(`Could not load ${map}: ${error instanceof Error ? error.message : String(error)}`);
+    fail(
+      `Could not load ${map}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   } finally {
     switching = false;
     game?.pause(false);
@@ -329,7 +441,9 @@ async function switchMap(map: string) {
 
 // Level changes follow the game's world model
 function updateLevel() {
-  const map = game ? game.mapId : params.get("map") ?? params.get("level") ?? "e1m1";
+  const map = game
+    ? game.mapId
+    : (params.get("map") ?? params.get("level") ?? "e1m1");
   if (map && map !== currentMap && !switching) {
     currentMap = map;
     void switchMap(map);
@@ -347,13 +461,19 @@ function updateLighting() {
     const s = 1 / world.file.unitsPerMeter;
     for (let i = 0; i < curr.dlightCount; i += 1) {
       const light = readDlight(curr, i);
-      dlights.push({ x: light.x * s, y: light.z * s, z: -light.y * s, radius: light.radius });
+      dlights.push({
+        x: light.x * s,
+        y: light.z * s,
+        z: -light.y * s,
+        radius: light.radius,
+      });
     }
     lighting.setDlights(dlights);
     lighting.time = game.time;
     // r_waterwarp: the player's view leaf is liquid, while the camera is that view
     const contents = curr.info[INFO.VIEWLEAF_CONTENTS];
-    lighting.underwater = game.follow && contents <= Contents.WATER && contents >= Contents.LAVA;
+    lighting.underwater =
+      game.follow && contents <= Contents.WATER && contents >= Contents.LAVA;
   } else {
     lighting.setDlights([]);
     lighting.time = performance.now() / 1000;
@@ -377,11 +497,14 @@ function updateFreeFly() {
 
 // --- Panel ---
 
-const splatOptions = { flatten: Math.max(0, Math.min(1, Number(params.get("flatten") ?? 0))) };
+const splatOptions = {
+  flatten: Math.max(0, Math.min(1, Number(params.get("flatten") ?? 0))),
+};
 function applyFlatten() {
   for (const each of [splatRenderer, hud?.frameSplats.splats]) {
     if (each) {
-      each.params.maxStdDev = Math.sqrt(8) - (Math.sqrt(8) - 1) * splatOptions.flatten;
+      each.params.maxStdDev =
+        Math.sqrt(8) - (Math.sqrt(8) - 1) * splatOptions.flatten;
       each.params.falloff = 1 - splatOptions.flatten;
     }
   }
@@ -391,20 +514,39 @@ applyFlatten();
 const gui = new GUI({ title: "Quake" });
 gui.close();
 const lodFolder = gui.addFolder("LoD");
-const lodSettings = { budget, detail: Math.log10(selector.sizeLimit), foveation: selector.minDot < 1, guard: splatRenderer.objectParams.sortGuard, sort: splatRenderer.sortMode };
-lodFolder.add(lodSettings, "budget", 100_000, 8_000_000, 100_000).name("splat budget").onChange((value: number) => {
-  budget = value;
-  setBudget(lastObjects);
-});
-lodFolder.add(lodSettings, "detail", -3.5, -1.5, 0.05).name("finest size (log10)").onChange((value: number) => (selector.sizeLimit = 10 ** value));
-lodFolder.add(lodSettings, "foveation").onChange((on: boolean) => (selector.minDot = on ? 0.2 : 1));
-lodFolder.add(lodSettings, "guard", 0, 2, 0.05).name("sort guard (CPU sort)").onChange((value: number) => (splatRenderer.objectParams.sortGuard = value));
-const sortControl = lodFolder.add(lodSettings, "sort", ["gpu", "cpu"]).onChange((mode: "gpu" | "cpu") => {
-  splatRenderer.sortMode = mode;
-  if (hud) {
-    hud.frameSplats.splats.sortMode = mode;
-  }
-});
+const lodSettings = {
+  budget,
+  detail: Math.log10(selector.sizeLimit),
+  foveation: selector.minDot < 1,
+  guard: splatRenderer.objectParams.sortGuard,
+  sort: splatRenderer.sortMode,
+};
+lodFolder
+  .add(lodSettings, "budget", 100_000, 8_000_000, 100_000)
+  .name("splat budget")
+  .onChange((value: number) => {
+    budget = value;
+    setBudget(lastObjects);
+  });
+lodFolder
+  .add(lodSettings, "detail", -3.5, -1.5, 0.05)
+  .name("finest size (log10)")
+  .onChange((value: number) => (selector.sizeLimit = 10 ** value));
+lodFolder
+  .add(lodSettings, "foveation")
+  .onChange((on: boolean) => (selector.minDot = on ? 0.2 : 1));
+lodFolder
+  .add(lodSettings, "guard", 0, 2, 0.05)
+  .name("sort guard (CPU sort)")
+  .onChange((value: number) => (splatRenderer.objectParams.sortGuard = value));
+const sortControl = lodFolder
+  .add(lodSettings, "sort", ["gpu", "cpu"])
+  .onChange((mode: "gpu" | "cpu") => {
+    splatRenderer.sortMode = mode;
+    if (hud) {
+      hud.frameSplats.splats.sortMode = mode;
+    }
+  });
 if (!webgpu) {
   sortControl.disable();
 }
@@ -417,18 +559,64 @@ lightingFolder.add(lighting.options, "effects").name("sky scroll, liquids");
 lightingFolder.add(lighting.options, "waterWarp").name("underwater warp");
 const modelsFolder = gui.addFolder("Models");
 modelsFolder.add(lerpOptions, "lerp").name("frame lerp");
-modelsFolder.add(lerpOptions, "animHz", 0, 72, 1).name("lerp steps/s (0 = smooth)");
+modelsFolder
+  .add(lerpOptions, "animHz", 0, 72, 1)
+  .name("lerp steps/s (0 = smooth)");
 modelsFolder.add(lerpOptions, "lerpMove").name("step-move lerp");
-modelsFolder.add(viewmodelOptions, "depthScale", 0.1, 1, 0.01).name("weapon depth scale (1 = off)");
-gui.addFolder("Splats").add(splatOptions, "flatten", 0, 1, 0.01).name("flatten (?flatten=)").onChange(applyFlatten);
+modelsFolder
+  .add(viewmodelOptions, "depthScale", 0.1, 1, 0.01)
+  .name("weapon depth scale (1 = off)");
+gui
+  .addFolder("Splats")
+  .add(splatOptions, "flatten", 0, 1, 0.01)
+  .name("flatten (?flatten=)")
+  .onChange(applyFlatten);
 if (game && hud) {
   const g = game;
   const h = hud;
   const gameFolder = gui.addFolder("Game");
-  gameFolder.add({ get paused() { return g.userPaused; }, set paused(v: boolean) { g.setUserPaused(v); } }, "paused").name("paused (\\)").listen();
-  gameFolder.add({ get overlay() { return h.frameMode; }, set overlay(mode: FrameMode) { h.frameMode = mode; } }, "overlay", ["splats", "canvas", "off"]).name("overlay (console, HUD)");
+  gameFolder
+    .add(
+      {
+        get paused() {
+          return g.userPaused;
+        },
+        set paused(v: boolean) {
+          g.setUserPaused(v);
+        },
+      },
+      "paused",
+    )
+    .name("paused (\\)")
+    .listen();
+  gameFolder
+    .add(
+      {
+        get overlay() {
+          return h.frameMode;
+        },
+        set overlay(mode: FrameMode) {
+          h.frameMode = mode;
+        },
+      },
+      "overlay",
+      ["splats", "canvas", "off"],
+    )
+    .name("overlay (console, HUD)");
   gameFolder.add(h, "showWeapon").name("weapon");
-  gameFolder.add({ get vanilla() { return h.vanilla; }, set vanilla(on: boolean) { h.vanilla = on; } }, "vanilla").name("vanilla frame (compare)");
+  gameFolder
+    .add(
+      {
+        get vanilla() {
+          return h.vanilla;
+        },
+        set vanilla(on: boolean) {
+          h.vanilla = on;
+        },
+      },
+      "vanilla",
+    )
+    .name("vanilla frame (compare)");
 }
 
 // --- Measurement ---
@@ -441,13 +629,22 @@ interface Sample {
   splats: number[];
   objects: number[];
   orders: { keysMs: number; sortMs: number; visible: number; count: number }[];
-  selections: { workerMs: number; roundTripMs: number; uploadMs: number; total: number; changed: number }[];
+  selections: {
+    workerMs: number;
+    roundTripMs: number;
+    uploadMs: number;
+    total: number;
+    changed: number;
+  }[];
 }
 let sampling: { sample: Sample; frames: number; done: () => void } | undefined;
 
 // When the GPU has finished the work submitted so far: WebGPU's queue, or a
 // WebGL2 finish (measurements only)
-const backend = renderer.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+const backend = renderer.backend as unknown as {
+  device?: GPUDevice;
+  gl?: WebGL2RenderingContext;
+};
 function gpuDone(): Promise<void> {
   if (backend.device) {
     return backend.device.queue.onSubmittedWorkDone();
@@ -458,15 +655,31 @@ function gpuDone(): Promise<void> {
 
 const stats = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
-  const mean = values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
-  return { mean: +mean.toFixed(2), p50: +at(0.5).toFixed(2), p95: +at(0.95).toFixed(2), max: +(sorted[sorted.length - 1] ?? 0).toFixed(2) };
+  const mean =
+    values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+  const at = (q: number) =>
+    sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+  return {
+    mean: +mean.toFixed(2),
+    p50: +at(0.5).toFixed(2),
+    p95: +at(0.95).toFixed(2),
+    max: +(sorted[sorted.length - 1] ?? 0).toFixed(2),
+  };
 };
 
 // Frame, projection and sort timings over the next `frames` frames (doneMs:
 // from a frame's start to the GPU finishing it, whatever the display's rate)
 async function measure({ frames = 120 }: { frames?: number } = {}) {
-  const sample: Sample = { frameMs: [], loopMs: [], doneMs: [], project: [], splats: [], objects: [], orders: [], selections: [] };
+  const sample: Sample = {
+    frameMs: [],
+    loopMs: [],
+    doneMs: [],
+    project: [],
+    splats: [],
+    objects: [],
+    orders: [],
+    selections: [],
+  };
   await new Promise<void>((done) => (sampling = { sample, frames, done }));
   return {
     backend: webgpu ? "webgpu" : "webgl2",
@@ -487,26 +700,42 @@ async function measure({ frames = 120 }: { frames?: number } = {}) {
     doneMs: stats(sample.doneMs),
     loopCpuMs: stats(sample.loopMs),
     projectCpuMs: stats(sample.project),
-    lod: sample.selections.length > 0 ? {
-      selections: sample.selections.length,
-      workerMs: stats(sample.selections.map((each) => each.workerMs)),
-      roundTripMs: stats(sample.selections.map((each) => each.roundTripMs)),
-      uploadMs: stats(sample.selections.map((each) => each.uploadMs)),
-      total: stats(sample.selections.map((each) => each.total)),
-      listsChanged: stats(sample.selections.map((each) => each.changed)),
-    } : undefined,
-    cpuSort: sample.orders.length > 0 ? {
-      sorts: sample.orders.length,
-      keysAndReadbackMs: stats(sample.orders.map((o) => o.keysMs)),
-      workerSortMs: stats(sample.orders.map((o) => o.sortMs)),
-      latencyMs: stats(sample.orders.map((o) => o.keysMs + o.sortMs)),
-      sorted: stats(sample.orders.map((o) => o.count)),
-      kept: stats(sample.orders.map((o) => o.visible)),
-    } : undefined,
+    lod:
+      sample.selections.length > 0
+        ? {
+            selections: sample.selections.length,
+            workerMs: stats(sample.selections.map((each) => each.workerMs)),
+            roundTripMs: stats(
+              sample.selections.map((each) => each.roundTripMs),
+            ),
+            uploadMs: stats(sample.selections.map((each) => each.uploadMs)),
+            total: stats(sample.selections.map((each) => each.total)),
+            listsChanged: stats(sample.selections.map((each) => each.changed)),
+          }
+        : undefined,
+    cpuSort:
+      sample.orders.length > 0
+        ? {
+            sorts: sample.orders.length,
+            keysAndReadbackMs: stats(sample.orders.map((o) => o.keysMs)),
+            workerSortMs: stats(sample.orders.map((o) => o.sortMs)),
+            latencyMs: stats(sample.orders.map((o) => o.keysMs + o.sortMs)),
+            sorted: stats(sample.orders.map((o) => o.count)),
+            kept: stats(sample.orders.map((o) => o.visible)),
+          }
+        : undefined,
   };
 }
 
-Object.assign(page, { measure, selector, splatRenderer, camera, controls, lighting, renderer });
+Object.assign(page, {
+  measure,
+  selector,
+  splatRenderer,
+  camera,
+  controls,
+  lighting,
+  renderer,
+});
 Object.defineProperties(page, {
   game: { get: () => game },
   world: { get: () => world },
@@ -571,7 +800,11 @@ renderer.setAnimationLoop((now) => {
     selector.update(camera);
   }
   // The CPU sort cannot see poses, particles, liquids or the warp move
-  if (splatRenderer.sortMode === "cpu" && game?.playing && (entities?.animating || lighting.underwater)) {
+  if (
+    splatRenderer.sortMode === "cpu" &&
+    game?.playing &&
+    (entities?.animating || lighting.underwater)
+  ) {
     splatRenderer.requestSort();
   }
 
@@ -593,9 +826,16 @@ renderer.setAnimationLoop((now) => {
 
   const order = splatRenderer.views.get("main")?.order;
   const count = splatRenderer.collection.count;
-  const drawing = count > 0 && (splatRenderer.sortMode === "gpu" || order !== undefined);
+  const drawing =
+    count > 0 && (splatRenderer.sortMode === "gpu" || order !== undefined);
   drawnFrames = drawing && !switching ? drawnFrames + 1 : drawnFrames;
-  if (!page.ready && world && !switching && drawnFrames >= 3 && (!game || (game.curr.tick > 0 && (game.inLevel || !params.has("map"))))) {
+  if (
+    !page.ready &&
+    world &&
+    !switching &&
+    drawnFrames >= 3 &&
+    (!game || (game.curr.tick > 0 && (game.inLevel || !params.has("map"))))
+  ) {
     page.ready = true;
   }
 
@@ -603,7 +843,9 @@ renderer.setAnimationLoop((now) => {
     const { sample } = sampling;
     sample.frameMs.push(frameMs);
     sample.loopMs.push(performance.now() - loopStart);
-    void gpuDone().then(() => sample.doneMs.push(performance.now() - loopStart));
+    void gpuDone().then(() =>
+      sample.doneMs.push(performance.now() - loopStart),
+    );
     if (selector.stats.selections !== lastSelections) {
       sample.selections.push({ ...selector.stats });
     }
@@ -611,7 +853,12 @@ renderer.setAnimationLoop((now) => {
     sample.splats.push(count);
     sample.objects.push(splatRenderer.collection.objects.length);
     if (order && order.version !== lastOrder) {
-      sample.orders.push({ keysMs: order.keysMs, sortMs: order.sortMs, visible: order.visible, count: order.collection.count });
+      sample.orders.push({
+        keysMs: order.keysMs,
+        sortMs: order.sortMs,
+        visible: order.visible,
+        count: order.collection.count,
+      });
     }
     if (sample.frameMs.length >= sampling.frames) {
       const done = sampling.done;
@@ -625,7 +872,9 @@ renderer.setAnimationLoop((now) => {
   frameTimes.push(frameMs);
   if (now - statusAt > 500) {
     statusAt = now;
-    const mean = frameTimes.reduce((sum, value) => sum + value, 0) / Math.max(1, frameTimes.length);
+    const mean =
+      frameTimes.reduce((sum, value) => sum + value, 0) /
+      Math.max(1, frameTimes.length);
     frameTimes = [];
     if (splatRenderer.sortMode === "gpu" && !countingVisible) {
       countingVisible = true;
@@ -643,23 +892,42 @@ function describe(mean: number, order: SplatOrder | undefined) {
   const s = selector.stats;
   if (world) {
     const residency = world.limited
-      ? `, ${(world.resident / 1e6).toFixed(1)}M of ${(world.nodes / 1e6).toFixed(1)}M LoD nodes on the GPU (${(world.resident * 32 / 1e9).toFixed(2)} GB; WebGL2 cap ?resident=${residentNodes.toLocaleString()}: farther objects load as you come near)`
-      : `, ${(world.nodes / 1e6).toFixed(1)}M LoD nodes on the GPU (${(world.nodes * 32 / 1e9).toFixed(2)} GB)`;
-    lines.push(`${world.file.map} "${world.file.title}": ${world.objects.length} objects${residency}`);
+      ? `, ${(world.resident / 1e6).toFixed(1)}M of ${(world.nodes / 1e6).toFixed(1)}M LoD nodes on the GPU (${((world.resident * 32) / 1e9).toFixed(2)} GB; WebGL2 cap ?resident=${residentNodes.toLocaleString()}: farther objects load as you come near)`
+      : `, ${(world.nodes / 1e6).toFixed(1)}M LoD nodes on the GPU (${((world.nodes * 32) / 1e9).toFixed(2)} GB)`;
+    lines.push(
+      `${world.file.map} "${world.file.title}": ${world.objects.length} objects${residency}`,
+    );
   } else {
     lines.push(switching ? "Loading..." : "No map loaded");
   }
-  lines.push(`drawing ${splatRenderer.collection.count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (${entities?.count ?? 0} entities); budget ${budget.toLocaleString()} (LoD ${selector.budget.toLocaleString()}), finest ${selector.sizeLimit.toPrecision(2)}, foveation ${selector.minDot < 1 ? "on" : "off"}; selection ${s.workerMs.toFixed(1)} ms worker, ${s.uploadMs.toFixed(1)} ms upload`);
-  const sortLine = splatRenderer.sortMode === "gpu"
-    ? `GPU sort: ${visible.toLocaleString()} in view`
-    : order ? `CPU sort: keys + readback ${order.keysMs.toFixed(1)} ms, worker ${order.sortMs.toFixed(1)} ms, ${order.visible.toLocaleString()} of ${order.collection.count.toLocaleString()} kept (guard ${splatRenderer.objectParams.sortGuard})` : "CPU sort: waiting for the first order";
+  lines.push(
+    `drawing ${splatRenderer.collection.count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (${entities?.count ?? 0} entities); budget ${budget.toLocaleString()} (LoD ${selector.budget.toLocaleString()}), finest ${selector.sizeLimit.toPrecision(2)}, foveation ${selector.minDot < 1 ? "on" : "off"}; selection ${s.workerMs.toFixed(1)} ms worker, ${s.uploadMs.toFixed(1)} ms upload`,
+  );
+  const sortLine =
+    splatRenderer.sortMode === "gpu"
+      ? `GPU sort: ${visible.toLocaleString()} in view`
+      : order
+        ? `CPU sort: keys + readback ${order.keysMs.toFixed(1)} ms, worker ${order.sortMs.toFixed(1)} ms, ${order.visible.toLocaleString()} of ${order.collection.count.toLocaleString()} kept (guard ${splatRenderer.objectParams.sortGuard})`
+        : "CPU sort: waiting for the first order";
   lines.push(`${webgpu ? "WebGPU" : "WebGL2"}, ${sortLine}`);
   if (game) {
     const { curr } = game;
-    const pause = game.holdPaused ? " (held for loading)" : game.userPaused ? " (paused)" : "";
-    lines.push(`sim: tick ${curr.tick}, ${game.ticksPerSecond} ticks/s${pause}, ${game.connected ? (game.intermission ? "intermission" : "level") : "title"}${game.mapId ? ` ${game.mapId}` : ""}${game.demoPlayback ? " demo" : ""}, ${curr.entityCount} entities, ${curr.dlightCount} dlights, ${curr.particleCount} particles, ${game.follow ? "following the view" : "free fly"}`);
+    const pause = game.holdPaused
+      ? " (held for loading)"
+      : game.userPaused
+        ? " (paused)"
+        : "";
+    lines.push(
+      `sim: tick ${curr.tick}, ${game.ticksPerSecond} ticks/s${pause}, ${game.connected ? (game.intermission ? "intermission" : "level") : "title"}${game.mapId ? ` ${game.mapId}` : ""}${game.demoPlayback ? " demo" : ""}, ${curr.entityCount} entities, ${curr.dlightCount} dlights, ${curr.particleCount} particles, ${game.follow ? "following the view" : "free fly"}`,
+    );
   }
-  lines.push(`frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), project ${phaseMs.project.toFixed(2)} ms CPU${gpuLine ? `; ${gpuLine}` : ""}`);
-  lines.push(game?.playing ? "WASD/arrows, mouse look, Ctrl/LMB fire, Space jump, ` console; \\ pauses (free fly), Esc releases the mouse and opens the menu" : "WASD/arrows move, drag to look, Q/E down/up, Shift faster");
+  lines.push(
+    `frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), project ${phaseMs.project.toFixed(2)} ms CPU${gpuLine ? `; ${gpuLine}` : ""}`,
+  );
+  lines.push(
+    game?.playing
+      ? "WASD/arrows, mouse look, Ctrl/LMB fire, Space jump, ` console; \\ pauses (free fly), Esc releases the mouse and opens the menu"
+      : "WASD/arrows move, drag to look, Q/E down/up, Shift faster",
+  );
   return lines.join("\n");
 }

@@ -9,11 +9,18 @@ const page = examplePage("hello-world");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
 const controls = new CameraControls({
-  canvas: renderer.domElement, object: camera, settings: { mode: "orbit", minDistance: 2, maxDistance: 3 },
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit", minDistance: 2, maxDistance: 3 },
 });
 controls.lookAt(new THREE.Vector3(0, 0, -3));
 
@@ -24,13 +31,17 @@ const SCANS = [
   { file: "furry-logo-pedestal.spz", scale: 0.45 },
   { file: "forge.spz", scale: 1 },
 ];
-const models = await Promise.all(SCANS.map(async ({ file, scale }) => {
-  const model = await splats.load(asset(file), { onProgress: page.progress(file) });
-  model.rotation.x = Math.PI;
-  model.position.set(0, 0, -3);
-  model.scale.setScalar(scale);
-  return model;
-}));
+const models = await Promise.all(
+  SCANS.map(async ({ file, scale }) => {
+    const model = await splats.load(asset(file), {
+      onProgress: page.progress(file),
+    });
+    model.rotation.x = Math.PI;
+    model.position.set(0, 0, -3);
+    model.scale.setScalar(scale);
+    return model;
+  }),
+);
 
 let current = 0;
 models.forEach((model, i) => (model.visible = i === current));

@@ -29,9 +29,15 @@ export interface EyeSetting {
 }
 
 const nodes = {
-  fromHeads: uniformArray(Array.from({ length: MAX_EYES }, () => new THREE.Matrix4())),
-  fromHeadQuats: uniformArray(Array.from({ length: MAX_EYES }, () => new THREE.Vector4(0, 0, 0, 1))),
-  projections: uniformArray(Array.from({ length: MAX_EYES }, () => new THREE.Matrix4())),
+  fromHeads: uniformArray(
+    Array.from({ length: MAX_EYES }, () => new THREE.Matrix4()),
+  ),
+  fromHeadQuats: uniformArray(
+    Array.from({ length: MAX_EYES }, () => new THREE.Vector4(0, 0, 0, 1)),
+  ),
+  projections: uniformArray(
+    Array.from({ length: MAX_EYES }, () => new THREE.Matrix4()),
+  ),
   orthos: uniformArray(new Array<number>(MAX_EYES).fill(0), "uint"),
   renderSize: uniform(new THREE.Vector2(1, 1)),
   // Near plane NDC depth: -1 in WebGL's clip convention, 0 in WebGPU's
@@ -39,7 +45,24 @@ const nodes = {
 };
 
 // Clip z from WebGL's -w..w to WebGPU's 0..w, and back
-const TO_WEBGPU = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const TO_WEBGPU = new THREE.Matrix4().set(
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0.5,
+  0.5,
+  0,
+  0,
+  0,
+  1,
+);
 const TO_WEBGL = TO_WEBGPU.clone().invert();
 
 // The render's camera as uniforms shared by every program and draw
@@ -67,7 +90,10 @@ export class SplatCamera {
   // An eye in the renderer's other clip convention is converted in the uniforms only
   static set(renderer: WebGPURenderer, camera: THREE.Camera) {
     const array = camera as THREE.ArrayCamera;
-    const cameras = array.isArrayCamera && array.cameras.length > 0 ? array.cameras : [camera];
+    const cameras =
+      array.isArrayCamera && array.cameras.length > 0
+        ? array.cameras
+        : [camera];
     const count = Math.min(cameras.length, MAX_EYES);
     camera.updateMatrixWorld();
 
@@ -95,22 +121,43 @@ export class SplatCamera {
     for (let v = 0; v < count; v += 1) {
       const eye = cameras[v];
       eye.updateMatrixWorld();
-      scratch.eyes[v] ??= { view: new THREE.Matrix4(), projection: new THREE.Matrix4() };
+      scratch.eyes[v] ??= {
+        view: new THREE.Matrix4(),
+        projection: new THREE.Matrix4(),
+      };
       const setting = scratch.eyes[v];
       setting.view.copy(eye.matrixWorld).invert();
       // XR eyes carry the headset's projections, in the renderer's convention
-      const converted = !renderer.xr.isPresenting && eye.coordinateSystem !== renderer.coordinateSystem;
+      const converted =
+        !renderer.xr.isPresenting &&
+        eye.coordinateSystem !== renderer.coordinateSystem;
       setting.projection.copy(eye.projectionMatrix);
       if (converted) {
         setting.projection.premultiply(webgpu ? TO_WEBGPU : TO_WEBGL);
       }
-      setting.ortho = (eye as THREE.OrthographicCamera).isOrthographicCamera === true;
+      setting.ortho =
+        (eye as THREE.OrthographicCamera).isOrthographicCamera === true;
     }
-    SplatCamera.setViews({ head: scratch.head.copy(camera.matrixWorld).invert(), eyes: scratch.eyes, size, ndcZMin: webgpu ? 0 : -1 });
+    SplatCamera.setViews({
+      head: scratch.head.copy(camera.matrixWorld).invert(),
+      eyes: scratch.eyes,
+      size,
+      ndcZMin: webgpu ? 0 : -1,
+    });
   }
 
   // head and each eye's view map world to view
-  static setViews({ head, eyes, size, ndcZMin }: { head: THREE.Matrix4; eyes: EyeSetting[]; size: THREE.Vector2; ndcZMin: number }) {
+  static setViews({
+    head,
+    eyes,
+    size,
+    ndcZMin,
+  }: {
+    head: THREE.Matrix4;
+    eyes: EyeSetting[];
+    size: THREE.Vector2;
+    ndcZMin: number;
+  }) {
     if (eyes.length < 1 || eyes.length > MAX_EYES) {
       throw new Error(`SplatCamera: 1 or ${MAX_EYES} eyes, not ${eyes.length}`);
     }
@@ -119,7 +166,9 @@ export class SplatCamera {
     const headWorld = scratch.headWorld.copy(head).invert();
     eyes.forEach(({ view, projection, ortho = false }, v) => {
       // Exactly the identity for an eye that is the head
-      const fromHead = view.equals(head) ? scratch.fromHead.identity() : scratch.fromHead.multiplyMatrices(view, headWorld);
+      const fromHead = view.equals(head)
+        ? scratch.fromHead.identity()
+        : scratch.fromHead.multiplyMatrices(view, headWorld);
       (nodes.fromHeads.array[v] as THREE.Matrix4).copy(fromHead);
       fromHead.decompose(scratch.position, scratch.quaternion, scratch.scale);
       const q = scratch.quaternion;

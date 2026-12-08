@@ -2,10 +2,25 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  ArrayData, SplatCollection, SplatGenerator, SplatRenderer, TSL,
-  type AnySplatGenerator, type AnySplatObject, type GpuArrays, type SplatModifier, type SplatObjectParams, type SplatRendererOptions, type StoredSplats,
+  ArrayData,
+  SplatCollection,
+  SplatGenerator,
+  SplatRenderer,
+  TSL,
+  type AnySplatGenerator,
+  type AnySplatObject,
+  type GpuArrays,
+  type SplatModifier,
+  type SplatObjectParams,
+  type SplatRendererOptions,
+  type StoredSplats,
 } from "@sparkjsdev/radix";
-import { fileOf, loadSplatFile, type LoadOptions, type LoadedFile } from "./files.js";
+import {
+  fileOf,
+  loadSplatFile,
+  type LoadOptions,
+  type LoadedFile,
+} from "./files.js";
 import { SplatPicker } from "./raycast.js";
 
 const { uniform } = TSL;
@@ -16,7 +31,9 @@ interface FadeData extends StoredSplats {
 }
 
 // Multiplies in the object's opacity and tint, which Radix has no object param for
-function fadeGenerator(base: SplatGenerator<StoredSplats>): SplatGenerator<FadeData> {
+function fadeGenerator(
+  base: SplatGenerator<StoredSplats>,
+): SplatGenerator<FadeData> {
   const opacity = uniform(1);
   const tint = uniform(new THREE.Vector3(1, 1, 1));
   return {
@@ -63,13 +80,30 @@ const linear = new THREE.Matrix3();
 const origin = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
-export function raycastSplats(raycaster: THREE.Raycaster, data: ArrayData, matrixWorld: THREE.Matrix4) {
+export function raycastSplats(
+  raycaster: THREE.Raycaster,
+  data: ArrayData,
+  matrixWorld: THREE.Matrix4,
+) {
   inverse.copy(matrixWorld).invert();
   origin.copy(raycaster.ray.origin).applyMatrix4(inverse);
-  dir.copy(raycaster.ray.direction).applyMatrix3(linear.setFromMatrix4(inverse));
+  dir
+    .copy(raycaster.ray.direction)
+    .applyMatrix3(linear.setFromMatrix4(inverse));
   // An affine map keeps the ray's parameter: t is the world distance
-  const hit = pickerOf(data).intersect(origin, dir, raycaster.near, raycaster.far);
-  return hit && { distance: hit.t, point: raycaster.ray.at(hit.t, new THREE.Vector3()), index: hit.index };
+  const hit = pickerOf(data).intersect(
+    origin,
+    dir,
+    raycaster.near,
+    raycaster.far,
+  );
+  return (
+    hit && {
+      distance: hit.t,
+      point: raycaster.ray.at(hit.t, new THREE.Vector3()),
+      index: hit.index,
+    }
+  );
 }
 
 export interface SplatModelOptions {
@@ -90,7 +124,6 @@ export interface SplatModelOptions {
 
 export type StoredModel = SplatModel & { data: ArrayData; arrays: GpuArrays };
 
-
 export class SplatModel extends THREE.Object3D {
   readonly isSplatModel = true;
   arrays?: GpuArrays;
@@ -98,18 +131,45 @@ export class SplatModel extends THREE.Object3D {
   splatObject: AnySplatObject & { matrixWorld: THREE.Matrix4 };
   private tint = new THREE.Color(1, 1, 1);
 
-  constructor({ arrays, data, indices, shPalette, modifiers, opacity = 1, generator, count, payload, release }: SplatModelOptions = {}) {
+  constructor({
+    arrays,
+    data,
+    indices,
+    shPalette,
+    modifiers,
+    opacity = 1,
+    generator,
+    count,
+    payload,
+    release,
+  }: SplatModelOptions = {}) {
     super();
     this.arrays = arrays;
     this.data = data;
     if (arrays) {
-      const base = SplatGenerator.forArrays(arrays, { remap: indices ? "indices" : undefined, modifiers, shPalette });
+      const base = SplatGenerator.forArrays(arrays, {
+        remap: indices ? "indices" : undefined,
+        modifiers,
+        shPalette,
+      });
       generator ??= modifiers ? fadeGenerator(base) : sharedFade(base);
-      const fade: FadeData = { splats: arrays, indices, shPalette, opacity, tint: new THREE.Vector3(1, 1, 1) };
+      const fade: FadeData = {
+        splats: arrays,
+        indices,
+        shPalette,
+        opacity,
+        tint: new THREE.Vector3(1, 1, 1),
+      };
       payload = fade;
       count ??= indices ? indices.count : arrays.count;
     }
-    this.splatObject = { generator: generator!, data: payload, count: count!, matrixWorld: this.matrixWorld, release };
+    this.splatObject = {
+      generator: generator!,
+      data: payload,
+      count: count!,
+      matrixWorld: this.matrixWorld,
+      release,
+    };
   }
 
   private get fade() {
@@ -141,7 +201,8 @@ export class SplatModel extends THREE.Object3D {
   }
 
   raycast(raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
-    const hit = this.data && raycastSplats(raycaster, this.data, this.matrixWorld);
+    const hit =
+      this.data && raycastSplats(raycaster, this.data, this.matrixWorld);
     if (hit) {
       intersects.push({ ...hit, object: this });
     }
@@ -161,7 +222,9 @@ function shown(object: THREE.Object3D) {
   return false;
 }
 
-export type SplatSetOptions = Partial<Omit<SplatRendererOptions, "renderer">> & {
+export type SplatSetOptions = Partial<
+  Omit<SplatRendererOptions, "renderer">
+> & {
   renderer: WebGPURenderer;
   scene: THREE.Scene;
   // The splats move by uniforms, so the CPU sort sorts every render
@@ -175,7 +238,12 @@ export class SplatSet {
   private scene: THREE.Scene;
   private shownKey = "";
 
-  constructor({ renderer, scene, animate = false, ...options }: SplatSetOptions) {
+  constructor({
+    renderer,
+    scene,
+    animate = false,
+    ...options
+  }: SplatSetOptions) {
     this.gpu = renderer;
     this.scene = scene;
     const splatRenderer = new SplatRenderer({ renderer, ...options });
@@ -186,7 +254,9 @@ export class SplatSet {
 
     // Before it projects, the collection follows the models shown
     const project = splatRenderer.onBeforeRender.bind(splatRenderer);
-    splatRenderer.onBeforeRender = (...args: Parameters<SplatRenderer["onBeforeRender"]>) => {
+    splatRenderer.onBeforeRender = (
+      ...args: Parameters<SplatRenderer["onBeforeRender"]>
+    ) => {
       this.update();
       if (animate && splatRenderer.sortMode === "cpu") {
         splatRenderer.requestSort();
@@ -195,12 +265,27 @@ export class SplatSet {
     };
   }
 
-  async load(url: string, { layout, encoding, onProgress, sh, ...options }: LoadOptions & Omit<SplatModelOptions, keyof LoadedFile> = {}) {
-    return this.of(await loadSplatFile(this.gpu, url, { layout, encoding, onProgress, sh }), options);
+  async load(
+    url: string,
+    {
+      layout,
+      encoding,
+      onProgress,
+      sh,
+      ...options
+    }: LoadOptions & Omit<SplatModelOptions, keyof LoadedFile> = {},
+  ) {
+    return this.of(
+      await loadSplatFile(this.gpu, url, { layout, encoding, onProgress, sh }),
+      options,
+    );
   }
 
   // Models of one loaded file share its upload
-  of(file: LoadedFile | ArrayData, options: Omit<SplatModelOptions, keyof LoadedFile> = {}): StoredModel {
+  of(
+    file: LoadedFile | ArrayData,
+    options: Omit<SplatModelOptions, keyof LoadedFile> = {},
+  ): StoredModel {
     const loaded = file instanceof ArrayData ? fileOf(this.gpu, file) : file;
     const model = new SplatModel({ ...loaded, ...options }) as StoredModel;
     this.add(model);
@@ -228,7 +313,9 @@ export class SplatSet {
     const key = visible.map((model) => model.id).join(",");
     if (key !== this.shownKey) {
       this.shownKey = key;
-      this.renderer.collection = new SplatCollection(visible.map((model) => model.splatObject));
+      this.renderer.collection = new SplatCollection(
+        visible.map((model) => model.splatObject),
+      );
     }
   }
 }

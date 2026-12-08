@@ -2,7 +2,10 @@ import { decompress as fzstdDecompress } from "fzstd";
 import { pipe } from "./compress";
 
 interface ZlibZstd {
-  zstdCompressSync(bytes: Uint8Array, options?: { params: Record<number, number> }): Uint8Array;
+  zstdCompressSync(
+    bytes: Uint8Array,
+    options?: { params: Record<number, number> },
+  ): Uint8Array;
   zstdDecompressSync(bytes: Uint8Array): Uint8Array;
   constants: { ZSTD_c_compressionLevel: number };
 }
@@ -13,9 +16,16 @@ const LEVEL = 12;
 let zlib: ZlibZstd | null | undefined;
 function nodeZstd(): ZlibZstd | null {
   if (zlib === undefined) {
-    const process = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
-    const found = process?.getBuiltinModule?.("node:zlib") as Partial<ZlibZstd> | undefined;
-    zlib = found?.zstdCompressSync && found.zstdDecompressSync ? (found as ZlibZstd) : null;
+    const process = (
+      globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }
+    ).process;
+    const found = process?.getBuiltinModule?.("node:zlib") as
+      | Partial<ZlibZstd>
+      | undefined;
+    zlib =
+      found?.zstdCompressSync && found.zstdDecompressSync
+        ? (found as ZlibZstd)
+        : null;
   }
   return zlib;
 }
@@ -25,7 +35,9 @@ function streams(kind: "compress" | "decompress"): boolean {
   if (streamSupport[kind] === undefined) {
     try {
       // Throws on an unknown format
-      void (kind === "compress" ? new CompressionStream("zstd" as CompressionFormat) : new DecompressionStream("zstd" as CompressionFormat));
+      void (kind === "compress"
+        ? new CompressionStream("zstd" as CompressionFormat)
+        : new DecompressionStream("zstd" as CompressionFormat));
       streamSupport[kind] = true;
     } catch {
       streamSupport[kind] = false;
@@ -36,7 +48,9 @@ function streams(kind: "compress" | "decompress"): boolean {
 
 // A Node Buffer may view a shared pool
 function own(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && bytes.buffer instanceof ArrayBuffer
+  return bytes.byteOffset === 0 &&
+    bytes.byteLength === bytes.buffer.byteLength &&
+    bytes.buffer instanceof ArrayBuffer
     ? new Uint8Array(bytes.buffer)
     : new Uint8Array(bytes);
 }
@@ -50,20 +64,32 @@ export class Zstd {
    * @param [options.native=true] Whether to try the platform's zstd before
    *   fzstd.
    */
-  static async decompress(bytes: Uint8Array, size: number, { native = true }: { native?: boolean } = {}): Promise<Uint8Array<ArrayBuffer>> {
+  static async decompress(
+    bytes: Uint8Array,
+    size: number,
+    { native = true }: { native?: boolean } = {},
+  ): Promise<Uint8Array<ArrayBuffer>> {
     const zstd = native ? nodeZstd() : null;
     let out: Uint8Array;
     try {
       out = zstd
         ? zstd.zstdDecompressSync(bytes)
         : native && streams("decompress")
-          ? await pipe(new Uint8Array(bytes), new DecompressionStream("zstd" as CompressionFormat))
+          ? await pipe(
+              new Uint8Array(bytes),
+              new DecompressionStream("zstd" as CompressionFormat),
+            )
           : fzstdDecompress(bytes);
     } catch (error) {
-      throw new Error(`Invalid zstd stream: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw new Error(
+        `Invalid zstd stream: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
     }
     if (out.byteLength !== size) {
-      throw new Error(`zstd stream decoded to ${out.byteLength} bytes, not ${size}`);
+      throw new Error(
+        `zstd stream decoded to ${out.byteLength} bytes, not ${size}`,
+      );
     }
     return own(out);
   }
@@ -75,13 +101,23 @@ export class Zstd {
    *   Radix's encoder.
    * @param [options.level=12] Node's zstd level, from 1 to 22.
    */
-  static async compress(bytes: Uint8Array, { native = true, level = LEVEL }: { native?: boolean; level?: number } = {}): Promise<Uint8Array<ArrayBuffer>> {
+  static async compress(
+    bytes: Uint8Array,
+    { native = true, level = LEVEL }: { native?: boolean; level?: number } = {},
+  ): Promise<Uint8Array<ArrayBuffer>> {
     const zstd = native ? nodeZstd() : null;
     if (zstd) {
-      return own(zstd.zstdCompressSync(bytes, { params: { [zstd.constants.ZSTD_c_compressionLevel]: level } }));
+      return own(
+        zstd.zstdCompressSync(bytes, {
+          params: { [zstd.constants.ZSTD_c_compressionLevel]: level },
+        }),
+      );
     }
     if (native && streams("compress")) {
-      return pipe(new Uint8Array(bytes), new CompressionStream("zstd" as CompressionFormat));
+      return pipe(
+        new Uint8Array(bytes),
+        new CompressionStream("zstd" as CompressionFormat),
+      );
     }
     return encodeFrame(bytes);
   }
@@ -151,7 +187,10 @@ function huffmanLengths(counts: Uint32Array, lengths: Uint8Array): number {
   }
   let leaf = 0;
   let inner = n;
-  const pick = (next: number) => (leaf < n && (inner >= next || weight[leaf] <= weight[inner]) ? leaf++ : inner++);
+  const pick = (next: number) =>
+    leaf < n && (inner >= next || weight[leaf] <= weight[inner])
+      ? leaf++
+      : inner++;
   for (let next = n; next < 2 * n - 1; next += 1) {
     const a = pick(next);
     const b = pick(next);
@@ -193,7 +232,11 @@ function huffmanLengths(counts: Uint32Array, lengths: Uint8Array): number {
 }
 
 // Canonical codes in the decoder's order: by increasing weight, then value
-function huffmanCodes(lengths: Uint8Array, maxBits: number, codes: Uint16Array) {
+function huffmanCodes(
+  lengths: Uint8Array,
+  maxBits: number,
+  codes: Uint16Array,
+) {
   let slot = 0;
   for (let len = maxBits; len >= 1; len -= 1) {
     const span = 1 << (maxBits - len);
@@ -244,7 +287,12 @@ const highBit = (v: number) => 31 - Math.clz32(v);
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 // FSE-coded weights. Undefined for a single distinct weight or over 127 bytes.
-function fseWeights(weights: Uint8Array, count: number, out: Uint8Array, at: number): number | undefined {
+function fseWeights(
+  weights: Uint8Array,
+  count: number,
+  out: Uint8Array,
+  at: number,
+): number | undefined {
   const size = 1 << WEIGHT_LOG;
   const freq = new Uint32Array(MAX_BITS + 1);
   for (let i = 0; i < count; i += 1) {
@@ -272,7 +320,11 @@ function fseWeights(weights: Uint8Array, count: number, out: Uint8Array, at: num
   while (sum !== size) {
     let pickS = -1;
     for (let s = 0; s <= maxSym; s += 1) {
-      if (sum > size ? norm[s] > 1 && (pickS < 0 || norm[s] > norm[pickS]) : freq[s] > 0 && (pickS < 0 || freq[s] > freq[pickS])) {
+      if (
+        sum > size
+          ? norm[s] > 1 && (pickS < 0 || norm[s] > norm[pickS])
+          : freq[s] > 0 && (pickS < 0 || freq[s] > freq[pickS])
+      ) {
         pickS = s;
       }
     }
@@ -378,7 +430,12 @@ function fseWeights(weights: Uint8Array, count: number, out: Uint8Array, at: num
 
 // Weights of all symbols but the last, whose weight is implied, FSE-coded or
 // 4 bits each, whichever is smaller
-function treeDescription(lengths: Uint8Array, maxBits: number, out: Uint8Array, at: number): number | undefined {
+function treeDescription(
+  lengths: Uint8Array,
+  maxBits: number,
+  out: Uint8Array,
+  at: number,
+): number | undefined {
   let last = 255;
   while (lengths[last] === 0) {
     last -= 1;
@@ -400,7 +457,8 @@ function treeDescription(lengths: Uint8Array, maxBits: number, out: Uint8Array, 
   }
   out[at] = 127 + last;
   for (let s = 0; s < last; s += 2) {
-    out[at + 1 + (s >> 1)] = (weights[s] << 4) | (s + 1 < last ? weights[s + 1] : 0);
+    out[at + 1 + (s >> 1)] =
+      (weights[s] << 4) | (s + 1 < last ? weights[s + 1] : 0);
   }
   return directSize;
 }
@@ -447,7 +505,19 @@ function encodeFrame(src: Uint8Array): Uint8Array<ArrayBuffer> {
       at += 4;
       continue;
     }
-    const [size, fresh] = n >= MIN_HUFFMAN ? compressBlock(lit, counts, lengths, codes, prevLengths, prevCodes, hasPrev, block) : [0, false];
+    const [size, fresh] =
+      n >= MIN_HUFFMAN
+        ? compressBlock(
+            lit,
+            counts,
+            lengths,
+            codes,
+            prevLengths,
+            prevCodes,
+            hasPrev,
+            block,
+          )
+        : [0, false];
     if (size > 0 && size < n) {
       writeLE(out, at, last | (2 << 1) | (size << 3), 3);
       out.set(block.subarray(0, size), at + 3);
@@ -469,8 +539,14 @@ function encodeFrame(src: Uint8Array): Uint8Array<ArrayBuffer> {
 
 // Returns its size, 0 if Huffman can't code it, and whether lengths and codes hold a new table
 function compressBlock(
-  lit: Uint8Array, counts: Uint32Array, lengths: Uint8Array, codes: Uint16Array,
-  prevLengths: Uint8Array, prevCodes: Uint16Array, hasPrev: boolean, block: Uint8Array,
+  lit: Uint8Array,
+  counts: Uint32Array,
+  lengths: Uint8Array,
+  codes: Uint16Array,
+  prevLengths: Uint8Array,
+  prevCodes: Uint16Array,
+  hasPrev: boolean,
+  block: Uint8Array,
 ): [number, boolean] {
   const n = lit.byteLength;
   const maxBits = huffmanLengths(counts, lengths);
@@ -527,10 +603,19 @@ function compressBlock(
   writeLE(block, jump + 2, sizes[1], 2);
   writeLE(block, jump + 4, sizes[2], 2);
   const compressed = at - headerMax;
-  const format = Math.max(n, compressed) <= 1023 ? 1 : Math.max(n, compressed) <= 16383 ? 2 : 3;
+  const format =
+    Math.max(n, compressed) <= 1023
+      ? 1
+      : Math.max(n, compressed) <= 16383
+        ? 2
+        : 3;
   const headerSize = format + 2;
   const type = treeless ? 3 : 2;
-  const header = type + (format << 2) + n * 16 + compressed * 2 ** (format === 1 ? 14 : format === 2 ? 18 : 22);
+  const header =
+    type +
+    (format << 2) +
+    n * 16 +
+    compressed * 2 ** (format === 1 ? 14 : format === 2 ? 18 : 22);
   const begin = headerMax - headerSize;
   writeLE(block, begin, header, headerSize);
   // No sequences

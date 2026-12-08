@@ -1,9 +1,28 @@
 // Feedback for taps and for each lesson's point: bursts of splats, short synthesized sounds and vibration
 import * as THREE from "three";
-import { GpuSplats, TSL, type AnySplatObject, type SplatGenerator, type TslNode } from "@sparkjsdev/radix";
+import {
+  GpuSplats,
+  TSL,
+  type AnySplatObject,
+  type SplatGenerator,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { reducedMotion } from "./spring.js";
 
-const { clamp, cos, exp, float, hash, select, sin, sqrt, uint, uniform, vec3, vec4 } = TSL;
+const {
+  clamp,
+  cos,
+  exp,
+  float,
+  hash,
+  select,
+  sin,
+  sqrt,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 const BURSTS = 4;
 const PER_BURST = 96;
@@ -12,13 +31,23 @@ const PER_BURST = 96;
 export class Bursts {
   readonly object: AnySplatObject;
   // x, y, the start time and the strength
-  private readonly origins = Array.from({ length: BURSTS }, () => uniform(new THREE.Vector4(0, 0, -100, 0)));
-  private readonly colors = Array.from({ length: BURSTS }, () => uniform(new THREE.Color(1, 1, 1)));
+  private readonly origins = Array.from({ length: BURSTS }, () =>
+    uniform(new THREE.Vector4(0, 0, -100, 0)),
+  );
+  private readonly colors = Array.from({ length: BURSTS }, () =>
+    uniform(new THREE.Color(1, 1, 1)),
+  );
   private readonly time = uniform(0);
   private next = 0;
 
   constructor() {
-    const pick = (nodes: TslNode[], k: TslNode) => nodes.slice(1).reduce((chosen, node, i) => select(k.equal(uint(i + 1)), node, chosen), nodes[0]);
+    const pick = (nodes: TslNode[], k: TslNode) =>
+      nodes
+        .slice(1)
+        .reduce(
+          (chosen, node, i) => select(k.equal(uint(i + 1)), node, chosen),
+          nodes[0],
+        );
     const generator: SplatGenerator = {
       generateSplat: (index) => {
         const i = uint(index);
@@ -31,12 +60,26 @@ export class Bursts {
         const age = this.time.sub(origin.z).toVar();
         const angle = random(0).mul(Math.PI * 2);
         const speed = random(1).add(0.3).mul(300).mul(origin.w);
-        const travel = float(1).sub(exp(age.mul(-5))).div(5).mul(speed);
+        const travel = float(1)
+          .sub(exp(age.mul(-5)))
+          .div(5)
+          .mul(speed);
         const life = random(2).mul(0.4).add(0.45);
         const fade = clamp(float(1).sub(age.div(life)), 0, 1).toVar();
-        const center = vec3(origin.x.add(cos(angle).mul(travel)), origin.y.add(sin(angle).mul(travel)).sub(age.mul(age).mul(160)), 3);
+        const center = vec3(
+          origin.x.add(cos(angle).mul(travel)),
+          origin.y.add(sin(angle).mul(travel)).sub(age.mul(age).mul(160)),
+          3,
+        );
         const size = random(1).mul(2.2).add(1.2).mul(sqrt(fade));
-        return GpuSplats.Splat(center, vec3(size, size, 0), vec4(0, 0, 0, 1), color.mul(random(3).mul(0.7).add(0.8)), select(age.greaterThanEqual(0), fade, 0), i);
+        return GpuSplats.Splat(
+          center,
+          vec3(size, size, 0),
+          vec4(0, 0, 0, 1),
+          color.mul(random(3).mul(0.7).add(0.8)),
+          select(age.greaterThanEqual(0), fade, 0),
+          i,
+        );
       },
     };
     this.object = { generator, count: BURSTS * PER_BURST };
@@ -47,7 +90,12 @@ export class Bursts {
     if (reducedMotion) {
       return;
     }
-    (this.origins[this.next].value as THREE.Vector4).set(x, y, this.time.value as number, strength);
+    (this.origins[this.next].value as THREE.Vector4).set(
+      x,
+      y,
+      this.time.value as number,
+      strength,
+    );
     (this.colors[this.next].value as THREE.Color).setRGB(...color);
     this.next = (this.next + 1) % BURSTS;
   }
@@ -74,7 +122,10 @@ export class Sound {
       void this.context?.resume();
       return;
     }
-    const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Context =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
     if (!Context) {
       return;
     }
@@ -82,14 +133,25 @@ export class Sound {
     this.master = this.context.createGain();
     this.master.gain.value = 0.5;
     this.master.connect(this.context.destination);
-    this.noise = this.context.createBuffer(1, this.context.sampleRate * 0.5, this.context.sampleRate);
+    this.noise = this.context.createBuffer(
+      1,
+      this.context.sampleRate * 0.5,
+      this.context.sampleRate,
+    );
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i += 1) {
       samples[i] = Math.random() * 2 - 1;
     }
   }
 
-  private note(frequency: number, delay: number, length: number, gain = 0.16, type: OscillatorType = "sine", slide = 1) {
+  private note(
+    frequency: number,
+    delay: number,
+    length: number,
+    gain = 0.16,
+    type: OscillatorType = "sine",
+    slide = 1,
+  ) {
     if (!this.context || !this.master || this.muted) {
       return;
     }
@@ -98,7 +160,10 @@ export class Sound {
     const envelope = this.context.createGain();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, at);
-    oscillator.frequency.exponentialRampToValueAtTime(frequency * slide, at + length);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      frequency * slide,
+      at + length,
+    );
     envelope.gain.setValueAtTime(0, at);
     envelope.gain.linearRampToValueAtTime(gain, at + 0.008);
     envelope.gain.exponentialRampToValueAtTime(0.0005, at + length);
@@ -118,13 +183,21 @@ export class Sound {
 
   // A rising run for the point of a lesson
   aha() {
-    [523, 659, 784, 1047, 1319].forEach((frequency, i) => this.note(frequency, i * 0.055, 0.32, 0.1, "triangle"));
+    [523, 659, 784, 1047, 1319].forEach((frequency, i) =>
+      this.note(frequency, i * 0.055, 0.32, 0.1, "triangle"),
+    );
   }
 
   // The n-th step of a pentatonic scale, for moving between lessons
   step(n: number) {
     const scale = [392, 440, 523, 587, 659, 784, 880, 1047];
-    this.note(scale[Math.max(0, Math.min(scale.length - 1, n))], 0, 0.22, 0.12, "sine");
+    this.note(
+      scale[Math.max(0, Math.min(scale.length - 1, n))],
+      0,
+      0.22,
+      0.12,
+      "sine",
+    );
     this.whoosh();
   }
 

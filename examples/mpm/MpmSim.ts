@@ -64,13 +64,45 @@
  */
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { GpuSplats, TSL, WgpuBuffer, WgpuCompute, WgpuComputeBatch, type SplatGenerator, type TslNode } from "@sparkjsdev/radix";
+import {
+  GpuSplats,
+  TSL,
+  WgpuBuffer,
+  WgpuCompute,
+  WgpuComputeBatch,
+  type SplatGenerator,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { MpmParticleSort } from "./ParticleSort.js";
 import type { SplatCollider } from "./SplatCollider.js";
 
 const {
-  If, Loop, atomicAdd, atomicLoad, atomicMax, atomicMin, atomicStore, clamp, dot, float, floor, hash, int, ivec3, length, max,
-  min, mix, saturate, select, uint, uniform, vec3, vec4, workgroupArray, workgroupBarrier,
+  If,
+  Loop,
+  atomicAdd,
+  atomicLoad,
+  atomicMax,
+  atomicMin,
+  atomicStore,
+  clamp,
+  dot,
+  float,
+  floor,
+  hash,
+  int,
+  ivec3,
+  length,
+  max,
+  min,
+  mix,
+  saturate,
+  select,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+  workgroupArray,
+  workgroupBarrier,
 } = TSL;
 
 // A particle is an eighth of a cell at unit density, as in mpm88
@@ -133,9 +165,15 @@ export class MpmSim {
   collider?: SplatCollider;
 
   uniforms: {
-    dt: TslNode; E: TslNode; gravity: TslNode; count: TslNode;
+    dt: TslNode;
+    E: TslNode;
+    gravity: TslNode;
+    count: TslNode;
     // Walls in cells and their velocities in cells/s
-    wallMin: TslNode; wallMax: TslNode; wallMinVel: TslNode; wallMaxVel: TslNode;
+    wallMin: TslNode;
+    wallMax: TslNode;
+    wallMinVel: TslNode;
+    wallMaxVel: TslNode;
     // Coulomb friction coefficient of the collider (0: slip)
     friction: TslNode;
     // Fraction per substep by which G2P pulls J toward the grid density's (0: off)
@@ -168,7 +206,17 @@ export class MpmSim {
   private sorter: MpmParticleSort;
   private steps = 0;
 
-  constructor({ renderer, bounds, grid, particles, dt, substeps, E, gravity, collider }: MpmSimOptions) {
+  constructor({
+    renderer,
+    bounds,
+    grid,
+    particles,
+    dt,
+    substeps,
+    E,
+    gravity,
+    collider,
+  }: MpmSimOptions) {
     this.renderer = renderer;
     this.collider = collider;
     this.bounds = bounds.clone();
@@ -201,13 +249,19 @@ export class MpmSim {
     this.prevWallMin.copy(this.uniforms.wallMin.value);
     this.prevWallMax.copy(this.uniforms.wallMax.value);
 
-    const vec4s = (count: number) => new WgpuBuffer({ renderer, format: "float32x4", count });
+    const vec4s = (count: number) =>
+      new WgpuBuffer({ renderer, format: "float32x4", count });
     this.pos = vec4s(particles);
     this.vel = vec4s(particles);
     this.c0 = vec4s(particles);
     this.c1 = vec4s(particles);
     this.c2 = vec4s(particles);
-    this.gridAtomic = new WgpuBuffer({ renderer, format: "sint32", count: this.numCells * 4, atomic: true });
+    this.gridAtomic = new WgpuBuffer({
+      renderer,
+      format: "sint32",
+      count: this.numCells * 4,
+      atomic: true,
+    });
     this.gridVel = vec4s(this.numCells);
 
     this.p2g = this.makeP2G();
@@ -237,11 +291,20 @@ export class MpmSim {
   private applyWalls(time: number) {
     const u = this.uniforms;
     const limit = this.res.clone().subScalar(BOUND);
-    const targetMin = this.toCells(this.walls.min, new THREE.Vector3())
-      .clamp(new THREE.Vector3(BOUND, BOUND, BOUND), limit.clone().subScalar(1));
-    const targetMax = this.toCells(this.walls.max, new THREE.Vector3()).clamp(targetMin.clone().addScalar(1), limit);
+    const targetMin = this.toCells(this.walls.min, new THREE.Vector3()).clamp(
+      new THREE.Vector3(BOUND, BOUND, BOUND),
+      limit.clone().subScalar(1),
+    );
+    const targetMax = this.toCells(this.walls.max, new THREE.Vector3()).clamp(
+      targetMin.clone().addScalar(1),
+      limit,
+    );
     const maxStep = (MAX_WALL_SPEED / this.cellSize) * time;
-    const glide = (target: THREE.Vector3, previous: THREE.Vector3, out: THREE.Vector3) => {
+    const glide = (
+      target: THREE.Vector3,
+      previous: THREE.Vector3,
+      out: THREE.Vector3,
+    ) => {
       out.copy(target).sub(previous).clampLength(0, maxStep).add(previous);
     };
     const min = u.wallMin.value as THREE.Vector3;
@@ -249,8 +312,14 @@ export class MpmSim {
     glide(targetMin, this.prevWallMin, min);
     glide(targetMax, this.prevWallMax, max);
     max.max(min.clone().addScalar(1));
-    (u.wallMinVel.value as THREE.Vector3).copy(min).sub(this.prevWallMin).divideScalar(time);
-    (u.wallMaxVel.value as THREE.Vector3).copy(max).sub(this.prevWallMax).divideScalar(time);
+    (u.wallMinVel.value as THREE.Vector3)
+      .copy(min)
+      .sub(this.prevWallMin)
+      .divideScalar(time);
+    (u.wallMaxVel.value as THREE.Vector3)
+      .copy(max)
+      .sub(this.prevWallMax)
+      .divideScalar(time);
     this.prevWallMin.copy(min);
     this.prevWallMax.copy(max);
   }
@@ -274,13 +343,20 @@ export class MpmSim {
 
   // mpm88's quadratic B-spline over 3x3x3 cells, unrolled at build time, with
   // dpos = cell - position
-  private stencil(Xp: TslNode, body: (cell: TslNode, weight: TslNode, dpos: TslNode) => void) {
+  private stencil(
+    Xp: TslNode,
+    body: (cell: TslNode, weight: TslNode, dpos: TslNode) => void,
+  ) {
     const base = ivec3(floor(Xp.sub(0.5))).toVar();
     const fx = Xp.sub(vec3(base)).toVar();
     const a = float(1.5).sub(fx);
     const b = fx.sub(1.0);
     const c = fx.sub(0.5);
-    const w = [a.mul(a).mul(0.5).toVar(), float(0.75).sub(b.mul(b)).toVar(), c.mul(c).mul(0.5).toVar()];
+    const w = [
+      a.mul(a).mul(0.5).toVar(),
+      float(0.75).sub(b.mul(b)).toVar(),
+      c.mul(c).mul(0.5).toVar(),
+    ];
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3; j++) {
         for (let k = 0; k < 3; k++) {
@@ -293,7 +369,10 @@ export class MpmSim {
     }
   }
 
-  private scatterParticle(index: TslNode, deposit: (cell: TslNode, sums: TslNode[]) => void) {
+  private scatterParticle(
+    index: TslNode,
+    deposit: (cell: TslNode, sums: TslNode[]) => void,
+  ) {
     const { pos, vel, c0, c1, c2 } = this;
     const u = this.uniforms;
     const p = pos.element(index).toVar();
@@ -302,11 +381,17 @@ export class MpmSim {
     const C1 = c1.element(index).xyz.toVar();
     const C2 = c2.element(index).xyz.toVar();
     // mpm88's stress: weakly compressible, fused with dt and MLS-MPM's M_p^-1 = 4 / dx^2
-    const stress = u.dt.mul(-4 * VOL).mul(u.E).mul(clamp(p.w, J_MIN, J_MAX).sub(1.0)).toVar();
+    const stress = u.dt
+      .mul(-4 * VOL)
+      .mul(u.E)
+      .mul(clamp(p.w, J_MIN, J_MAX).sub(1.0))
+      .toVar();
     this.stencil(p.xyz, (cell, weight, dpos) => {
       // affine * dpos with affine = stress * I + mass * C
       const Cd = vec3(dot(C0, dpos), dot(C1, dpos), dot(C2, dpos));
-      const momentum = weight.mul(v.add(Cd).mul(MASS).add(dpos.mul(stress))).toVar();
+      const momentum = weight
+        .mul(v.add(Cd).mul(MASS).add(dpos.mul(stress)))
+        .toVar();
       deposit(cell, [
         int(momentum.x.mul(MOMENTUM_SCALE)),
         int(momentum.y.mul(MOMENTUM_SCALE)),
@@ -329,7 +414,9 @@ export class MpmSim {
       label: "mpmP2G",
       body: ({ index }) => {
         If(index.lessThan(u.count), () => {
-          this.scatterParticle(index, (cell, sums) => this.depositGlobal(cell, sums));
+          this.scatterParticle(index, (cell, sums) =>
+            this.depositGlobal(cell, sums),
+          );
         });
       },
     });
@@ -352,9 +439,18 @@ export class MpmSim {
       workgroupSize: [TILE_WORKGROUP],
       body: ({ index, localId }) => {
         const lid = localId.x;
-        Loop({ start: lid, end: uint(TILE_NODES * 4), type: "uint", condition: "<", update: TILE_WORKGROUP }, ({ i }: { i: TslNode }) => {
-          atomicStore(tile.element(i), int(0));
-        });
+        Loop(
+          {
+            start: lid,
+            end: uint(TILE_NODES * 4),
+            type: "uint",
+            condition: "<",
+            update: TILE_WORKGROUP,
+          },
+          ({ i }: { i: TslNode }) => {
+            atomicStore(tile.element(i), int(0));
+          },
+        );
         If(lid.equal(uint(0)), () => {
           for (let a = 0; a < 3; a++) {
             atomicStore(bounds.element(a), int(BIG));
@@ -373,39 +469,77 @@ export class MpmSim {
         });
         workgroupBarrier();
 
-        const lo = ivec3(atomicLoad(bounds.element(0)), atomicLoad(bounds.element(1)), atomicLoad(bounds.element(2))).toVar();
-        const hi = ivec3(atomicLoad(bounds.element(3)), atomicLoad(bounds.element(4)), atomicLoad(bounds.element(5))).toVar();
+        const lo = ivec3(
+          atomicLoad(bounds.element(0)),
+          atomicLoad(bounds.element(1)),
+          atomicLoad(bounds.element(2)),
+        ).toVar();
+        const hi = ivec3(
+          atomicLoad(bounds.element(3)),
+          atomicLoad(bounds.element(4)),
+          atomicLoad(bounds.element(5)),
+        ).toVar();
         // Stencil nodes span base .. base + 2 on each axis
         const dims = hi.sub(lo).add(ivec3(3)).toVar();
         const nodes = dims.x.mul(dims.y).mul(dims.z).toVar();
-        const fits = hi.x.greaterThanEqual(lo.x).and(nodes.lessThanEqual(int(TILE_NODES))).toVar();
+        const fits = hi.x
+          .greaterThanEqual(lo.x)
+          .and(nodes.lessThanEqual(int(TILE_NODES)))
+          .toVar();
         If(valid, () => {
           If(fits, () => {
             this.scatterParticle(index, (cell, sums) => {
               const local = cell.sub(lo);
-              const slot = local.x.mul(dims.y).add(local.y).mul(dims.z).add(local.z).mul(4).toVar();
+              const slot = local.x
+                .mul(dims.y)
+                .add(local.y)
+                .mul(dims.z)
+                .add(local.z)
+                .mul(4)
+                .toVar();
               sums.forEach((value, c) => {
                 atomicAdd(tile.element(slot.add(c)), value);
               });
             });
           }).Else(() => {
-            this.scatterParticle(index, (cell, sums) => this.depositGlobal(cell, sums));
+            this.scatterParticle(index, (cell, sums) =>
+              this.depositGlobal(cell, sums),
+            );
           });
         });
         workgroupBarrier();
 
         If(fits, () => {
-          Loop({ start: lid, end: uint(nodes), type: "uint", condition: "<", update: TILE_WORKGROUP }, ({ i }: { i: TslNode }) => {
-            const k = int(i);
-            const cell = lo.add(ivec3(k.div(dims.y.mul(dims.z)), k.div(dims.z).mod(dims.y), k.mod(dims.z))).toVar();
-            const slot = this.cellIndex(cell).mul(4).toVar();
-            for (let c = 0; c < 4; c++) {
-              const value = atomicLoad(tile.element(i.mul(uint(4)).add(uint(c)))).toVar();
-              If(value.notEqual(int(0)), () => {
-                atomicAdd(this.gridAtomic.element(slot.add(c)), value);
-              });
-            }
-          });
+          Loop(
+            {
+              start: lid,
+              end: uint(nodes),
+              type: "uint",
+              condition: "<",
+              update: TILE_WORKGROUP,
+            },
+            ({ i }: { i: TslNode }) => {
+              const k = int(i);
+              const cell = lo
+                .add(
+                  ivec3(
+                    k.div(dims.y.mul(dims.z)),
+                    k.div(dims.z).mod(dims.y),
+                    k.mod(dims.z),
+                  ),
+                )
+                .toVar();
+              const slot = this.cellIndex(cell).mul(4).toVar();
+              for (let c = 0; c < 4; c++) {
+                const value = atomicLoad(
+                  tile.element(i.mul(uint(4)).add(uint(c))),
+                ).toVar();
+                If(value.notEqual(int(0)), () => {
+                  atomicAdd(this.gridAtomic.element(slot.add(c)), value);
+                });
+              }
+            },
+          );
         });
       },
     });
@@ -431,14 +565,21 @@ export class MpmSim {
         If(index.lessThan(uint(numCells)), () => {
           const slot = index.mul(uint(4)).toVar();
           // Zeroed for the next P2G here, the only reader, so no clear pass is needed
-          const sums = [0, 1, 2, 3].map((offset) => float(atomicLoad(gridAtomic.element(slot.add(uint(offset))))).toVar());
+          const sums = [0, 1, 2, 3].map((offset) =>
+            float(
+              atomicLoad(gridAtomic.element(slot.add(uint(offset)))),
+            ).toVar(),
+          );
           for (let offset = 0; offset < 4; offset++) {
             atomicStore(gridAtomic.element(slot.add(uint(offset))), int(0));
           }
           const mass = sums[3].div(MASS_SCALE).toVar();
           const out = vec4(0.0).toVar();
           If(mass.greaterThan(0.0), () => {
-            const v = vec3(sums[0], sums[1], sums[2]).div(MOMENTUM_SCALE).div(mass).toVar();
+            const v = vec3(sums[0], sums[1], sums[2])
+              .div(MOMENTUM_SCALE)
+              .div(mass)
+              .toVar();
             v.y.subAssign(u.dt.mul(u.gravity));
             v.assign(this.capSpeed(v));
             // Slip walls: a node past a wall moves into it no faster than the wall
@@ -447,8 +588,12 @@ export class MpmSim {
             const k = int(index).mod(int(res.z));
             const node = vec3(float(i), float(j), float(k)).toVar();
             for (const axis of ["x", "y", "z"] as const) {
-              If(node[axis].lessThan(u.wallMin[axis]), () => { v[axis].assign(max(v[axis], u.wallMinVel[axis])); });
-              If(node[axis].greaterThan(u.wallMax[axis]), () => { v[axis].assign(min(v[axis], u.wallMaxVel[axis])); });
+              If(node[axis].lessThan(u.wallMin[axis]), () => {
+                v[axis].assign(max(v[axis], u.wallMinVel[axis]));
+              });
+              If(node[axis].greaterThan(u.wallMax[axis]), () => {
+                v[axis].assign(min(v[axis], u.wallMaxVel[axis]));
+              });
             }
             if (collider) {
               // Level-set boundary with Coulomb friction, relative to the
@@ -462,7 +607,12 @@ export class MpmSim {
                   v.assign(vco);
                 }).ElseIf(vn.lessThan(0.0), () => {
                   const vt = vrel.sub(hit.normal.mul(vn)).toVar();
-                  const keep = max(0.0, float(1.0).add(u.friction.mul(vn).div(max(length(vt), 1e-6))));
+                  const keep = max(
+                    0.0,
+                    float(1.0).add(
+                      u.friction.mul(vn).div(max(length(vt), 1e-6)),
+                    ),
+                  );
                   v.assign(vco.add(vt.mul(keep)));
                 });
               });
@@ -503,14 +653,20 @@ export class MpmSim {
           for (const axis of ["x", "y", "z"] as const) {
             const under = u.wallMin[axis].sub(p[axis]);
             const over = p[axis].sub(u.wallMax[axis]);
-            If(under.greaterThan(0.0), () => { newV[axis].assign(max(newV[axis], under.div(PUSH_TIME))); });
-            If(over.greaterThan(0.0), () => { newV[axis].assign(min(newV[axis], over.div(-PUSH_TIME))); });
+            If(under.greaterThan(0.0), () => {
+              newV[axis].assign(max(newV[axis], under.div(PUSH_TIME)));
+            });
+            If(over.greaterThan(0.0), () => {
+              newV[axis].assign(min(newV[axis], over.div(-PUSH_TIME)));
+            });
           }
           if (collider) {
             const hit = collider.sample(this.toWorld(p.xyz));
             If(hit.phi.lessThan(0.0), () => {
               const vco = hit.velocity.div(cellSize);
-              const push = hit.phi.div(-cellSize * PUSH_TIME).sub(dot(newV.sub(vco), hit.normal));
+              const push = hit.phi
+                .div(-cellSize * PUSH_TIME)
+                .sub(dot(newV.sub(vco), hit.normal));
               newV.addAssign(hit.normal.mul(max(push, 0.0)));
             });
           }
@@ -519,8 +675,14 @@ export class MpmSim {
           // nialltl's clamp keeps the stencil on the grid. The walls are soft, so
           // it sits where all stencil nodes are wall nodes: at the wall,
           // particles would pile up and collapse J.
-          const clamped = clamp(x, vec3(1.0), vec3(res.x - 2.0, res.y - 2.0, res.z - 2.0));
-          const Jint = p.w.mul(float(1.0).add(u.dt.mul(C0.x.add(C1.y).add(C2.z)))).toVar();
+          const clamped = clamp(
+            x,
+            vec3(1.0),
+            vec3(res.x - 2.0, res.y - 2.0, res.z - 2.0),
+          );
+          const Jint = p.w
+            .mul(float(1.0).add(u.dt.mul(C0.x.add(C1.y).add(C2.z))))
+            .toVar();
           // Integrated J misses particles packing below the grid resolution, so
           // it is pulled toward the grid density's, only when denser: partly
           // empty free-surface nodes would read as tension
@@ -546,7 +708,8 @@ export class MpmSim {
     this.applyWalls(time);
     this.collider?.update(time);
     for (let s = 0; s < this.substeps; s++) {
-      this.batch.add(this.tiledP2G ? this.p2gTiled : this.p2g, this.count)
+      this.batch
+        .add(this.tiledP2G ? this.p2gTiled : this.p2g, this.count)
         .add(this.gridUpdate, this.numCells)
         .add(this.g2p, this.count);
     }
@@ -566,7 +729,11 @@ export class MpmSim {
       const p = new THREE.Vector3();
       for (let i = 0; i < count; i++) {
         do {
-          p.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+          p.set(
+            Math.random() * 2 - 1,
+            Math.random() * 2 - 1,
+            Math.random() * 2 - 1,
+          );
         } while (p.lengthSq() > 1);
         p.multiplyScalar(radius).add(center);
         data.set([p.x, p.y, p.z, 1.0], i * 4);
@@ -598,7 +765,15 @@ export class MpmSim {
 
   dispose() {
     this.sorter.dispose();
-    for (const buffer of [this.pos, this.vel, this.c0, this.c1, this.c2, this.gridAtomic, this.gridVel]) {
+    for (const buffer of [
+      this.pos,
+      this.vel,
+      this.c0,
+      this.c1,
+      this.c2,
+      this.gridAtomic,
+      this.gridVel,
+    ]) {
       buffer.dispose();
     }
   }
@@ -626,20 +801,41 @@ export function waterSplats(sim: MpmSim) {
       const state = sim.pos.element(index).toVar();
       const velocity = sim.vel.element(index).toVar();
       const speed = length(velocity.xyz).mul(cellSize);
-      const center = vec3(gridMin.x, gridMin.y, gridMin.z).add(state.xyz.mul(cellSize));
+      const center = vec3(gridMin.x, gridMin.y, gridMin.z).add(
+        state.xyz.mul(cellSize),
+      );
       // E (cells^2/s^2) * (1 - J) over g in cells/s^2, times the cell size: metres of head
-      const head = sim.uniforms.E.mul(float(1.0).sub(state.w)).mul((cellSize * cellSize) / 9.8);
-      const pressureRgb = mix(vec3(0.15, 0.5, 1.0), vec3(0.02, 0.1, 0.45), saturate(head.div(uniforms.pressureRange)));
+      const head = sim.uniforms.E.mul(float(1.0).sub(state.w)).mul(
+        (cellSize * cellSize) / 9.8,
+      );
+      const pressureRgb = mix(
+        vec3(0.15, 0.5, 1.0),
+        vec3(0.02, 0.1, 0.45),
+        saturate(head.div(uniforms.pressureRange)),
+      );
       const whiten = saturate(speed.div(uniforms.speedRange));
       const white = vec3(0.8, 0.9, 1.0);
       const rgb = select(
         uniforms.colorMode.lessThan(0.5),
         mix(vec3(0.05, 0.3, 0.8), white, whiten),
-        select(uniforms.colorMode.lessThan(1.5), pressureRgb, mix(pressureRgb, white, whiten)),
+        select(
+          uniforms.colorMode.lessThan(1.5),
+          pressureRgb,
+          mix(pressureRgb, white, whiten),
+        ),
       );
       // Hashed from the particle's id (vel.w), not its slot: the sort moves particles
-      const brightness = float(1.0).sub(uniforms.variation.mul(hash(uint(velocity.w))));
-      return GpuSplats.Splat(center, vec3(uniforms.radius), vec4(0, 0, 0, 1), saturate(rgb.mul(brightness)), uniforms.opacity, uint(index));
+      const brightness = float(1.0).sub(
+        uniforms.variation.mul(hash(uint(velocity.w))),
+      );
+      return GpuSplats.Splat(
+        center,
+        vec3(uniforms.radius),
+        vec4(0, 0, 0, 1),
+        saturate(rgb.mul(brightness)),
+        uniforms.opacity,
+        uint(index),
+      );
     },
   };
 

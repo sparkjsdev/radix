@@ -2,11 +2,34 @@ import * as THREE from "three";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  GpuSplats, SplatGenerator, SplatCollection, SplatRenderer, Splats, TSL,
-  type AnySplatObject, type ArrayData, type CameraControls, type GpuArrays, type SplatNode, type SplatRendererOptions,
+  GpuSplats,
+  SplatGenerator,
+  SplatCollection,
+  SplatRenderer,
+  Splats,
+  TSL,
+  type AnySplatObject,
+  type ArrayData,
+  type CameraControls,
+  type GpuArrays,
+  type SplatNode,
+  type SplatRendererOptions,
 } from "@sparkjsdev/radix";
 
-const { abs, clamp, cos, exp, float, length, mix, sin, uint, uniform, vec3, vec4 } = TSL;
+const {
+  abs,
+  clamp,
+  cos,
+  exp,
+  float,
+  length,
+  mix,
+  sin,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 export interface SceneContext {
   renderer: WebGPURenderer;
@@ -46,7 +69,14 @@ export function place(ctx: SceneContext, position: [number, number, number]) {
   return { object, matrixWorld: fitted.matrixWorld };
 }
 
-export function ring(ctx: SceneContext, matrixWorld: AnySplatObject["matrixWorld"] = new THREE.Matrix4().makeScale(1.4, 1.4, 1.4)): AnySplatObject {
+export function ring(
+  ctx: SceneContext,
+  matrixWorld: AnySplatObject["matrixWorld"] = new THREE.Matrix4().makeScale(
+    1.4,
+    1.4,
+    1.4,
+  ),
+): AnySplatObject {
   const count = 4000;
   const time = ctx.time;
   const generator: SplatGenerator = {
@@ -56,7 +86,14 @@ export function ring(ctx: SceneContext, matrixWorld: AnySplatObject["matrixWorld
       const ripple = sin(t.mul(Math.PI * 24).add(time.mul(2))).mul(0.06);
       const center = vec3(cos(angle), ripple, sin(angle));
       const rgb = vec3(t, sin(t.mul(Math.PI)), float(1).sub(t));
-      return GpuSplats.Splat(center, vec3(0.008, 0.008, 0.004), vec4(0, 0, 0, 1), rgb, float(0.9), uint(index));
+      return GpuSplats.Splat(
+        center,
+        vec3(0.008, 0.008, 0.004),
+        vec4(0, 0, 0, 1),
+        rgb,
+        float(0.9),
+        uint(index),
+      );
     },
   };
   return { generator, count, matrixWorld };
@@ -64,27 +101,40 @@ export function ring(ctx: SceneContext, matrixWorld: AnySplatObject["matrixWorld
 
 function gizmoOf(ctx: SceneContext) {
   const gizmo = new TransformControls(ctx.camera, ctx.renderer.domElement);
-  gizmo.addEventListener("dragging-changed", (event) => (ctx.controls.enabled = !event.value));
+  gizmo.addEventListener(
+    "dragging-changed",
+    (event) => (ctx.controls.enabled = !event.value),
+  );
   ctx.scene.add(gizmo.getHelper());
   return gizmo;
 }
 
 // A modifier setting rgb, made once since each modifier is its own program
-const tint = (rgb: (s: SplatNode) => unknown) => (s: SplatNode): SplatNode => {
-  const out = s.toVar();
-  out.get("rgb").assign(rgb(s) as never);
-  return out;
-};
+const tint =
+  (rgb: (s: SplatNode) => unknown) =>
+  (s: SplatNode): SplatNode => {
+    const out = s.toVar();
+    out.get("rgb").assign(rgb(s) as never);
+    return out;
+  };
 
 function multi(ctx: SceneContext): Demo {
   const left = place(ctx, [-0.8, 0, 0]);
   const right = place(ctx, [0.8, 0, 0]);
   // The ring's matrixWorld is a function, read every render
   const ringMatrix = new THREE.Matrix4();
-  const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.15);
+  const tilt = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(1, 0, 0),
+    0.15,
+  );
   const bob = new THREE.Vector3();
   const scale = new THREE.Vector3(1.6, 1.6, 1.6);
-  const ringAt = () => ringMatrix.compose(bob.set(0, Math.sin(ctx.time.value as number) * 0.15, 0), tilt, scale);
+  const ringAt = () =>
+    ringMatrix.compose(
+      bob.set(0, Math.sin(ctx.time.value as number) * 0.15, 0),
+      tilt,
+      scale,
+    );
 
   // Two objects of the same arrays share one program
   const splatRenderer = ctx.splatRenderer({
@@ -101,7 +151,11 @@ function multi(ctx: SceneContext): Demo {
   gizmo.attach(right.object);
   gizmo.setMode("scale");
   for (const mode of ["translate", "rotate", "scale"] as const) {
-    ctx.button(mode, () => gizmo.setMode(mode), () => gizmo.mode === mode);
+    ctx.button(
+      mode,
+      () => gizmo.setMode(mode),
+      () => gizmo.mode === mode,
+    );
   }
   ctx.button("squash", () => right.object.scale.set(1, 0.35, 1.6));
 
@@ -109,17 +163,24 @@ function multi(ctx: SceneContext): Demo {
     frame(seconds) {
       left.object.rotation.y = seconds * 0.4;
     },
-    status: () => `${splatRenderer.collection.objects.length} objects, ${splatRenderer.collection.count.toLocaleString()} splats in one sort`,
+    status: () =>
+      `${splatRenderer.collection.objects.length} objects, ${splatRenderer.collection.count.toLocaleString()} splats in one sort`,
   };
 }
 
 function views(ctx: SceneContext): Demo {
-  const leftObject = SplatCollection.arrays(ctx.splats, { matrixWorld: place(ctx, [-0.6, 0, 0]).matrixWorld });
-  const rightObject = SplatCollection.arrays(ctx.splats, { matrixWorld: place(ctx, [0.6, 0, 0.3]).matrixWorld });
+  const leftObject = SplatCollection.arrays(ctx.splats, {
+    matrixWorld: place(ctx, [-0.6, 0, 0]).matrixWorld,
+  });
+  const rightObject = SplatCollection.arrays(ctx.splats, {
+    matrixWorld: place(ctx, [0.6, 0, 0.3]).matrixWorld,
+  });
   const ringObject = ring(ctx, new THREE.Matrix4().makeScale(1.5, 1.5, 1.5));
 
   // A render draws its camera's view, or the renderer's settings when it has none
-  const splatRenderer = ctx.splatRenderer({ collection: new SplatCollection([leftObject, rightObject, ringObject]) });
+  const splatRenderer = ctx.splatRenderer({
+    collection: new SplatCollection([leftObject, rightObject, ringObject]),
+  });
   ctx.scene.add(splatRenderer);
   const other = new THREE.PerspectiveCamera(60, 1, 0.01, 1000);
   const otherView = splatRenderer.viewFor(other, {
@@ -127,22 +188,33 @@ function views(ctx: SceneContext): Demo {
     modifier: tint((s) => mix(s.get("rgb"), vec3(1, 0.55, 0.15), 0.5)),
   });
   for (const method of ["ewa", "3dgut", "htgs"] as const) {
-    ctx.button(method, () => (splatRenderer.method = method), () => splatRenderer.method === method);
+    ctx.button(
+      method,
+      () => (splatRenderer.method = method),
+      () => splatRenderer.method === method,
+    );
   }
 
   const size = new THREE.Vector2();
   const half = (x: number, camera: THREE.PerspectiveCamera) => {
     camera.aspect = size.x / 2 / size.y;
     camera.updateProjectionMatrix();
-    ctx.renderer.setViewport(x * size.x / 2, 0, size.x / 2, size.y);
-    ctx.renderer.setScissor(x * size.x / 2, 0, size.x / 2, size.y);
+    ctx.renderer.setViewport((x * size.x) / 2, 0, size.x / 2, size.y);
+    ctx.renderer.setScissor((x * size.x) / 2, 0, size.x / 2, size.y);
     ctx.renderer.render(ctx.scene, camera);
   };
-  const orderOf = (camera: THREE.Camera) => (splatRenderer.sortMode === "cpu" ? `, order of ${splatRenderer.views.get(camera)?.order?.visible ?? 0}` : "");
+  const orderOf = (camera: THREE.Camera) =>
+    splatRenderer.sortMode === "cpu"
+      ? `, order of ${splatRenderer.views.get(camera)?.order?.visible ?? 0}`
+      : "";
 
   return {
     frame(seconds) {
-      other.position.set(Math.sin(seconds * 0.3) * 3, 1.2, Math.cos(seconds * 0.3) * 3);
+      other.position.set(
+        Math.sin(seconds * 0.3) * 3,
+        1.2,
+        Math.cos(seconds * 0.3) * 3,
+      );
       other.lookAt(0, 0, 0);
       other.updateMatrixWorld();
     },
@@ -163,7 +235,8 @@ function views(ctx: SceneContext): Demo {
       renderer.autoClear = true;
       ctx.scene.background = background;
     },
-    status: () => `${splatRenderer.method} | left: your camera, the renderer's collection${orderOf(ctx.camera)} | right: orbiting, its view's collection of ${otherView.collection?.objects.length} objects, tinted${orderOf(other)}`,
+    status: () =>
+      `${splatRenderer.method} | left: your camera, the renderer's collection${orderOf(ctx.camera)} | right: orbiting, its view's collection of ${otherView.collection?.objects.length} objects, tinted${orderOf(other)}`,
   };
 }
 
@@ -171,7 +244,12 @@ function modifiers(ctx: SceneContext): Demo {
   const time = ctx.time;
   const depthRange = uniform(new THREE.Vector2(1, 4));
   const splatRenderer = ctx.splatRenderer({
-    collection: new SplatCollection([SplatCollection.arrays(ctx.splats, { matrixWorld: place(ctx, [0, 0, 0]).matrixWorld }), ring(ctx)]),
+    collection: new SplatCollection([
+      SplatCollection.arrays(ctx.splats, {
+        matrixWorld: place(ctx, [0, 0, 0]).matrixWorld,
+      }),
+      ring(ctx),
+    ]),
   });
   ctx.scene.add(splatRenderer);
 
@@ -182,46 +260,102 @@ function modifiers(ctx: SceneContext): Demo {
   const gizmo = gizmoOf(ctx);
 
   // Made once each, so switching compiles nothing after the first use
-  const depth = tint((s) => vec3(float(1).sub(clamp(s.get("center").z.negate().sub(depthRange.x).div(depthRange.y.sub(depthRange.x)), 0, 1))));
-  const choices: [string, SplatRenderer["modifier"], SplatRenderer["modifierSpace"]][] = [
+  const depth = tint((s) =>
+    vec3(
+      float(1).sub(
+        clamp(
+          s
+            .get("center")
+            .z.negate()
+            .sub(depthRange.x)
+            .div(depthRange.y.sub(depthRange.x)),
+          0,
+          1,
+        ),
+      ),
+    ),
+  );
+  const choices: [
+    string,
+    SplatRenderer["modifier"],
+    SplatRenderer["modifierSpace"],
+  ][] = [
     ["rgb", undefined, "view"],
     ["depth (view)", depth, "view"],
     ["normal (view)", tint((s) => abs(GpuSplats.normalOf(s))), "view"],
-    ["height (world)", tint((s) => mix(vec3(0.1, 0.3, 1), vec3(1, 0.3, 0.1), clamp(s.get("center").y.mul(0.8).add(0.5), 0, 1))), "world"],
-    ["wave (gizmo frame)", (s) => {
-      const out = s.toVar();
-      const c = s.get("center");
-      const d = length(vec3(c.x, 0, c.z));
-      const h = sin(d.mul(14).sub(time.mul(3))).mul(0.05).mul(exp(d.negate()));
-      out.get("center").assign(c.add(vec3(0, h, 0)));
-      out.get("rgb").assign(mix(s.get("rgb"), vec3(0.2, 0.7, 1), clamp(h.mul(12).add(0.3), 0, 1)));
-      return out;
-    }, frame.matrixWorld],
+    [
+      "height (world)",
+      tint((s) =>
+        mix(
+          vec3(0.1, 0.3, 1),
+          vec3(1, 0.3, 0.1),
+          clamp(s.get("center").y.mul(0.8).add(0.5), 0, 1),
+        ),
+      ),
+      "world",
+    ],
+    [
+      "wave (gizmo frame)",
+      (s) => {
+        const out = s.toVar();
+        const c = s.get("center");
+        const d = length(vec3(c.x, 0, c.z));
+        const h = sin(d.mul(14).sub(time.mul(3)))
+          .mul(0.05)
+          .mul(exp(d.negate()));
+        out.get("center").assign(c.add(vec3(0, h, 0)));
+        out
+          .get("rgb")
+          .assign(
+            mix(
+              s.get("rgb"),
+              vec3(0.2, 0.7, 1),
+              clamp(h.mul(12).add(0.3), 0, 1),
+            ),
+          );
+        return out;
+      },
+      frame.matrixWorld,
+    ],
   ];
   let chosen = 0;
   const waving = () => choices[chosen][2] === frame.matrixWorld;
-  choices.forEach(([label, modifier, space], i) => ctx.button(label, () => {
-    chosen = i;
-    splatRenderer.modifier = modifier;
-    splatRenderer.modifierSpace = space;
-    if (waving()) {
-      gizmo.attach(frame);
-    } else {
-      gizmo.detach();
-    }
-  }, () => chosen === i));
+  choices.forEach(([label, modifier, space], i) =>
+    ctx.button(
+      label,
+      () => {
+        chosen = i;
+        splatRenderer.modifier = modifier;
+        splatRenderer.modifierSpace = space;
+        if (waving()) {
+          gizmo.attach(frame);
+        } else {
+          gizmo.detach();
+        }
+      },
+      () => chosen === i,
+    ),
+  );
 
   // Views of the app's own keys, drawn by setting splatRenderer.view. A null
   // modifier drops the renderer's.
   const thumbs = [
     splatRenderer.viewFor("thumb rgb", { modifier: null }),
-    splatRenderer.viewFor("thumb depth", { modifier: depth, modifierSpace: "view" }),
+    splatRenderer.viewFor("thumb depth", {
+      modifier: depth,
+      modifierSpace: "view",
+    }),
   ];
-  const targets = thumbs.map(() => new THREE.RenderTarget(384, 216, { type: THREE.HalfFloatType }));
+  const targets = thumbs.map(
+    () => new THREE.RenderTarget(384, 216, { type: THREE.HalfFloatType }),
+  );
   const hud = new THREE.Scene();
   const hudCamera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
   const quads = targets.map((target) => {
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: target.texture }));
+    const quad = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: target.texture }),
+    );
     hud.add(quad);
     return quad;
   });
@@ -230,7 +364,10 @@ function modifiers(ctx: SceneContext): Demo {
   return {
     frame() {
       const distance = ctx.camera.position.length();
-      (depthRange.value as THREE.Vector2).set(Math.max(distance - 1.2, 0.01), distance + 1.2);
+      (depthRange.value as THREE.Vector2).set(
+        Math.max(distance - 1.2, 0.01),
+        distance + 1.2,
+      );
     },
     render() {
       const renderer = ctx.renderer;
@@ -258,7 +395,8 @@ function modifiers(ctx: SceneContext): Demo {
       renderer.render(hud, hudCamera);
       renderer.autoClear = true;
     },
-    status: () => `modifier: ${choices[chosen][0]}; thumbnails: rgb (bottom), depth (top), from one camera through two views`,
+    status: () =>
+      `modifier: ${choices[chosen][0]}; thumbnails: rgb (bottom), depth (top), from one camera through two views`,
   };
 }
 
@@ -277,7 +415,9 @@ function subset(ctx: SceneContext): Demo {
 
   // One generator for every index list: splat i is splats[indices[i]]
   const listed = SplatGenerator.fromSplats({ remap: "indices" });
-  const everyFourth = SplatGenerator.fromSplats({ remap: (i) => i.mul(uint(4)) });
+  const everyFourth = SplatGenerator.fromSplats({
+    remap: (i) => i.mul(uint(4)),
+  });
 
   const splatRenderer = ctx.splatRenderer({});
   ctx.scene.add(splatRenderer);
@@ -294,10 +434,16 @@ function subset(ctx: SceneContext): Demo {
   function choose() {
     inverse.copy(object.matrixWorld).invert();
     eye.copy(ctx.camera.position).applyMatrix4(inverse);
-    const d2 = (i: number) => (centers[i * 3] - eye.x) ** 2 + (centers[i * 3 + 1] - eye.y) ** 2 + (centers[i * 3 + 2] - eye.z) ** 2;
+    const d2 = (i: number) =>
+      (centers[i * 3] - eye.x) ** 2 +
+      (centers[i * 3 + 1] - eye.y) ** 2 +
+      (centers[i * 3 + 2] - eye.z) ** 2;
     // The n-th nearest distance from a sample, then everything closer
-    const sample = Float32Array.from({ length: 4096 }, () => d2(Math.floor(Math.random() * data.count))).sort();
-    const threshold = sample[Math.min(4095, Math.floor((n / data.count) * 4096))];
+    const sample = Float32Array.from({ length: 4096 }, () =>
+      d2(Math.floor(Math.random() * data.count)),
+    ).sort();
+    const threshold =
+      sample[Math.min(4095, Math.floor((n / data.count) * 4096))];
     let count = 0;
     for (let i = 0; i < data.count && count < n; i += 1) {
       if (d2(i) <= threshold) {
@@ -306,36 +452,75 @@ function subset(ctx: SceneContext): Demo {
     }
 
     made += pool.length === 0 ? 1 : 0;
-    const indices = SplatGenerator.indices(renderer, nearest.subarray(0, count), pool.pop());
+    const indices = SplatGenerator.indices(
+      renderer,
+      nearest.subarray(0, count),
+      pool.pop(),
+    );
     // object() checks the data against the generator's (StoredSplats)
-    splatRenderer.collection = new SplatCollection([SplatCollection.object({ generator: listed, data: { splats, indices }, count, matrixWorld: object.matrixWorld, release: () => pool.push(indices) })]);
+    splatRenderer.collection = new SplatCollection([
+      SplatCollection.object({
+        generator: listed,
+        data: { splats, indices },
+        count,
+        matrixWorld: object.matrixWorld,
+        release: () => pool.push(indices),
+      }),
+    ]);
   }
 
-  ctx.button("nearest 30%", () => {
-    procedural = false;
-    chosenAt.set(Infinity, 0, 0);
-  }, () => !procedural);
-  ctx.button("every 4th", () => {
-    procedural = true;
-    splatRenderer.collection = new SplatCollection([{ generator: everyFourth, data: { splats }, count: Math.floor(splats.count / 4), matrixWorld: object.matrixWorld }]);
-  }, () => procedural);
+  ctx.button(
+    "nearest 30%",
+    () => {
+      procedural = false;
+      chosenAt.set(Infinity, 0, 0);
+    },
+    () => !procedural,
+  );
+  ctx.button(
+    "every 4th",
+    () => {
+      procedural = true;
+      splatRenderer.collection = new SplatCollection([
+        {
+          generator: everyFourth,
+          data: { splats },
+          count: Math.floor(splats.count / 4),
+          matrixWorld: object.matrixWorld,
+        },
+      ]);
+    },
+    () => procedural,
+  );
 
   let chosenTime = -Infinity;
   return {
     frame(seconds) {
       object.object.updateMatrixWorld();
-      if (!procedural && ctx.camera.position.distanceTo(chosenAt) > 0.05 && seconds - chosenTime > 0.25) {
+      if (
+        !procedural &&
+        ctx.camera.position.distanceTo(chosenAt) > 0.05 &&
+        seconds - chosenTime > 0.25
+      ) {
         chosenAt.copy(ctx.camera.position);
         chosenTime = seconds;
         choose();
       }
     },
-    status: () => procedural ? `every 4th splat: ${splatRenderer.collection.count.toLocaleString()}` : `the nearest ${splatRenderer.collection.count.toLocaleString()} splats; ${made} index lists made, ${pool.length} back in the pool`,
+    status: () =>
+      procedural
+        ? `every 4th splat: ${splatRenderer.collection.count.toLocaleString()}`
+        : `the nearest ${splatRenderer.collection.count.toLocaleString()} splats; ${made} index lists made, ${pool.length} back in the pool`,
   };
 }
 
 function offline(ctx: SceneContext): Demo {
-  const collection = new SplatCollection([SplatCollection.arrays(ctx.splats, { matrixWorld: place(ctx, [0, 0, 0]).matrixWorld }), ring(ctx)]);
+  const collection = new SplatCollection([
+    SplatCollection.arrays(ctx.splats, {
+      matrixWorld: place(ctx, [0, 0, 0]).matrixWorld,
+    }),
+    ring(ctx),
+  ]);
   ctx.scene.add(ctx.splatRenderer({ collection }));
   const preview = document.getElementById("preview") as HTMLImageElement;
   preview.onclick = () => (preview.hidden = true);
@@ -346,24 +531,44 @@ function offline(ctx: SceneContext): Demo {
     const camera = ctx.camera.clone();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const stillSplats = new SplatRenderer({ renderer, collection, sortMode: "cpu", autoSort: false, method: "htgs" });
+    const stillSplats = new SplatRenderer({
+      renderer,
+      collection,
+      sortMode: "cpu",
+      autoSort: false,
+      method: "htgs",
+    });
     const stillScene = new THREE.Scene().add(stillSplats);
     stillScene.background = ctx.scene.background;
-    const target = new THREE.RenderTarget(width, height, { type: THREE.UnsignedByteType });
+    const target = new THREE.RenderTarget(width, height, {
+      type: THREE.UnsignedByteType,
+    });
     try {
       const view = stillSplats.viewFor(camera);
       view.apply(await view.sort(camera));
       renderer.setRenderTarget(target);
       renderer.render(stillScene, camera);
       renderer.setRenderTarget(null);
-      const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height) as Uint8Array;
+      const pixels = (await renderer.readRenderTargetPixelsAsync(
+        target,
+        0,
+        0,
+        width,
+        height,
+      )) as Uint8Array;
       const image = new ImageData(width, height);
       for (let y = 0; y < height; y += 1) {
         // WebGL2 reads rows bottom up
         const row = ctx.webgpu ? y : height - 1 - y;
-        image.data.set(pixels.subarray(row * width * 4, (row + 1) * width * 4), y * width * 4);
+        image.data.set(
+          pixels.subarray(row * width * 4, (row + 1) * width * 4),
+          y * width * 4,
+        );
       }
-      const canvas = Object.assign(document.createElement("canvas"), { width, height });
+      const canvas = Object.assign(document.createElement("canvas"), {
+        width,
+        height,
+      });
       canvas.getContext("2d")!.putImageData(image, 0, 0);
       preview.src = canvas.toDataURL("image/png");
       preview.hidden = false;
@@ -381,8 +586,17 @@ function offline(ctx: SceneContext): Demo {
   });
 
   return {
-    status: () => (rendering ? "rendering the still..." : "the still is sorted for its own camera, then read back"),
+    status: () =>
+      rendering
+        ? "rendering the still..."
+        : "the still is sorted for its own camera, then read back",
   };
 }
 
-export const SCENES: Record<string, (ctx: SceneContext) => Demo> = { multi, views, modifiers, subset, offline };
+export const SCENES: Record<string, (ctx: SceneContext) => Demo> = {
+  multi,
+  views,
+  modifiers,
+  subset,
+  offline,
+};

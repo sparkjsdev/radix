@@ -46,7 +46,8 @@ export function examplePage(name: string, { note }: { note?: string } = {}) {
     },
 
     progress(label: string) {
-      return (fraction: number, stage: string) => status(`${label}: ${stage} ${Math.round(fraction * 100)}%`);
+      return (fraction: number, stage: string) =>
+        status(`${label}: ${stage} ${Math.round(fraction * 100)}%`);
     },
 
     ready(renderer: WebGPURenderer) {
@@ -56,7 +57,10 @@ export function examplePage(name: string, { note }: { note?: string } = {}) {
       }
       footer(name, getGpuCaps(renderer).backend === "webgpu", note);
       let frames = 5;
-      const tick = () => (--frames > 0 ? requestAnimationFrame(tick) : (window.example.ready = true));
+      const tick = () =>
+        --frames > 0
+          ? requestAnimationFrame(tick)
+          : (window.example.ready = true);
       requestAnimationFrame(tick);
     },
   };
@@ -72,7 +76,7 @@ function footer(name: string, webgpu: boolean, note?: string) {
     `<b>${webgpu ? "WebGPU" : "WebGL2"}</b>`,
     `<a href="?${params}">${webgpu ? "WebGL2" : "WebGPU"}</a>`,
     `<a href="https://sparkjs.dev/examples/#${name}" target="_blank">Spark original</a>`,
-    "<a href=\"../index.html\">all ports</a>",
+    '<a href="../index.html">all ports</a>',
     note ? `<span>${note}</span>` : "",
   ].join(" ");
   document.body.append(element);
@@ -82,9 +86,15 @@ type RendererOptions = NonNullable<Parameters<typeof createRenderer>[0]>;
 
 // ?gpu=webgpu or webgpu-gl picks the backend, default auto. Pass pixelRatio
 // only where the Spark example sets one.
-export async function windowRenderer(camera: THREE.PerspectiveCamera, { pixelRatio, ...options }: RendererOptions & { pixelRatio?: number } = {}) {
+export async function windowRenderer(
+  camera: THREE.PerspectiveCamera,
+  { pixelRatio, ...options }: RendererOptions & { pixelRatio?: number } = {},
+) {
   const gpu = new URLSearchParams(location.search).get("gpu");
-  const renderer = (await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto", ...options })) as WebGPURenderer;
+  const renderer = (await createRenderer({
+    backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+    ...options,
+  })) as WebGPURenderer;
   if (pixelRatio !== undefined) {
     renderer.setPixelRatio(pixelRatio);
   }

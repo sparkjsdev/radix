@@ -5,7 +5,13 @@
 // walker's capsule and last ground hit. Lines are drawn after the splats,
 // without a depth test by default (an x-ray view).
 import * as THREE from "three";
-import { BVH_NODE_BYTES, isLeaf, rightChild, type CollisionChunk, type Vec3 } from "./collision.js";
+import {
+  BVH_NODE_BYTES,
+  isLeaf,
+  rightChild,
+  type CollisionChunk,
+  type Vec3,
+} from "./collision.js";
 import type { CollisionStream } from "./CollisionStream.js";
 
 export interface OverlaySettings {
@@ -18,14 +24,42 @@ export interface OverlaySettings {
   opacity: number;
 }
 
-const PALETTE = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#6a4c93", "#ff924c", "#52a675", "#c77dff", "#4cc9f0", "#f15bb5"];
+const PALETTE = [
+  "#ff595e",
+  "#ffca3a",
+  "#8ac926",
+  "#1982c4",
+  "#6a4c93",
+  "#ff924c",
+  "#52a675",
+  "#c77dff",
+  "#4cc9f0",
+  "#f15bb5",
+];
 
 // The 12 edges of each box as line segment pairs
 function boxLines(boxes: number[][]): Float32Array {
   const out = new Float32Array(boxes.length * 72);
   let at = 0;
-  const corner = (b: number[], i: number) => [i & 1 ? b[3] : b[0], i & 2 ? b[4] : b[1], i & 4 ? b[5] : b[2]];
-  const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const corner = (b: number[], i: number) => [
+    i & 1 ? b[3] : b[0],
+    i & 2 ? b[4] : b[1],
+    i & 4 ? b[5] : b[2],
+  ];
+  const edges = [
+    [0, 1],
+    [2, 3],
+    [4, 5],
+    [6, 7],
+    [0, 2],
+    [1, 3],
+    [4, 6],
+    [5, 7],
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
+  ];
   for (const b of boxes) {
     for (const [i, j] of edges) {
       out.set(corner(b, i), at);
@@ -47,7 +81,9 @@ function bvhBoxes(chunk: CollisionChunk, depth: number): number[][] {
       continue;
     }
     if (d === depth || isLeaf(bvh, at)) {
-      out.push(Array.from({ length: 6 }, (_, k) => bvh.getFloat32(at + k * 4, true)));
+      out.push(
+        Array.from({ length: 6 }, (_, k) => bvh.getFloat32(at + k * 4, true)),
+      );
       continue;
     }
     stack.push([rightChild(bvh, at), d + 1], [at + BVH_NODE_BYTES, d + 1]);
@@ -58,9 +94,18 @@ function bvhBoxes(chunk: CollisionChunk, depth: number): number[][] {
 export class CollisionOverlay {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<string, THREE.LineSegments>();
-  private readonly boxes = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true }));
-  private readonly leaves = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#00e5ff", transparent: true }));
-  private readonly capsule = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#7CFC00", transparent: true }));
+  private readonly boxes = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true }),
+  );
+  private readonly leaves = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: "#00e5ff", transparent: true }),
+  );
+  private readonly capsule = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: "#7CFC00", transparent: true }),
+  );
   private stream?: CollisionStream;
   private boxesKey = "";
   private leavesKey = "";
@@ -95,14 +140,32 @@ export class CollisionOverlay {
   private setLines(lines: THREE.LineSegments, positions: Float32Array) {
     lines.geometry.dispose();
     lines.geometry = new THREE.BufferGeometry();
-    lines.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    lines.geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(positions, 3),
+    );
   }
 
   // Once per frame: the eye (file frame) picks the chunk whose BVH boxes show;
   // the walker's feet and capsule, when walking
-  update(settings: OverlaySettings, eye: Vec3, walker?: { feet: Vec3; up: Vec3; radius: number; height: number; hit?: Vec3 }) {
+  update(
+    settings: OverlaySettings,
+    eye: Vec3,
+    walker?: {
+      feet: Vec3;
+      up: Vec3;
+      radius: number;
+      height: number;
+      hit?: Vec3;
+    },
+  ) {
     const stream = this.stream;
-    this.group.visible = stream !== undefined && (settings.mesh || settings.boxes || settings.leaves || walker !== undefined);
+    this.group.visible =
+      stream !== undefined &&
+      (settings.mesh ||
+        settings.boxes ||
+        settings.leaves ||
+        walker !== undefined);
     if (!stream || !this.group.visible) {
       return;
     }
@@ -121,9 +184,18 @@ export class CollisionOverlay {
         const chunk = chunks.get(entry.id);
         if (chunk && !this.meshes.has(entry.id)) {
           const geometry = new THREE.BufferGeometry();
-          geometry.setAttribute("position", new THREE.BufferAttribute(chunk.vertices, 3));
+          geometry.setAttribute(
+            "position",
+            new THREE.BufferAttribute(chunk.vertices, 3),
+          );
           geometry.setIndex(new THREE.BufferAttribute(chunk.faces, 1));
-          const lines = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial({ color: PALETTE[i % PALETTE.length], transparent: true }));
+          const lines = new THREE.LineSegments(
+            new THREE.WireframeGeometry(geometry),
+            new THREE.LineBasicMaterial({
+              color: PALETTE[i % PALETTE.length],
+              transparent: true,
+            }),
+          );
           geometry.dispose();
           lines.renderOrder = 10;
           lines.frustumCulled = false;
@@ -137,10 +209,17 @@ export class CollisionOverlay {
     }
 
     // Chunk boxes, rebuilt when what is loaded changes
-    const key = settings.boxes ? stream.entries.map((entry) => entry.state).join() : "";
+    const key = settings.boxes
+      ? stream.entries.map((entry) => entry.state).join()
+      : "";
     if (key !== this.boxesKey) {
       this.boxesKey = key;
-      this.setLines(this.boxes, settings.boxes ? boxLines(stream.entries.map((entry) => Array.from(entry.box))) : new Float32Array(0));
+      this.setLines(
+        this.boxes,
+        settings.boxes
+          ? boxLines(stream.entries.map((entry) => Array.from(entry.box)))
+          : new Float32Array(0),
+      );
     }
     this.boxes.visible = settings.boxes;
 
@@ -150,7 +229,11 @@ export class CollisionOverlay {
     if (settings.leaves) {
       for (const chunk of chunks.values()) {
         const b = chunk.box;
-        const d = Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[3]), Math.max(b[1] - eye.y, 0, eye.y - b[4]), Math.max(b[2] - eye.z, 0, eye.z - b[5]));
+        const d = Math.hypot(
+          Math.max(b[0] - eye.x, 0, eye.x - b[3]),
+          Math.max(b[1] - eye.y, 0, eye.y - b[4]),
+          Math.max(b[2] - eye.z, 0, eye.z - b[5]),
+        );
         if (d < best) {
           best = d;
           nearest = chunk;
@@ -160,7 +243,14 @@ export class CollisionOverlay {
     const leavesKey = nearest ? `${nearest.id}|${settings.leafDepth}` : "";
     if (leavesKey !== this.leavesKey) {
       this.leavesKey = leavesKey;
-      this.setLines(this.leaves, nearest ? boxLines(bvhBoxes(nearest, Math.max(0, Math.round(settings.leafDepth)))) : new Float32Array(0));
+      this.setLines(
+        this.leaves,
+        nearest
+          ? boxLines(
+              bvhBoxes(nearest, Math.max(0, Math.round(settings.leafDepth))),
+            )
+          : new Float32Array(0),
+      );
     }
     this.leaves.visible = settings.leaves;
 
@@ -170,7 +260,12 @@ export class CollisionOverlay {
     }
     this.capsule.visible = walker !== undefined;
 
-    for (const lines of [...this.meshes.values(), this.boxes, this.leaves, this.capsule]) {
+    for (const lines of [
+      ...this.meshes.values(),
+      this.boxes,
+      this.leaves,
+      this.capsule,
+    ]) {
       const material = lines.material as THREE.LineBasicMaterial;
       material.opacity = settings.opacity;
       material.depthTest = settings.depthTest;
@@ -183,7 +278,19 @@ export class CollisionOverlay {
   }
 }
 
-function capsuleLines({ feet, up, radius, height, hit }: { feet: Vec3; up: Vec3; radius: number; height: number; hit?: Vec3 }): Float32Array {
+function capsuleLines({
+  feet,
+  up,
+  radius,
+  height,
+  hit,
+}: {
+  feet: Vec3;
+  up: Vec3;
+  radius: number;
+  height: number;
+  hit?: Vec3;
+}): Float32Array {
   const u = new THREE.Vector3(up.x, up.y, up.z).normalize();
   const a = new THREE.Vector3(1, 0, 0);
   if (Math.abs(a.dot(u)) > 0.9) {
@@ -193,21 +300,38 @@ function capsuleLines({ feet, up, radius, height, hit }: { feet: Vec3; up: Vec3;
   const t = u.clone().cross(s).normalize();
   const base = new THREE.Vector3(feet.x, feet.y, feet.z);
   const out: number[] = [];
-  const point = (h: number, angle: number, r = radius) => base.clone().addScaledVector(u, h).addScaledVector(s, Math.cos(angle) * r).addScaledVector(t, Math.sin(angle) * r);
+  const point = (h: number, angle: number, r = radius) =>
+    base
+      .clone()
+      .addScaledVector(u, h)
+      .addScaledVector(s, Math.cos(angle) * r)
+      .addScaledVector(t, Math.sin(angle) * r);
   const segments = 24;
   for (const h of [radius, height - radius]) {
     for (let i = 0; i < segments; i += 1) {
-      out.push(...point(h, (i / segments) * Math.PI * 2).toArray(), ...point(h, ((i + 1) / segments) * Math.PI * 2).toArray());
+      out.push(
+        ...point(h, (i / segments) * Math.PI * 2).toArray(),
+        ...point(h, ((i + 1) / segments) * Math.PI * 2).toArray(),
+      );
     }
   }
   for (let i = 0; i < 4; i += 1) {
-    out.push(...point(radius, (i / 4) * Math.PI * 2).toArray(), ...point(height - radius, (i / 4) * Math.PI * 2).toArray());
+    out.push(
+      ...point(radius, (i / 4) * Math.PI * 2).toArray(),
+      ...point(height - radius, (i / 4) * Math.PI * 2).toArray(),
+    );
   }
   if (hit) {
     const c = new THREE.Vector3(hit.x, hit.y, hit.z);
     const r = radius * 0.6;
-    out.push(...c.clone().addScaledVector(s, -r).toArray(), ...c.clone().addScaledVector(s, r).toArray());
-    out.push(...c.clone().addScaledVector(t, -r).toArray(), ...c.clone().addScaledVector(t, r).toArray());
+    out.push(
+      ...c.clone().addScaledVector(s, -r).toArray(),
+      ...c.clone().addScaledVector(s, r).toArray(),
+    );
+    out.push(
+      ...c.clone().addScaledVector(t, -r).toArray(),
+      ...c.clone().addScaledVector(t, r).toArray(),
+    );
   }
   return new Float32Array(out);
 }

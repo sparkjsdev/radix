@@ -13,10 +13,17 @@ class ViewIndexNode extends Node {
     const b = builder as unknown as {
       camera?: { isMultiViewCamera?: boolean };
       renderer: { backend: { isWebGPUBackend?: boolean } };
-      getBuiltin(name: string, property: string, type: string, stage: string): string;
+      getBuiltin(
+        name: string,
+        property: string,
+        type: string,
+        stage: string,
+      ): string;
     };
     if (b.camera?.isMultiViewCamera) {
-      return b.renderer.backend.isWebGPUBackend ? b.getBuiltin("view_index", "viewIndex", "u32", "attribute") : "gl_ViewID_OVR";
+      return b.renderer.backend.isWebGPUBackend
+        ? b.getBuiltin("view_index", "viewIndex", "u32", "attribute")
+        : "gl_ViewID_OVR";
     }
     return (TSL.cameraIndex as TslNode).build(builder, "uint");
   }

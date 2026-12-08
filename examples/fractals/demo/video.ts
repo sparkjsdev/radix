@@ -11,13 +11,39 @@
 import * as THREE from "three";
 import { RenderPipeline, type WebGPURenderer } from "three/webgpu";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
-import { GpuArrays, SplatCollection, SplatGenerator, SplatRenderer, TSL } from "@sparkjsdev/radix";
+import {
+  GpuArrays,
+  SplatCollection,
+  SplatGenerator,
+  SplatRenderer,
+  TSL,
+} from "@sparkjsdev/radix";
 import { Captions } from "../../film/text.js";
-import { clamp01, easeInOut, lerp, smooth, tempo } from "../../film/timeline.js";
-import { TRANSITIONS, makeMorphUniforms, morphGenerator, setStyle, type Ordered } from "../morph.js";
+import {
+  clamp01,
+  easeInOut,
+  lerp,
+  smooth,
+  tempo,
+} from "../../film/timeline.js";
+import {
+  TRANSITIONS,
+  makeMorphUniforms,
+  morphGenerator,
+  setStyle,
+  type Ordered,
+} from "../morph.js";
 import { PALETTES } from "../palettes.js";
 import { SAMPLES } from "../sample.js";
-import { makeLookUniforms, setPaletteSlot, setSky, shadeGenerator, skyNode, skyOf, type Look } from "../shade.js";
+import {
+  makeLookUniforms,
+  setPaletteSlot,
+  setSky,
+  shadeGenerator,
+  skyNode,
+  skyOf,
+  type Look,
+} from "../shade.js";
 import type { Mark, MarkKind } from "./airScore.js";
 import type { Library } from "./library.js";
 import type { Cue, Tune } from "./tune.js";
@@ -42,11 +68,17 @@ export interface Finish {
 
 // The marks of one kind, by time, as a sum of decaying pulses
 function pulses(marks: Mark[], kind: MarkKind) {
-  const list = marks.filter((mark) => mark.kind === kind).sort((a, b) => a.at - b.at);
+  const list = marks
+    .filter((mark) => mark.kind === kind)
+    .sort((a, b) => a.at - b.at);
   return {
     at(t: number, decay: number) {
       let sum = 0;
-      for (let i = list.length - 1; i >= 0 && list[i].at > t - decay * 6; i -= 1) {
+      for (
+        let i = list.length - 1;
+        i >= 0 && list[i].at > t - decay * 6;
+        i -= 1
+      ) {
         if (list[i].at <= t) {
           sum += list[i].weight * Math.exp(-(t - list[i].at) / decay);
         }
@@ -67,7 +99,10 @@ function pulses(marks: Mark[], kind: MarkKind) {
 // The seconds each cue's transition starts and ends
 export function cueTimes(tune: Tune) {
   const { bars, beats } = tempo(tune.bpm);
-  return { starts: tune.cues.map((cue) => bars(cue.bar)), ends: tune.cues.map((cue) => bars(cue.bar) + beats(cue.beats)) };
+  return {
+    starts: tune.cues.map((cue) => bars(cue.bar)),
+    ends: tune.cues.map((cue) => bars(cue.bar) + beats(cue.beats)),
+  };
 }
 
 export class Video {
@@ -98,7 +133,13 @@ export class Video {
   private readonly chords: ReturnType<typeof pulses>;
   private readonly rises: Mark[];
 
-  constructor(renderer: WebGPURenderer, library: Library, tune: Tune, marks: Mark[], overlay: HTMLElement) {
+  constructor(
+    renderer: WebGPURenderer,
+    library: Library,
+    tune: Tune,
+    marks: Mark[],
+    overlay: HTMLElement,
+  ) {
     this.renderer = renderer;
     this.library = library;
     this.tune = tune;
@@ -115,7 +156,14 @@ export class Video {
     this.glow = bloom(color, 0.5, 0.45, 0.7);
     this.pipeline.outputNode = color.add(this.glow);
     // What the first transition grows from: no samples
-    this.empty = { arrays: new GpuArrays({ renderer, bundles: { samples: SAMPLES }, capacity: 4096 }), order: { order: SplatGenerator.indices(renderer, [0]), visible: 0 } };
+    this.empty = {
+      arrays: new GpuArrays({
+        renderer,
+        bundles: { samples: SAMPLES },
+        capacity: 4096,
+      }),
+      order: { order: SplatGenerator.indices(renderer, [0]), visible: 0 },
+    };
 
     this.kicks = pulses(marks, "kick");
     this.hits = pulses(marks, "hit");
@@ -126,33 +174,59 @@ export class Video {
     for (const [name, f] of library.fractals) {
       const az = (f.preset.light?.azimuth ?? 35) * DEG;
       const el = (f.preset.light?.elevation ?? 45) * DEG;
-      this.lights.set(name, new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)));
+      this.lights.set(
+        name,
+        new THREE.Vector3(
+          Math.cos(el) * Math.sin(az),
+          Math.sin(el),
+          Math.cos(el) * Math.cos(az),
+        ),
+      );
     }
 
     this.captions = new Captions(overlay);
     for (const line of tune.lines) {
       this.captions.add({
-        at: bars(line.at), until: bars(line.until), html: `<div>${line.html}</div>`, className: line.className,
-        anim: line.anim ?? "letters", enter: line.enter ?? 0.5, exit: 0.3, stagger: 0.025,
+        at: bars(line.at),
+        until: bars(line.until),
+        html: `<div>${line.html}</div>`,
+        className: line.className,
+        anim: line.anim ?? "letters",
+        enter: line.enter ?? 0.5,
+        exit: 0.3,
+        stagger: 0.025,
       });
     }
   }
 
   private rising(t: number) {
-    return Math.max(0, ...this.rises.map((r) => (t >= r.at && t < r.until! ? ((t - r.at) / (r.until! - r.at)) ** 2 : 0)));
+    return Math.max(
+      0,
+      ...this.rises.map((r) =>
+        t >= r.at && t < r.until! ? ((t - r.at) / (r.until! - r.at)) ** 2 : 0,
+      ),
+    );
   }
 
   private paletteAt(cue: Cue, t: number) {
     const p = cue.palettes;
     if (!p) {
-      return { name: this.library.fractals.get(cue.preset)!.preset.palette, before: undefined as string | undefined, mix: 1 };
+      return {
+        name: this.library.fractals.get(cue.preset)!.preset.palette,
+        before: undefined as string | undefined,
+        mix: 1,
+      };
     }
     const into = (t - this.bars(cue.bar + p.from)) / this.beats(1);
     if (into < 0) {
       return { name: p.names[0], before: undefined, mix: 1 };
     }
     const k = Math.min(Math.floor(into), p.names.length - 1);
-    return { name: p.names[k], before: k > 0 ? p.names[k - 1] : undefined, mix: smooth((into - Math.floor(into)) / 0.3) };
+    return {
+      name: p.names[k],
+      before: k > 0 ? p.names[k - 1] : undefined,
+      mix: smooth((into - Math.floor(into)) / 0.3),
+    };
   }
 
   private poseOf(cue: Cue, t: number) {
@@ -160,9 +234,15 @@ export class Video {
     const local = (t - this.bars(cue.bar)) / this.bars(1);
     const move = cue.move;
     return {
-      azimuth: ((move.azimuth ?? view.azimuth ?? 30) + (move.orbit ?? 0) * local) * DEG,
-      elevation: ((move.elevation ?? view.elevation ?? 20) + (move.rise ?? 0) * local) * DEG,
-      distance: (move.distance ?? view.distance ?? 3.4) * (1 - (move.push ?? 0) * local),
+      azimuth:
+        ((move.azimuth ?? view.azimuth ?? 30) + (move.orbit ?? 0) * local) *
+        DEG,
+      elevation:
+        ((move.elevation ?? view.elevation ?? 20) + (move.rise ?? 0) * local) *
+        DEG,
+      distance:
+        (move.distance ?? view.distance ?? 3.4) *
+        (1 - (move.push ?? 0) * local),
       target: new THREE.Vector3(...(view.target ?? [0, 0, 0])),
       fov: view.fov ?? 40,
     };
@@ -180,24 +260,31 @@ export class Video {
     const cues = this.tune.cues;
     const to = cues[i].preset;
     if (!moving) {
-      this.splats.collection = new SplatCollection([SplatCollection.object({
-        generator: this.steady, data: { samples: library.arrays(to) }, count: library.count, release: library.use(to),
-      })]);
+      this.splats.collection = new SplatCollection([
+        SplatCollection.object({
+          generator: this.steady,
+          data: { samples: library.arrays(to) },
+          count: library.count,
+          release: library.use(to),
+        }),
+      ]);
       return;
     }
     const pairing = library.pairing(i);
     const from = i > 0 ? cues[i - 1].preset : undefined;
-    this.splats.collection = new SplatCollection([SplatCollection.object({
-      generator: this.morph,
-      data: {
-        from: from ? library.arrays(from) : this.empty.arrays,
-        to: library.arrays(to),
-        fromOrder: from ? library.order(from, pairing) : this.empty.order,
-        toOrder: library.order(to, pairing),
-      },
-      count: library.count,
-      release: from ? library.use(from, to) : library.use(to),
-    })]);
+    this.splats.collection = new SplatCollection([
+      SplatCollection.object({
+        generator: this.morph,
+        data: {
+          from: from ? library.arrays(from) : this.empty.arrays,
+          to: library.arrays(to),
+          fromOrder: from ? library.order(from, pairing) : this.empty.order,
+          toOrder: library.order(to, pairing),
+        },
+        count: library.count,
+        release: from ? library.use(from, to) : library.use(to),
+      }),
+    ]);
   }
 
   // Sets up film time t (which the library must be able to show) and
@@ -224,7 +311,14 @@ export class Video {
     const flash = Math.min(1, this.impacts.at(t, 0.2));
     const rise = this.rising(t);
     const { n: chordCount, since } = this.chords.count(t);
-    const drift = chordCount > 0 ? lerp(DRIFT[(chordCount + 2) % 4], DRIFT[(chordCount + 3) % 4], smooth(since / 0.9)) : 0;
+    const drift =
+      chordCount > 0
+        ? lerp(
+            DRIFT[(chordCount + 2) % 4],
+            DRIFT[(chordCount + 3) % 4],
+            smooth(since / 0.9),
+          )
+        : 0;
 
     for (const key of Object.keys(to.look) as (keyof Look)[]) {
       look[key] = lerp(from.look[key], to.look[key], k);
@@ -237,7 +331,9 @@ export class Video {
     }
     u.time.value = t;
     const palette = this.paletteAt(cue, t);
-    const left = prev ? this.paletteAt(prev, bars(cue.bar) - 1e-3).name : palette.name;
+    const left = prev
+      ? this.paletteAt(prev, bars(cue.bar) - 1e-3).name
+      : palette.name;
     if (moving) {
       setPaletteSlot(u.palettes[1], PALETTES[left]);
       setPaletteSlot(u.palettes[0], PALETTES[palette.name]);
@@ -248,9 +344,20 @@ export class Video {
       setPaletteSlot(u.palettes[1], PALETTES[before]);
       setPaletteSlot(u.palettes[0], PALETTES[palette.name]);
       u.paletteMix.value = palette.mix;
-      setSky(u, skyOf(PALETTES[before]), skyOf(PALETTES[palette.name]), palette.mix);
+      setSky(
+        u,
+        skyOf(PALETTES[before]),
+        skyOf(PALETTES[palette.name]),
+        palette.mix,
+      );
     }
-    u.lightDir.value.lerpVectors(this.lights.get(from.preset.name)!, this.lights.get(to.preset.name)!, k).normalize();
+    u.lightDir.value
+      .lerpVectors(
+        this.lights.get(from.preset.name)!,
+        this.lights.get(to.preset.name)!,
+        k,
+      )
+      .normalize();
     const turn = to.preset.turn ?? 0;
     const turnFrom = from.preset.turn ?? 0;
     u.turnXW.value = turn * t;
@@ -266,11 +373,26 @@ export class Video {
     const c = prev ? easeInOut(p) : 1;
     const fit = Math.max(1, 1.25 / aspect) ** 0.8;
     const azimuth = lerp(a.azimuth, b.azimuth, c) + offsets.yaw;
-    const elevation = THREE.MathUtils.clamp(lerp(a.elevation, b.elevation, c) + offsets.pitch, -80 * DEG, 80 * DEG);
-    const distance = lerp(a.distance, b.distance, c) * (1 - 0.07 * rise) * fit * Math.exp(offsets.zoom);
+    const elevation = THREE.MathUtils.clamp(
+      lerp(a.elevation, b.elevation, c) + offsets.pitch,
+      -80 * DEG,
+      80 * DEG,
+    );
+    const distance =
+      lerp(a.distance, b.distance, c) *
+      (1 - 0.07 * rise) *
+      fit *
+      Math.exp(offsets.zoom);
     const camera = this.camera;
     this.target.lerpVectors(a.target, b.target, c);
-    camera.position.set(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth)).multiplyScalar(distance).add(this.target);
+    camera.position
+      .set(
+        Math.cos(elevation) * Math.sin(azimuth),
+        Math.sin(elevation),
+        Math.cos(elevation) * Math.cos(azimuth),
+      )
+      .multiplyScalar(distance)
+      .add(this.target);
     camera.lookAt(this.target);
     camera.fov = lerp(a.fov, b.fov, c) * (1 - 0.018 * kick);
     camera.aspect = aspect;
@@ -278,12 +400,19 @@ export class Video {
     camera.updateMatrixWorld();
     camera.getWorldPosition(u.camera.value);
 
-    this.glow.strength.value = lerp(from.preset.bloom ?? 0.5, to.preset.bloom ?? 0.5, k) * (1 + 0.28 * kick + 0.18 * hit + 0.45 * rise);
-    this.renderer.toneMappingExposure = lerp(from.preset.exposure ?? 1, to.preset.exposure ?? 1, k) * (1 + 0.025 * kick + 0.025 * hit + 0.04 * rise);
+    this.glow.strength.value =
+      lerp(from.preset.bloom ?? 0.5, to.preset.bloom ?? 0.5, k) *
+      (1 + 0.28 * kick + 0.18 * hit + 0.45 * rise);
+    this.renderer.toneMappingExposure =
+      lerp(from.preset.exposure ?? 1, to.preset.exposure ?? 1, k) *
+      (1 + 0.025 * kick + 0.025 * hit + 0.04 * rise);
     this.captions.update(t);
 
     return {
-      fade: Math.max(1 - smooth(t / 1.4), smooth((t - bars(tune.end - 1)) / bars(1))),
+      fade: Math.max(
+        1 - smooth(t / 1.4),
+        smooth((t - bars(tune.end - 1)) / bars(1)),
+      ),
       flash: 0.5 * flash,
       dim: 0.4 * smooth((t - bars(tune.outro + 0.2)) / bars(1)),
     };
@@ -305,7 +434,11 @@ export class Video {
 
   // Where the camera is (the viewer's turn included), and the palette at t
   pose() {
-    return { position: this.camera.position.clone(), target: this.target.clone(), fov: this.camera.fov };
+    return {
+      position: this.camera.position.clone(),
+      target: this.target.clone(),
+      fov: this.camera.fov,
+    };
   }
 
   paletteFor(t: number) {

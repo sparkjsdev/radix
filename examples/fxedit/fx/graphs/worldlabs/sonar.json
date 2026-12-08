@@ -3,10 +3,13 @@
   "name": "sonar",
   "description": "Click the scan and a gaussian pulse swells and shrinks around the hit point while a ring runs out at 3 units a second, fading past 5 units, lighting splats toward green (1, 4, 1). One emission, over in 2 seconds.",
   "nodes": {
-    "click": { "type": "input.click", "note": "Where and how long ago you clicked" },
+    "click": {
+      "type": "input.click",
+      "note": "Where and how long ago you clicked"
+    },
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
-    "sonar": { "type": "wl.sonar", "inputs": {"duration": 1} },
+    "sonar": { "type": "wl.sonar", "inputs": { "duration": 1 } },
     "out": { "type": "splat.write" }
   },
   "links": [

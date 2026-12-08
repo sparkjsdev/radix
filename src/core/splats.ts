@@ -48,7 +48,11 @@ const EXT = defineBundle({ extA: "uint32x4", extB: "uint32x4" });
 const COV = defineBundle({ covA: "uint32x4", covB: "uint32x4" });
 const PACKED = defineBundle({ packed: "uint32x4" });
 const LOD_TREE = defineBundle({ node: "uint32x2" });
-const LAYOUTS = { extSplats: EXT, covSplats: COV, packedSplats: PACKED } as const;
+const LAYOUTS = {
+  extSplats: EXT,
+  covSplats: COV,
+  packedSplats: PACKED,
+} as const;
 
 /** A bundle of ext splats. */
 export type ExtSplats = ArrayBundle<typeof EXT>;
@@ -95,10 +99,17 @@ export interface PackedEncoding {
   lnScaleMax: number;
 }
 
-const DEFAULT_PACKED_ENCODING: PackedEncoding = { rgbMin: 0, rgbMax: 1, lnScaleMin: -12, lnScaleMax: 9 };
+const DEFAULT_PACKED_ENCODING: PackedEncoding = {
+  rgbMin: 0,
+  rgbMax: 1,
+  lnScaleMin: -12,
+  lnScaleMax: 9,
+};
 
 /** An ArrayData with splats of layout L in the bundle named L. */
-export type SplatData<L extends SplatLayout = "extSplats"> = ArrayData<{ [K in L]: (typeof LAYOUTS)[K] }>;
+export type SplatData<L extends SplatLayout = "extSplats"> = ArrayData<{
+  [K in L]: (typeof LAYOUTS)[K];
+}>;
 
 /** The layout to make or load splats in. */
 export interface SplatTarget<L extends SplatLayout = SplatLayout> {
@@ -117,22 +128,23 @@ export interface SplatTarget<L extends SplatLayout = SplatLayout> {
 }
 
 /** Options of the splat file readers. */
-export type SplatReadOptions<L extends SplatLayout = "extSplats"> = SplatTarget<L> & {
-  /** Called with the progress of the read. */
-  progress?: Progress;
-  /**
-   * The codec SH is stored in, or false to skip it.
-   *
-   * @default "ext", or the stored codec for RDX
-   */
-  sh?: ShTarget;
-  /**
-   * The axes SPZ files are converted to.
-   *
-   * @default the axes the file is stored in
-   */
-  coordinateSystem?: CoordinateSystem;
-};
+export type SplatReadOptions<L extends SplatLayout = "extSplats"> =
+  SplatTarget<L> & {
+    /** Called with the progress of the read. */
+    progress?: Progress;
+    /**
+     * The codec SH is stored in, or false to skip it.
+     *
+     * @default "ext", or the stored codec for RDX
+     */
+    sh?: ShTarget;
+    /**
+     * The axes SPZ files are converted to.
+     *
+     * @default the axes the file is stored in
+     */
+    coordinateSystem?: CoordinateSystem;
+  };
 
 /** A loaded file's splats, and its SH palette when it has one. */
 export interface LoadedSplats<L extends SplatLayout = "extSplats"> {
@@ -156,22 +168,34 @@ export interface BundleLike {
 function hasLayout(bundle: BundleLike, layout: SplatLayout) {
   const channels = LAYOUTS[layout].channels as Record<string, string>;
   const labels = Object.keys(channels);
-  return labels.length === Object.keys(bundle.channels).length && labels.every((label) => bundle.channels[label]?.format === channels[label]);
+  return (
+    labels.length === Object.keys(bundle.channels).length &&
+    labels.every((label) => bundle.channels[label]?.format === channels[label])
+  );
 }
 
 // One property check, since the type already fixed the formats
-const isExtBundle = (bundle: SplatBundle): bundle is ExtSplats => "extA" in bundle.channels;
-const isCovBundle = (bundle: SplatBundle): bundle is CovSplats => "covA" in bundle.channels;
+const isExtBundle = (bundle: SplatBundle): bundle is ExtSplats =>
+  "extA" in bundle.channels;
+const isCovBundle = (bundle: SplatBundle): bundle is CovSplats =>
+  "covA" in bundle.channels;
 
 const lnHalf = (v: number) => Encoding.encodeHalf(Math.log(v));
 const expHalf = (h: number) => Math.exp(Encoding.decodeHalf(h));
 
 // Word A of ext and cov, f being its floats
-function storeA(a: Uint32Array, f: Float32Array, i4: number, center: Vec3, opacity: number) {
+function storeA(
+  a: Uint32Array,
+  f: Float32Array,
+  i4: number,
+  center: Vec3,
+  opacity: number,
+) {
   f[i4] = center.x;
   f[i4 + 1] = center.y;
   f[i4 + 2] = center.z;
-  a[i4 + 3] = ((a[i4 + 3] & 0xffffff) | (Encoding.encodeLodOpacity(opacity) << 24)) >>> 0;
+  a[i4 + 3] =
+    ((a[i4 + 3] & 0xffffff) | (Encoding.encodeLodOpacity(opacity) << 24)) >>> 0;
 }
 
 function storeNormal(a: Uint32Array, i4: number, normal: Vec3) {
@@ -185,8 +209,13 @@ function loadCenterA(f: Float32Array, i4: number, out: Vec3) {
   return out;
 }
 
-
-function storeExtFields(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, s: Splat) {
+function storeExtFields(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  s: Splat,
+) {
   storeA(a, f, i4, s.center, s.opacity);
   b[i4] = Encoding.encodeExtRgb(s.rgb);
   b[i4 + 1] = (lnHalf(s.scales.x) | (lnHalf(s.scales.y) << 16)) >>> 0;
@@ -196,10 +225,20 @@ function storeExtFields(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: num
 
 function storeExtPbr(a: Uint32Array, b: Uint32Array, i4: number, p: Pbr) {
   storeNormal(a, i4, p.normal);
-  b[i4 + 2] = ((b[i4 + 2] & 0xffff) | (Encoding.encodeUnorm8(p.roughness) << 16) | (Encoding.encodeUnorm8(p.metallic) << 24)) >>> 0;
+  b[i4 + 2] =
+    ((b[i4 + 2] & 0xffff) |
+      (Encoding.encodeUnorm8(p.roughness) << 16) |
+      (Encoding.encodeUnorm8(p.metallic) << 24)) >>>
+    0;
 }
 
-function loadExtFields(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, out: Splat) {
+function loadExtFields(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  out: Splat,
+) {
   loadCenterA(f, i4, out.center);
   out.opacity = Encoding.decodeLodOpacity(a[i4 + 3] >>> 24);
   Encoding.decodeExtRgb(b[i4], out.rgb);
@@ -217,19 +256,30 @@ function loadExtPbr(a: Uint32Array, b: Uint32Array, i4: number, out: Pbr) {
   return out;
 }
 
-function encodeExtWords(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, s: ExtSplat) {
+function encodeExtWords(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  s: ExtSplat,
+) {
   a[i4 + 3] = 0;
   b[i4 + 2] = 0;
   storeExtFields(a, f, b, i4, s);
   storeExtPbr(a, b, i4, s);
 }
 
-function decodeExtWords(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, out: ExtSplat) {
+function decodeExtWords(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  out: ExtSplat,
+) {
   loadExtFields(a, f, b, i4, out);
   loadExtPbr(a, b, i4, out);
   return out;
 }
-
 
 // sign(c) * ln|c| keeps correlations near +-1 precise in a half float
 function encodeCorrelation(value: number, a: number, b: number) {
@@ -245,22 +295,49 @@ function decodeCorrelation(encoded: number) {
 }
 
 // Everything but the normal
-function storeCovFields(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, center: Vec3, cov: Cov, rgb: Rgb, opacity: number) {
+function storeCovFields(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  center: Vec3,
+  cov: Cov,
+  rgb: Rgb,
+  opacity: number,
+) {
   const { xx, yy, zz, xy, xz, yz } = cov;
   storeA(a, f, i4, center, opacity);
   b[i4] = Encoding.encodeExtRgb(rgb);
   b[i4 + 1] = (lnHalf(xx) | (lnHalf(yy) << 16)) >>> 0;
-  b[i4 + 2] = (lnHalf(zz) | (Encoding.encodeHalf(encodeCorrelation(xy, xx, yy)) << 16)) >>> 0;
-  b[i4 + 3] = (Encoding.encodeHalf(encodeCorrelation(xz, xx, zz)) | (Encoding.encodeHalf(encodeCorrelation(yz, yy, zz)) << 16)) >>> 0;
+  b[i4 + 2] =
+    (lnHalf(zz) |
+      (Encoding.encodeHalf(encodeCorrelation(xy, xx, yy)) << 16)) >>>
+    0;
+  b[i4 + 3] =
+    (Encoding.encodeHalf(encodeCorrelation(xz, xx, zz)) |
+      (Encoding.encodeHalf(encodeCorrelation(yz, yy, zz)) << 16)) >>>
+    0;
 }
 
-function encodeCovWords(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, c: CovSplat) {
+function encodeCovWords(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  c: CovSplat,
+) {
   a[i4 + 3] = 0;
   storeCovFields(a, f, b, i4, c.center, c.cov, c.rgb, c.opacity);
   storeNormal(a, i4, c.normal);
 }
 
-function decodeCovWords(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: number, out: CovSplat) {
+function decodeCovWords(
+  a: Uint32Array,
+  f: Float32Array,
+  b: Uint32Array,
+  i4: number,
+  out: CovSplat,
+) {
   loadCenterA(f, i4, out.center);
   Encoding.decodeOct24(a[i4 + 3] & 0xffffff, out.normal);
   out.opacity = Encoding.decodeLodOpacity(a[i4 + 3] >>> 24);
@@ -272,28 +349,60 @@ function decodeCovWords(a: Uint32Array, f: Float32Array, b: Uint32Array, i4: num
   out.cov.xx = xx;
   out.cov.yy = yy;
   out.cov.zz = zz;
-  out.cov.xy = decodeCorrelation(Encoding.decodeHalf(b[i4 + 2] >>> 16)) * Math.sqrt(xx * yy);
-  out.cov.xz = decodeCorrelation(Encoding.decodeHalf(b[i4 + 3] & 0xffff)) * Math.sqrt(xx * zz);
-  out.cov.yz = decodeCorrelation(Encoding.decodeHalf(b[i4 + 3] >>> 16)) * Math.sqrt(yy * zz);
+  out.cov.xy =
+    decodeCorrelation(Encoding.decodeHalf(b[i4 + 2] >>> 16)) *
+    Math.sqrt(xx * yy);
+  out.cov.xz =
+    decodeCorrelation(Encoding.decodeHalf(b[i4 + 3] & 0xffff)) *
+    Math.sqrt(xx * zz);
+  out.cov.yz =
+    decodeCorrelation(Encoding.decodeHalf(b[i4 + 3] >>> 16)) *
+    Math.sqrt(yy * zz);
   return out;
 }
 
 // One codec per packed encoding, its constants computed once
-function packedCodec({ rgbMin, rgbMax, lnScaleMin, lnScaleMax }: PackedEncoding) {
+function packedCodec({
+  rgbMin,
+  rgbMax,
+  lnScaleMin,
+  lnScaleMax,
+}: PackedEncoding) {
   const rgbRange = rgbMax - rgbMin;
   const lnStep = (lnScaleMax - lnScaleMin) / 254;
   const color = (v: number) => Encoding.encodeUnorm8((v - rgbMin) / rgbRange);
-  const scale = (v: number) => (v <= 0 ? 0 : Math.max(1, Math.min(255, Math.round((Math.log(v) - lnScaleMin) / lnStep) + 1)));
+  const scale = (v: number) =>
+    v <= 0
+      ? 0
+      : Math.max(
+          1,
+          Math.min(255, Math.round((Math.log(v) - lnScaleMin) / lnStep) + 1),
+        );
   const colorOf = (byte: number) => rgbMin + (byte / 255) * rgbRange;
-  const scaleOf = (code: number) => (code === 0 ? 0 : Math.exp(lnScaleMin + (code - 1) * lnStep));
+  const scaleOf = (code: number) =>
+    code === 0 ? 0 : Math.exp(lnScaleMin + (code - 1) * lnStep);
 
   return {
     encode(data: Uint32Array, i4: number, s: Splat) {
       const quat = Encoding.encodeQuatOct24(s.quaternion);
-      data[i4] = (color(s.rgb.r) | (color(s.rgb.g) << 8) | (color(s.rgb.b) << 16) | (Encoding.encodeUnorm8(s.opacity) << 24)) >>> 0;
-      data[i4 + 1] = (Encoding.encodeHalf(s.center.x) | (Encoding.encodeHalf(s.center.y) << 16)) >>> 0;
-      data[i4 + 2] = (Encoding.encodeHalf(s.center.z) | ((quat & 0xffff) << 16)) >>> 0;
-      data[i4 + 3] = (scale(s.scales.x) | (scale(s.scales.y) << 8) | (scale(s.scales.z) << 16) | ((quat >>> 16) << 24)) >>> 0;
+      data[i4] =
+        (color(s.rgb.r) |
+          (color(s.rgb.g) << 8) |
+          (color(s.rgb.b) << 16) |
+          (Encoding.encodeUnorm8(s.opacity) << 24)) >>>
+        0;
+      data[i4 + 1] =
+        (Encoding.encodeHalf(s.center.x) |
+          (Encoding.encodeHalf(s.center.y) << 16)) >>>
+        0;
+      data[i4 + 2] =
+        (Encoding.encodeHalf(s.center.z) | ((quat & 0xffff) << 16)) >>> 0;
+      data[i4 + 3] =
+        (scale(s.scales.x) |
+          (scale(s.scales.y) << 8) |
+          (scale(s.scales.z) << 16) |
+          ((quat >>> 16) << 24)) >>>
+        0;
     },
 
     decode(data: Uint32Array, i4: number, out: Splat): Splat {
@@ -329,10 +438,20 @@ const covWords = (bundle: CovSplats) => {
   return { a, f: Encoding.floatView(a), b: bundle.channels.covB.data };
 };
 
-const arraysOf = (bundle: ArrayBundle) => Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data])) as Record<string, TypedArray>;
+const arraysOf = (bundle: ArrayBundle) =>
+  Object.fromEntries(
+    Object.entries(bundle.channels).map(([label, channel]) => [
+      label,
+      channel.data,
+    ]),
+  ) as Record<string, TypedArray>;
 
 const covScratch: CovSplat = {
-  center: { x: 0, y: 0, z: 0 }, cov: { xx: 1, yy: 1, zz: 1, xy: 0, xz: 0, yz: 0 }, rgb: { r: 1, g: 1, b: 1 }, opacity: 1, normal: { x: 0, y: 0, z: 0 },
+  center: { x: 0, y: 0, z: 0 },
+  cov: { xx: 1, yy: 1, zz: 1, xy: 0, xz: 0, yz: 0 },
+  rgb: { r: 1, g: 1, b: 1 },
+  opacity: 1,
+  normal: { x: 0, y: 0, z: 0 },
 };
 
 /**
@@ -354,12 +473,18 @@ export class Splats {
   static readonly LOD_TREE = LOD_TREE;
   static readonly LAYOUTS = LAYOUTS;
   /** Colors from 0 to 1 and ln scales from -12 to 9. */
-  static readonly DEFAULT_PACKED_ENCODING: Readonly<PackedEncoding> = DEFAULT_PACKED_ENCODING;
-
+  static readonly DEFAULT_PACKED_ENCODING: Readonly<PackedEncoding> =
+    DEFAULT_PACKED_ENCODING;
 
   /** Makes a unit splat at the origin, white and opaque. */
   static makeSplat(): Splat {
-    return { center: { x: 0, y: 0, z: 0 }, scales: { x: 1, y: 1, z: 1 }, quaternion: { x: 0, y: 0, z: 0, w: 1 }, rgb: { r: 1, g: 1, b: 1 }, opacity: 1 };
+    return {
+      center: { x: 0, y: 0, z: 0 },
+      scales: { x: 1, y: 1, z: 1 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      rgb: { r: 1, g: 1, b: 1 },
+      opacity: 1,
+    };
   }
 
   /** Makes PBR fields with no normal, roughness 1 and metallic 0. */
@@ -375,15 +500,22 @@ export class Splats {
   /** Makes a unit cov splat at the origin, white and opaque, with no normal. */
   static makeCovSplat(): CovSplat {
     return {
-      center: { x: 0, y: 0, z: 0 }, cov: { xx: 1, yy: 1, zz: 1, xy: 0, xz: 0, yz: 0 }, rgb: { r: 1, g: 1, b: 1 },
-      opacity: 1, normal: { x: 0, y: 0, z: 0 },
+      center: { x: 0, y: 0, z: 0 },
+      cov: { xx: 1, yy: 1, zz: 1, xy: 0, xz: 0, yz: 0 },
+      rgb: { r: 1, g: 1, b: 1 },
+      opacity: 1,
+      normal: { x: 0, y: 0, z: 0 },
     };
   }
 
-
   /** Returns a packed bundle's encoding with the defaults filled in. */
-  static packedEncodingOf(bundle: { meta: Record<string, unknown> }): PackedEncoding {
-    return { ...DEFAULT_PACKED_ENCODING, ...(bundle.meta.encoding as Partial<PackedEncoding> | undefined) };
+  static packedEncodingOf(bundle: {
+    meta: Record<string, unknown>;
+  }): PackedEncoding {
+    return {
+      ...DEFAULT_PACKED_ENCODING,
+      ...(bundle.meta.encoding as Partial<PackedEncoding> | undefined),
+    };
   }
 
   /** Checks whether a bundle has the ext layout's channels. */
@@ -406,7 +538,9 @@ export class Splats {
   /** Returns a bundle's layout, by its channel names and formats. */
   static layoutOf(bundle: BundleLike): SplatLayout | undefined;
   static layoutOf(bundle: BundleLike): SplatLayout | undefined {
-    return (Object.keys(LAYOUTS) as SplatLayout[]).find((layout) => hasLayout(bundle, layout));
+    return (Object.keys(LAYOUTS) as SplatLayout[]).find((layout) =>
+      hasLayout(bundle, layout),
+    );
   }
 
   /**
@@ -415,8 +549,14 @@ export class Splats {
    * @param [name] The bundle to check. Without it, the standard names come
    *   first, then any bundle of a splat layout.
    */
-  static findBundle(bundles: Record<string, BundleLike>, name?: string): { name: string; layout: SplatLayout } | undefined {
-    const names = name !== undefined ? [name] : [...Object.keys(LAYOUTS), ...Object.keys(bundles)];
+  static findBundle(
+    bundles: Record<string, BundleLike>,
+    name?: string,
+  ): { name: string; layout: SplatLayout } | undefined {
+    const names =
+      name !== undefined
+        ? [name]
+        : [...Object.keys(LAYOUTS), ...Object.keys(bundles)];
     for (const candidate of names) {
       const bundle = bundles[candidate];
       const layout = bundle && Splats.layoutOf(bundle);
@@ -430,35 +570,60 @@ export class Splats {
   /** Finds a table's splat bundle, as findBundle does. */
   static find(data: ArrayData, name?: string): FoundSplats | undefined {
     const found = Splats.findBundle(data.bundles, name);
-    return found && { ...found, bundle: data.bundles[found.name] as unknown as SplatBundle };
+    return (
+      found && {
+        ...found,
+        bundle: data.bundles[found.name] as unknown as SplatBundle,
+      }
+    );
   }
 
   /** Gets a table's splat bundle as findBundle finds it, throwing when there is none. */
   static get(data: ArrayData, name?: string): FoundSplats {
     const found = Splats.find(data, name);
     if (!found) {
-      throw new Error(name !== undefined ? `Bundle ${name} is not a splat bundle` : "No extSplats, covSplats or packedSplats bundle");
+      throw new Error(
+        name !== undefined
+          ? `Bundle ${name} is not a splat bundle`
+          : "No extSplats, covSplats or packedSplats bundle",
+      );
     }
     return found;
   }
 
   /** Finds the lodTree bundle beside the splats. */
-  static findLodTree(data: ArrayData): ArrayBundle<typeof LOD_TREE> | undefined {
+  static findLodTree(
+    data: ArrayData,
+  ): ArrayBundle<typeof LOD_TREE> | undefined {
     const bundle = data.bundles.lodTree;
-    return bundle?.channels.node?.format === "uint32x2" ? (bundle as ArrayBundle<typeof LOD_TREE>) : undefined;
+    return bundle?.channels.node?.format === "uint32x2"
+      ? (bundle as ArrayBundle<typeof LOD_TREE>)
+      : undefined;
   }
 
   /** Adds an empty splat bundle named after its layout. */
-  static add(data: ArrayData, { layout = "extSplats", encoding }: SplatTarget = {}): SplatBundle {
-    const meta = layout === "packedSplats" ? { encoding: { ...DEFAULT_PACKED_ENCODING, ...encoding } } : {};
+  static add(
+    data: ArrayData,
+    { layout = "extSplats", encoding }: SplatTarget = {},
+  ): SplatBundle {
+    const meta =
+      layout === "packedSplats"
+        ? { encoding: { ...DEFAULT_PACKED_ENCODING, ...encoding } }
+        : {};
     data.addBundle(layout, LAYOUTS[layout] as BundleDef, { meta });
     return data.bundles[layout] as unknown as SplatBundle;
   }
 
   /** Makes a table of empty splats. */
-  static make<L extends SplatLayout = "extSplats">(count: number, { meta, ...target }: SplatTarget<L> & {
-    meta?: Record<string, unknown>;
-  } = {}): SplatData<L> {
+  static make<L extends SplatLayout = "extSplats">(
+    count: number,
+    {
+      meta,
+      ...target
+    }: SplatTarget<L> & {
+      meta?: Record<string, unknown>;
+    } = {},
+  ): SplatData<L> {
     const data = new ArrayData({ count, meta });
     Splats.add(data, target);
     return data as unknown as SplatData<L>;
@@ -472,36 +637,58 @@ export class Splats {
    *   source's.
    * @return data itself when it already is in the layout, else a new table.
    */
-  static convert<L extends SplatLayout>(data: ArrayData, { layout, encoding }: SplatTarget<L> & { layout: L }): SplatData<L> {
+  static convert<L extends SplatLayout>(
+    data: ArrayData,
+    { layout, encoding }: SplatTarget<L> & { layout: L },
+  ): SplatData<L> {
     const found = Splats.get(data);
-    const source = found.layout === "packedSplats" ? Splats.packedEncodingOf(found.bundle) : undefined;
-    const sameEncoding = !encoding || layout !== "packedSplats"
-      || (source !== undefined && Object.entries(encoding).every(([key, value]) => source[key as keyof PackedEncoding] === value));
+    const source =
+      found.layout === "packedSplats"
+        ? Splats.packedEncodingOf(found.bundle)
+        : undefined;
+    const sameEncoding =
+      !encoding ||
+      layout !== "packedSplats" ||
+      (source !== undefined &&
+        Object.entries(encoding).every(
+          ([key, value]) => source[key as keyof PackedEncoding] === value,
+        ));
     if (found.layout === layout && found.name === layout && sameEncoding) {
       return data as unknown as SplatData<L>;
     }
 
-    const out = new ArrayData({ count: data.count, capacity: data.capacity, meta: { ...data.meta } });
+    const out = new ArrayData({
+      count: data.count,
+      capacity: data.capacity,
+      meta: { ...data.meta },
+    });
     for (const [name, bundle] of Object.entries(data.bundles)) {
       if (name !== found.name) {
-        out.addBundle(name, bundle.def, { data: arraysOf(bundle), meta: bundle.meta });
+        out.addBundle(name, bundle.def, {
+          data: arraysOf(bundle),
+          meta: bundle.meta,
+        });
       }
     }
 
     if (found.layout === layout && sameEncoding) {
-      out.addBundle(layout, found.bundle.def as BundleDef, { data: arraysOf(found.bundle as ArrayBundle), meta: found.bundle.meta });
+      out.addBundle(layout, found.bundle.def as BundleDef, {
+        data: arraysOf(found.bundle as ArrayBundle),
+        meta: found.bundle.meta,
+      });
       return out as unknown as SplatData<L>;
     }
 
     const decode = Splats.decoder(found.bundle);
-    const encode = Splats.encoder(Splats.add(out, { layout, encoding: { ...source, ...encoding } }));
+    const encode = Splats.encoder(
+      Splats.add(out, { layout, encoding: { ...source, ...encoding } }),
+    );
     const s = Splats.makeExtSplat();
     for (let i = 0; i < data.count; i += 1) {
       encode(i, decode(i, s));
     }
     return out as unknown as SplatData<L>;
   }
-
 
   /** Writes every field of an ext splat. */
   static encodeExt(bundle: ExtSplats, i: number, s: ExtSplat) {
@@ -540,7 +727,12 @@ export class Splats {
    *
    * @param [encoding=Splats.packedEncodingOf(bundle)] The ranges of its codes.
    */
-  static encodePacked(bundle: PackedSplats, i: number, s: Splat, encoding = Splats.packedEncodingOf(bundle)) {
+  static encodePacked(
+    bundle: PackedSplats,
+    i: number,
+    s: Splat,
+    encoding = Splats.packedEncodingOf(bundle),
+  ) {
     packedCodec(encoding).encode(bundle.channels.packed.data, i * 4, s);
   }
 
@@ -550,10 +742,18 @@ export class Splats {
    * @param [encoding=Splats.packedEncodingOf(bundle)] The ranges of its codes.
    * @return out.
    */
-  static decodePacked(bundle: PackedSplats, i: number, out: Splat, encoding = Splats.packedEncodingOf(bundle)): Splat {
-    return packedCodec(encoding).decode(bundle.channels.packed.data, i * 4, out);
+  static decodePacked(
+    bundle: PackedSplats,
+    i: number,
+    out: Splat,
+    encoding = Splats.packedEncodingOf(bundle),
+  ): Splat {
+    return packedCodec(encoding).decode(
+      bundle.channels.packed.data,
+      i * 4,
+      out,
+    );
   }
-
 
   /**
    * Reads the 3DGS fields of a splat in any layout, diagonalizing cov splats.
@@ -578,7 +778,16 @@ export class Splats {
       storeExtFields(a, f, b, i * 4, s);
     } else if (isCovBundle(bundle)) {
       const { a, f, b } = covWords(bundle);
-      storeCovFields(a, f, b, i * 4, s.center, SplatMath.covFromScaleQuat(s.scales, s.quaternion, covScratch.cov), s.rgb, s.opacity);
+      storeCovFields(
+        a,
+        f,
+        b,
+        i * 4,
+        s.center,
+        SplatMath.covFromScaleQuat(s.scales, s.quaternion, covScratch.cov),
+        s.rgb,
+        s.opacity,
+      );
     } else {
       Splats.encodePacked(bundle, i, s);
     }
@@ -590,7 +799,12 @@ export class Splats {
    * @return out.
    */
   static loadPbr(bundle: ExtSplats, i: number, out: Pbr): Pbr {
-    return loadExtPbr(bundle.channels.extA.data, bundle.channels.extB.data, i * 4, out);
+    return loadExtPbr(
+      bundle.channels.extA.data,
+      bundle.channels.extB.data,
+      i * 4,
+      out,
+    );
   }
 
   /** Writes the PBR fields of an ext splat, keeping its 3DGS bits. */
@@ -605,10 +819,18 @@ export class Splats {
    */
   static loadCenter(bundle: SplatBundle, i: number, out: Vec3): Vec3 {
     if (isExtBundle(bundle)) {
-      return loadCenterA(Encoding.floatView(bundle.channels.extA.data), i * 4, out);
+      return loadCenterA(
+        Encoding.floatView(bundle.channels.extA.data),
+        i * 4,
+        out,
+      );
     }
     if (isCovBundle(bundle)) {
-      return loadCenterA(Encoding.floatView(bundle.channels.covA.data), i * 4, out);
+      return loadCenterA(
+        Encoding.floatView(bundle.channels.covA.data),
+        i * 4,
+        out,
+      );
     }
     const data = bundle.channels.packed.data;
     out.x = Encoding.decodeHalf(data[i * 4 + 1] & 0xffff);
@@ -672,7 +894,6 @@ export class Splats {
     const codec = packedCodec(Splats.packedEncodingOf(bundle));
     return (i, out) => noPbr(codec.decode(data, i * 4, out) as ExtSplat);
   }
-
 
   /**
    * Converts a splat to its covariance form, leaving out.normal as is.

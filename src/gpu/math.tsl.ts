@@ -1,6 +1,27 @@
 import { TSL, type TslNode } from "./tsl";
 
-const { Break, Fn, If, Loop, abs, atan, cos, cross, dot, float, inverseSqrt, mat3, max, normalize, select, sin, struct, transpose, vec3, vec4 } = TSL;
+const {
+  Break,
+  Fn,
+  If,
+  Loop,
+  abs,
+  atan,
+  cos,
+  cross,
+  dot,
+  float,
+  inverseSqrt,
+  mat3,
+  max,
+  normalize,
+  select,
+  sin,
+  struct,
+  transpose,
+  vec3,
+  vec4,
+} = TSL;
 
 const Eigens = struct({ values: "vec3", basis: "mat3" }, "SplatEigens");
 
@@ -9,12 +30,14 @@ const quatRotate = Fn(([q, v]: [TslNode, TslNode]) => {
   return v.add(q.w.mul(t)).add(cross(q.xyz, t));
 });
 
-const quatMul = Fn(([q1, q2]: [TslNode, TslNode]) => vec4(
-  q1.w.mul(q2.x).add(q1.x.mul(q2.w)).add(q1.y.mul(q2.z)).sub(q1.z.mul(q2.y)),
-  q1.w.mul(q2.y).sub(q1.x.mul(q2.z)).add(q1.y.mul(q2.w)).add(q1.z.mul(q2.x)),
-  q1.w.mul(q2.z).add(q1.x.mul(q2.y)).sub(q1.y.mul(q2.x)).add(q1.z.mul(q2.w)),
-  q1.w.mul(q2.w).sub(q1.x.mul(q2.x)).sub(q1.y.mul(q2.y)).sub(q1.z.mul(q2.z)),
-));
+const quatMul = Fn(([q1, q2]: [TslNode, TslNode]) =>
+  vec4(
+    q1.w.mul(q2.x).add(q1.x.mul(q2.w)).add(q1.y.mul(q2.z)).sub(q1.z.mul(q2.y)),
+    q1.w.mul(q2.y).sub(q1.x.mul(q2.z)).add(q1.y.mul(q2.w)).add(q1.z.mul(q2.x)),
+    q1.w.mul(q2.z).add(q1.x.mul(q2.y)).sub(q1.y.mul(q2.x)).add(q1.z.mul(q2.w)),
+    q1.w.mul(q2.w).sub(q1.x.mul(q2.x)).sub(q1.y.mul(q2.y)).sub(q1.z.mul(q2.z)),
+  ),
+);
 
 const scaleQuatMatrix = Fn(([s, q]: [TslNode, TslNode]) => {
   return mat3(
@@ -53,7 +76,9 @@ const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
   Loop(16, () => {
     // Each entry is tested against its own diagonal entries, so small axes converge too
     const tol = float(1e-14);
-    const done = a01.mul(a01).lessThanEqual(tol.mul(abs(a00.mul(a11))))
+    const done = a01
+      .mul(a01)
+      .lessThanEqual(tol.mul(abs(a00.mul(a11))))
       .and(a02.mul(a02).lessThanEqual(tol.mul(abs(a00.mul(a22)))))
       .and(a12.mul(a12).lessThanEqual(tol.mul(abs(a11.mul(a22)))));
     If(done, () => {
@@ -61,7 +86,9 @@ const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
     });
 
     // The pair (p, q) with the largest entry and the third index k: 0 1 2, 0 2 1 or 1 2 0
-    const is12 = abs(a12).greaterThan(max(abs(a01), abs(a02))).toVar();
+    const is12 = abs(a12)
+      .greaterThan(max(abs(a01), abs(a02)))
+      .toVar();
     const is02 = abs(a02).greaterThan(abs(a01)).and(is12.not()).toVar();
     const is01 = is12.or(is02).not().toVar();
     const app = select(is12, a11, a00).toVar();
@@ -76,8 +103,14 @@ const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
     const c = cos(phi).toVar();
     const s = sin(phi).toVar();
     // Rows p and q, then columns p and q, in the order of the CPU decomposition
-    const pp = c.mul(c.mul(app).sub(s.mul(apq))).sub(s.mul(c.mul(apq).sub(s.mul(aqq)))).toVar();
-    const qq = s.mul(s.mul(app).add(c.mul(apq))).add(c.mul(s.mul(apq).add(c.mul(aqq)))).toVar();
+    const pp = c
+      .mul(c.mul(app).sub(s.mul(apq)))
+      .sub(s.mul(c.mul(apq).sub(s.mul(aqq))))
+      .toVar();
+    const qq = s
+      .mul(s.mul(app).add(c.mul(apq)))
+      .add(c.mul(s.mul(apq).add(c.mul(aqq))))
+      .toVar();
     const kp = c.mul(akp).sub(s.mul(akq)).toVar();
     const kq = s.mul(akp).add(c.mul(akq)).toVar();
     const np = c.mul(rp).sub(s.mul(rq)).toVar();
@@ -138,20 +171,48 @@ const basisToQuat = Fn(([basis]: [TslNode]) => {
     const omm22 = float(1.0).sub(z.z).toVar();
     If(dif10.lessThanEqual(0.0), () => {
       const four = omm22.sub(dif10).toVar();
-      set(four, (inv) => vec4(four.mul(inv), x.y.add(y.x).mul(inv), x.z.add(z.x).mul(inv), y.z.sub(z.y).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          four.mul(inv),
+          x.y.add(y.x).mul(inv),
+          x.z.add(z.x).mul(inv),
+          y.z.sub(z.y).mul(inv),
+        ),
+      );
     }).Else(() => {
       const four = omm22.add(dif10).toVar();
-      set(four, (inv) => vec4(x.y.add(y.x).mul(inv), four.mul(inv), y.z.add(z.y).mul(inv), z.x.sub(x.z).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          x.y.add(y.x).mul(inv),
+          four.mul(inv),
+          y.z.add(z.y).mul(inv),
+          z.x.sub(x.z).mul(inv),
+        ),
+      );
     });
   }).Else(() => {
     const sum10 = y.y.add(x.x).toVar();
     const opm22 = float(1.0).add(z.z).toVar();
     If(sum10.lessThanEqual(0.0), () => {
       const four = opm22.sub(sum10).toVar();
-      set(four, (inv) => vec4(x.z.add(z.x).mul(inv), y.z.add(z.y).mul(inv), four.mul(inv), x.y.sub(y.x).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          x.z.add(z.x).mul(inv),
+          y.z.add(z.y).mul(inv),
+          four.mul(inv),
+          x.y.sub(y.x).mul(inv),
+        ),
+      );
     }).Else(() => {
       const four = opm22.add(sum10).toVar();
-      set(four, (inv) => vec4(y.z.sub(z.y).mul(inv), z.x.sub(x.z).mul(inv), x.y.sub(y.x).mul(inv), four.mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          y.z.sub(z.y).mul(inv),
+          z.x.sub(x.z).mul(inv),
+          x.y.sub(y.x).mul(inv),
+          four.mul(inv),
+        ),
+      );
     });
   });
 
@@ -180,7 +241,8 @@ export class GpuSplatMath {
    *
    * @param quat The unit quaternion.
    */
-  static readonly scaleQuatMatrix: (scales: TslNode, quat: TslNode) => TslNode = scaleQuatMatrix;
+  static readonly scaleQuatMatrix: (scales: TslNode, quat: TslNode) => TslNode =
+    scaleQuatMatrix;
 
   /** The covariance M M^T with M = R(q) diag(scales), normalizing q. */
   static covFromScaleQuat(scales: TslNode, quat: TslNode): TslNode {
@@ -201,7 +263,8 @@ export class GpuSplatMath {
    * @return A struct of descending eigenvalues in "values" and right-handed
    *   eigenvector columns in "basis".
    */
-  static readonly symEigens: (xxyyzz: TslNode, xyxzyz: TslNode) => TslNode = symEigens;
+  static readonly symEigens: (xxyyzz: TslNode, xyxzyz: TslNode) => TslNode =
+    symEigens;
 
   /**
    * The quaternion of an orthonormal basis, with w >= 0.

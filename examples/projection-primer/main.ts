@@ -49,7 +49,8 @@ stage.renderer.onDeviceLost = () => {
   if (performance.now() < 15000) {
     const notice = document.getElementById("notice")!;
     notice.hidden = false;
-    notice.textContent = "The graphics device was lost. Reload the page to continue.";
+    notice.textContent =
+      "The graphics device was lost. Reload the page to continue.";
     return;
   }
   const url = new URL(location.href);
@@ -60,24 +61,46 @@ const ctx: Context = { stage, ui, bursts, sound, time: 0, refresh, aha, go };
 
 function screen(): Screen {
   const last = index === LESSONS.length - 1;
-  const { heading = lesson.heading, next, title = index === 0, ...own } = lesson.screen(ctx);
+  const {
+    heading = lesson.heading,
+    next,
+    title = index === 0,
+    ...own
+  } = lesson.screen(ctx);
   return {
-    index, count: LESSONS.length, hue: lesson.hue, title,
+    index,
+    count: LESSONS.length,
+    hue: lesson.hue,
+    title,
     heading: index === 0 || last ? heading : `${index}. ${heading}`,
     next: next ?? (title ? "Start ›" : last ? "Start over" : "Next ›"),
     ...own,
   };
 }
 
-const QUICK: MorphStyle = { duration: 0.32, spread: 0.3, curl: 0.3, swell: 0.9, flash: 0.2 };
-const TURN: MorphStyle = { duration: 0.5, spread: 0.45, delay: "x", curl: 0.7, swell: 1.3, flash: 0.3 };
+const QUICK: MorphStyle = {
+  duration: 0.32,
+  spread: 0.3,
+  curl: 0.3,
+  swell: 0.9,
+  flash: 0.2,
+};
+const TURN: MorphStyle = {
+  duration: 0.5,
+  spread: 0.45,
+  delay: "x",
+  curl: 0.7,
+  swell: 1.3,
+  flash: 0.3,
+};
 
 function refresh() {
   ui.show(screen(), QUICK);
 }
 
 function go(to: number, back = false) {
-  const next = ((Math.round(to) % LESSONS.length) + LESSONS.length) % LESSONS.length;
+  const next =
+    ((Math.round(to) % LESSONS.length) + LESSONS.length) % LESSONS.length;
   if (next === index) {
     return;
   }
@@ -113,7 +136,8 @@ function advance(by: 1 | -1) {
 const lookNames = LOOK_NAMES;
 
 function setLook(name?: string) {
-  stage.look = name !== undefined && lookNames.includes(name) ? name : undefined;
+  stage.look =
+    name !== undefined && lookNames.includes(name) ? name : undefined;
   if (index >= 0) {
     refresh();
   }
@@ -122,10 +146,17 @@ function setLook(name?: string) {
 
 function nextLook(by: number) {
   const choices = [undefined, ...lookNames];
-  setLook(choices[(choices.indexOf(stage.look) + by + choices.length) % choices.length]);
+  setLook(
+    choices[
+      (choices.indexOf(stage.look) + by + choices.length) % choices.length
+    ],
+  );
 }
 
-function aha(x = stage.rect.x + stage.rect.w / 2, y = stage.rect.y + stage.rect.h / 2) {
+function aha(
+  x = stage.rect.x + stage.rect.w / 2,
+  y = stage.rect.y + stage.rect.h / 2,
+) {
   bursts.fire(x, -y, hsl(lesson.hue + 30, 1, 0.72));
   stage.uiPool.ripple(x, -y, 0, 0.5);
   sound.aha();
@@ -136,7 +167,9 @@ function activate(target: Target) {
   buzz();
   if (target.kind === "chip") {
     lesson.chip?.(target.id, ctx);
-    const lit = lesson.screen(ctx).chips.find((chip) => chip.id === target.id)?.lit;
+    const lit = lesson
+      .screen(ctx)
+      .chips.find((chip) => chip.id === target.id)?.lit;
     if (lit === undefined) {
       sound.tap();
     } else {
@@ -165,7 +198,11 @@ ui.onSlide = (target, value) => lesson.slide?.(target.id, value, ctx);
 function slideTo(target: Target, x: number) {
   const rail = ui.layout.slider;
   if (rail) {
-    lesson.slide?.(target.id, Math.max(0, Math.min(1, (x - rail.x) / rail.w)), ctx);
+    lesson.slide?.(
+      target.id,
+      Math.max(0, Math.min(1, (x - rail.x) / rail.w)),
+      ctx,
+    );
   }
 }
 
@@ -183,7 +220,11 @@ interface Press {
 
 const presses = new Map<number, Press>();
 let pinch = 0;
-const inStage = (x: number, y: number) => x >= stage.rect.x && x <= stage.rect.x + stage.rect.w && y >= stage.rect.y && y <= stage.rect.y + stage.rect.h;
+const inStage = (x: number, y: number) =>
+  x >= stage.rect.x &&
+  x <= stage.rect.x + stage.rect.w &&
+  y >= stage.rect.y &&
+  y <= stage.rect.y + stage.rect.h;
 // The two fingers' distance apart, never 0
 const spanOf = () => {
   const [a, b] = [...presses.values()];
@@ -200,7 +241,10 @@ const setZoom = (zoom: number) => {
 };
 
 // A pointer's place in the stage's units
-const placeOf = (event: PointerEvent) => [event.clientX / stage.scale, event.clientY / stage.scale];
+const placeOf = (event: PointerEvent) => [
+  event.clientX / stage.scale,
+  event.clientY / stage.scale,
+];
 
 canvas.addEventListener("pointerdown", (event) => {
   sound.unlock();
@@ -208,7 +252,15 @@ canvas.addEventListener("pointerdown", (event) => {
   const [x, y] = placeOf(event);
   const target = presses.size === 0 ? ui.hit(x, y) : undefined;
   stage.pointAt(x, y, true, target !== undefined);
-  presses.set(event.pointerId, { x0: x, y0: y, x, y, travel: 0, target, carried: false });
+  presses.set(event.pointerId, {
+    x0: x,
+    y0: y,
+    x,
+    y,
+    travel: 0,
+    target,
+    carried: false,
+  });
   if (target) {
     ui.press(target, x, y);
     if (target.kind === "slider") {
@@ -225,10 +277,19 @@ canvas.addEventListener("pointermove", (event) => {
   }
   const press = presses.get(event.pointerId);
   if (presses.size < 2) {
-    stage.pointAt(x, y, false, (press ? press.target : ui.hit(x, y)) !== undefined);
+    stage.pointAt(
+      x,
+      y,
+      false,
+      (press ? press.target : ui.hit(x, y)) !== undefined,
+    );
   }
   if (!press) {
-    canvas.style.cursor = ui.hit(x, y) ? "pointer" : inStage(x, y) ? "grab" : "default";
+    canvas.style.cursor = ui.hit(x, y)
+      ? "pointer"
+      : inStage(x, y)
+        ? "grab"
+        : "default";
     return;
   }
   const [dx, dy] = [x - press.x, y - press.y];
@@ -241,13 +302,20 @@ canvas.addEventListener("pointermove", (event) => {
   } else if (press.target) {
     if (press.target.kind === "slider") {
       slideTo(press.target, x);
-    } else if (press.target.kind === "chip" && lesson.carry && (press.carried || Math.hypot(x - press.x0, y - press.y0) > 14)) {
+    } else if (
+      press.target.kind === "chip" &&
+      lesson.carry &&
+      (press.carried || Math.hypot(x - press.x0, y - press.y0) > 14)
+    ) {
       press.carried = true;
       lesson.carry(press.target.id, x, y, ctx);
     }
   } else if (!lesson.drag?.(dx, dy, x, y, ctx)) {
     stage.yaw.target -= dx * 0.009;
-    stage.pitch.target = Math.max(-1.2, Math.min(1.2, stage.pitch.target + dy * 0.007));
+    stage.pitch.target = Math.max(
+      -1.2,
+      Math.min(1.2, stage.pitch.target + dy * 0.007),
+    );
     stage.hold = 2.5;
   }
 });
@@ -274,7 +342,12 @@ function lift(event: PointerEvent) {
     const under = ui.hit(x, y);
     if (press.carried) {
       lesson.drop?.(press.target.id, x, y, ctx);
-    } else if (done && press.target.kind !== "slider" && under?.kind === press.target.kind && under.id === press.target.id) {
+    } else if (
+      done &&
+      press.target.kind !== "slider" &&
+      under?.kind === press.target.kind &&
+      under.id === press.target.id
+    ) {
       activate(press.target);
     }
   } else if (done && press.travel < 8) {
@@ -283,28 +356,49 @@ function lift(event: PointerEvent) {
       const at = stage.toWorld(x, y);
       stage.pool.ripple(at.x, at.y, at.z, 0.7);
     }
-  } else if (done && !inStage(press.x0, press.y0) && Math.abs(x - press.x0) > 70 && Math.abs(x - press.x0) > 2 * Math.abs(y - press.y0)) {
+  } else if (
+    done &&
+    !inStage(press.x0, press.y0) &&
+    Math.abs(x - press.x0) > 70 &&
+    Math.abs(x - press.x0) > 2 * Math.abs(y - press.y0)
+  ) {
     // A swipe across the text turns the page
     advance(x < press.x0 ? 1 : -1);
   }
 }
 canvas.addEventListener("pointerup", lift);
 canvas.addEventListener("pointercancel", lift);
-canvas.addEventListener("pointerleave", () => presses.size === 0 && stage.pointerGone());
+canvas.addEventListener(
+  "pointerleave",
+  () => presses.size === 0 && stage.pointerGone(),
+);
 
-canvas.addEventListener("wheel", (event) => {
-  event.preventDefault();
-  setZoom(stage.zoom.target * Math.exp(-event.deltaY * 0.0016));
-}, { passive: false });
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    setZoom(stage.zoom.target * Math.exp(-event.deltaY * 0.0016));
+  },
+  { passive: false },
+);
 
 addEventListener("keydown", (event) => {
   // The hidden copy's slider takes its own keys
-  if (event.metaKey || event.ctrlKey || event.altKey || document.activeElement instanceof HTMLInputElement) {
+  if (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    document.activeElement instanceof HTMLInputElement
+  ) {
     return;
   }
   sound.unlock();
   const onButton = document.activeElement instanceof HTMLButtonElement;
-  if (event.key === "ArrowRight" || event.key === "PageDown" || ((event.key === " " || event.key === "Enter") && !onButton)) {
+  if (
+    event.key === "ArrowRight" ||
+    event.key === "PageDown" ||
+    ((event.key === " " || event.key === "Enter") && !onButton)
+  ) {
     advance(1);
   } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
     advance(-1);
@@ -323,7 +417,10 @@ addEventListener("keydown", (event) => {
 // A phone's tilt leans the camera as the mouse does
 addEventListener("deviceorientation", (event) => {
   if (stage.tier.phone && event.gamma !== null && event.beta !== null) {
-    stage.setLean(Math.max(-1, Math.min(1, event.gamma / 25)), Math.max(-1, Math.min(1, (event.beta - 45) / 25)));
+    stage.setLean(
+      Math.max(-1, Math.min(1, event.gamma / 25)),
+      Math.max(-1, Math.min(1, (event.beta - 45) / 25)),
+    );
   }
 });
 
@@ -361,14 +458,31 @@ function remixAt(which: number | string) {
   refresh();
   return name;
 }
-const handle = { ready: false, go, stats, stage, ui, lessons: LESSONS, looks: lookNames, look: setLook, remix: remixAt, base: (name: string) => setRemixBase(name, ctx) };
+const handle = {
+  ready: false,
+  go,
+  stats,
+  stage,
+  ui,
+  lessons: LESSONS,
+  looks: lookNames,
+  look: setLook,
+  remix: remixAt,
+  base: (name: string) => setRemixBase(name, ctx),
+};
 
 function stats() {
   const worst = worstMs;
   worstMs = 0;
   return {
-    backend: stage.webgpu ? "webgpu" : "webgl2", module: index, frameMs: Number(frameMs.toFixed(2)), worstMs: Number(worst.toFixed(1)),
-    splats: stage.pool.count, uiSplats: stage.uiPool.count, method: stage.splats.method, pixelRatio: stage.pixelRatio,
+    backend: stage.webgpu ? "webgpu" : "webgl2",
+    module: index,
+    frameMs: Number(frameMs.toFixed(2)),
+    worstMs: Number(worst.toFixed(1)),
+    splats: stage.pool.count,
+    uiSplats: stage.uiPool.count,
+    method: stage.splats.method,
+    pixelRatio: stage.pixelRatio,
   };
 }
 
@@ -383,7 +497,12 @@ stage.renderer.setAnimationLoop((now: number) => {
   // Now and then a faint wave crosses the text, so it is never quite still
   if (ctx.time > nextWave) {
     nextWave = ctx.time + 5 + Math.random() * 4;
-    stage.uiPool.ripple(Math.random() * stage.width, -Math.random() * stage.height, 0, 0.28);
+    stage.uiPool.ripple(
+      Math.random() * stage.width,
+      -Math.random() * stage.height,
+      0,
+      0.28,
+    );
   }
   bursts.frame(ctx.time);
   stage.frame(dt, ctx.time);

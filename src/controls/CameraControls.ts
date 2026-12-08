@@ -179,11 +179,26 @@ export interface XrInput {
 }
 
 const MOVE_KEYS: Record<string, [number, number, number]> = {
-  KeyW: [0, 0, -1], KeyS: [0, 0, 1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0],
-  ArrowUp: [0, 0, -1], ArrowDown: [0, 0, 1], ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], PageUp: [0, 1, 0], PageDown: [0, -1, 0],
+  KeyW: [0, 0, -1],
+  KeyS: [0, 0, 1],
+  KeyA: [-1, 0, 0],
+  KeyD: [1, 0, 0],
+  KeyE: [0, 1, 0],
+  KeyQ: [0, -1, 0],
+  ArrowUp: [0, 0, -1],
+  ArrowDown: [0, 0, 1],
+  ArrowLeft: [-1, 0, 0],
+  ArrowRight: [1, 0, 0],
+  PageUp: [0, 1, 0],
+  PageDown: [0, -1, 0],
 };
 // Yaw right, pitch up
-const LOOK_KEYS: Record<string, [number, number]> = { Insert: [-1, 0], Delete: [1, 0], Home: [0, 1], End: [0, -1] };
+const LOOK_KEYS: Record<string, [number, number]> = {
+  Insert: [-1, 0],
+  Delete: [1, 0],
+  Home: [0, 1],
+  End: [0, -1],
+};
 
 const Y = new THREE.Vector3(0, 1, 0);
 const FORWARD = new THREE.Vector3(0, 0, -1);
@@ -306,7 +321,11 @@ export class CameraControls {
   private pointerPanVelocity = new THREE.Vector3();
   // In event time, so frames without an event do not stop the glide
   private dragStart = 0;
-  private dragMoves: { time: number; look: THREE.Vector2; pan: THREE.Vector3 }[] = [];
+  private dragMoves: {
+    time: number;
+    look: THREE.Vector2;
+    pan: THREE.Vector3;
+  }[] = [];
   private lastTime?: number;
   private abort = new AbortController();
 
@@ -319,7 +338,13 @@ export class CameraControls {
    * @param [options.rig=object.parent] What the XR sticks move. Its parent must
    *   be the scene.
    */
-  constructor({ canvas, object, settings, xr, rig }: {
+  constructor({
+    canvas,
+    object,
+    settings,
+    xr,
+    rig,
+  }: {
     canvas: HTMLCanvasElement;
     object: THREE.Object3D;
     settings?: Partial<CameraControlsSettings>;
@@ -335,21 +360,41 @@ export class CameraControls {
 
     const signal = this.abort.signal;
     canvas.style.touchAction = "none";
-    canvas.addEventListener("pointerdown", (event) => this.pointerDown(event), { signal });
-    canvas.addEventListener("pointermove", (event) => this.pointerMove(event), { signal });
-    canvas.addEventListener("pointerup", (event) => this.pointerUp(event), { signal });
-    canvas.addEventListener("pointercancel", (event) => this.pointerUp(event), { signal });
-    canvas.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
-    canvas.addEventListener("wheel", (event) => {
-      event.preventDefault();
-      this.zoom += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
-      this.pan.x -= event.deltaX;
-    }, { passive: false, signal });
-    document.addEventListener("keydown", (event) => this.keyDown(event), { signal });
-    document.addEventListener("keyup", (event) => {
-      this.keys.delete(event.code);
-      this.capsLock = event.getModifierState("CapsLock");
-    }, { signal });
+    canvas.addEventListener("pointerdown", (event) => this.pointerDown(event), {
+      signal,
+    });
+    canvas.addEventListener("pointermove", (event) => this.pointerMove(event), {
+      signal,
+    });
+    canvas.addEventListener("pointerup", (event) => this.pointerUp(event), {
+      signal,
+    });
+    canvas.addEventListener("pointercancel", (event) => this.pointerUp(event), {
+      signal,
+    });
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault(), {
+      signal,
+    });
+    canvas.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        this.zoom += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+        this.pan.x -= event.deltaX;
+      },
+      { passive: false, signal },
+    );
+    document.addEventListener("keydown", (event) => this.keyDown(event), {
+      signal,
+    });
+    document.addEventListener(
+      "keyup",
+      (event) => {
+        this.keys.delete(event.code);
+        this.capsLock = event.getModifierState("CapsLock");
+      },
+      { signal },
+    );
     window.addEventListener("blur", () => this.keys.clear(), { signal });
   }
 
@@ -374,7 +419,10 @@ export class CameraControls {
   /** Changes some settings and calls onChange. */
   set(settings: Partial<CameraControlsSettings>) {
     this.settings = mergeSettings(this.settings, settings);
-    if (this.settings.mode !== "fly" && document.pointerLockElement === this.canvas) {
+    if (
+      this.settings.mode !== "fly" &&
+      document.pointerLockElement === this.canvas
+    ) {
       document.exitPointerLock();
     }
     this.onChange?.(this.settings);
@@ -388,7 +436,11 @@ export class CameraControls {
 
   /** Returns the orbit target, in the parent frame. */
   getTarget(out = new THREE.Vector3()): THREE.Vector3 {
-    return out.copy(FORWARD).applyQuaternion(this.object.quaternion).multiplyScalar(this.distance).add(this.object.position);
+    return out
+      .copy(FORWARD)
+      .applyQuaternion(this.object.quaternion)
+      .multiplyScalar(this.distance)
+      .add(this.object.position);
   }
 
   /**
@@ -398,10 +450,23 @@ export class CameraControls {
    */
   lookAt(target: THREE.Vector3) {
     const position = this.object.position;
-    this.distance = THREE.MathUtils.clamp(position.distanceTo(target), this.settings.minDistance, this.settings.maxDistance);
+    this.distance = THREE.MathUtils.clamp(
+      position.distanceTo(target),
+      this.settings.minDistance,
+      this.settings.maxDistance,
+    );
     const up = upFrame(this.object);
-    const d = target.clone().sub(position).normalize().applyQuaternion(up.clone().invert());
-    const e = new THREE.Euler(Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)), Math.atan2(-d.x, -d.z), 0, "YXZ");
+    const d = target
+      .clone()
+      .sub(position)
+      .normalize()
+      .applyQuaternion(up.clone().invert());
+    const e = new THREE.Euler(
+      Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)),
+      Math.atan2(-d.x, -d.z),
+      0,
+      "YXZ",
+    );
     this.object.quaternion.setFromEuler(e).premultiply(up);
   }
 
@@ -456,20 +521,40 @@ export class CameraControls {
 
     const gamepad = navigator.getGamepads?.().find((pad) => pad?.connected);
     if (gamepad) {
-      const dead = (value = 0) => (Math.abs(value) >= s.stickDeadZone ? value : 0);
+      const dead = (value = 0) =>
+        Math.abs(value) >= s.stickDeadZone ? value : 0;
       moveInput.x += dead(gamepad.axes[0]);
       moveInput.z += dead(gamepad.axes[1]);
-      moveInput.y += (gamepad.buttons[5]?.value ?? 0) - (gamepad.buttons[4]?.value ?? 0);
+      moveInput.y +=
+        (gamepad.buttons[5]?.value ?? 0) - (gamepad.buttons[4]?.value ?? 0);
       lookInput.x += dead(gamepad.axes[2]);
       lookInput.y -= dead(gamepad.axes[3]) * (s.invertStickY ? -1 : 1);
-      speed *= THREE.MathUtils.lerp(1, s.slowMultiplier, gamepad.buttons[6]?.value ?? 0);
-      speed *= THREE.MathUtils.lerp(1, s.fastMultiplier, gamepad.buttons[7]?.value ?? 0);
+      speed *= THREE.MathUtils.lerp(
+        1,
+        s.slowMultiplier,
+        gamepad.buttons[6]?.value ?? 0,
+      );
+      speed *= THREE.MathUtils.lerp(
+        1,
+        s.fastMultiplier,
+        gamepad.buttons[7]?.value ?? 0,
+      );
     }
 
     // Pans follow the pointer at the orbit distance
     const scale = orbit ? this.distance : 1;
-    ease(this.keyMoveVelocity, moveInput.multiplyScalar(s.moveSpeed * speed), s.inertia.move, dt);
-    ease(this.keyLookVelocity, lookInput.multiplyScalar(s.lookSpeed), s.inertia.look, dt);
+    ease(
+      this.keyMoveVelocity,
+      moveInput.multiplyScalar(s.moveSpeed * speed),
+      s.inertia.move,
+      dt,
+    );
+    ease(
+      this.keyLookVelocity,
+      lookInput.multiplyScalar(s.lookSpeed),
+      s.inertia.look,
+      dt,
+    );
 
     // pointerUp sets the glide, and a held pointer stops it
     if (this.pointers.size > 0 || this.locked()) {
@@ -485,9 +570,17 @@ export class CameraControls {
         this.pointerPanVelocity.set(0, 0, 0);
       }
     }
-    const lookDelta = this.look.clone().addScaledVector(this.pointerLookVelocity, dt)
-      .multiply(new THREE.Vector2(s.invertLookX ? -1 : 1, s.invertLookY ? -1 : 1)).multiplyScalar(s.pointerLookSpeed);
-    const panDelta = this.pan.clone().addScaledVector(this.pointerPanVelocity, dt).multiplyScalar(s.pointerPanSpeed * scale * (s.invertPan ? -1 : 1));
+    const lookDelta = this.look
+      .clone()
+      .addScaledVector(this.pointerLookVelocity, dt)
+      .multiply(
+        new THREE.Vector2(s.invertLookX ? -1 : 1, s.invertLookY ? -1 : 1),
+      )
+      .multiplyScalar(s.pointerLookSpeed);
+    const panDelta = this.pan
+      .clone()
+      .addScaledVector(this.pointerPanVelocity, dt)
+      .multiplyScalar(s.pointerPanSpeed * scale * (s.invertPan ? -1 : 1));
     const zoom = this.zoom * s.zoomSpeed * (s.invertZoom ? -1 : 1);
     this.look.set(0, 0);
     this.pan.set(0, 0, 0);
@@ -507,7 +600,11 @@ export class CameraControls {
     // Before the zoom changes the distance
     const target = this.getTarget();
     if (orbit) {
-      this.distance = THREE.MathUtils.clamp(this.distance * Math.exp(zoom), s.minDistance, s.maxDistance);
+      this.distance = THREE.MathUtils.clamp(
+        this.distance * Math.exp(zoom),
+        s.minDistance,
+        s.maxDistance,
+      );
     } else {
       move.z += zoom;
     }
@@ -516,21 +613,38 @@ export class CameraControls {
       turn(object, yaw, pitch);
     }
     if (orbit) {
-      object.position.copy(target).addScaledVector(FORWARD.clone().applyQuaternion(object.quaternion), -this.distance);
+      object.position
+        .copy(target)
+        .addScaledVector(
+          FORWARD.clone().applyQuaternion(object.quaternion),
+          -this.distance,
+        );
     }
     object.position.add(move.applyQuaternion(object.quaternion));
 
     // A fly-mode right drag orbits the picked point once the pick settles
     if (this.pivot && this.pivotLook.lengthSq() > 0) {
-      const look = new THREE.Vector2(this.pivotLook.x * (s.invertLookX ? -1 : 1), this.pivotLook.y * (s.invertLookY ? -1 : 1)).multiplyScalar(s.pointerLookSpeed);
+      const look = new THREE.Vector2(
+        this.pivotLook.x * (s.invertLookX ? -1 : 1),
+        this.pivotLook.y * (s.invertLookY ? -1 : 1),
+      ).multiplyScalar(s.pointerLookSpeed);
       this.pivotLook.set(0, 0);
       const from = object.quaternion.clone().invert();
       turn(object, look.x, -look.y);
-      object.position.sub(this.pivot).applyQuaternion(object.quaternion.clone().multiply(from)).add(this.pivot);
+      object.position
+        .sub(this.pivot)
+        .applyQuaternion(object.quaternion.clone().multiply(from))
+        .add(this.pivot);
     }
 
-    const moved = object.position.distanceToSquared(before) > 1e-12 || object.quaternion.angleTo(beforeQuaternion) > 1e-7;
-    return moved || this.pointerLookVelocity.lengthSq() > 0 || this.pointerPanVelocity.lengthSq() > 0;
+    const moved =
+      object.position.distanceToSquared(before) > 1e-12 ||
+      object.quaternion.angleTo(beforeQuaternion) > 1e-7;
+    return (
+      moved ||
+      this.pointerLookVelocity.lengthSq() > 0 ||
+      this.pointerPanVelocity.lengthSq() > 0
+    );
   }
 
   private clearInput() {
@@ -557,12 +671,24 @@ export class CameraControls {
       document.exitPointerLock();
       return;
     }
-    if (this.settings.pointerLock && this.settings.mode === "fly" && event.pointerType === "mouse" && event.button === 0 && !this.locked()) {
+    if (
+      this.settings.pointerLock &&
+      this.settings.mode === "fly" &&
+      event.pointerType === "mouse" &&
+      event.button === 0 &&
+      !this.locked()
+    ) {
       void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
     }
     // Locked, the right drag pans, since there is no pointer to pick under
     const s = this.settings;
-    const pivots = event.button === 2 && event.pointerType === "mouse" && !event.shiftKey && s.mode === "fly" && !this.locked() && this.pick !== undefined;
+    const pivots =
+      event.button === 2 &&
+      event.pointerType === "mouse" &&
+      !event.shiftKey &&
+      s.mode === "fly" &&
+      !this.locked() &&
+      this.pick !== undefined;
     // The second of two quick presses slides
     const now = performance.now();
     const primary = event.button === 0 && this.pointers.size === 0;
@@ -574,7 +700,14 @@ export class CameraControls {
       this.dragStart = event.timeStamp;
       this.dragMoves.length = 0;
     }
-    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, button: event.button, touch: event.pointerType !== "mouse", pivots, slides });
+    this.pointers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+      button: event.button,
+      touch: event.pointerType !== "mouse",
+      pivots,
+      slides,
+    });
     if (pivots) {
       const drag = ++this.pivotDrag;
       const rect = this.canvas.getBoundingClientRect();
@@ -714,7 +847,12 @@ export class CameraControls {
 
   private keyDown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (target?.isContentEditable || target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT") {
+    if (
+      target?.isContentEditable ||
+      target?.tagName === "INPUT" ||
+      target?.tagName === "TEXTAREA" ||
+      target?.tagName === "SELECT"
+    ) {
       return;
     }
     if (event.code === this.settings.modeKey && !event.repeat && this.enabled) {
@@ -742,7 +880,8 @@ export class CameraControls {
       }
     }
     const s = this.settings;
-    const dead = (value = 0) => (Math.abs(value) >= s.stickDeadZone ? value : 0);
+    const dead = (value = 0) =>
+      Math.abs(value) >= s.stickDeadZone ? value : 0;
 
     const move = new THREE.Vector3(
       dead(left?.axes[2]),
@@ -768,7 +907,10 @@ export class CameraControls {
 
     // Yaw about the head, so the viewer turns in place
     if (turn !== 0) {
-      const yaw = new THREE.Quaternion().setFromAxisAngle(Y, -turn * s.xrTurnSpeed * dt);
+      const yaw = new THREE.Quaternion().setFromAxisAngle(
+        Y,
+        -turn * s.xrTurnSpeed * dt,
+      );
       rig.quaternion.premultiply(yaw);
       rig.position.sub(head).applyQuaternion(yaw).add(head);
     }
@@ -781,7 +923,10 @@ export class CameraControls {
     }
     facing.normalize();
     const rightward = new THREE.Vector3().crossVectors(facing, Y);
-    const step = new THREE.Vector3().addScaledVector(rightward, move.x).addScaledVector(Y, move.y).addScaledVector(facing, -move.z);
+    const step = new THREE.Vector3()
+      .addScaledVector(rightward, move.x)
+      .addScaledVector(Y, move.y)
+      .addScaledVector(facing, -move.z);
     rig.position.addScaledVector(step, speed * dt);
     return true;
   }
@@ -790,7 +935,10 @@ export class CameraControls {
 // Yaw right about object.up and pitch up, in radians, short of vertical
 function turn(object: THREE.Object3D, yaw: number, pitch: number) {
   const up = upFrame(object);
-  const e = new THREE.Euler().setFromQuaternion(object.quaternion.clone().premultiply(up.clone().invert()), "YXZ");
+  const e = new THREE.Euler().setFromQuaternion(
+    object.quaternion.clone().premultiply(up.clone().invert()),
+    "YXZ",
+  );
   e.y -= yaw;
   e.x = THREE.MathUtils.clamp(e.x + pitch, -MAX_PITCH, MAX_PITCH);
   object.quaternion.setFromEuler(e).premultiply(up);
@@ -800,13 +948,20 @@ function turn(object: THREE.Object3D, yaw: number, pitch: number) {
 function upFrame(object: THREE.Object3D): THREE.Quaternion {
   const up = object.up.clone().normalize();
   if (object.parent) {
-    up.applyQuaternion(object.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    up.applyQuaternion(
+      object.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
+    ).normalize();
   }
   return new THREE.Quaternion().setFromUnitVectors(Y, up);
 }
 
 // Exponential approach with time constant tau, 0 for at once
-function ease<V extends THREE.Vector2 | THREE.Vector3>(value: V, target: V, tau: number, dt: number) {
+function ease<V extends THREE.Vector2 | THREE.Vector3>(
+  value: V,
+  target: V,
+  tau: number,
+  dt: number,
+) {
   (value as THREE.Vector3).lerp(target as THREE.Vector3, 1 - decay(tau, dt));
 }
 
@@ -815,8 +970,14 @@ function decay(tau: number, dt: number) {
 }
 
 // Keeps only settings keys whose types match
-function mergeSettings(base: CameraControlsSettings, over: Partial<CameraControlsSettings>): CameraControlsSettings {
-  const merged = { ...base, inertia: { ...base.inertia } } as CameraControlsSettings;
+function mergeSettings(
+  base: CameraControlsSettings,
+  over: Partial<CameraControlsSettings>,
+): CameraControlsSettings {
+  const merged = {
+    ...base,
+    inertia: { ...base.inertia },
+  } as CameraControlsSettings;
   for (const [key, value] of Object.entries(over)) {
     const current = (base as unknown as Record<string, unknown>)[key];
     if (key === "inertia" && value && typeof value === "object") {
@@ -825,7 +986,11 @@ function mergeSettings(base: CameraControlsSettings, over: Partial<CameraControl
           merged.inertia[name as keyof CameraControlsInertia] = tau;
         }
       }
-    } else if (current !== undefined && typeof value === typeof current && key !== "inertia") {
+    } else if (
+      current !== undefined &&
+      typeof value === typeof current &&
+      key !== "inertia"
+    ) {
       (merged as unknown as Record<string, unknown>)[key] = value;
     }
   }
@@ -836,5 +1001,10 @@ function mergeSettings(base: CameraControlsSettings, over: Partial<CameraControl
 }
 
 function isMobile() {
-  return typeof navigator !== "undefined" && /Mobi|Android|iPhone|iPad|iPod|Opera Mini|IEMobile/.test(navigator.userAgent);
+  return (
+    typeof navigator !== "undefined" &&
+    /Mobi|Android|iPhone|iPad|iPod|Opera Mini|IEMobile/.test(
+      navigator.userAgent,
+    )
+  );
 }

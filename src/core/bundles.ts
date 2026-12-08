@@ -23,7 +23,10 @@ export type Schema = Record<string, BundleDef>;
  */
 export function defineBundle<const C extends BundleChannels>(
   channels: C,
-  { packing = 1, serialize = true }: { packing?: 1 | 2 | 4; serialize?: boolean } = {},
+  {
+    packing = 1,
+    serialize = true,
+  }: { packing?: 1 | 2 | 4; serialize?: boolean } = {},
 ): BundleDef<C> {
   for (const format of Object.values(channels)) {
     const texelComponents = ArrayFormats.info(format).components * packing;

@@ -5,7 +5,10 @@
   "nodes": {
     "center": { "type": "input.center" },
     "time": { "type": "input.time" },
-    "waves": { "type": "wl.waves", "inputs": {"direction": [-1, 0, 5], "amplitude": 0.3} },
+    "waves": {
+      "type": "wl.waves",
+      "inputs": { "direction": [-1, 0, 5], "amplitude": 0.3 }
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

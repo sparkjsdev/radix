@@ -6,14 +6,17 @@ import type { WorkerHandlers } from "./coreWorker";
 let coreUrl: string | undefined;
 let shimUrl: string | undefined;
 
-const blobUrl = (code: string) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+const blobUrl = (code: string) =>
+  URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
 
 /** The name of a handler that the pool's workers run. */
 export type WorkerCall = keyof WorkerHandlers;
 /** The argument of handler N. */
 export type WorkerArgs<N extends WorkerCall> = Parameters<WorkerHandlers[N]>[0];
 /** The result of handler N. */
-export type WorkerResult<N extends WorkerCall> = Awaited<ReturnType<WorkerHandlers[N]>>;
+export type WorkerResult<N extends WorkerCall> = Awaited<
+  ReturnType<WorkerHandlers[N]>
+>;
 
 /** Options of a call on a worker. */
 export interface CallOptions {
@@ -35,13 +38,25 @@ interface Pending {
 let nextId = 1;
 
 class PooledWorker {
-  readonly worker = new Worker((shimUrl ??= blobUrl(`import { serveWorker } from ${JSON.stringify(WorkerPool.coreUrl)}; serveWorker();`)), { type: "module" });
+  readonly worker = new Worker(
+    (shimUrl ??= blobUrl(
+      `import { serveWorker } from ${JSON.stringify(WorkerPool.coreUrl)}; serveWorker();`,
+    )),
+    { type: "module" },
+  );
   // Set once the worker failed or was terminated
   dead?: Error;
   private pending = new Map<number, Pending>();
 
   constructor(onDeath: (worker: PooledWorker) => void) {
-    this.worker.onmessage = (event: MessageEvent<{ id: number; result?: unknown; error?: string; progress?: [number, ProgressStage] }>) => {
+    this.worker.onmessage = (
+      event: MessageEvent<{
+        id: number;
+        result?: unknown;
+        error?: string;
+        progress?: [number, ProgressStage];
+      }>,
+    ) => {
       const { id, result, error, progress } = event.data;
       const entry = this.pending.get(id);
       if (progress) {
@@ -57,7 +72,9 @@ class PooledWorker {
     };
     this.worker.onerror = (event) => {
       event.preventDefault();
-      this.terminate(new Error(`Worker failed: ${event.message || "uncaught error"}`));
+      this.terminate(
+        new Error(`Worker failed: ${event.message || "uncaught error"}`),
+      );
       onDeath(this);
     };
     this.worker.onmessageerror = () => {
@@ -66,7 +83,11 @@ class PooledWorker {
     };
   }
 
-  call<N extends WorkerCall>(name: N, args: WorkerArgs<N>, { onProgress, signal }: CallOptions = {}): Promise<WorkerResult<N>> {
+  call<N extends WorkerCall>(
+    name: N,
+    args: WorkerArgs<N>,
+    { onProgress, signal }: CallOptions = {},
+  ): Promise<WorkerResult<N>> {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
@@ -80,13 +101,22 @@ class PooledWorker {
         this.worker.postMessage({ id, cancel: true });
         reject(signal!.reason);
       };
-      const settle = <T>(finish: (value: T) => void) => (value: T) => {
-        signal?.removeEventListener("abort", abort);
-        finish(value);
-      };
+      const settle =
+        <T>(finish: (value: T) => void) =>
+        (value: T) => {
+          signal?.removeEventListener("abort", abort);
+          finish(value);
+        };
       signal?.addEventListener("abort", abort, { once: true });
-      this.pending.set(id, { resolve: settle(resolve as (value: unknown) => void), reject: settle(reject), onProgress });
-      this.worker.postMessage({ id, name, args }, { transfer: ArrayData.transferables(args) });
+      this.pending.set(id, {
+        resolve: settle(resolve as (value: unknown) => void),
+        reject: settle(reject),
+        onProgress,
+      });
+      this.worker.postMessage(
+        { id, name, args },
+        { transfer: ArrayData.transferables(args) },
+      );
     });
   }
 
@@ -114,7 +144,11 @@ export class WorkerLease {
    *
    * @param args The handler's argument. Its arrays are transferred.
    */
-  call<N extends WorkerCall>(name: N, args: WorkerArgs<N>, options?: CallOptions): Promise<WorkerResult<N>> {
+  call<N extends WorkerCall>(
+    name: N,
+    args: WorkerArgs<N>,
+    options?: CallOptions,
+  ): Promise<WorkerResult<N>> {
     if (!this.worker) {
       throw new Error("WorkerLease already released");
     }
@@ -145,7 +179,10 @@ export class WorkerPool {
 
   private workers: PooledWorker[] = [];
   private idle: PooledWorker[] = [];
-  private waiting: { resolve: (worker: PooledWorker) => void; reject: (error: Error) => void }[] = [];
+  private waiting: {
+    resolve: (worker: PooledWorker) => void;
+    reject: (error: Error) => void;
+  }[] = [];
   private disposed = false;
 
   /**
@@ -185,7 +222,11 @@ export class WorkerPool {
    *
    * @param args The handler's argument. Its arrays are transferred.
    */
-  async call<N extends WorkerCall>(name: N, args: WorkerArgs<N>, options?: CallOptions): Promise<WorkerResult<N>> {
+  async call<N extends WorkerCall>(
+    name: N,
+    args: WorkerArgs<N>,
+    options?: CallOptions,
+  ): Promise<WorkerResult<N>> {
     const lease = await this.acquire({ signal: options?.signal });
     try {
       return await lease.call(name, args, options);
@@ -199,12 +240,14 @@ export class WorkerPool {
    *
    * @param [options.signal] Stops the wait.
    */
-  async acquire({ signal }: { signal?: AbortSignal } = {}): Promise<WorkerLease> {
+  async acquire({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<WorkerLease> {
     if (this.disposed) {
       throw new Error("WorkerPool disposed");
     }
     signal?.throwIfAborted();
-    const worker = this.idle.pop() ?? this.spawn() ?? await this.wait(signal);
+    const worker = this.idle.pop() ?? this.spawn() ?? (await this.wait(signal));
     return new WorkerLease(worker, this);
   }
 
@@ -232,10 +275,14 @@ export class WorkerPool {
   /** Terminates the workers, and rejects their pending calls and the calls waiting for one. */
   dispose() {
     this.disposed = true;
-    this.workers.forEach((worker) => worker.terminate(new Error("WorkerPool disposed")));
+    this.workers.forEach((worker) =>
+      worker.terminate(new Error("WorkerPool disposed")),
+    );
     this.workers = [];
     this.idle = [];
-    this.waiting.splice(0).forEach(({ reject }) => reject(new Error("WorkerPool disposed")));
+    this.waiting
+      .splice(0)
+      .forEach(({ reject }) => reject(new Error("WorkerPool disposed")));
   }
 
   private wait(signal?: AbortSignal) {

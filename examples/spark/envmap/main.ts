@@ -8,20 +8,35 @@ import { examplePage, windowRenderer } from "../js/page.js";
 import { loadSplatFile } from "../js/files.js";
 
 const page = examplePage("envmap");
-const legend = page.legend("<label><input type=\"checkbox\" autocomplete=\"off\"> Plastic</label>");
+const legend = page.legend(
+  '<label><input type="checkbox" autocomplete="off"> Plastic</label>',
+);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2037);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 camera.position.set(0, 0.5, 0);
 
 const renderer = await windowRenderer(camera, { directCanvas: false });
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 // Two copies of one upload
 const splats = new SplatSet({ renderer, scene });
-const fireplace = await loadSplatFile(renderer, asset("fireplace.spz"), { onProgress: page.progress("fireplace") });
-for (const [x, z, turn] of [[0.5, -1, 0], [-0.5, 0, Math.PI]]) {
+const fireplace = await loadSplatFile(renderer, asset("fireplace.spz"), {
+  onProgress: page.progress("fireplace"),
+});
+for (const [x, z, turn] of [
+  [0.5, -1, 0],
+  [-0.5, 0, Math.PI],
+]) {
   const copy = splats.of(fireplace);
   copy.rotation.set(Math.PI, turn, 0);
   copy.position.set(x, 0, z);
@@ -35,7 +50,15 @@ scene.add(duck);
 // The CPU sort sorts each face before the first render, so the collection is made here
 scene.updateMatrixWorld(true);
 splats.update();
-const envMap = (await renderCubeMap({ renderer, scene, splatRenderer: splats.renderer, worldCenter: duck.position, hideObjects: [duck] })).texture;
+const envMap = (
+  await renderCubeMap({
+    renderer,
+    scene,
+    splatRenderer: splats.renderer,
+    worldCenter: duck.position,
+    hideObjects: [duck],
+  })
+).texture;
 const materials: THREE.MeshStandardMaterial[] = [];
 duck.traverse((child) => {
   if (child instanceof THREE.Mesh) {
@@ -45,12 +68,17 @@ duck.traverse((child) => {
   }
 });
 
-const setPlastic = (plastic: boolean) => materials.forEach((material) => {
-  material.metalness = plastic ? 0 : 1;
-  material.roughness = plastic ? 0.2 : 0.02;
-});
+const setPlastic = (plastic: boolean) =>
+  materials.forEach((material) => {
+    material.metalness = plastic ? 0 : 1;
+    material.roughness = plastic ? 0.2 : 0.02;
+  });
 setPlastic(false);
-legend.querySelector("input")!.addEventListener("change", (event) => setPlastic((event.target as HTMLInputElement).checked));
+legend
+  .querySelector("input")!
+  .addEventListener("change", (event) =>
+    setPlastic((event.target as HTMLInputElement).checked),
+  );
 page.ready(renderer);
 
 let last: number | undefined;

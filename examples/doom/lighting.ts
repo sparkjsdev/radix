@@ -22,9 +22,36 @@
 // jittered silhouette (an approximation of the fuzz effect).
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrayReader, GpuArrays, GpuExtSplatReader, TSL, defineBundle, type SplatGenerator, type SplatNode, type TslNode } from "@sparkjsdev/radix";
+import {
+  ArrayData,
+  GpuArrayReader,
+  GpuArrays,
+  GpuExtSplatReader,
+  TSL,
+  defineBundle,
+  type SplatGenerator,
+  type SplatNode,
+  type TslNode,
+} from "@sparkjsdev/radix";
 
-const { clamp, cos, dot, float, floor, fract, int, max, min, mix, select, sin, uint, uniform, vec3, vec4 } = TSL;
+const {
+  clamp,
+  cos,
+  dot,
+  float,
+  floor,
+  fract,
+  int,
+  max,
+  min,
+  mix,
+  select,
+  sin,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 export const SECTOR_BUNDLE = defineBundle({ value: "uint16" });
 export const SKY_SECTOR = 0xffff;
@@ -62,7 +89,10 @@ export interface ThingData {
 // Every world thing in one object: list entry i is atlas splat (entry &
 // ATLAS_MASK) of the thing in table slot (entry >> SLOT_SHIFT); the table
 // holds each slot's pose (x, y, z, yaw) and light (light, depth, flags)
-export const THING_TABLE = defineBundle({ pose: "float32x4", light: "float32x4" });
+export const THING_TABLE = defineBundle({
+  pose: "float32x4",
+  light: "float32x4",
+});
 export const SLOT_SHIFT = 21;
 export const MAX_SLOTS = 1 << (32 - SLOT_SHIFT);
 export const FLAG_FULLBRIGHT = 16;
@@ -74,7 +104,12 @@ export interface ThingBatchData {
 }
 
 export class DoomLighting {
-  readonly options = { enabled: true, quantize: false, diminish: true, contrast: true };
+  readonly options = {
+    enabled: true,
+    quantize: false,
+    diminish: true,
+    contrast: true,
+  };
   unitsPerMeter = 32;
   extraLight = 0;
   fixedColormap = 0;
@@ -102,7 +137,10 @@ export class DoomLighting {
 
   constructor(renderer: WebGPURenderer) {
     this.table = new GpuArrays({ renderer, bundles: { table: TABLE } });
-    this.setLut(Array.from({ length: 32 }, (_, i) => 1 - i / 32), 1);
+    this.setLut(
+      Array.from({ length: 32 }, (_, i) => 1 - i / 32),
+      1,
+    );
     this.level = this.levelGenerator();
     this.things = this.thingGenerator();
     this.batch = this.batchGenerator();
@@ -117,7 +155,12 @@ export class DoomLighting {
     this.tableDirty = true;
   }
 
-  setSectorLights(lights: ArrayLike<number>, stride = 1, offset = 0, count = Math.floor(lights.length / stride)) {
+  setSectorLights(
+    lights: ArrayLike<number>,
+    stride = 1,
+    offset = 0,
+    count = Math.floor(lights.length / stride),
+  ) {
     if (this.sectorLight.length !== count) {
       this.sectorLight = new Float32Array(count);
       this.tableDirty = true;
@@ -132,12 +175,19 @@ export class DoomLighting {
   }
 
   lightOf(sector: number) {
-    return sector >= 0 && sector < this.sectorLight.length ? this.sectorLight[sector] : 255;
+    return sector >= 0 && sector < this.sectorLight.length
+      ? this.sectorLight[sector]
+      : 255;
   }
 
   // View depth of a world point in map units
   depthOf(position: THREE.Vector3) {
-    return Math.max(0, scratch.copy(position).sub(this.cameraPosition).dot(this.cameraForward)) * this.unitsPerMeter;
+    return (
+      Math.max(
+        0,
+        scratch.copy(position).sub(this.cameraPosition).dot(this.cameraForward),
+      ) * this.unitsPerMeter
+    );
   }
 
   // Per frame, before rendering: the camera and the game's light state
@@ -146,7 +196,11 @@ export class DoomLighting {
     camera.getWorldPosition(this.cameraPosition);
     camera.getWorldDirection(this.cameraForward);
     const { options, u } = this;
-    u.flags.value = (options.enabled ? ENABLED : 0) | (options.quantize ? QUANTIZE : 0) | (options.diminish ? DIMINISH : 0) | (options.contrast ? CONTRAST : 0);
+    u.flags.value =
+      (options.enabled ? ENABLED : 0) |
+      (options.quantize ? QUANTIZE : 0) |
+      (options.diminish ? DIMINISH : 0) |
+      (options.contrast ? CONTRAST : 0);
     u.extra.value = this.extraLight;
     u.fixed.value = this.fixedColormap;
     u.units.value = this.unitsPerMeter;
@@ -156,7 +210,9 @@ export class DoomLighting {
     u.jitter.value = (this.frame % 64) * 7.31;
     if (this.tableDirty) {
       this.tableDirty = false;
-      const data = new ArrayData({ count: SECTOR_BASE + this.sectorLight.length }).addBundle("table", TABLE);
+      const data = new ArrayData({
+        count: SECTOR_BASE + this.sectorLight.length,
+      }).addBundle("table", TABLE);
       const values = data.bundles.table.channels.value.data;
       values.set(this.lut);
       values.set(this.sectorLight, SECTOR_BASE);
@@ -167,11 +223,19 @@ export class DoomLighting {
 
   // Colormap index 0..31 -> brightness, interpolated unless quantized
   private lutLookup(levelIn: TslNode): TslNode {
-    const quantized = select(this.flag(QUANTIZE), floor(levelIn.add(0.5)), levelIn);
+    const quantized = select(
+      this.flag(QUANTIZE),
+      floor(levelIn.add(0.5)),
+      levelIn,
+    );
     const level = clamp(quantized, 0.0, 31.0).toVar();
     const lo = uint(floor(level)).toVar();
     const hi = min(lo.add(uint(1)), uint(31));
-    return mix(this.tableReader.load("value", lo), this.tableReader.load("value", hi), level.sub(float(lo)));
+    return mix(
+      this.tableReader.load("value", lo),
+      this.tableReader.load("value", hi),
+      level.sub(float(lo)),
+    );
   }
 
   private flag(bit: number, flags: TslNode = this.u.flags): TslNode {
@@ -180,18 +244,43 @@ export class DoomLighting {
 
   // The lit color of `rgb` (TSL), for a light level, contrast bias (-1..1),
   // view depth (map units), plane weight (metallic) and fullbright
-  private lit(rgb: TslNode, light: TslNode, bias: TslNode, depth: TslNode, plane: TslNode, fullbright: TslNode): TslNode {
+  private lit(
+    rgb: TslNode,
+    light: TslNode,
+    bias: TslNode,
+    depth: TslNode,
+    plane: TslNode,
+    fullbright: TslNode,
+  ): TslNode {
     const { u } = this;
     const z = select(this.flag(DIMINISH), depth, float(160.0));
     const b = select(this.flag(CONTRAST), bias, float(0.0));
-    const lightnum = clamp(floor(light.add(b.mul(16.0)).div(16.0)).add(u.extra), 0.0, 15.0);
+    const lightnum = clamp(
+      floor(light.add(b.mul(16.0)).div(16.0)).add(u.extra),
+      0.0,
+      15.0,
+    );
     const startmap = float(15.0).sub(lightnum).mul(4.0);
     const wall = min(float(1280.0).div(max(z, 1.0)), 23.5);
     const flat = float(1280.0).div(z.add(16.0));
-    const level = select(u.fixed.greaterThan(0.5), u.fixed, select(fullbright, float(0.0), startmap.sub(mix(wall, flat, clamp(plane, 0.0, 1.0)))));
+    const level = select(
+      u.fixed.greaterThan(0.5),
+      u.fixed,
+      select(
+        fullbright,
+        float(0.0),
+        startmap.sub(mix(wall, flat, clamp(plane, 0.0, 1.0))),
+      ),
+    );
     const shaded = rgb.mul(this.lutLookup(level));
-    const inverse = vec3(float(1.0).sub(dot(rgb, vec3(0.299, 0.587, 0.114)))).mul(this.tableReader.load("value", uint(INVERSE_COLORMAP)));
-    return select(this.flag(ENABLED), select(u.fixed.greaterThanEqual(31.5), inverse, shaded), rgb);
+    const inverse = vec3(
+      float(1.0).sub(dot(rgb, vec3(0.299, 0.587, 0.114))),
+    ).mul(this.tableReader.load("value", uint(INVERSE_COLORMAP)));
+    return select(
+      this.flag(ENABLED),
+      select(u.fixed.greaterThanEqual(31.5), inverse, shaded),
+      rgb,
+    );
   }
 
   private levelGenerator(): SplatGenerator<LevelData> {
@@ -206,10 +295,27 @@ export class DoomLighting {
         const pbr = ext.loadPbr(index);
         const sector = sectors.load("value", index).toVar();
         const center = toWorld.mul(vec4(splat.get("center"), 1.0)).xyz;
-        const depth = max(dot(center.sub(this.u.cameraPosition), this.u.cameraForward), 0.0).mul(this.u.units);
-        const light = this.tableReader.load("value", sector.add(uint(SECTOR_BASE)));
-        const rgb = this.lit(splat.get("rgb"), light, pbr.get("roughness").mul(2.0).sub(1.0), depth, pbr.get("metallic"), TSL.bool(false));
-        splat.get("rgb").assign(select(sector.equal(uint(SKY_SECTOR)), splat.get("rgb"), rgb));
+        const depth = max(
+          dot(center.sub(this.u.cameraPosition), this.u.cameraForward),
+          0.0,
+        ).mul(this.u.units);
+        const light = this.tableReader.load(
+          "value",
+          sector.add(uint(SECTOR_BASE)),
+        );
+        const rgb = this.lit(
+          splat.get("rgb"),
+          light,
+          pbr.get("roughness").mul(2.0).sub(1.0),
+          depth,
+          pbr.get("metallic"),
+          TSL.bool(false),
+        );
+        splat
+          .get("rgb")
+          .assign(
+            select(sector.equal(uint(SKY_SECTOR)), splat.get("rgb"), rgb),
+          );
         return splat as SplatNode;
       },
       bind: ({ splats, indices, matrixWorld }) => {
@@ -223,14 +329,42 @@ export class DoomLighting {
 
   // A sprite splat (a var) lit at one light level and depth, in place;
   // fuzz: dark, translucent, its rows jittered by a texel
-  private shadeThing(splat: SplatNode, index: TslNode, light: TslNode, depth: TslNode, flags: TslNode) {
-    const rgb = this.lit(splat.get("rgb"), light, float(0.0), depth, float(0.0), this.flag(FLAG_FULLBRIGHT, flags));
+  private shadeThing(
+    splat: SplatNode,
+    index: TslNode,
+    light: TslNode,
+    depth: TslNode,
+    flags: TslNode,
+  ) {
+    const rgb = this.lit(
+      splat.get("rgb"),
+      light,
+      float(0.0),
+      depth,
+      float(0.0),
+      this.flag(FLAG_FULLBRIGHT, flags),
+    );
     const fuzz = this.flag(FLAG_FUZZ, flags).and(this.flag(ENABLED));
     const c = splat.get("center");
-    const jitter = fract(sin(float(index.mod(uint(65536))).mul(12.9898).add(this.u.jitter)).mul(43758.5453)).sub(0.5).mul(2.0).div(this.u.units);
+    const jitter = fract(
+      sin(
+        float(index.mod(uint(65536)))
+          .mul(12.9898)
+          .add(this.u.jitter),
+      ).mul(43758.5453),
+    )
+      .sub(0.5)
+      .mul(2.0)
+      .div(this.u.units);
     splat.get("rgb").assign(select(fuzz, vec3(0.0), rgb));
-    splat.get("opacity").assign(select(fuzz, splat.get("opacity").mul(0.35), splat.get("opacity")));
-    splat.get("center").assign(vec3(c.x, select(fuzz, c.y.add(jitter), c.y), c.z));
+    splat
+      .get("opacity")
+      .assign(
+        select(fuzz, splat.get("opacity").mul(0.35), splat.get("opacity")),
+      );
+    splat
+      .get("center")
+      .assign(vec3(c.x, select(fuzz, c.y.add(jitter), c.y), c.z));
   }
 
   private thingGenerator(): SplatGenerator<ThingData> {
@@ -251,7 +385,9 @@ export class DoomLighting {
         offset.value = first;
         light.value = state.light;
         depth.value = state.depth;
-        flags.value = (state.fullbright ? FLAG_FULLBRIGHT : 0) | (state.fuzz ? FLAG_FUZZ : 0);
+        flags.value =
+          (state.fullbright ? FLAG_FULLBRIGHT : 0) |
+          (state.fuzz ? FLAG_FUZZ : 0);
       },
     };
   }
@@ -273,11 +409,28 @@ export class DoomLighting {
         const c = splat.get("center").toVar();
         const cy = cos(pose.w).toVar();
         const sy = sin(pose.w).toVar();
-        splat.get("center").assign(vec3(c.x.mul(cy).add(c.z.mul(sy)), c.y, c.z.mul(cy).sub(c.x.mul(sy))).add(pose.xyz));
+        splat
+          .get("center")
+          .assign(
+            vec3(
+              c.x.mul(cy).add(c.z.mul(sy)),
+              c.y,
+              c.z.mul(cy).sub(c.x.mul(sy)),
+            ).add(pose.xyz),
+          );
         const q = splat.get("quaternion").toVar();
         const ch = cos(pose.w.mul(0.5)).toVar();
         const sh = sin(pose.w.mul(0.5)).toVar();
-        splat.get("quaternion").assign(vec4(ch.mul(q.x).add(sh.mul(q.z)), ch.mul(q.y).add(sh.mul(q.w)), ch.mul(q.z).sub(sh.mul(q.x)), ch.mul(q.w).sub(sh.mul(q.y))));
+        splat
+          .get("quaternion")
+          .assign(
+            vec4(
+              ch.mul(q.x).add(sh.mul(q.z)),
+              ch.mul(q.y).add(sh.mul(q.w)),
+              ch.mul(q.z).sub(sh.mul(q.x)),
+              ch.mul(q.w).sub(sh.mul(q.y)),
+            ),
+          );
         return splat;
       },
       bind: ({ atlas, list: entries, table: slots }) => {

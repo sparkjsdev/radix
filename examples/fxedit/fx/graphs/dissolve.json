@@ -5,11 +5,26 @@
   "nodes": {
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
-    "noise": { "type": "field.noise", "inputs": {"scale": 3}, "options": {"octaves": 3} },
+    "noise": {
+      "type": "field.noise",
+      "inputs": { "scale": 3 },
+      "options": { "octaves": 3 }
+    },
     "out": { "type": "splat.write" },
-    "progress": { "type": "group.progress", "inputs": {"speed": 0.2, "scrub": 0, "start": 0.2, "end": 0.85} },
-    "edge": { "type": "group.edge", "inputs": {"width": 0.06} },
-    "look": { "type": "group.look", "inputs": {"color": [1, 0.45, 0.15], "glow": 3, "lift": 0.12, "shrinkTo": 0.35} }
+    "progress": {
+      "type": "group.progress",
+      "inputs": { "speed": 0.2, "scrub": 0, "start": 0.2, "end": 0.85 }
+    },
+    "edge": { "type": "group.edge", "inputs": { "width": 0.06 } },
+    "look": {
+      "type": "group.look",
+      "inputs": {
+        "color": [1, 0.45, 0.15],
+        "glow": 3,
+        "lift": 0.12,
+        "shrinkTo": 0.35
+      }
+    }
   },
   "links": [
     { "from": "center.value", "to": "noise.position" },
@@ -47,10 +62,13 @@
       "outputs": { "threshold": "float" },
       "nodes": {
         "time": { "type": "input.time" },
-        "speed": { "type": "math.mul", "inputs": {"b": 0.2} },
-        "scrub": { "type": "math.add", "inputs": {"b": 0} },
+        "speed": { "type": "math.mul", "inputs": { "b": 0.2 } },
+        "scrub": { "type": "math.add", "inputs": { "b": 0 } },
         "progress": { "type": "math.pingPong" },
-        "threshold": { "type": "math.remap", "inputs": {"outLow": 0.2, "outHigh": 0.85} },
+        "threshold": {
+          "type": "math.remap",
+          "inputs": { "outLow": 0.2, "outHigh": 0.85 }
+        },
         "inputs": { "type": "group.input" },
         "outputs": { "type": "group.output" }
       },
@@ -77,8 +95,11 @@
       "outputs": { "keep": "bool", "band": "float" },
       "nodes": {
         "above": { "type": "math.sub" },
-        "keep": { "type": "math.greater", "inputs": {"b": 0} },
-        "edge": { "type": "math.smoothstep", "inputs": {"low": 0, "high": 0.06} },
+        "keep": { "type": "math.greater", "inputs": { "b": 0 } },
+        "edge": {
+          "type": "math.smoothstep",
+          "inputs": { "low": 0, "high": 0.06 }
+        },
         "band": { "type": "math.oneMinus" },
         "inputs": { "type": "group.input" },
         "outputs": { "type": "group.output" }
@@ -107,10 +128,16 @@
       },
       "outputs": { "offset": "vec3", "rgb": "color", "scale": "float" },
       "nodes": {
-        "glow": { "type": "color.tint", "inputs": {"color": [1, 0.45, 0.15], "intensity": 3} },
-        "liftAmount": { "type": "math.mul", "inputs": {"b": 0.12} },
-        "lift": { "type": "math.vec3Scale", "inputs": {"v": [0, 1, 0]} },
-        "shrink": { "type": "math.remap", "inputs": {"outLow": 1, "outHigh": 0.35} },
+        "glow": {
+          "type": "color.tint",
+          "inputs": { "color": [1, 0.45, 0.15], "intensity": 3 }
+        },
+        "liftAmount": { "type": "math.mul", "inputs": { "b": 0.12 } },
+        "lift": { "type": "math.vec3Scale", "inputs": { "v": [0, 1, 0] } },
+        "shrink": {
+          "type": "math.remap",
+          "inputs": { "outLow": 1, "outHigh": 0.35 }
+        },
         "inputs": { "type": "group.input" },
         "outputs": { "type": "group.output" }
       },

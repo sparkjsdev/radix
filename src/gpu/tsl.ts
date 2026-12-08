@@ -13,5 +13,9 @@ export const TSL: Record<keyof typeof TSLStrict, TslNode> = TSLStrict;
 // x = t & 1023, y = (t >> 10) & yMask, layer = t >> (10 + yBits), as in core/layout.ts
 export function texelCoord(texel: TslNode, yBits: TslNode, yMask: TslNode) {
   const row = texel.shiftRight(TSL.uint(Math.log2(TEXTURE_WIDTH))).toVar();
-  return { x: texel.bitAnd(TSL.uint(TEXTURE_WIDTH - 1)), y: row.bitAnd(yMask), layer: row.shiftRight(yBits) };
+  return {
+    x: texel.bitAnd(TSL.uint(TEXTURE_WIDTH - 1)),
+    y: row.bitAnd(yMask),
+    layer: row.shiftRight(yBits),
+  };
 }

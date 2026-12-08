@@ -25,9 +25,25 @@
  */
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrays, SplatCollection, type AnySplatObject } from "@sparkjsdev/radix";
-import { closePrepared, prepareSogGpu, uploadSogGpu, type PreparedSog } from "./gpuDecode.js";
-import { availableLevel, fovScale, selectLevels, type LodSettings, type SogLodTree } from "./lod.js";
+import {
+  ArrayData,
+  GpuArrays,
+  SplatCollection,
+  type AnySplatObject,
+} from "@sparkjsdev/radix";
+import {
+  closePrepared,
+  prepareSogGpu,
+  uploadSogGpu,
+  type PreparedSog,
+} from "./gpuDecode.js";
+import {
+  availableLevel,
+  fovScale,
+  selectLevels,
+  type LodSettings,
+  type SogLodTree,
+} from "./lod.js";
 import { Resident } from "./resident.js";
 import { MAX_RANGES, RANGES_BUNDLE, sogObject, type SogArrays } from "./sh.js";
 import { fetchBytes, urlSource } from "./sog.js";
@@ -113,7 +129,14 @@ export class SogLodStream {
   private readonly lastForward = new THREE.Vector3();
   private readonly toObject = new THREE.Matrix4();
 
-  constructor({ renderer, tree, camera, matrixWorld, settings, degree }: {
+  constructor({
+    renderer,
+    tree,
+    camera,
+    matrixWorld,
+    settings,
+    degree,
+  }: {
     renderer: WebGPURenderer;
     tree: SogLodTree;
     camera: THREE.Camera;
@@ -127,18 +150,43 @@ export class SogLodStream {
     this.matrixWorld = matrixWorld;
     this.settings = settings;
     this.degree = degree;
-    const file = (url: string, level: number): LodFile => ({ url, level, state: "idle", splats: 0, lastUsed: 0, tint: new THREE.Color(1, 1, 1) });
+    const file = (url: string, level: number): LodFile => ({
+      url,
+      level,
+      state: "idle",
+      splats: 0,
+      lastUsed: 0,
+      tint: new THREE.Color(1, 1, 1),
+    });
     this.files = tree.files.map((url, i) => file(url, tree.fileLevel[i]));
-    this.environment = tree.environment ? file(tree.environment, -1) : undefined;
+    this.environment = tree.environment
+      ? file(tree.environment, -1)
+      : undefined;
     this.desired = new Int8Array(tree.leaves).fill(-1);
     this.shown = new Int8Array(tree.leaves).fill(-1);
     this.distance = new Float32Array(tree.leaves);
     for (let leaf = 0; leaf < tree.leaves; leaf += 1) {
-      this.base.add(tree.file[leaf * tree.levels + availableLevel(tree, leaf, tree.levels - 1)]);
+      this.base.add(
+        tree.file[
+          leaf * tree.levels + availableLevel(tree, leaf, tree.levels - 1)
+        ],
+      );
     }
     this.stats = {
-      selections: 0, selected: 0, shown: 0, shownLevels: new Array<number>(tree.levels).fill(0),
-      residentFiles: 0, residentSplats: 0, loading: 0, loaded: 0, evicted: 0, failed: 0, decodeMs: 0, lists: 0, listSplats: 0, listMs: 0,
+      selections: 0,
+      selected: 0,
+      shown: 0,
+      shownLevels: new Array<number>(tree.levels).fill(0),
+      residentFiles: 0,
+      residentSplats: 0,
+      loading: 0,
+      loaded: 0,
+      evicted: 0,
+      failed: 0,
+      decodeMs: 0,
+      lists: 0,
+      listSplats: 0,
+      listMs: 0,
       waiting: TIERS.map(() => 0),
     };
     this.applyTints();
@@ -165,17 +213,38 @@ export class SogLodStream {
     this.land();
     const s = this.settings;
     this.toObject.copy(this.matrixWorld).invert();
-    this.eye.setFromMatrixPosition(this.camera.matrixWorld).applyMatrix4(this.toObject);
-    this.camera.getWorldDirection(this.forward).transformDirection(this.toObject);
-    const moved = this.eye.distanceTo(this.lastEye) > s.updateDistance || this.forward.angleTo(this.lastForward) > THREE.MathUtils.degToRad(s.updateAngle);
-    if (!s.freeze && (moved || this.dirty) && now - this.selectedAt >= MIN_SELECT_MS) {
+    this.eye
+      .setFromMatrixPosition(this.camera.matrixWorld)
+      .applyMatrix4(this.toObject);
+    this.camera
+      .getWorldDirection(this.forward)
+      .transformDirection(this.toObject);
+    const moved =
+      this.eye.distanceTo(this.lastEye) > s.updateDistance ||
+      this.forward.angleTo(this.lastForward) >
+        THREE.MathUtils.degToRad(s.updateAngle);
+    if (
+      !s.freeze &&
+      (moved || this.dirty) &&
+      now - this.selectedAt >= MIN_SELECT_MS
+    ) {
       this.selectedAt = now;
       this.dirty = false;
       this.lastEye.copy(this.eye);
       this.lastForward.copy(this.forward);
       const perspective = this.camera as THREE.PerspectiveCamera;
-      const fov = perspective.isPerspectiveCamera ? fovScale(perspective.fov, perspective.aspect) : 1;
-      this.stats.selected = selectLevels(this.tree, this.eye, this.forward, s, this.desired, this.distance, fov);
+      const fov = perspective.isPerspectiveCamera
+        ? fovScale(perspective.fov, perspective.aspect)
+        : 1;
+      this.stats.selected = selectLevels(
+        this.tree,
+        this.eye,
+        this.forward,
+        s,
+        this.desired,
+        this.distance,
+        fov,
+      );
       this.stats.selections += 1;
       this.changed = true;
     }
@@ -193,14 +262,33 @@ export class SogLodStream {
     const objects = this.files.flatMap((file, f) => {
       const data = file.object?.data as { ranges?: GpuArrays } | undefined;
       const leaves = file.key?.split("|")[1]?.split(",").map(Number) ?? [];
-      return file.object ? [{ file: f, level: file.level, leaves, ranges: data?.ranges, count: file.object.count, gpu: file.gpu! }] : [];
+      return file.object
+        ? [
+            {
+              file: f,
+              level: file.level,
+              leaves,
+              ranges: data?.ranges,
+              count: file.object.count,
+              gpu: file.gpu!,
+            },
+          ]
+        : [];
     });
-    return { objects, shown: this.shown, desired: this.desired, resident: (leaf: number, level: number) => this.resident(leaf, level) };
+    return {
+      objects,
+      shown: this.shown,
+      desired: this.desired,
+      resident: (leaf: number, level: number) => this.resident(leaf, level),
+    };
   }
 
   dispose() {
     this.disposed = true;
-    for (const file of [...this.files, ...(this.environment ? [this.environment] : [])]) {
+    for (const file of [
+      ...this.files,
+      ...(this.environment ? [this.environment] : []),
+    ]) {
       file.resident?.drop();
     }
     this.ready.forEach(({ prepared }) => closePrepared(prepared));
@@ -238,7 +326,12 @@ export class SogLodStream {
     const want = (f: number, tier: number, d: number) => {
       const level = this.files[f].level;
       const current = priority.get(f);
-      if (!current || tier > current[0] || (tier === current[0] && (level > current[1] || (level === current[1] && d < current[2])))) {
+      if (
+        !current ||
+        tier > current[0] ||
+        (tier === current[0] &&
+          (level > current[1] || (level === current[1] && d < current[2])))
+      ) {
         priority.set(f, [tier, level, d]);
       }
     };
@@ -252,7 +345,11 @@ export class SogLodStream {
       }
       const base = leaf * tree.levels;
       if (!this.resident(leaf, target)) {
-        want(tree.file[base + target], this.shown[leaf] < 0 ? VISIBLE : SWITCH, distance[leaf]);
+        want(
+          tree.file[base + target],
+          this.shown[leaf] < 0 ? VISIBLE : SWITCH,
+          distance[leaf],
+        );
       }
       // One level finer toward the selected one
       for (let level = target - 1; level >= this.desired[leaf]; level -= 1) {
@@ -273,7 +370,9 @@ export class SogLodStream {
     if (this.environment?.state === "idle") {
       void this.load(this.environment);
     }
-    const queue = [...priority].filter(([f]) => this.files[f].state === "idle").sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
+    const queue = [...priority]
+      .filter(([f]) => this.files[f].state === "idle")
+      .sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
     for (const [f] of queue) {
       if (this.loads >= MAX_LOADS) {
         break;
@@ -290,14 +389,18 @@ export class SogLodStream {
     this.stats.loading = this.loads;
     try {
       const metaBytes = await fetchBytes(file.url);
-      const prepared = await prepareSogGpu(urlSource(file.url, JSON.parse(new TextDecoder().decode(metaBytes))));
+      const prepared = await prepareSogGpu(
+        urlSource(file.url, JSON.parse(new TextDecoder().decode(metaBytes))),
+      );
       if (this.disposed) {
         closePrepared(prepared);
       } else {
         this.ready.push({ file, prepared });
       }
     } catch (error) {
-      console.warn(`SOG LoD: ${file.url}: ${error instanceof Error ? error.message : String(error)}`);
+      console.warn(
+        `SOG LoD: ${file.url}: ${error instanceof Error ? error.message : String(error)}`,
+      );
       file.state = "failed";
       this.stats.failed += 1;
       this.changed = true;
@@ -338,7 +441,10 @@ export class SogLodStream {
   }
 
   private resident(leaf: number, level: number) {
-    const f = level >= 0 && level < this.tree.levels ? this.tree.file[leaf * this.tree.levels + level] : -1;
+    const f =
+      level >= 0 && level < this.tree.levels
+        ? this.tree.file[leaf * this.tree.levels + level]
+        : -1;
     return f >= 0 && this.files[f].state === "resident";
   }
 
@@ -360,7 +466,11 @@ export class SogLodStream {
           level = shown[leaf];
         } else {
           for (let step = 1; step < tree.levels && level < 0; step += 1) {
-            level = this.resident(leaf, want + step) ? want + step : this.resident(leaf, want - step) ? want - step : -1;
+            level = this.resident(leaf, want + step)
+              ? want + step
+              : this.resident(leaf, want - step)
+                ? want - step
+                : -1;
           }
         }
       }
@@ -388,12 +498,19 @@ export class SogLodStream {
         return;
       }
       file.lastUsed = now;
-      objects.push(this.objectOf(file, `${this.degree}|${leaves.join(",")}`, leaves));
+      objects.push(
+        this.objectOf(file, `${this.degree}|${leaves.join(",")}`, leaves),
+      );
     });
-    this.collection = objects.length > 0 ? new SplatCollection(objects) : SplatCollection.EMPTY;
+    this.collection =
+      objects.length > 0 ? new SplatCollection(objects) : SplatCollection.EMPTY;
   }
 
-  private objectOf(file: LodFile, key: string, leaves: number[] | undefined): AnySplatObject {
+  private objectOf(
+    file: LodFile,
+    key: string,
+    leaves: number[] | undefined,
+  ): AnySplatObject {
     if (file.key === key && file.object) {
       return file.object;
     }
@@ -405,7 +522,12 @@ export class SogLodStream {
       const start = performance.now();
       const table = this.rangesOf(leaves, file.level);
       count = table.meta.count as number;
-      ranges = this.pool.pop() ?? new GpuArrays({ renderer: this.renderer, bundles: { ranges: RANGES_BUNDLE } });
+      ranges =
+        this.pool.pop() ??
+        new GpuArrays({
+          renderer: this.renderer,
+          bundles: { ranges: RANGES_BUNDLE },
+        });
       ranges.upload(table);
       this.stats.lists += 1;
       this.stats.listSplats += count;
@@ -414,7 +536,11 @@ export class SogLodStream {
     const pooled = ranges;
     file.key = key;
     file.object = sogObject(gpu, {
-      degree: this.degree, matrixWorld: this.matrixWorld, ranges, count, tint: file.tint,
+      degree: this.degree,
+      matrixWorld: this.matrixWorld,
+      ranges,
+      count,
+      tint: file.tint,
       release: () => {
         if (pooled) {
           this.returnTable(pooled);
@@ -429,7 +555,9 @@ export class SogLodStream {
   // table, not per-splat index lists
   private rangesOf(leaves: number[], level: number): ArrayData {
     const { tree } = this;
-    const spans = leaves.map((leaf) => leaf * tree.levels + level).sort((a, b) => tree.offset[a] - tree.offset[b]);
+    const spans = leaves
+      .map((leaf) => leaf * tree.levels + level)
+      .sort((a, b) => tree.offset[a] - tree.offset[b]);
     const rows: number[] = [];
     let total = 0;
     let end = -1;
@@ -442,9 +570,14 @@ export class SogLodStream {
       end = offset + tree.count[at];
     }
     if (rows.length / 2 > MAX_RANGES) {
-      throw new Error(`SOG LoD: ${rows.length / 2} ranges in one file (at most ${MAX_RANGES})`);
+      throw new Error(
+        `SOG LoD: ${rows.length / 2} ranges in one file (at most ${MAX_RANGES})`,
+      );
     }
-    const table = new ArrayData({ count: rows.length / 2, meta: { count: total } }).addBundle("ranges", RANGES_BUNDLE);
+    const table = new ArrayData({
+      count: rows.length / 2,
+      meta: { count: total },
+    }).addBundle("ranges", RANGES_BUNDLE);
     table.bundles.ranges.channels.range.data.set(rows);
     return table;
   }
@@ -452,11 +585,20 @@ export class SogLodStream {
   // Past the resident budget, drop files nothing shows or wants, least
   // recently used first
   private evict(wanted: Set<number>) {
-    const all = [...this.files, ...(this.environment ? [this.environment] : [])];
-    let splats = all.reduce((sum, file) => sum + (file.state === "resident" ? file.splats : 0), 0);
+    const all = [
+      ...this.files,
+      ...(this.environment ? [this.environment] : []),
+    ];
+    let splats = all.reduce(
+      (sum, file) => sum + (file.state === "resident" ? file.splats : 0),
+      0,
+    );
     const candidates = this.files
       .map((file, f) => ({ file, f }))
-      .filter(({ file, f }) => file.state === "resident" && !file.object && !wanted.has(f))
+      .filter(
+        ({ file, f }) =>
+          file.state === "resident" && !file.object && !wanted.has(f),
+      )
       .sort((a, b) => a.file.lastUsed - b.file.lastUsed);
     for (const { file } of candidates) {
       if (splats <= this.settings.residentBudget) {
@@ -470,7 +612,9 @@ export class SogLodStream {
       this.stats.evicted += 1;
     }
     this.stats.residentSplats = splats;
-    this.stats.residentFiles = all.filter((file) => file.state === "resident").length;
+    this.stats.residentFiles = all.filter(
+      (file) => file.state === "resident",
+    ).length;
   }
 
   private applyTints() {

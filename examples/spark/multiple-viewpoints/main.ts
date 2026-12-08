@@ -10,12 +10,19 @@ const page = examplePage("multiple-viewpoints");
 const scene = new THREE.Scene();
 const background = new THREE.Color();
 scene.background = background;
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
 
 const splats = new SplatSet({ renderer, scene });
-const butterfly = await splats.load(asset("butterfly.spz"), { onProgress: page.progress("butterfly") });
+const butterfly = await splats.load(asset("butterfly.spz"), {
+  onProgress: page.progress("butterfly"),
+});
 butterfly.rotation.x = Math.PI;
 butterfly.position.set(0, 0, -3);
 
@@ -24,12 +31,21 @@ const MATCAPS = "https://raw.githubusercontent.com/nidorx/matcaps/master/128/";
 
 // screenAt is in units of the near distance. The screen is in the scene it
 // renders, so it renders into two targets in turn, as Spark's doubleBuffer does.
-function viewpoint(origin: THREE.Vector3, screenAt: [number, number], slider: string, matcap: string, color: number) {
+function viewpoint(
+  origin: THREE.Vector3,
+  screenAt: [number, number],
+  slider: string,
+  matcap: string,
+  color: number,
+) {
   const width = 320;
   const height = 240;
   const targets = [0, 1].map(() => new THREE.RenderTarget(width, height));
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.5 * camera.near, (0.5 * camera.near * height) / width),
+    new THREE.PlaneGeometry(
+      0.5 * camera.near,
+      (0.5 * camera.near * height) / width,
+    ),
     new THREE.MeshBasicMaterial({ map: targets[0].texture }),
   );
   screen.position.set(...screenAt, -1).multiplyScalar(camera.near);
@@ -40,7 +56,9 @@ function viewpoint(origin: THREE.Vector3, screenAt: [number, number], slider: st
   view.lookAt(butterfly.position);
 
   const pointer = arrow.clone();
-  pointer.material = new THREE.MeshMatcapMaterial({ matcap: new THREE.TextureLoader().load(MATCAPS + matcap) });
+  pointer.material = new THREE.MeshMatcapMaterial({
+    matcap: new THREE.TextureLoader().load(MATCAPS + matcap),
+  });
   scene.add(pointer);
   const aim = () => {
     pointer.position.copy(view.position);
@@ -64,8 +82,20 @@ function viewpoint(origin: THREE.Vector3, screenAt: [number, number], slider: st
 }
 
 const viewpoints = [
-  viewpoint(new THREE.Vector3(0, 1.5, -3), [-0.5, 0.5], "camera1", "1A2461_3D70DB_2C3C8F_2C6CAC-128px.png", 0x202040),
-  viewpoint(new THREE.Vector3(0.5, -1, -3), [0.5, -0.5], "camera2", "9D282A_38191D_DFC6CD_D6495A-128px.png", 0x302020),
+  viewpoint(
+    new THREE.Vector3(0, 1.5, -3),
+    [-0.5, 0.5],
+    "camera1",
+    "1A2461_3D70DB_2C3C8F_2C6CAC-128px.png",
+    0x202040,
+  ),
+  viewpoint(
+    new THREE.Vector3(0.5, -1, -3),
+    [0.5, -0.5],
+    "camera2",
+    "9D282A_38191D_DFC6CD_D6495A-128px.png",
+    0x302020,
+  ),
 ];
 page.ready(renderer);
 

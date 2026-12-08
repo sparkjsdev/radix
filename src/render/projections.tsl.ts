@@ -4,28 +4,95 @@ import type { SplatBindContext } from "../gpu/splatGenerator";
 import type { EyeNodes } from "./splatCamera";
 import type { SplatParamNodes } from "./splatParams";
 import {
-  boundFromCov, clipBoundToScreen, cullClipXY, cullDepth, cullInvisible, decodeAngle12, decodeBound, decodeCenter, decodeDepth20,
-  decodeLogScale, decodeNdc, decodeOpacity, eigenvector2, encodeAngle12, encodeBound, encodeCenter, encodeDepth20, encodeLogScale,
-  encodeNdc, encodeOpacity, eyeFrame, frameQuat, mahalanobis2, makeBound, mipInflate, rayDensity, rayVertex, boundCorner, screenBound, splatInView,
-  storedOpacity, unproject, viewBasis, viewCov, type Bound, type PreparedSplat, type SplatForm, type SplatInView, type SplatVaryings,
+  boundFromCov,
+  clipBoundToScreen,
+  cullClipXY,
+  cullDepth,
+  cullInvisible,
+  decodeAngle12,
+  decodeBound,
+  decodeCenter,
+  decodeDepth20,
+  decodeLogScale,
+  decodeNdc,
+  decodeOpacity,
+  eigenvector2,
+  encodeAngle12,
+  encodeBound,
+  encodeCenter,
+  encodeDepth20,
+  encodeLogScale,
+  encodeNdc,
+  encodeOpacity,
+  eyeFrame,
+  frameQuat,
+  mahalanobis2,
+  makeBound,
+  mipInflate,
+  rayDensity,
+  rayVertex,
+  boundCorner,
+  screenBound,
+  splatInView,
+  storedOpacity,
+  unproject,
+  viewBasis,
+  viewCov,
+  type Bound,
+  type PreparedSplat,
+  type SplatForm,
+  type SplatInView,
+  type SplatVaryings,
 } from "./projection.tsl";
 import { GpuEncoding } from "../gpu/encoding.tsl";
 import { GpuSplatMath } from "../gpu/math.tsl";
 import { TSL, type TslNode } from "../gpu/tsl";
 
-const { basisToQuat, quatConj, quatMul, quatRotate, scaleQuatMatrix } = GpuSplatMath;
-const { decodeExtRgb, decodeHalf, decodeHalf2, decodeQuatOct32, encodeExtRgb, encodeHalf, encodeHalf2, encodeQuatOct32 } = GpuEncoding;
+const { basisToQuat, quatConj, quatMul, quatRotate, scaleQuatMatrix } =
+  GpuSplatMath;
+const {
+  decodeExtRgb,
+  decodeHalf,
+  decodeHalf2,
+  decodeQuatOct32,
+  encodeExtRgb,
+  encodeHalf,
+  encodeHalf2,
+  encodeQuatOct32,
+} = GpuEncoding;
 
 const {
-  If, bool, cross, dot, exp, float, floatBitsToUint, inverseSqrt, length, log, mat3, mat4, max, normalize, select, sqrt,
-  transpose, uint, uintBitsToFloat, vec2, vec3, vec4,
+  If,
+  bool,
+  cross,
+  dot,
+  exp,
+  float,
+  floatBitsToUint,
+  inverseSqrt,
+  length,
+  log,
+  mat3,
+  mat4,
+  max,
+  normalize,
+  select,
+  sqrt,
+  transpose,
+  uint,
+  uintBitsToFloat,
+  vec2,
+  vec3,
+  vec4,
 } = TSL;
 
 /** The projection methods Radix defines. */
 export type BuiltinProjection = "ewa" | "3dgut" | "htgs" | "raygs";
 
 /** How a renderer projects splats: a built-in method, or a name registered with SplatProjection.define. */
-export type ProjectionMethod = BuiltinProjection | (string & Record<never, never>);
+export type ProjectionMethod =
+  | BuiltinProjection
+  | (string & Record<never, never>);
 
 // The splat form each built-in method reads
 export interface ProjectionInputs {
@@ -36,7 +103,19 @@ export interface ProjectionInputs {
 }
 
 /** The type of a varying. Float types interpolate, and integer types are flat. */
-export type SplatVaryingType = "float" | "vec2" | "vec3" | "vec4" | "uint" | "uvec2" | "uvec3" | "uvec4" | "int" | "ivec2" | "ivec3" | "ivec4";
+export type SplatVaryingType =
+  | "float"
+  | "vec2"
+  | "vec3"
+  | "vec4"
+  | "uint"
+  | "uvec2"
+  | "uvec3"
+  | "uvec4"
+  | "int"
+  | "ivec2"
+  | "ivec3"
+  | "ivec4";
 
 /** What a projection's project gets: one splat, in the program that projects every splat. */
 export interface ProjectContext<F extends SplatForm = SplatForm> {
@@ -182,7 +261,9 @@ export interface FragmentParts {
 }
 
 /** What a whole fragment stage returns: the premultiplied color, alone or as output beside named values. */
-export type FragmentResult = TslNode | ({ output: TslNode } & Record<string, TslNode>);
+export type FragmentResult =
+  | TslNode
+  | ({ output: TslNode } & Record<string, TslNode>);
 
 /**
  * A projection: how splats become uint words, and how the draw places and
@@ -236,24 +317,35 @@ export interface ResolvedSplatProjection<F extends SplatForm = SplatForm> {
   project(ctx: ProjectContext<F>): ProjectedWords;
   sortDistance(ctx: SortDistanceContext): TslNode;
   readonly bind?: (data: unknown, context: SplatBindContext) => void;
-  readonly vertex: Readonly<ResolvedVertexParts> | ((ctx: VertexContext) => void);
-  readonly fragment: Readonly<ResolvedFragmentParts> | ((ctx: FragmentContext) => FragmentResult);
+  readonly vertex:
+    | Readonly<ResolvedVertexParts>
+    | ((ctx: VertexContext) => void);
+  readonly fragment:
+    | Readonly<ResolvedFragmentParts>
+    | ((ctx: FragmentContext) => FragmentResult);
   readonly material?: (material: NodeMaterial) => void;
 }
 
 /** Vertex parts with their defaults set. Only center may be unset. */
-export type ResolvedVertexParts = Required<Omit<VertexParts, "center">> & Pick<VertexParts, "center">;
+export type ResolvedVertexParts = Required<Omit<VertexParts, "center">> &
+  Pick<VertexParts, "center">;
 
 /** Fragment parts with their defaults set. Only distanceSquared may be unset. */
-export type ResolvedFragmentParts = Required<Omit<FragmentParts, "distanceSquared">> & Pick<FragmentParts, "distanceSquared">;
+export type ResolvedFragmentParts = Required<
+  Omit<FragmentParts, "distanceSquared">
+> &
+  Pick<FragmentParts, "distanceSquared">;
 
 /** A built-in projection, whose stages are parts. */
-export interface BuiltinSplatProjection<F extends SplatForm = SplatForm> extends ResolvedSplatProjection<F> {
+export interface BuiltinSplatProjection<
+  F extends SplatForm = SplatForm,
+> extends ResolvedSplatProjection<F> {
   readonly vertex: Readonly<Required<VertexParts>>;
   readonly fragment: Readonly<Required<FragmentParts>>;
 }
 
-const zeroWords = (n: number) => Array.from({ length: n }, () => uint(0).toVar());
+const zeroWords = (n: number) =>
+  Array.from({ length: n }, () => uint(0).toVar());
 
 function assignWords(words: TslNode[], values: TslNode[]) {
   values.forEach((value, i) => words[i].assign(value));
@@ -274,20 +366,33 @@ const ewa: SplatProjectionDef<"cov"> = {
       const out = zeroWords(4);
 
       // The 2D Gaussian is only valid near its center, so cull on the center
-      const ok = cullInvisible(s, params).or(cullDepth(eye)).or(cullClipXY(eye, params)).not().toVar();
+      const ok = cullInvisible(s, params)
+        .or(cullDepth(eye))
+        .or(cullClipXY(eye, params))
+        .not()
+        .toVar();
       If(ok, () => {
         const { frame, center } = eye;
         const cov3D = viewCov(s, frame).toVar();
-        const focal = frame.renderSize.mul(0.5).mul(vec2(frame.projection.element(0).x, frame.projection.element(1).y)).toVar();
+        const focal = frame.renderSize
+          .mul(0.5)
+          .mul(
+            vec2(frame.projection.element(0).x, frame.projection.element(1).y),
+          )
+          .toVar();
 
         const J = mat3(vec3(0.0), vec3(0.0), vec3(0.0)).toVar();
         If(frame.isOrtho, () => {
-          J.assign(mat3(vec3(focal.x, 0.0, 0.0), vec3(0.0, focal.y, 0.0), vec3(0.0)));
+          J.assign(
+            mat3(vec3(focal.x, 0.0, 0.0), vec3(0.0, focal.y, 0.0), vec3(0.0)),
+          );
         }).Else(() => {
           const invZ = float(1.0).div(center.z).toVar();
           const J1 = focal.mul(invZ).toVar();
           const J2 = J1.mul(center.xy).negate().mul(invZ).toVar();
-          J.assign(mat3(vec3(J1.x, 0.0, J2.x), vec3(0.0, J1.y, J2.y), vec3(0.0)));
+          J.assign(
+            mat3(vec3(J1.x, 0.0, J2.x), vec3(0.0, J1.y, J2.y), vec3(0.0)),
+          );
         });
 
         const cov2D = transpose(J).mul(cov3D).mul(J).toVar();
@@ -299,17 +404,30 @@ const ewa: SplatProjectionDef<"cov"> = {
         const detOrig = a.mul(d).sub(b.mul(b)).toVar();
         a.addAssign(eye.blur);
         d.addAssign(eye.blur);
-        const opacity = s.opacity.mul(sqrt(max(0.0, detOrig.div(a.mul(d).sub(b.mul(b)))))).toVar();
+        const opacity = s.opacity
+          .mul(sqrt(max(0.0, detOrig.div(a.mul(d).sub(b.mul(b))))))
+          .toVar();
 
-        const contribution = opacity.mul(2 * Math.PI).mul(sqrt(max(0.0, a.mul(d).sub(b.mul(b)))));
+        const contribution = opacity
+          .mul(2 * Math.PI)
+          .mul(sqrt(max(0.0, a.mul(d).sub(b.mul(b)))));
         const bound = makeBound();
-        ok.assign(opacity.greaterThanEqual(params.minAlpha).and(contribution.greaterThanEqual(params.minContribution)).and(boundFromCov(a, b, d, s.stdDev, params, bound)));
+        ok.assign(
+          opacity
+            .greaterThanEqual(params.minAlpha)
+            .and(contribution.greaterThanEqual(params.minContribution))
+            .and(boundFromCov(a, b, d, s.stdDev, params, bound)),
+        );
         If(ok, () => {
           assignWords(out, [
             encodeNdc(eye.ndc),
-            encodeDepth20(center.z).bitOr(encodeAngle12(bound.angle).shiftLeft(uint(20))),
+            encodeDepth20(center.z).bitOr(
+              encodeAngle12(bound.angle).shiftLeft(uint(20)),
+            ),
             encodeExtRgb(s.splat.get("rgb")),
-            encodeOpacity(storedOpacity(opacity)).bitOr(encodeLogScale(bound.scales.x, 12).shiftLeft(uint(8))).bitOr(encodeLogScale(bound.scales.y, 12).shiftLeft(uint(20))),
+            encodeOpacity(storedOpacity(opacity))
+              .bitOr(encodeLogScale(bound.scales.x, 12).shiftLeft(uint(8)))
+              .bitOr(encodeLogScale(bound.scales.y, 12).shiftLeft(uint(20))),
           ]);
           visible.assign(true);
         });
@@ -323,21 +441,40 @@ const ewa: SplatProjectionDef<"cov"> = {
   vertex: {
     decode: ({ eye }) => {
       const byte = eye[3].bitAnd(uint(0xff));
-      return { visible: byte.notEqual(uint(0)), rgb: decodeExtRgb(eye[2]), opacity: decodeOpacity(byte) };
+      return {
+        visible: byte.notEqual(uint(0)),
+        rgb: decodeExtRgb(eye[2]),
+        opacity: decodeOpacity(byte),
+      };
     },
 
     // The bound's center is the splat's
-    center: ({ eye, view }) => unproject(decodeNdc(eye[0]), decodeDepth20(eye[1].bitAnd(uint(0xfffff))), view.projection),
+    center: ({ eye, view }) =>
+      unproject(
+        decodeNdc(eye[0]),
+        decodeDepth20(eye[1].bitAnd(uint(0xfffff))),
+        view.projection,
+      ),
 
     placeCorner({ eye, view, corner, boundStdDev, cutoffStdDev, out }) {
       const bound: Bound = {
         ndc: decodeNdc(eye[0]),
         angle: decodeAngle12(eye[1].shiftRight(uint(20))),
-        scales: vec2(decodeLogScale(eye[3].shiftRight(uint(8)).bitAnd(uint(0xfff)), 12), decodeLogScale(eye[3].shiftRight(uint(20)), 12)),
+        scales: vec2(
+          decodeLogScale(eye[3].shiftRight(uint(8)).bitAnd(uint(0xfff)), 12),
+          decodeLogScale(eye[3].shiftRight(uint(20)), 12),
+        ),
       };
 
       // The bound is centered on the splat, so shrink the quad to the cutoff
-      boundCorner(bound, vec3(0.0, 0.0, decodeDepth20(eye[1].bitAnd(uint(0xfffff)))), corner.mul(cutoffStdDev.div(boundStdDev)), view.projection, view.renderSize, out);
+      boundCorner(
+        bound,
+        vec3(0.0, 0.0, decodeDepth20(eye[1].bitAnd(uint(0xfffff)))),
+        corner.mul(cutoffStdDev.div(boundStdDev)),
+        view.projection,
+        view.renderSize,
+        out,
+      );
       out.get("uv").assign(corner.mul(cutoffStdDev));
     },
   },
@@ -346,7 +483,12 @@ const ewa: SplatProjectionDef<"cov"> = {
 };
 
 // An encodeCenter center in an eye's view space. last is the word that holds the direction's low bits.
-const eyeCenter = (view: EyeNodes, dir: TslNode, distance: TslNode, last: TslNode): TslNode =>
+const eyeCenter = (
+  view: EyeNodes,
+  dir: TslNode,
+  distance: TslNode,
+  last: TslNode,
+): TslNode =>
   view.fromHead.mul(vec4(decodeCenter(dir, distance, last), 1.0)).xyz;
 
 // MIP-inflated once, in head space
@@ -360,11 +502,26 @@ function headBasis({ splat: s, head, params }: ProjectContext<"splat">) {
 }
 
 // Unscented transform of the 7 sigma points
-function gutBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: TslNode, params: SplatParamNodes, bound: Bound): TslNode {
+function gutBound(
+  eye: SplatInView,
+  quat: TslNode,
+  scales: TslNode,
+  stdDev: TslNode,
+  params: SplatParamNodes,
+  bound: Bound,
+): TslNode {
   const ok = bool(true).toVar();
   const basis = scaleQuatMatrix(scales.mul(Math.sqrt(3)), quat).toVar();
   const c = eye.center;
-  const points = [c, c.add(basis.element(0)), c.sub(basis.element(0)), c.add(basis.element(1)), c.sub(basis.element(1)), c.add(basis.element(2)), c.sub(basis.element(2))];
+  const points = [
+    c,
+    c.add(basis.element(0)),
+    c.sub(basis.element(0)),
+    c.add(basis.element(1)),
+    c.sub(basis.element(1)),
+    c.add(basis.element(2)),
+    c.sub(basis.element(2)),
+  ];
 
   const halfSize = eye.frame.renderSize.mul(0.5).toVar();
   const inFront = bool(true).toVar();
@@ -400,10 +557,26 @@ function gutBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: TslN
 }
 
 // Exact dual-quadric outline of the stdDev-ellipsoid
-function htgsBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: TslNode, params: SplatParamNodes, bound: Bound): TslNode {
+function htgsBound(
+  eye: SplatInView,
+  quat: TslNode,
+  scales: TslNode,
+  stdDev: TslNode,
+  params: SplatParamNodes,
+  bound: Bound,
+): TslNode {
   const ok = bool(true).toVar();
   const basis = scaleQuatMatrix(scales.mul(stdDev), quat).toVar();
-  const T = eye.frame.projection.mul(mat4(vec4(basis.element(0), 0.0), vec4(basis.element(1), 0.0), vec4(basis.element(2), 0.0), vec4(eye.center, 1.0))).toVar();
+  const T = eye.frame.projection
+    .mul(
+      mat4(
+        vec4(basis.element(0), 0.0),
+        vec4(basis.element(1), 0.0),
+        vec4(basis.element(2), 0.0),
+        vec4(eye.center, 1.0),
+      ),
+    )
+    .toVar();
   const xs = vec3(T.element(0).x, T.element(1).x, T.element(2).x).toVar();
   const ys = vec3(T.element(0).y, T.element(1).y, T.element(2).y).toVar();
   const ws = vec3(T.element(0).w, T.element(1).w, T.element(2).w).toVar();
@@ -425,11 +598,34 @@ function htgsBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: Tsl
     const invC2 = float(1.0).div(qww.mul(qww)).toVar();
     const halfSize = eye.frame.renderSize.mul(0.5).toVar();
 
-    a.assign(dot(u, u).sub(sww.mul(dot(xs, xs)).sub(xw.mul(xw))).mul(invC2).mul(halfSize.x).mul(halfSize.x));
-    b.assign(dot(u, v).sub(sww.mul(dot(xs, ys)).sub(xw.mul(yw))).mul(invC2).mul(halfSize.x).mul(halfSize.y));
-    d.assign(dot(v, v).sub(sww.mul(dot(ys, ys)).sub(yw.mul(yw))).mul(invC2).mul(halfSize.y).mul(halfSize.y));
+    a.assign(
+      dot(u, u)
+        .sub(sww.mul(dot(xs, xs)).sub(xw.mul(xw)))
+        .mul(invC2)
+        .mul(halfSize.x)
+        .mul(halfSize.x),
+    );
+    b.assign(
+      dot(u, v)
+        .sub(sww.mul(dot(xs, ys)).sub(xw.mul(yw)))
+        .mul(invC2)
+        .mul(halfSize.x)
+        .mul(halfSize.y),
+    );
+    d.assign(
+      dot(v, v)
+        .sub(sww.mul(dot(ys, ys)).sub(yw.mul(yw)))
+        .mul(invC2)
+        .mul(halfSize.y)
+        .mul(halfSize.y),
+    );
     center.assign(eye.ndc.add(vec2(dot(ws, u), dot(ws, v)).div(c3.w.mul(qww))));
-    valid.assign(a.greaterThan(0.0).and(d.greaterThan(0.0)).and(a.mul(d).sub(b.mul(b)).greaterThan(0.0)));
+    valid.assign(
+      a
+        .greaterThan(0.0)
+        .and(d.greaterThan(0.0))
+        .and(a.mul(d).sub(b.mul(b)).greaterThan(0.0)),
+    );
   });
 
   If(valid.not(), () => {
@@ -444,7 +640,10 @@ function htgsBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: Tsl
 type BoundOf = typeof gutBound;
 
 // 3dgut and htgs: a 2D bound per eye, then max-response ray evaluation
-function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjectionDef<"splat"> {
+function rayProjection(
+  boundOf: BoundOf,
+  shrinkToCutoff: boolean,
+): SplatProjectionDef<"splat"> {
   return {
     input: "splat",
     headWords: 6,
@@ -466,10 +665,15 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjecti
         If(ok.and(cullDepth(eye).not()), () => {
           const bound = makeBound();
           const eyeQuat = frameQuat(eye.frame, s.splat.get("quaternion"));
-          If(boundOf(eye, eyeQuat, scales, s.stdDev, params, bound).and(clipBoundToScreen(eye.frame.renderSize, bound)), () => {
-            assignWords(out, encodeBound(bound));
-            visible.assign(true);
-          });
+          If(
+            boundOf(eye, eyeQuat, scales, s.stdDev, params, bound).and(
+              clipBoundToScreen(eye.frame.renderSize, bound),
+            ),
+            () => {
+              assignWords(out, encodeBound(bound));
+              visible.assign(true);
+            },
+          );
         });
 
         words.push(out);
@@ -483,7 +687,9 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjecti
           encodeExtRgb(s.splat.get("rgb")),
           encodeQuatOct32(quat),
           encodeHalf2(log(scales.xy)),
-          encodeHalf(log(scales.z)).bitOr(encodeOpacity(storedOpacity(opacity)).shiftLeft(uint(16))).bitOr(low),
+          encodeHalf(log(scales.z))
+            .bitOr(encodeOpacity(storedOpacity(opacity)).shiftLeft(uint(16)))
+            .bitOr(low),
         ]);
       });
       return { head, eyes: words, visible };
@@ -500,13 +706,31 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjecti
 
       placeCorner({ head, eye, view, corner, boundStdDev, cutoffStdDev, out }) {
         const center = eyeCenter(view, head[0], head[1], head[5]).toVar();
-        const quat = quatMul(view.fromHeadQuat, decodeQuatOct32(head[3])).toVar();
-        const scales = exp(vec3(decodeHalf2(head[4]), decodeHalf(head[5]))).toVar();
+        const quat = quatMul(
+          view.fromHeadQuat,
+          decodeQuatOct32(head[3]),
+        ).toVar();
+        const scales = exp(
+          vec3(decodeHalf2(head[4]), decodeHalf(head[5])),
+        ).toVar();
 
         // The 3dgut bound is centered on the splat, so it shrinks to the cutoff.
         // The htgs outline's center drifts with the std dev under perspective.
-        const shrink = shrinkToCutoff ? cutoffStdDev.div(boundStdDev) : float(1.0);
-        rayVertex(decodeBound(eye[0], eye[1]), center, quat, scales, corner, shrink, view.projection, view.isOrtho, view.renderSize, out);
+        const shrink = shrinkToCutoff
+          ? cutoffStdDev.div(boundStdDev)
+          : float(1.0);
+        rayVertex(
+          decodeBound(eye[0], eye[1]),
+          center,
+          quat,
+          scales,
+          corner,
+          shrink,
+          view.projection,
+          view.isOrtho,
+          view.renderSize,
+          out,
+        );
       },
     },
 
@@ -515,15 +739,28 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjecti
 }
 
 // Every corner in front of the camera and outside the same edge
-function quadOffScreen(projection: TslNode, mu: TslNode, axis0: TslNode, axis1: TslNode): TslNode {
+function quadOffScreen(
+  projection: TslNode,
+  mu: TslNode,
+  axis0: TslNode,
+  axis1: TslNode,
+): TslNode {
   const c = projection.mul(vec4(mu, 1.0)).toVar();
   const a0 = projection.mul(vec4(axis0, 0.0)).toVar();
   const a1 = projection.mul(vec4(axis1, 0.0)).toVar();
 
   const inFront = bool(true).toVar();
-  const outside = [bool(true).toVar(), bool(true).toVar(), bool(true).toVar(), bool(true).toVar()];
+  const outside = [
+    bool(true).toVar(),
+    bool(true).toVar(),
+    bool(true).toVar(),
+    bool(true).toVar(),
+  ];
   for (let i = 0; i < 4; i += 1) {
-    const clip = c.add((i & 1) === 0 ? a0.negate() : a0).add((i & 2) === 0 ? a1.negate() : a1).toVar();
+    const clip = c
+      .add((i & 1) === 0 ? a0.negate() : a0)
+      .add((i & 2) === 0 ? a1.negate() : a1)
+      .toVar();
     inFront.assign(inFront.and(clip.w.greaterThan(0.0)));
     outside[0].assign(outside[0].and(clip.x.lessThan(clip.w.negate())));
     outside[1].assign(outside[1].and(clip.x.greaterThan(clip.w)));
@@ -534,33 +771,60 @@ function quadOffScreen(projection: TslNode, mu: TslNode, axis0: TslNode, axis1: 
 }
 
 // ok is false when the camera is inside the splat or the quad is off screen
-function raygsFrame(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: TslNode) {
+function raygsFrame(
+  eye: SplatInView,
+  quat: TslNode,
+  scales: TslNode,
+  stdDev: TslNode,
+) {
   const ok = bool(true).toVar();
   const kappa = stdDev.mul(stdDev).toVar();
   const c2 = mahalanobis2(eye.center, quat, scales).toVar();
   const muHat = vec3(0.0).toVar();
   If(eye.frame.isOrtho, () => {
     // Parallel rays: whiten the view direction instead of the center
-    muHat.assign(normalize(quatRotate(quatConj(quat), vec3(0.0, 0.0, -1.0)).div(scales)));
+    muHat.assign(
+      normalize(quatRotate(quatConj(quat), vec3(0.0, 0.0, -1.0)).div(scales)),
+    );
     c2.assign(1e18);
   }).Else(() => {
     // Skip the splat when the camera is inside its support, paper Sec. 3.2
     ok.assign(c2.greaterThan(kappa.mul(1.0001)));
-    muHat.assign(quatRotate(quatConj(quat), eye.center).div(scales).mul(inverseSqrt(c2)));
+    muHat.assign(
+      quatRotate(quatConj(quat), eye.center).div(scales).mul(inverseSqrt(c2)),
+    );
   });
 
   // Orthonormal basis of the plane orthogonal to mu_hat (Householder)
-  const t = muHat.add(vec3(0.0, 0.0, select(muHat.z.greaterThanEqual(0.0), float(1.0), float(-1.0)))).toVar();
+  const t = muHat
+    .add(
+      vec3(
+        0.0,
+        0.0,
+        select(muHat.z.greaterThanEqual(0.0), float(1.0), float(-1.0)),
+      ),
+    )
+    .toVar();
   const invDen = float(2.0).div(dot(t, t)).toVar();
-  const q0 = quatRotate(quat, scales.mul(t.mul(t.x.mul(invDen)).sub(vec3(1.0, 0.0, 0.0)))).toVar();
-  const q1 = quatRotate(quat, scales.mul(t.mul(t.y.mul(invDen)).sub(vec3(0.0, 1.0, 0.0)))).toVar();
+  const q0 = quatRotate(
+    quat,
+    scales.mul(t.mul(t.x.mul(invDen)).sub(vec3(1.0, 0.0, 0.0))),
+  ).toVar();
+  const q1 = quatRotate(
+    quat,
+    scales.mul(t.mul(t.y.mul(invDen)).sub(vec3(0.0, 1.0, 0.0))),
+  ).toVar();
 
   // Major eigenvector of Q^T Q, and u0 rotated 90 degrees from it
   const bxx = dot(q0, q0).toVar();
   const bxy = dot(q0, q1).toVar();
   const byy = dot(q1, q1).toVar();
   const diff = bxx.sub(byy);
-  const eig1 = bxx.add(byy).mul(0.5).add(sqrt(max(0.0, diff.mul(diff).mul(0.25).add(bxy.mul(bxy))))).toVar();
+  const eig1 = bxx
+    .add(byy)
+    .mul(0.5)
+    .add(sqrt(max(0.0, diff.mul(diff).mul(0.25).add(bxy.mul(bxy)))))
+    .toVar();
   const u1 = eigenvector2(bxx, bxy, byy, eig1).toVar();
   const u0 = vec2(u1.y.negate(), u1.x).toVar();
 
@@ -569,8 +833,19 @@ function raygsFrame(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: Ts
   const lengths = vec2(length(axis0), length(axis1)).toVar();
   ok.assign(ok.and(lengths.x.greaterThan(0.0)).and(lengths.y.greaterThan(0.0)));
 
-  const zScale = stdDev.mul(inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4))).toVar();
-  ok.assign(ok.and(quadOffScreen(eye.frame.projection, eye.center, axis0.mul(zScale), axis1.mul(zScale)).not()));
+  const zScale = stdDev
+    .mul(inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4)))
+    .toVar();
+  ok.assign(
+    ok.and(
+      quadOffScreen(
+        eye.frame.projection,
+        eye.center,
+        axis0.mul(zScale),
+        axis1.mul(zScale),
+      ).not(),
+    ),
+  );
 
   const n0 = axis0.div(lengths.x).toVar();
   const n1 = axis1.div(lengths.y).toVar();
@@ -599,7 +874,11 @@ const raygs: SplatProjectionDef<"splat"> = {
         const eyeQuat = frameQuat(eye.frame, s.splat.get("quaternion"));
         const frame = raygsFrame(eye, eyeQuat, scales, s.stdDev);
         If(frame.ok, () => {
-          assignWords(out, [encodeQuatOct32(frame.quat), floatBitsToUint(frame.c2), encodeHalf2(log(frame.lengths))]);
+          assignWords(out, [
+            encodeQuatOct32(frame.quat),
+            floatBitsToUint(frame.c2),
+            encodeHalf2(log(frame.lengths)),
+          ]);
           visible.assign(true);
         });
       });
@@ -609,7 +888,12 @@ const raygs: SplatProjectionDef<"splat"> = {
 
     If(ok, () => {
       const [dir, distance, low] = encodeCenter(ctx.head.center);
-      assignWords(head, [dir, distance, encodeExtRgb(s.splat.get("rgb")), encodeOpacity(storedOpacity(opacity)).bitOr(low)]);
+      assignWords(head, [
+        dir,
+        distance,
+        encodeExtRgb(s.splat.get("rgb")),
+        encodeOpacity(storedOpacity(opacity)).bitOr(low),
+      ]);
     });
     return { head, eyes: words, visible };
   },
@@ -632,14 +916,29 @@ const raygs: SplatProjectionDef<"splat"> = {
       const lengths = exp(decodeHalf2(eye[2])).toVar();
 
       const kappa = cutoffStdDev.mul(cutoffStdDev);
-      const z = corner.mul(cutoffStdDev.mul(inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4)))).toVar();
-      const offset = quatRotate(quat, vec3(lengths.x.mul(z.x), lengths.y.mul(z.y), 0.0));
+      const z = corner
+        .mul(
+          cutoffStdDev.mul(
+            inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4)),
+          ),
+        )
+        .toVar();
+      const offset = quatRotate(
+        quat,
+        vec3(lengths.x.mul(z.x), lengths.y.mul(z.y), 0.0),
+      );
 
       // The center's NDC depth with the corner's true w keeps interpolation
       // perspective-correct while avoiding near-plane clipping
       const centerClip = view.projection.mul(vec4(center, 1.0)).toVar();
-      const clip = centerClip.add(view.projection.mul(vec4(offset, 0.0))).toVar();
-      out.get("position").assign(vec4(clip.xy, centerClip.z.div(centerClip.w).mul(clip.w), clip.w));
+      const clip = centerClip
+        .add(view.projection.mul(vec4(offset, 0.0)))
+        .toVar();
+      out
+        .get("position")
+        .assign(
+          vec4(clip.xy, centerClip.z.div(centerClip.w).mul(clip.w), clip.w),
+        );
       out.get("uv").assign(z);
       out.get("c2").assign(c2);
     },
@@ -654,7 +953,9 @@ const raygs: SplatProjectionDef<"splat"> = {
   },
 };
 
-export const BUILTIN_PROJECTIONS: { [M in BuiltinProjection]: SplatProjectionDef<ProjectionInputs[M]> } = {
+export const BUILTIN_PROJECTIONS: {
+  [M in BuiltinProjection]: SplatProjectionDef<ProjectionInputs[M]>;
+} = {
   ewa,
   "3dgut": rayProjection(gutBound, true),
   htgs: rayProjection(htgsBound, false),

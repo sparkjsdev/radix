@@ -8,7 +8,13 @@ import type * as THREE from "three";
 export function tempo(bpm: number) {
   const BEAT = 60 / bpm;
   const BAR = BEAT * 4;
-  return { BPM: bpm, BEAT, BAR, bars: (n: number) => n * BAR, beats: (n: number) => n * BEAT };
+  return {
+    BPM: bpm,
+    BEAT,
+    BAR,
+    bars: (n: number) => n * BAR,
+    beats: (n: number) => n * BEAT,
+  };
 }
 
 export const { BPM, BEAT, BAR, bars, beats } = tempo(100);
@@ -25,11 +31,14 @@ export const easeInOut = (t: number) => {
 };
 export const easeOut = (t: number) => 1 - (1 - clamp01(t)) ** 3;
 export const easeIn = (t: number) => clamp01(t) ** 3;
-export const expoOut = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * clamp01(t)));
+export const expoOut = (t: number) =>
+  t >= 1 ? 1 : 1 - 2 ** (-10 * clamp01(t));
 // 0 -> 1 over [a, b]
-export const span = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+export const span = (t: number, a: number, b: number) =>
+  clamp01((t - a) / (b - a));
 // Rises over [a, a + fade], holds, falls over [b - fade, b]
-export const window = (t: number, a: number, b: number, fade: number) => Math.min(smooth((t - a) / fade), smooth((b - t) / fade));
+export const window = (t: number, a: number, b: number, fade: number) =>
+  Math.min(smooth((t - a) / fade), smooth((b - t) / fade));
 
 // Deterministic randomness: one stream per seed
 export function random(seed: number) {

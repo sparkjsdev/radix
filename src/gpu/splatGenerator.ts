@@ -49,53 +49,68 @@ export interface SplatBindContext {
  */
 export type SplatGenerator<Data = unknown> =
   | {
-    /**
-     * Makes a splat in 3DGS form.
-     *
-     * @param [context=SplatGenerator.context] What Radix knows about the object
-     *   and the viewpoint.
-     * @return The splat, with its index field set.
-     */
-    generateSplat(index: TslNode, context?: SplatGeneratorContext): SplatNode;
-    /**
-     * Makes a splat in covariance form.
-     *
-     * @param [context=SplatGenerator.context] What Radix knows about the object
-     *   and the viewpoint.
-     * @return The splat, with its index field set.
-     */
-    generateCovSplat?(index: TslNode, context?: SplatGeneratorContext): CovSplatNode;
-    /** Points the program at an object's data before its dispatch. */
-    bind?: (data: Data, context?: SplatBindContext) => void;
-  }
+      /**
+       * Makes a splat in 3DGS form.
+       *
+       * @param [context=SplatGenerator.context] What Radix knows about the object
+       *   and the viewpoint.
+       * @return The splat, with its index field set.
+       */
+      generateSplat(index: TslNode, context?: SplatGeneratorContext): SplatNode;
+      /**
+       * Makes a splat in covariance form.
+       *
+       * @param [context=SplatGenerator.context] What Radix knows about the object
+       *   and the viewpoint.
+       * @return The splat, with its index field set.
+       */
+      generateCovSplat?(
+        index: TslNode,
+        context?: SplatGeneratorContext,
+      ): CovSplatNode;
+      /** Points the program at an object's data before its dispatch. */
+      bind?: (data: Data, context?: SplatBindContext) => void;
+    }
   | {
-    /**
-     * Makes a splat in 3DGS form.
-     *
-     * @param [context=SplatGenerator.context] What Radix knows about the object
-     *   and the viewpoint.
-     * @return The splat, with its index field set.
-     */
-    generateSplat?(index: TslNode, context?: SplatGeneratorContext): SplatNode;
-    /**
-     * Makes a splat in covariance form.
-     *
-     * @param [context=SplatGenerator.context] What Radix knows about the object
-     *   and the viewpoint.
-     * @return The splat, with its index field set.
-     */
-    generateCovSplat(index: TslNode, context?: SplatGeneratorContext): CovSplatNode;
-    /** Points the program at an object's data before its dispatch. */
-    bind?: (data: Data, context?: SplatBindContext) => void;
-  };
+      /**
+       * Makes a splat in 3DGS form.
+       *
+       * @param [context=SplatGenerator.context] What Radix knows about the object
+       *   and the viewpoint.
+       * @return The splat, with its index field set.
+       */
+      generateSplat?(
+        index: TslNode,
+        context?: SplatGeneratorContext,
+      ): SplatNode;
+      /**
+       * Makes a splat in covariance form.
+       *
+       * @param [context=SplatGenerator.context] What Radix knows about the object
+       *   and the viewpoint.
+       * @return The splat, with its index field set.
+       */
+      generateCovSplat(
+        index: TslNode,
+        context?: SplatGeneratorContext,
+      ): CovSplatNode;
+      /** Points the program at an object's data before its dispatch. */
+      bind?: (data: Data, context?: SplatBindContext) => void;
+    };
 
 /** A generator of any data. */
 export type AnySplatGenerator = SplatGenerator<never>;
 
 /** A TSL function of a splat, with context in the modifier's space. */
-export type SplatModifier = (splat: SplatNode, context?: SplatGeneratorContext) => SplatNode;
+export type SplatModifier = (
+  splat: SplatNode,
+  context?: SplatGeneratorContext,
+) => SplatNode;
 /** A SplatModifier of covariance splats. */
-export type CovSplatModifier = (cov: CovSplatNode, context?: SplatGeneratorContext) => CovSplatNode;
+export type CovSplatModifier = (
+  cov: CovSplatNode,
+  context?: SplatGeneratorContext,
+) => CovSplatNode;
 
 /** The data of fromSplats objects. */
 export interface StoredSplats {
@@ -161,39 +176,58 @@ export const SplatGenerator = {
    *   of the index, by default the index itself.
    * @param [options.modifiers=[]] Functions run in turn after the SH is added.
    */
-  fromSplats({ layout = "extSplats", remap, modifiers = [], sh }: {
+  fromSplats({
+    layout = "extSplats",
+    remap,
+    modifiers = [],
+    sh,
+  }: {
     layout?: SplatLayout;
     remap?: "indices" | ((index: TslNode) => TslNode);
     modifiers?: SplatModifier[];
     sh?: SplatShOptions;
   } = {}): SplatGenerator<StoredSplats> {
     const reader = GpuSplatReader.for(layout);
-    const list = remap === "indices" ? new GpuArrayReader(ArrayData.INDICES) : undefined;
+    const list =
+      remap === "indices" ? new GpuArrayReader(ArrayData.INDICES) : undefined;
     const shReader = sh ? new GpuShReader(sh) : undefined;
-    const at = (i: TslNode) => (list ? list.load("index", i) : typeof remap === "function" ? remap(i) : i);
+    const at = (i: TslNode) =>
+      list ? list.load("index", i) : typeof remap === "function" ? remap(i) : i;
     const bind = ({ splats, indices, shPalette }: StoredSplats) => {
       reader.bind(splats);
       shReader?.bind(splats, shPalette);
       if (list) {
         if (!indices) {
-          throw new Error("SplatGenerator.fromSplats: remap \"indices\" needs { splats, indices } as data");
+          throw new Error(
+            'SplatGenerator.fromSplats: remap "indices" needs { splats, indices } as data',
+          );
         }
         list.bind(indices, "indices");
       }
     };
-    const withSh = <N extends SplatNode | CovSplatNode>(load: (i: TslNode) => N) => (i: TslNode, context = generatorContext.nodes): N => {
-      if (!shReader) {
-        return load(at(i));
-      }
-      const stored = at(i).toVar();
-      return shReader.apply(load(stored), stored, context.viewOrigin);
-    };
+    const withSh =
+      <N extends SplatNode | CovSplatNode>(load: (i: TslNode) => N) =>
+      (i: TslNode, context = generatorContext.nodes): N => {
+        if (!shReader) {
+          return load(at(i));
+        }
+        const stored = at(i).toVar();
+        return shReader.apply(load(stored), stored, context.viewOrigin);
+      };
     const loadSplat = withSh((i) => reader.loadSplat(i));
     if (modifiers.length === 0) {
-      return { generateSplat: loadSplat, generateCovSplat: withSh((i) => reader.loadCovSplat(i)), bind };
+      return {
+        generateSplat: loadSplat,
+        generateCovSplat: withSh((i) => reader.loadCovSplat(i)),
+        bind,
+      };
     }
     return {
-      generateSplat: (i, context = generatorContext.nodes) => modifiers.reduce((splat, modifier) => modifier(splat, context), loadSplat(i, context)),
+      generateSplat: (i, context = generatorContext.nodes) =>
+        modifiers.reduce(
+          (splat, modifier) => modifier(splat, context),
+          loadSplat(i, context),
+        ),
       bind,
     };
   },
@@ -207,20 +241,44 @@ export const SplatGenerator = {
    *   its own.
    * @param [options.sh] Caps the SH degree, 0 or false for none.
    */
-  forArrays(arrays: GpuArrays, { remap, modifiers, sh, shPalette }: {
-    remap?: "indices";
-    modifiers?: SplatModifier[];
-    sh?: number | false;
-    shPalette?: GpuArrays;
-  } = {}): SplatGenerator<StoredSplats> {
-    const layout = Splats.findBundle(arrays.bundles as Record<string, BundleLike>)?.layout;
+  forArrays(
+    arrays: GpuArrays,
+    {
+      remap,
+      modifiers,
+      sh,
+      shPalette,
+    }: {
+      remap?: "indices";
+      modifiers?: SplatModifier[];
+      sh?: number | false;
+      shPalette?: GpuArrays;
+    } = {},
+  ): SplatGenerator<StoredSplats> {
+    const layout = Splats.findBundle(
+      arrays.bundles as Record<string, BundleLike>,
+    )?.layout;
     if (!layout) {
-      throw new Error("SplatGenerator.forArrays: no splat bundle in these arrays");
+      throw new Error(
+        "SplatGenerator.forArrays: no splat bundle in these arrays",
+      );
     }
-    const found = sh === false || sh === 0 ? undefined : GpuShReader.find(arrays, shPalette);
-    const shOptions = found && { codec: found.codec, degree: Math.min(sh || 4, found.degree) as ShDegree, palette: found.palette };
+    const found =
+      sh === false || sh === 0
+        ? undefined
+        : GpuShReader.find(arrays, shPalette);
+    const shOptions = found && {
+      codec: found.codec,
+      degree: Math.min(sh || 4, found.degree) as ShDegree,
+      palette: found.palette,
+    };
     if (modifiers) {
-      return SplatGenerator.fromSplats({ layout, remap, modifiers, sh: shOptions });
+      return SplatGenerator.fromSplats({
+        layout,
+        remap,
+        modifiers,
+        sh: shOptions,
+      });
     }
     const key = `${layout}|${remap ?? ""}|${shOptions ? `${shOptions.codec}|${shOptions.degree}|${shOptions.palette}` : ""}`;
     let generator = shared.get(key);
@@ -236,10 +294,19 @@ export const SplatGenerator = {
    *
    * @param [into] Arrays to upload into instead of new ones.
    */
-  indices(renderer: WebGPURenderer, list: ArrayLike<number>, into?: GpuArrays): GpuArrays {
-    const data = new ArrayData({ count: list.length }).addBundle("indices", ArrayData.INDICES);
+  indices(
+    renderer: WebGPURenderer,
+    list: ArrayLike<number>,
+    into?: GpuArrays,
+  ): GpuArrays {
+    const data = new ArrayData({ count: list.length }).addBundle(
+      "indices",
+      ArrayData.INDICES,
+    );
     data.bundles.indices.channels.index.data.set(list);
-    const arrays = into ?? new GpuArrays({ renderer, bundles: { indices: ArrayData.INDICES } });
+    const arrays =
+      into ??
+      new GpuArrays({ renderer, bundles: { indices: ArrayData.INDICES } });
     arrays.upload(data);
     return arrays;
   },
@@ -249,8 +316,15 @@ export const SplatGenerator = {
    *
    * @param [space] A modifier space's matrices to world and head.
    */
-  setContext(objectToWorld: THREE.Matrix4, worldToHead: THREE.Matrix4, space?: { toWorld: THREE.Matrix4; toHead: THREE.Matrix4 }) {
-    generatorContext.set(objectToWorld, scratch.multiplyMatrices(worldToHead, objectToWorld));
+  setContext(
+    objectToWorld: THREE.Matrix4,
+    worldToHead: THREE.Matrix4,
+    space?: { toWorld: THREE.Matrix4; toHead: THREE.Matrix4 },
+  ) {
+    generatorContext.set(
+      objectToWorld,
+      scratch.multiplyMatrices(worldToHead, objectToWorld),
+    );
     if (space) {
       modifierContext.set(space.toWorld, space.toHead);
     }

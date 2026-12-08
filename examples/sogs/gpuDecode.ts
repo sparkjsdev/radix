@@ -26,24 +26,78 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  ArrayData, GpuArrayReader, GpuArrayWriter, GpuArrays, GpuEncoding, GpuShPalette, GpuSplats, ShPalette, Splats, TSL, defineBundle,
-  type Schema, type ShDegree, type TslNode,
+  ArrayData,
+  GpuArrayReader,
+  GpuArrayWriter,
+  GpuArrays,
+  GpuEncoding,
+  GpuShPalette,
+  GpuSplats,
+  ShPalette,
+  Splats,
+  TSL,
+  defineBundle,
+  type Schema,
+  type ShDegree,
+  type TslNode,
 } from "@sparkjsdev/radix";
 import type { SogArrays } from "./sh.js";
-import { LABEL_BUNDLE, SH_COEFFICIENTS, alphaTable, colorTables, paletteShape, scaleTables, shTable, type Progress, type SogMeta, type SogSource } from "./sog.js";
+import {
+  LABEL_BUNDLE,
+  SH_COEFFICIENTS,
+  alphaTable,
+  colorTables,
+  paletteShape,
+  scaleTables,
+  shTable,
+  type Progress,
+  type SogMeta,
+  type SogSource,
+} from "./sog.js";
 import { decodeBitmap, type Pixels } from "./webp.js";
 
-const { abs, exp, int, ivec2, max, mix, normalize, select, sign, sqrt, texture, uint, uniform, uvec4, vec3, vec4 } = TSL;
+const {
+  abs,
+  exp,
+  int,
+  ivec2,
+  max,
+  mix,
+  normalize,
+  select,
+  sign,
+  sqrt,
+  texture,
+  uint,
+  uniform,
+  uvec4,
+  vec3,
+  vec4,
+} = TSL;
 
 // Per byte, so v1 ranges and v2 codebooks take one shader: scale xyz and alpha,
 // color rgb and a quaternion component, and an SH value
-const TABLES = defineBundle({ scale: "float32x4", color: "float32x4", sh: "float32" });
+const TABLES = defineBundle({
+  scale: "float32x4",
+  color: "float32x4",
+  sh: "float32",
+});
 
-const IMAGES = ["meansL", "meansU", "quats", "scales", "sh0", "labels"] as const;
+const IMAGES = [
+  "meansL",
+  "meansU",
+  "quats",
+  "scales",
+  "sh0",
+  "labels",
+] as const;
 type ImageName = (typeof IMAGES)[number];
 
 function imageTexture(image: ImageBitmap | Pixels) {
-  const texture = image instanceof ImageBitmap ? new THREE.Texture(image) : new THREE.DataTexture(image.rgba, image.width, image.height);
+  const texture =
+    image instanceof ImageBitmap
+      ? new THREE.Texture(image)
+      : new THREE.DataTexture(image.rgba, image.width, image.height);
   texture.flipY = false;
   texture.premultiplyAlpha = false;
   texture.colorSpace = THREE.NoColorSpace;
@@ -53,7 +107,11 @@ function imageTexture(image: ImageBitmap | Pixels) {
   return texture;
 }
 
-const placeholder = imageTexture({ rgba: new Uint8Array(4), width: 1, height: 1 });
+const placeholder = imageTexture({
+  rgba: new Uint8Array(4),
+  width: 1,
+  height: 1,
+});
 
 interface Decoder {
   writer: GpuArrayWriter;
@@ -65,45 +123,73 @@ interface Decoder {
 }
 
 function makeDecoder(labels: boolean): Decoder {
-  const images = Object.fromEntries(IMAGES.map((name) => [name, texture(placeholder)])) as Record<ImageName, TslNode>;
+  const images = Object.fromEntries(
+    IMAGES.map((name) => [name, texture(placeholder)]),
+  ) as Record<ImageName, TslNode>;
   const tables = new GpuArrayReader(TABLES);
   const width = uniform(1, "uint");
   const mins = uniform(new THREE.Vector3());
   const maxs = uniform(new THREE.Vector3());
-  const outputs: Schema = labels ? { extSplats: Splats.EXT, shLabel: LABEL_BUNDLE } : { extSplats: Splats.EXT };
+  const outputs: Schema = labels
+    ? { extSplats: Splats.EXT, shLabel: LABEL_BUNDLE }
+    : { extSplats: Splats.EXT };
 
   const writer = new GpuArrayWriter({
     outputs,
     write: (index, out) => {
       const coord = ivec2(int(index.mod(width)), int(index.div(width)));
-      const bytes = (name: ImageName) => uvec4(images[name].load(coord).mul(255).add(0.5)).toVar();
+      const bytes = (name: ImageName) =>
+        uvec4(images[name].load(coord).mul(255).add(0.5)).toVar();
 
       const lo = bytes("meansL");
       const hi = bytes("meansU");
-      const v = mix(mins, maxs, vec3(lo.xyz).add(vec3(hi.xyz).mul(256)).div(65535)).toVar();
+      const v = mix(
+        mins,
+        maxs,
+        vec3(lo.xyz).add(vec3(hi.xyz).mul(256)).div(65535),
+      ).toVar();
       const center = sign(v).mul(exp(abs(v)).sub(1));
 
       const q = bytes("quats");
       const a = tables.load("color", q.x).w.toVar();
       const b = tables.load("color", q.y).w.toVar();
       const c = tables.load("color", q.z).w.toVar();
-      const r = sqrt(max(a.mul(a).add(b.mul(b)).add(c.mul(c)).oneMinus(), 0)).toVar();
+      const r = sqrt(
+        max(a.mul(a).add(b.mul(b)).add(c.mul(c)).oneMinus(), 0),
+      ).toVar();
       const mode = q.w.sub(uint(252)).toVar();
-      const quaternion = normalize(vec4(
-        select(mode.equal(uint(0)), a, select(mode.equal(uint(1)), r, b)),
-        select(mode.lessThanEqual(uint(1)), b, select(mode.equal(uint(2)), r, c)),
-        select(mode.lessThanEqual(uint(2)), c, r),
-        select(mode.equal(uint(0)), r, a),
-      ));
+      const quaternion = normalize(
+        vec4(
+          select(mode.equal(uint(0)), a, select(mode.equal(uint(1)), r, b)),
+          select(
+            mode.lessThanEqual(uint(1)),
+            b,
+            select(mode.equal(uint(2)), r, c),
+          ),
+          select(mode.lessThanEqual(uint(2)), c, r),
+          select(mode.equal(uint(0)), r, a),
+        ),
+      );
 
       const s = bytes("scales");
-      const scales = vec3(tables.load("scale", s.x).x, tables.load("scale", s.y).y, tables.load("scale", s.z).z);
+      const scales = vec3(
+        tables.load("scale", s.x).x,
+        tables.load("scale", s.y).y,
+        tables.load("scale", s.z).z,
+      );
       const k = bytes("sh0");
-      const rgb = vec3(tables.load("color", k.x).x, tables.load("color", k.y).y, tables.load("color", k.z).z);
+      const rgb = vec3(
+        tables.load("color", k.x).x,
+        tables.load("color", k.y).y,
+        tables.load("color", k.z).z,
+      );
       const opacity = tables.load("scale", k.w).w;
 
       const o = out as Record<string, Record<string, TslNode>>;
-      GpuSplats.storeExt(o.extSplats as { extA: TslNode; extB: TslNode }, GpuSplats.Splat(center, scales, quaternion, rgb, opacity));
+      GpuSplats.storeExt(
+        o.extSplats as { extA: TslNode; extB: TslNode },
+        GpuSplats.Splat(center, scales, quaternion, rgb, opacity),
+      );
       if (labels) {
         const l = bytes("labels");
         o.shLabel.label.assign(l.x.bitOr(l.y.shiftLeft(uint(8))));
@@ -158,11 +244,26 @@ function makePaletteWriter(degree: ShDegree, stride: number): PaletteWriter {
       const y = int(n.div(uint(64))).toVar();
       const word = (w: number) => {
         const k = j.mul(uint(4)).add(uint(w)).toVar();
-        const texel = uvec4(centroids.load(ivec2(int(x.add(k)), y)).mul(255).add(0.5)).toVar();
-        const value = vec3(tables.load("sh", texel.x), tables.load("sh", texel.y), tables.load("sh", texel.z));
-        return select(k.lessThan(uint(coefficients)), GpuEncoding.encodeExtRgb(value), uint(0));
+        const texel = uvec4(
+          centroids
+            .load(ivec2(int(x.add(k)), y))
+            .mul(255)
+            .add(0.5),
+        ).toVar();
+        const value = vec3(
+          tables.load("sh", texel.x),
+          tables.load("sh", texel.y),
+          tables.load("sh", texel.z),
+        );
+        return select(
+          k.lessThan(uint(coefficients)),
+          GpuEncoding.encodeExtRgb(value),
+          uint(0),
+        );
       };
-      (out.shPalette as Record<string, TslNode>).shEntries.assign(uvec4(word(0), word(1), word(2), word(3)));
+      (out.shPalette as Record<string, TslNode>).shEntries.assign(
+        uvec4(word(0), word(1), word(2), word(3)),
+      );
     },
   });
   return { writer, centroids, tables };
@@ -177,7 +278,12 @@ function paletteWriterFor(degree: ShDegree, stride: number) {
   return paletteWriters.get(key)!;
 }
 
-function decodePaletteGpu(renderer: WebGPURenderer, meta: SogMeta, image: ImageBitmap, tables: GpuArrays): { palette: GpuArrays; degree: number } {
+function decodePaletteGpu(
+  renderer: WebGPURenderer,
+  meta: SogMeta,
+  image: ImageBitmap,
+  tables: GpuArrays,
+): { palette: GpuArrays; degree: number } {
   const { degree, size } = paletteShape(meta, image);
   const palette = GpuShPalette.create(renderer, { codec: "ext", degree, size });
   const stride = palette.bundle("shPalette").meta.stride as number;
@@ -202,24 +308,41 @@ export interface PreparedSog {
 export async function prepareSogGpu(source: SogSource): Promise<PreparedSog> {
   const { meta } = source;
   const names: Partial<Record<ImageName, string>> = {
-    meansL: meta.means.files[0], meansU: meta.means.files[1], quats: meta.quats.files[0], scales: meta.scales.files[0], sh0: meta.sh0.files[0],
+    meansL: meta.means.files[0],
+    meansU: meta.means.files[1],
+    quats: meta.quats.files[0],
+    scales: meta.scales.files[0],
+    sh0: meta.sh0.files[0],
     labels: meta.shN?.files[1],
   };
-  const entries = Object.entries(names).filter((entry): entry is [ImageName, string] => entry[1] !== undefined);
+  const entries = Object.entries(names).filter(
+    (entry): entry is [ImageName, string] => entry[1] !== undefined,
+  );
   const [bitmaps, centroids] = await Promise.all([
-    Promise.all(entries.map(([, file]) => source.getFile(file).then(decodeBitmap))),
+    Promise.all(
+      entries.map(([, file]) => source.getFile(file).then(decodeBitmap)),
+    ),
     meta.shN ? source.getFile(meta.shN.files[0]).then(decodeBitmap) : undefined,
   ]);
-  return { source, images: entries.map(([name], i) => [name, bitmaps[i]]), centroids };
+  return {
+    source,
+    images: entries.map(([name], i) => [name, bitmaps[i]]),
+    centroids,
+  };
 }
 
 export function closePrepared({ images, centroids }: PreparedSog) {
-  images.forEach(([, image]) => (image instanceof ImageBitmap ? image.close() : undefined));
+  images.forEach(([, image]) =>
+    image instanceof ImageBitmap ? image.close() : undefined,
+  );
   centroids?.close();
 }
 
 // Closes the prepared bitmaps
-export function uploadSogGpu(renderer: WebGPURenderer, prepared: PreparedSog): SogArrays {
+export function uploadSogGpu(
+  renderer: WebGPURenderer,
+  prepared: PreparedSog,
+): SogArrays {
   const { source, images, centroids } = prepared;
   const { meta } = source;
   const decoder = decoderFor(meta.shN !== undefined);
@@ -231,7 +354,11 @@ export function uploadSogGpu(renderer: WebGPURenderer, prepared: PreparedSog): S
   const tables = tablesOf(renderer, source);
   decoder.tables.bind(tables, "tables");
 
-  const arrays = new GpuArrays({ renderer, bundles: decoder.writer.outputs, capacity: meta.count });
+  const arrays = new GpuArrays({
+    renderer,
+    bundles: decoder.writer.outputs,
+    capacity: meta.count,
+  });
   arrays.write(decoder.writer, { at: 0, count: meta.count });
 
   for (const name of IMAGES) {
@@ -240,16 +367,26 @@ export function uploadSogGpu(renderer: WebGPURenderer, prepared: PreparedSog): S
   decoder.tables.bind();
   textures.forEach((each) => each.dispose());
 
-  const palette = centroids && decodePaletteGpu(renderer, meta, centroids, tables);
+  const palette =
+    centroids && decodePaletteGpu(renderer, meta, centroids, tables);
   tables.dispose();
   closePrepared(prepared);
   if (!palette) {
     return { arrays, degree: 0, layout: "extSplats" };
   }
-  return { arrays, palette: palette.palette, degree: palette.degree, layout: "extSplats" };
+  return {
+    arrays,
+    palette: palette.palette,
+    degree: palette.degree,
+    layout: "extSplats",
+  };
 }
 
-export async function decodeSogGpu(renderer: WebGPURenderer, source: SogSource, { onProgress }: { onProgress?: Progress } = {}): Promise<SogArrays> {
+export async function decodeSogGpu(
+  renderer: WebGPURenderer,
+  source: SogSource,
+  { onProgress }: { onProgress?: Progress } = {},
+): Promise<SogArrays> {
   const prepared = await prepareSogGpu(source);
   onProgress?.(1, "decoding");
   return uploadSogGpu(renderer, prepared);
