@@ -1,20 +1,20 @@
-import { ArrayData } from "../core/ArrayData";
-import type { CoordinateSystem } from "../core/axes";
+import { ArrayData } from "../core/ArrayData.js";
+import type { CoordinateSystem } from "../core/axes.js";
 import {
   SplatFiles,
   type SplatFormat,
   type SplatRequestInit,
   type SplatWriteOptions,
-} from "../core/files";
-import type { Progress } from "../core/progress";
-import { ShPalette, type ShTarget } from "../core/sh";
+} from "../core/files.js";
+import type { Progress } from "../core/progress.js";
+import { ShPalette, type ShTarget } from "../core/sh.js";
 import type {
   LoadedSplats,
   SplatData,
   SplatLayout,
   SplatTarget,
-} from "../core/splats";
-import { WorkerLease, WorkerPool } from "./WorkerPool";
+} from "../core/splats.js";
+import { WorkerLease, WorkerPool } from "./WorkerPool.js";
 
 /** Where a call runs: true for the shared pool, false for this thread, or a pool or a lease. */
 export type WorkerChoice = boolean | WorkerPool | WorkerLease;

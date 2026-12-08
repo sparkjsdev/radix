@@ -1,15 +1,15 @@
-import { ArrayData } from "./ArrayData";
-import { Compression, type BytesInput } from "./compress";
-import { Encoding } from "./encoding";
-import { counter, type Progress } from "./progress";
-import { Sh, ShPalette, type ShDegree } from "./sh";
+import { ArrayData } from "./ArrayData.js";
+import { Compression, type BytesInput } from "./compress.js";
+import { Encoding } from "./encoding.js";
+import { counter, type Progress } from "./progress.js";
+import { Sh, ShPalette, type ShDegree } from "./sh.js";
 import {
   Splats,
   type ExtSplat,
   type LoadedSplats,
   type SplatLayout,
   type SplatReadOptions,
-} from "./splats";
+} from "./splats.js";
 
 const SH_BANDS = [
   ["sh1", 9],

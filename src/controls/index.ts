@@ -4,4 +4,4 @@ export {
   type CameraControlsMode,
   type CameraControlsSettings,
   type XrInput,
-} from "./CameraControls";
+} from "./CameraControls.js";

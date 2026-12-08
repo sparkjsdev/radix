@@ -1,5 +1,5 @@
-import type { Schema } from "../core/bundles";
-import type { GpuArrays } from "../gpu/GpuArrays";
+import type { Schema } from "../core/bundles.js";
+import type { GpuArrays } from "../gpu/GpuArrays.js";
 import {
   countWrites,
   writeItemTexels,
@@ -9,11 +9,11 @@ import {
   type WriteItem,
   type WriterOutput,
   type WriterOutputs,
-} from "../gpu/GpuArrayWriter";
-import { gpuFormatInfo } from "../gpu/gpuFormats";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { WgpuArrayStore } from "./WgpuArrayStore";
-import { requireWebGPU, WgpuCompute } from "./WgpuCompute";
+} from "../gpu/GpuArrayWriter.js";
+import { gpuFormatInfo } from "../gpu/gpuFormats.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { WgpuArrayStore } from "./WgpuArrayStore.js";
+import { requireWebGPU, WgpuCompute } from "./WgpuCompute.js";
 
 const { If, uint, uniform } = TSL;
 

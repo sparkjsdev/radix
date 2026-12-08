@@ -1,13 +1,13 @@
 // Bit layouts are documented in core/splats.ts
-import { Splats, type PackedEncoding } from "../core/splats";
-import { GpuEncoding, roundHalfUp } from "./encoding.tsl";
-import { GpuSplatMath } from "./math.tsl";
+import { Splats, type PackedEncoding } from "../core/splats.js";
+import { GpuEncoding, roundHalfUp } from "./encoding.tsl.js";
+import { GpuSplatMath } from "./math.tsl.js";
 import {
   generatorContext,
   type AnySplatGenerator,
   type SplatGeneratorContext,
-} from "./splatGenerator";
-import { TSL, type TslNode } from "./tsl";
+} from "./splatGenerator.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   Fn,

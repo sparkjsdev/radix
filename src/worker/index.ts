@@ -5,8 +5,8 @@ export {
   type LoadSplatsOptions,
   type SplatSource,
   type WorkerChoice,
-} from "./splatFiles";
-export { sortSplatKeys, type SortedSplats } from "./splatSort";
+} from "./splatFiles.js";
+export { sortSplatKeys, type SortedSplats } from "./splatSort.js";
 export {
   WorkerLease,
   WorkerPool,
@@ -14,4 +14,4 @@ export {
   type WorkerArgs,
   type WorkerCall,
   type WorkerResult,
-} from "./WorkerPool";
+} from "./WorkerPool.js";

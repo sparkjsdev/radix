@@ -1,9 +1,9 @@
 // Coordinate systems, named and numbered as in nianticlabs/spz
-import type { ArrayData } from "./ArrayData";
-import type { Cov, Quat, Vec3 } from "./math";
-import { counter, type Progress } from "./progress";
-import { Sh, type ShDegree, type ShPalette } from "./sh";
-import { Splats, type ExtSplat, type Splat } from "./splats";
+import type { ArrayData } from "./ArrayData.js";
+import type { Cov, Quat, Vec3 } from "./math.js";
+import { counter, type Progress } from "./progress.js";
+import { Sh, type ShDegree, type ShPalette } from "./sh.js";
+import { Splats, type ExtSplat, type Splat } from "./splats.js";
 
 /** Where +x, +y and +z point, each R or L, U or D, B or F. */
 export type CoordinateSystem =

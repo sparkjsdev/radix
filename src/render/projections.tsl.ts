@@ -1,8 +1,8 @@
 // The projection definition and the four built-in methods, after Spark's sparkProjections
 import type { NodeMaterial } from "three/webgpu";
-import type { SplatBindContext } from "../gpu/splatGenerator";
-import type { EyeNodes } from "./splatCamera";
-import type { SplatParamNodes } from "./splatParams";
+import type { SplatBindContext } from "../gpu/splatGenerator.js";
+import type { EyeNodes } from "./splatCamera.js";
+import type { SplatParamNodes } from "./splatParams.js";
 import {
   boundFromCov,
   clipBoundToScreen,
@@ -44,10 +44,10 @@ import {
   type SplatInView,
   type SplatVaryings,
   type VertexOutputs,
-} from "./projection.tsl";
-import { GpuEncoding } from "../gpu/encoding.tsl";
-import { GpuSplatMath } from "../gpu/math.tsl";
-import { TSL, type TslNode } from "../gpu/tsl";
+} from "./projection.tsl.js";
+import { GpuEncoding } from "../gpu/encoding.tsl.js";
+import { GpuSplatMath } from "../gpu/math.tsl.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 
 const { basisToQuat, quatConj, quatMul, quatRotate, scaleQuatMatrix } =
   GpuSplatMath;

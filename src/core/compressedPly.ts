@@ -1,16 +1,16 @@
-import type { ArrayData } from "./ArrayData";
-import { SplatMath } from "./math";
+import type { ArrayData } from "./ArrayData.js";
+import { SplatMath } from "./math.js";
 import {
   COMPRESSED_CHUNK_PROPERTIES,
   COMPRESSED_CHUNK_SIZE,
   COMPRESSED_VERTEX_PROPERTIES,
   PlyFile,
   encodeCompressedSh,
-} from "./ply";
-import { counter, type Progress } from "./progress";
-import { Sh } from "./sh";
-import { SortKeys } from "./sort";
-import { Splats } from "./splats";
+} from "./ply.js";
+import { counter, type Progress } from "./progress.js";
+import { Sh } from "./sh.js";
+import { SortKeys } from "./sort.js";
+import { Splats } from "./splats.js";
 
 // Center, ln scales, quaternion w x y z, rgb, opacity
 const VALUES = 14;

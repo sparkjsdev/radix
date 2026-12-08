@@ -2,14 +2,14 @@ import type {
   IndirectStorageBufferAttribute,
   WebGPURenderer,
 } from "three/webgpu";
-import { isWebGPUBackend } from "../gpu/backend";
-import { TSL, type TslNode } from "../gpu/tsl";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 import {
   SCAN_WORKGROUP,
   scanTier,
   threadRank,
   workgroupExclusiveScan,
-} from "./workgroupScan";
+} from "./workgroupScan.js";
 
 const { Fn, globalId, instanceIndex, localId, numWorkgroups, workgroupId } =
   TSL;

@@ -1,22 +1,22 @@
 import * as THREE from "three/webgpu";
 import { StorageArrayTexture, type WebGPURenderer } from "three/webgpu";
-import { ArrayData } from "../core/ArrayData";
-import type { BundleDef, Schema } from "../core/bundles";
+import { ArrayData } from "../core/ArrayData.js";
+import type { BundleDef, Schema } from "../core/bundles.js";
 import {
   ArrayFormats,
   type ArrayFormat,
   type TypedArray,
-} from "../core/formats";
-import { TextureLayout } from "../core/layout";
-import { isWebGPUBackend } from "./backend";
+} from "../core/formats.js";
+import { TextureLayout } from "../core/layout.js";
+import { isWebGPUBackend } from "./backend.js";
 import type {
   ArrayWriter,
   WriteItem,
   WriteRange,
   WriterOutput,
-} from "./GpuArrayWriter";
-import { gpuFormatInfo } from "./gpuFormats";
-import { copyTexels, readTexels, uploadTexels } from "./textureIo";
+} from "./GpuArrayWriter.js";
+import { gpuFormatInfo } from "./gpuFormats.js";
+import { copyTexels, readTexels, uploadTexels } from "./textureIo.js";
 
 /** A channel of a GpuBundle, in an array texture. */
 export interface GpuChannel {

@@ -4,10 +4,15 @@ import {
   ArrayFormats,
   type ArrayFormat,
   type TypedArray,
-} from "../core/formats";
-import type { CopySpan, TexelSpan } from "../core/layout";
-import { backendOf, glTextureOf, gpuTextureOf, type Backend } from "./backend";
-import { gpuFormatInfo } from "./gpuFormats";
+} from "../core/formats.js";
+import type { CopySpan, TexelSpan } from "../core/layout.js";
+import {
+  backendOf,
+  glTextureOf,
+  gpuTextureOf,
+  type Backend,
+} from "./backend.js";
+import { gpuFormatInfo } from "./gpuFormats.js";
 
 // values and dest hold whole texels from span offset 0
 

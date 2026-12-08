@@ -1,20 +1,20 @@
 import * as THREE from "three/webgpu";
-import { ArrayData } from "../core/ArrayData";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { isWebGPUBackend } from "../gpu/backend";
-import { GpuArrays } from "../gpu/GpuArrays";
-import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator";
-import { SplatCamera } from "./splatCamera";
-import { SplatCollection } from "./SplatCollection";
-import type { SplatObjectParams, SplatViewParams } from "./splatParams";
-import { SplatProjectionProgram } from "./SplatProjectionProgram";
+import { ArrayData } from "../core/ArrayData.js";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import { GpuArrays } from "../gpu/GpuArrays.js";
+import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatCollection } from "./SplatCollection.js";
+import type { SplatObjectParams, SplatViewParams } from "./splatParams.js";
+import { SplatProjectionProgram } from "./SplatProjectionProgram.js";
 import {
   projectCollection,
   readSortKeys,
   type ProjectSettings,
-} from "./SplatProjector";
-import type { SplatRenderer } from "./SplatRenderer";
-import type { ModifierSpace } from "./splatTransform.tsl";
+} from "./SplatProjector.js";
+import type { SplatRenderer } from "./SplatRenderer.js";
+import type { ModifierSpace } from "./splatTransform.tsl.js";
 
 /** A draw order of a collection, made by SplatView.sort. */
 export interface SplatOrder {

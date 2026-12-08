@@ -3,11 +3,15 @@ import {
   StorageBufferAttribute,
   type WebGPURenderer,
 } from "three/webgpu";
-import { ArrayFormats, type ArrayFormat, type ArrayOf } from "../core/formats";
-import { backendOf } from "../gpu/backend";
-import { gpuFormatInfo } from "../gpu/gpuFormats";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { requireWebGPU } from "./WgpuCompute";
+import {
+  ArrayFormats,
+  type ArrayFormat,
+  type ArrayOf,
+} from "../core/formats.js";
+import { backendOf } from "../gpu/backend.js";
+import { gpuFormatInfo } from "../gpu/gpuFormats.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { requireWebGPU } from "./WgpuCompute.js";
 
 const { storage } = TSL;
 

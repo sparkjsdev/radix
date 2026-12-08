@@ -1,20 +1,20 @@
 // Splat files on this thread. worker/splatFiles.ts runs them on a worker.
-import type { ArrayData } from "./ArrayData";
-import type { CoordinateSystem } from "./axes";
-import { CompressedPlyFile } from "./compressedPly";
-import { PlyFile } from "./ply";
-import { readResponse, span, type Progress } from "./progress";
-import { RAD_CHUNK_MAGIC, RAD_MAGIC, RadFile } from "./rad";
-import { RDX_MAGIC, RdxFile } from "./rdx";
-import { Sh, type ShPalette, type ShTarget } from "./sh";
+import type { ArrayData } from "./ArrayData.js";
+import type { CoordinateSystem } from "./axes.js";
+import { CompressedPlyFile } from "./compressedPly.js";
+import { PlyFile } from "./ply.js";
+import { readResponse, span, type Progress } from "./progress.js";
+import { RAD_CHUNK_MAGIC, RAD_MAGIC, RadFile } from "./rad.js";
+import { RDX_MAGIC, RdxFile } from "./rdx.js";
+import { Sh, type ShPalette, type ShTarget } from "./sh.js";
 import {
   Splats,
   type LoadedSplats,
   type SplatLayout,
   type SplatReadOptions,
-} from "./splats";
-import { SPZ_MAGIC, SpzFile } from "./spz";
-import { fileName } from "./url";
+} from "./splats.js";
+import { SPZ_MAGIC, SpzFile } from "./spz.js";
+import { fileName } from "./url.js";
 
 /** The splat file formats that Radix reads and writes. */
 export type SplatFormat = "ply" | "compressed-ply" | "spz" | "rad" | "rdx";

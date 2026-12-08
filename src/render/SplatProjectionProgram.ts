@@ -1,11 +1,11 @@
 // One registered projection: its resolved definition, its words, the writer bodies and the draw's stages
-import { defineBundle, type BundleDef } from "../core/bundles";
-import type { ArrayFormat } from "../core/formats";
-import { SortKeys } from "../core/sort";
-import { GpuArrayReader } from "../gpu/GpuArrayReader";
-import { GpuSortKeys } from "../gpu/sortKey.tsl";
-import { GpuSplats } from "../gpu/splats.tsl";
-import { TSL, type TslNode } from "../gpu/tsl";
+import { defineBundle, type BundleDef } from "../core/bundles.js";
+import type { ArrayFormat } from "../core/formats.js";
+import { SortKeys } from "../core/sort.js";
+import { GpuArrayReader } from "../gpu/GpuArrayReader.js";
+import { GpuSortKeys } from "../gpu/sortKey.tsl.js";
+import { GpuSplats } from "../gpu/splats.tsl.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 import {
   cullInvisible,
   drawnAlpha,
@@ -23,7 +23,7 @@ import {
   type SplatNodeOf,
   type SplatVaryings,
   type VertexOutputs,
-} from "./projection.tsl";
+} from "./projection.tsl.js";
 import {
   BUILTIN_PROJECTIONS,
   type BuiltinProjection,
@@ -36,9 +36,9 @@ import {
   type SplatVaryingType,
   type VertexContext,
   type VertexParts,
-} from "./projections.tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatParams, type SplatParamNodes } from "./splatParams";
+} from "./projections.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatParams, type SplatParamNodes } from "./splatParams.js";
 
 const {
   If,

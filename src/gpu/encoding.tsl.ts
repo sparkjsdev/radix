@@ -1,6 +1,6 @@
 // Math.round is floor(x + 0.5). Near a rounding boundary f32 math can leave a
 // code one step off the CPU's f64 result.
-import { TSL, type TslNode } from "./tsl";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   Fn,

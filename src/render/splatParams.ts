@@ -1,5 +1,5 @@
-import { GpuSh } from "../gpu/sh.tsl";
-import { TSL } from "../gpu/tsl";
+import { GpuSh } from "../gpu/sh.tsl.js";
+import { TSL } from "../gpu/tsl.js";
 
 const { uniform } = TSL;
 

@@ -3,7 +3,7 @@ import {
   ArrayFormats,
   type ArrayFormat,
   type ScalarType,
-} from "../core/formats";
+} from "../core/formats.js";
 
 // three derives the sampled type only from texture.type, so integer formats
 // use UnsignedIntType or IntType and the real format goes in internalFormat

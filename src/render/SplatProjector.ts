@@ -1,35 +1,35 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { isWebGPUBackend } from "../gpu/backend";
-import type { GpuArrays } from "../gpu/GpuArrays";
-import { GpuArrayWriter } from "../gpu/GpuArrayWriter";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import type { GpuArrays } from "../gpu/GpuArrays.js";
+import { GpuArrayWriter } from "../gpu/GpuArrayWriter.js";
 import {
   generatorContext,
   modifierContext,
   type AnySplatGenerator,
   type CovSplatModifier,
   type SplatModifier,
-} from "../gpu/splatGenerator";
-import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl";
-import type { TslNode } from "../gpu/tsl";
-import { WgpuArrayWriter } from "../wgpu/WgpuArrayWriter";
-import type { SplatForm, SplatNodeOf } from "./projection.tsl";
-import type { ProjectionMethod } from "./projections.tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatCollection } from "./SplatCollection";
+} from "../gpu/splatGenerator.js";
+import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl.js";
+import type { TslNode } from "../gpu/tsl.js";
+import { WgpuArrayWriter } from "../wgpu/WgpuArrayWriter.js";
+import type { SplatForm, SplatNodeOf } from "./projection.tsl.js";
+import type { ProjectionMethod } from "./projections.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatCollection } from "./SplatCollection.js";
 import {
   SplatParams,
   type SplatObjectParams,
   type SplatViewParams,
-} from "./splatParams";
-import { SplatProjectionProgram } from "./SplatProjectionProgram";
+} from "./splatParams.js";
+import { SplatProjectionProgram } from "./SplatProjectionProgram.js";
 import {
   convertForm,
   setTransforms,
   transformForm,
   transforms,
   type ModifierSpace,
-} from "./splatTransform.tsl";
+} from "./splatTransform.tsl.js";
 
 // "keys" writes only the keys, for the CPU sort
 export type ProjectPass = "full" | "keys";

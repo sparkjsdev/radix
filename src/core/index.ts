@@ -4,17 +4,17 @@ export {
   type ArrayBundles,
   type ArrayChannel,
   type TransferableArrayData,
-} from "./ArrayData";
-export { Axes, type AxesConverter, type CoordinateSystem } from "./axes";
+} from "./ArrayData.js";
+export { Axes, type AxesConverter, type CoordinateSystem } from "./axes.js";
 export {
   defineBundle,
   type BundleChannels,
   type BundleDef,
   type Schema,
-} from "./bundles";
-export { ByteReader, Compression, type BytesInput } from "./compress";
-export { CompressedPlyFile } from "./compressedPly";
-export { Encoding } from "./encoding";
+} from "./bundles.js";
+export { ByteReader, Compression, type BytesInput } from "./compress.js";
+export { CompressedPlyFile } from "./compressedPly.js";
+export { Encoding } from "./encoding.js";
 export {
   ArrayFormats,
   type ArrayFormat,
@@ -23,20 +23,20 @@ export {
   type ScalarType,
   type TypedArray,
   type TypedArrayConstructor,
-} from "./formats";
-export { TextureLayout, type CopySpan, type TexelSpan } from "./layout";
+} from "./formats.js";
+export { TextureLayout, type CopySpan, type TexelSpan } from "./layout.js";
 export {
   SplatFiles,
   type SplatFormat,
   type SplatLoadOptions,
   type SplatRequestInit,
   type SplatWriteOptions,
-} from "./files";
-export { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math";
-export { PlyFile } from "./ply";
-export type { Progress, ProgressStage } from "./progress";
-export { RadFile } from "./rad";
-export { RdxFile, type RdxHeader, type RdxReader } from "./rdx";
+} from "./files.js";
+export { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math.js";
+export { PlyFile } from "./ply.js";
+export type { Progress, ProgressStage } from "./progress.js";
+export { RadFile } from "./rad.js";
+export { RdxFile, type RdxHeader, type RdxReader } from "./rdx.js";
 export {
   Sh,
   ShPalette,
@@ -47,8 +47,8 @@ export {
   type ShCodecName,
   type ShDegree,
   type ShTarget,
-} from "./sh";
-export { SortKeys, type SortKeyBits } from "./sort";
+} from "./sh.js";
+export { SortKeys, type SortKeyBits } from "./sort.js";
 export {
   Splats,
   type BundleLike,
@@ -68,11 +68,11 @@ export {
   type SplatLayout,
   type SplatReadOptions,
   type SplatTarget,
-} from "./splats";
+} from "./splats.js";
 export {
   SpzFile,
   type SpzExtension,
   type SpzUnpacked,
   type SpzWriteOptions,
-} from "./spz";
-export { Zstd } from "./zstd";
+} from "./spz.js";
+export { Zstd } from "./zstd.js";

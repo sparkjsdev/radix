@@ -5,16 +5,16 @@ export {
   type GpuBackend,
   type GpuCaps,
   type LimitRequest,
-} from "./createRenderer";
-export { GpuEncoding } from "./encoding.tsl";
-export { GpuArrayReader } from "./GpuArrayReader";
+} from "./createRenderer.js";
+export { GpuEncoding } from "./encoding.tsl.js";
+export { GpuArrayReader } from "./GpuArrayReader.js";
 export {
   GpuArrays,
   type GpuBundle,
   type GpuBundles,
   type GpuChannel,
   type WriterFor,
-} from "./GpuArrays";
+} from "./GpuArrays.js";
 export {
   GpuArrayWriter,
   type ArrayWriter,
@@ -22,19 +22,19 @@ export {
   type WriteRange,
   type WriterOutput,
   type WriterOutputs,
-} from "./GpuArrayWriter";
-export { GpuProfiler, type GpuProfile } from "./GpuProfiler";
-export { Hdr, type HdrToneMapping } from "./hdr";
-export { GpuSplatMath } from "./math.tsl";
-export { GpuSh, GpuShPalette, GpuShReader, type GpuShCodec } from "./sh.tsl";
-export { GpuSortKeys } from "./sortKey.tsl";
+} from "./GpuArrayWriter.js";
+export { GpuProfiler, type GpuProfile } from "./GpuProfiler.js";
+export { Hdr, type HdrToneMapping } from "./hdr.js";
+export { GpuSplatMath } from "./math.tsl.js";
+export { GpuSh, GpuShPalette, GpuShReader, type GpuShCodec } from "./sh.tsl.js";
+export { GpuSortKeys } from "./sortKey.tsl.js";
 export {
   GpuCovSplatReader,
   GpuExtSplatReader,
   GpuPackedSplatReader,
   GpuSplatReader,
   type AnyGpuSplatReader,
-} from "./splatAccess";
+} from "./splatAccess.js";
 export {
   SplatGenerator,
   type AnySplatGenerator,
@@ -44,12 +44,12 @@ export {
   type SplatModifier,
   type SplatShOptions,
   type StoredSplats,
-} from "./splatGenerator";
+} from "./splatGenerator.js";
 export {
   GpuSplats,
   type CovSplatNode,
   type PbrNode,
   type SplatNode,
   type StructNode,
-} from "./splats.tsl";
-export { TSL, type TslNode } from "./tsl";
+} from "./splats.tsl.js";
+export { TSL, type TslNode } from "./tsl.js";

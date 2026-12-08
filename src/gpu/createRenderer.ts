@@ -1,15 +1,15 @@
 import * as THREE from "three/webgpu";
 import { WebGPURenderer } from "three/webgpu";
-import { backendOf } from "./backend";
+import { backendOf } from "./backend.js";
 import {
   WEBGL2_BASELINE,
   WEBGL2_OPTIONAL_EXTENSIONS,
   WEBGL2_REQUIRED_EXTENSIONS,
   WEBGPU_BASELINE_LIMITS,
   WEBGPU_DEFAULT_LIMITS,
-} from "./baseline";
-import { GpuProfiler } from "./GpuProfiler";
-import { Hdr } from "./hdr";
+} from "./baseline.js";
+import { GpuProfiler } from "./GpuProfiler.js";
+import { Hdr } from "./hdr.js";
 
 /** The backend a renderer runs on, WebGPU or three's WebGL2 backend. */
 export type GpuBackend = "webgpu" | "webgpu-gl";

@@ -42,15 +42,15 @@ import {
   viewCov,
   weighted,
   type SplatForm,
-} from "./projection.tsl";
+} from "./projection.tsl.js";
 import type {
   BuiltinProjection,
   BuiltinSplatProjection,
   ProjectionInputs,
   ResolvedSplatProjection,
   SplatProjectionDef,
-} from "./projections.tsl";
-import { SplatProjectionProgram } from "./SplatProjectionProgram";
+} from "./projections.tsl.js";
+import { SplatProjectionProgram } from "./SplatProjectionProgram.js";
 
 /**
  * The projections a SplatRenderer's method can name, and what a projection is

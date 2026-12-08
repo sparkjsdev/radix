@@ -1,13 +1,13 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { GpuArrayReader } from "../gpu/GpuArrayReader";
-import type { GpuArrays } from "../gpu/GpuArrays";
-import { GpuSortKeys } from "../gpu/sortKey.tsl";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { WgpuBuffer } from "./WgpuBuffer";
-import { WgpuCompact } from "./WgpuCompact";
-import { WgpuCompute, requireWebGPU } from "./WgpuCompute";
-import { WgpuRadixSort } from "./WgpuRadixSort";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { GpuArrayReader } from "../gpu/GpuArrayReader.js";
+import type { GpuArrays } from "../gpu/GpuArrays.js";
+import { GpuSortKeys } from "../gpu/sortKey.tsl.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { WgpuBuffer } from "./WgpuBuffer.js";
+import { WgpuCompact } from "./WgpuCompact.js";
+import { WgpuCompute, requireWebGPU } from "./WgpuCompute.js";
+import { WgpuRadixSort } from "./WgpuRadixSort.js";
 
 const { uint } = TSL;
 

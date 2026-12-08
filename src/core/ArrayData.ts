@@ -1,11 +1,11 @@
-import { defineBundle, type BundleDef, type Schema } from "./bundles";
+import { defineBundle, type BundleDef, type Schema } from "./bundles.js";
 import {
   ArrayFormats,
   type ArrayFormat,
   type ArrayOf,
   type TypedArray,
-} from "./formats";
-import { TextureLayout } from "./layout";
+} from "./formats.js";
+import { TextureLayout } from "./layout.js";
 
 // Distributive, so a typed ArrayData fits where ArrayData is expected
 /** A typed-array column of capacity * components scalars. */

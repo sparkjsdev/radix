@@ -6,44 +6,44 @@ import {
   type MRTNode,
   type WebGPURenderer,
 } from "three/webgpu";
-import { ArrayData } from "../core/ArrayData";
-import type { SortKeyBits } from "../core/sort";
-import { isWebGPUBackend } from "../gpu/backend";
-import { GpuArrayReader } from "../gpu/GpuArrayReader";
-import { GpuArrays } from "../gpu/GpuArrays";
-import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator";
-import { TSL } from "../gpu/tsl";
-import { WgpuSplatSorter } from "../wgpu/WgpuSplatSorter";
-import { sortSplatKeys } from "../worker/splatSort";
-import { WorkerPool, type WorkerLease } from "../worker/WorkerPool";
-import { outputLinear } from "./projection.tsl";
-import type { ProjectionMethod } from "./projections.tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatCollection, type AnySplatObject } from "./SplatCollection";
+import { ArrayData } from "../core/ArrayData.js";
+import type { SortKeyBits } from "../core/sort.js";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import { GpuArrayReader } from "../gpu/GpuArrayReader.js";
+import { GpuArrays } from "../gpu/GpuArrays.js";
+import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator.js";
+import { TSL } from "../gpu/tsl.js";
+import { WgpuSplatSorter } from "../wgpu/WgpuSplatSorter.js";
+import { sortSplatKeys } from "../worker/splatSort.js";
+import { WorkerPool, type WorkerLease } from "../worker/WorkerPool.js";
+import { outputLinear } from "./projection.tsl.js";
+import type { ProjectionMethod } from "./projections.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatCollection, type AnySplatObject } from "./SplatCollection.js";
 import {
   makeDrawMaterial,
   outputIsLinear,
   quadIndices,
   setDrawNodes,
   type DrawOptions,
-} from "./splatDraw";
+} from "./splatDraw.js";
 import {
   SplatParams,
   type SplatObjectParams,
   type SplatViewParams,
-} from "./splatParams";
+} from "./splatParams.js";
 import {
   SplatProjectionProgram,
   type ProjectedSchema,
-} from "./SplatProjectionProgram";
-import { projectCollection } from "./SplatProjector";
-import type { ModifierSpace } from "./splatTransform.tsl";
+} from "./SplatProjectionProgram.js";
+import { projectCollection } from "./SplatProjector.js";
+import type { ModifierSpace } from "./splatTransform.tsl.js";
 import {
   SplatView,
   type AutoSort,
   type SplatViewOptions,
   type ViewSettings,
-} from "./SplatView";
+} from "./SplatView.js";
 
 const { uniform } = TSL;
 

@@ -7,7 +7,7 @@ export type {
   SplatVaryings,
   VertexOutputs,
   ViewFrame,
-} from "./projection.tsl";
+} from "./projection.tsl.js";
 export type {
   AlphaContext,
   BuiltinProjection,
@@ -31,26 +31,26 @@ export type {
   SplatVaryingType,
   VertexContext,
   VertexParts,
-} from "./projections.tsl";
-export type { EyeNodes } from "./splatCamera";
+} from "./projections.tsl.js";
+export type { EyeNodes } from "./splatCamera.js";
 export {
   SplatCollection,
   type AnySplatObject,
   type MappedObject,
   type SplatObject,
-} from "./SplatCollection";
+} from "./SplatCollection.js";
 export type {
   SplatObjectParams,
   SplatParamNodes,
   SplatViewParams,
-} from "./splatParams";
-export { SplatProjection } from "./SplatProjection";
-export { SplatProjector } from "./SplatProjector";
-export { SplatRenderer, type SplatRendererOptions } from "./SplatRenderer";
-export type { ModifierSpace } from "./splatTransform.tsl";
+} from "./splatParams.js";
+export { SplatProjection } from "./SplatProjection.js";
+export { SplatProjector } from "./SplatProjector.js";
+export { SplatRenderer, type SplatRendererOptions } from "./SplatRenderer.js";
+export type { ModifierSpace } from "./splatTransform.tsl.js";
 export {
   SplatView,
   type AutoSort,
   type SplatOrder,
   type SplatViewOptions,
-} from "./SplatView";
+} from "./SplatView.js";

@@ -4,12 +4,12 @@ import type {
   QuadSize,
   QuadSizeContext,
   SortDistanceContext,
-} from "./projections.tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatParams, type SplatParamNodes } from "./splatParams";
-import { GpuSplatMath } from "../gpu/math.tsl";
-import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl";
-import { TSL, type TslNode } from "../gpu/tsl";
+} from "./projections.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatParams, type SplatParamNodes } from "./splatParams.js";
+import { GpuSplatMath } from "../gpu/math.tsl.js";
+import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 
 const { quatConj, quatMul, quatRotate } = GpuSplatMath;
 

@@ -1,11 +1,11 @@
 import type * as THREE from "three/webgpu";
-import type { BundleDef, Schema } from "../core/bundles";
-import { ArrayFormats, type ArrayFormat } from "../core/formats";
-import { TextureLayout } from "../core/layout";
-import { makeArrayTexture, type GpuArrays } from "../gpu/GpuArrays";
-import { widen } from "../gpu/GpuArrayWriter";
-import { gpuFormatInfo } from "../gpu/gpuFormats";
-import { TSL, texelCoord, type TslNode } from "../gpu/tsl";
+import type { BundleDef, Schema } from "../core/bundles.js";
+import { ArrayFormats, type ArrayFormat } from "../core/formats.js";
+import { TextureLayout } from "../core/layout.js";
+import { makeArrayTexture, type GpuArrays } from "../gpu/GpuArrays.js";
+import { widen } from "../gpu/GpuArrayWriter.js";
+import { gpuFormatInfo } from "../gpu/gpuFormats.js";
+import { TSL, texelCoord, type TslNode } from "../gpu/tsl.js";
 
 const { int, storageTexture, textureStore, uint, uniform, uvec2 } = TSL;
 

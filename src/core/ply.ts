@@ -1,8 +1,8 @@
-import { ArrayData } from "./ArrayData";
-import { Compression, type BytesInput } from "./compress";
-import { SplatMath } from "./math";
-import { counter, type Progress } from "./progress";
-import { Sh, type ShTarget } from "./sh";
+import { ArrayData } from "./ArrayData.js";
+import { Compression, type BytesInput } from "./compress.js";
+import { SplatMath } from "./math.js";
+import { counter, type Progress } from "./progress.js";
+import { Sh, type ShTarget } from "./sh.js";
 import {
   Splats,
   type LoadedSplats,
@@ -10,7 +10,7 @@ import {
   type SplatLayout,
   type SplatReadOptions,
   type SplatTarget,
-} from "./splats";
+} from "./splats.js";
 
 export const SH_C0 = 0.28209479177387814;
 const HEADER_MAX_BYTES = 64 * 1024;
