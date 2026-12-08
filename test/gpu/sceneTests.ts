@@ -41,8 +41,8 @@ import {
   SplatCamera,
   webgpuOf,
   type Check,
-} from "./renderUtils";
-import { isUniformScale } from "../../src/render/splatTransform.tsl";
+} from "./renderUtils.js";
+import { isUniformScale } from "../../src/render/splatTransform.tsl.js";
 
 const { float, fract, uint, vec3 } = TSL;
 

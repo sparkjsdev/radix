@@ -739,6 +739,9 @@ oxfmt sets the layout of TypeScript, JavaScript, JSON, CSS and YAML (80
 columns, `.oxfmtrc.json`): run `npm run format` after editing them.
 Markdown and HTML keep the layout they are written with.
 
+Relative imports name the built file (`./layout.js` for `layout.ts`;
+`npm run lint` rejects others).
+
 ## Doc comments
 
 `/** */` comments document the public API: the exports of `src/index.ts` and

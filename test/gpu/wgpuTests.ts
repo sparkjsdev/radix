@@ -21,7 +21,7 @@ import {
   type TslNode,
   type TypedArray,
 } from "@sparkjsdev/radix";
-import { gpuFormatInfo } from "../../src/gpu/gpuFormats";
+import { gpuFormatInfo } from "../../src/gpu/gpuFormats.js";
 
 const { If, atomicAdd, uint, uniform, uvec4 } = TSL;
 

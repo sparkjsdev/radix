@@ -16,7 +16,7 @@ import {
   type SplatFormat,
   type SplatLayout,
   type Vec3,
-} from "../src/core";
+} from "@sparkjsdev/radix/core";
 
 // Local copies of the hosted samples (scripts/data.mjs); splats/ is gitignored
 const CORPUS = [

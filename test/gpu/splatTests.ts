@@ -41,7 +41,7 @@ import {
   encodeAngle12,
   encodeCenter,
   encodeDepth20,
-} from "../../src/render/projection.tsl";
+} from "../../src/render/projection.tsl.js";
 
 const { exp2, float, mix, select, uint, uintBitsToFloat, uvec4, vec4 } = TSL;
 

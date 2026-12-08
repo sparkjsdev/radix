@@ -30,7 +30,7 @@ import {
   type SplatBundle,
   type SplatFormat,
   type Vec3,
-} from "../src/core";
+} from "@sparkjsdev/radix/core";
 
 const failures: string[] = [];
 

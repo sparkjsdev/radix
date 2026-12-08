@@ -25,7 +25,7 @@ import {
   type SplatGenerator,
   type SplatLayout,
 } from "@sparkjsdev/radix";
-import { programOf } from "../../src/render/SplatProjector";
+import { programOf } from "../../src/render/SplatProjector.js";
 import {
   SplatProjectionProgram,
   H,
@@ -50,7 +50,7 @@ import {
   splat,
   splatData,
   type Check,
-} from "./renderUtils";
+} from "./renderUtils.js";
 
 const METHODS = SplatProjectionProgram.BUILTIN;
 const LAYOUTS: SplatLayout[] = ["extSplats", "covSplats", "packedSplats"];
