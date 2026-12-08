@@ -3,23 +3,40 @@ import { Splats, type BundleLike, type SplatLayout } from "../core/splats";
 import { GpuArrayReader } from "./GpuArrayReader";
 import type { GpuArrays } from "./GpuArrays";
 import { GpuEncoding } from "./encoding.tsl";
-import { GpuSplats, type CovSplatNode, type PbrNode, type SplatNode } from "./splats.tsl";
+import {
+  GpuSplats,
+  type CovSplatNode,
+  type PbrNode,
+  type SplatNode,
+} from "./splats.tsl";
 import { TSL, type TslNode } from "./tsl";
 
 const { float, uint, uintBitsToFloat, uniform, vec3, vec4 } = TSL;
 
 // name, else the standard name, else any bundle of the layout
-function splatBundleName(arrays: GpuArrays, layout: SplatLayout, name?: string) {
+function splatBundleName(
+  arrays: GpuArrays,
+  layout: SplatLayout,
+  name?: string,
+) {
   const bundles = arrays.bundles as Record<string, BundleLike>;
-  const match = (name !== undefined ? [name] : [layout, ...Object.keys(bundles)]).find((n) => bundles[n] && Splats.layoutOf(bundles[n]) === layout);
+  const match = (
+    name !== undefined ? [name] : [layout, ...Object.keys(bundles)]
+  ).find((n) => bundles[n] && Splats.layoutOf(bundles[n]) === layout);
   if (match === undefined) {
-    throw new Error(name !== undefined ? `Bundle ${name} is not ${layout}` : `No ${layout} bundle in these arrays`);
+    throw new Error(
+      name !== undefined
+        ? `Bundle ${name} is not ${layout}`
+        : `No ${layout} bundle in these arrays`,
+    );
   }
   return match;
 }
 
 /** Splat reads in TSL, one class per layout, whose loads read zero past count and set the index. */
-export abstract class GpuSplatReader<D extends BundleDef = BundleDef> extends GpuArrayReader<D> {
+export abstract class GpuSplatReader<
+  D extends BundleDef = BundleDef,
+> extends GpuArrayReader<D> {
   abstract readonly layout: SplatLayout;
 
   /** A reader of a layout, bound to nothing. */
@@ -28,7 +45,11 @@ export abstract class GpuSplatReader<D extends BundleDef = BundleDef> extends Gp
   static for(layout: "packedSplats"): GpuPackedSplatReader;
   static for(layout: SplatLayout): AnyGpuSplatReader;
   static for(layout: SplatLayout): AnyGpuSplatReader {
-    return layout === "extSplats" ? new GpuExtSplatReader() : layout === "covSplats" ? new GpuCovSplatReader() : new GpuPackedSplatReader();
+    return layout === "extSplats"
+      ? new GpuExtSplatReader()
+      : layout === "covSplats"
+        ? new GpuCovSplatReader()
+        : new GpuPackedSplatReader();
   }
 
   /**
@@ -38,9 +59,16 @@ export abstract class GpuSplatReader<D extends BundleDef = BundleDef> extends Gp
    *   bundle.
    */
   static from(arrays: GpuArrays, name?: string): AnyGpuSplatReader {
-    const found = Splats.findBundle(arrays.bundles as Record<string, BundleLike>, name);
+    const found = Splats.findBundle(
+      arrays.bundles as Record<string, BundleLike>,
+      name,
+    );
     if (!found) {
-      throw new Error(name !== undefined ? `Bundle ${name} is not a splat bundle` : "No extSplats, covSplats or packedSplats bundle in these arrays");
+      throw new Error(
+        name !== undefined
+          ? `Bundle ${name} is not a splat bundle`
+          : "No extSplats, covSplats or packedSplats bundle in these arrays",
+      );
     }
     return GpuSplatReader.for(found.layout).bind(arrays, found.name);
   }
@@ -53,7 +81,10 @@ export abstract class GpuSplatReader<D extends BundleDef = BundleDef> extends Gp
    *   the layout.
    */
   bind(arrays?: GpuArrays, name?: string): this {
-    return super.bind(arrays, arrays && splatBundleName(arrays, this.layout, name));
+    return super.bind(
+      arrays,
+      arrays && splatBundleName(arrays, this.layout, name),
+    );
   }
 
   /** Loads a splat in 3DGS form, converting when the layout stores covariances. */
@@ -76,7 +107,10 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
   }
 
   loadSplat(index: TslNode) {
-    return GpuSplats.withIndex(GpuSplats.decodeExt(this.load("extA", index), this.load("extB", index)), index);
+    return GpuSplats.withIndex(
+      GpuSplats.decodeExt(this.load("extA", index), this.load("extB", index)),
+      index,
+    );
   }
 
   loadCovSplat(index: TslNode) {
@@ -84,7 +118,10 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
   }
 
   loadPbr(index: TslNode): PbrNode {
-    return GpuSplats.decodeExtPbr(this.load("extA", index), this.load("extB", index));
+    return GpuSplats.decodeExtPbr(
+      this.load("extA", index),
+      this.load("extB", index),
+    );
   }
 
   loadCenter(index: TslNode) {
@@ -96,7 +133,9 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
   }
 
   loadOpacity(index: TslNode) {
-    return GpuEncoding.decodeLodOpacity(this.load("extA", index).w.shiftRight(uint(24)));
+    return GpuEncoding.decodeLodOpacity(
+      this.load("extA", index).w.shiftRight(uint(24)),
+    );
   }
 }
 
@@ -115,7 +154,10 @@ export class GpuCovSplatReader extends GpuSplatReader<typeof Splats.COV> {
   }
 
   loadCovSplat(index: TslNode) {
-    return GpuSplats.withIndex(GpuSplats.decodeCov(this.load("covA", index), this.load("covB", index)), index);
+    return GpuSplats.withIndex(
+      GpuSplats.decodeCov(this.load("covA", index), this.load("covB", index)),
+      index,
+    );
   }
 
   loadCenter(index: TslNode) {
@@ -127,7 +169,9 @@ export class GpuCovSplatReader extends GpuSplatReader<typeof Splats.COV> {
   }
 
   loadOpacity(index: TslNode) {
-    return GpuEncoding.decodeLodOpacity(this.load("covA", index).w.shiftRight(uint(24)));
+    return GpuEncoding.decodeLodOpacity(
+      this.load("covA", index).w.shiftRight(uint(24)),
+    );
   }
 }
 
@@ -140,7 +184,8 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   /** Builds a packedSplats reader, bound to nothing. */
   constructor() {
     super(Splats.PACKED);
-    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } = Splats.DEFAULT_PACKED_ENCODING;
+    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } =
+      Splats.DEFAULT_PACKED_ENCODING;
     this.encoding = uniform(vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax));
   }
 
@@ -154,13 +199,19 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   bind(arrays?: GpuArrays, name?: string): this {
     const bundle = arrays && splatBundleName(arrays, this.layout, name);
     super.bind(arrays, bundle);
-    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } = arrays && bundle ? Splats.packedEncodingOf(arrays.bundle(bundle)) : Splats.DEFAULT_PACKED_ENCODING;
+    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } =
+      arrays && bundle
+        ? Splats.packedEncodingOf(arrays.bundle(bundle))
+        : Splats.DEFAULT_PACKED_ENCODING;
     this.encoding.value.set(rgbMin, rgbMax, lnScaleMin, lnScaleMax);
     return this;
   }
 
   loadSplat(index: TslNode) {
-    return GpuSplats.withIndex(GpuSplats.decodePacked(this.load("packed", index), this.encoding), index);
+    return GpuSplats.withIndex(
+      GpuSplats.decodePacked(this.load("packed", index), this.encoding),
+      index,
+    );
   }
 
   loadCovSplat(index: TslNode) {
@@ -169,7 +220,11 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
 
   loadCenter(index: TslNode) {
     const p = this.load("packed", index).toVar();
-    return vec3(GpuEncoding.decodeHalf(p.y), GpuEncoding.decodeHalf(p.y.shiftRight(uint(16))), GpuEncoding.decodeHalf(p.z));
+    return vec3(
+      GpuEncoding.decodeHalf(p.y),
+      GpuEncoding.decodeHalf(p.y.shiftRight(uint(16))),
+      GpuEncoding.decodeHalf(p.z),
+    );
   }
 
   loadRgb(index: TslNode) {
@@ -182,4 +237,7 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
 }
 
 /** A reader of any layout, narrowed by layout. */
-export type AnyGpuSplatReader = GpuExtSplatReader | GpuCovSplatReader | GpuPackedSplatReader;
+export type AnyGpuSplatReader =
+  | GpuExtSplatReader
+  | GpuCovSplatReader
+  | GpuPackedSplatReader;

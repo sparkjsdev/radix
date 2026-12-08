@@ -1,11 +1,55 @@
 import {
-  boundCorner, boundFromCov, clipBoundToScreen, cullClipXY, cullDepth, cullInvisible, decodeAngle12, decodeBound, decodeCenter, decodeDepth20,
-  decodeLogScale, decodeNdc, decodeOpacity, depthSortDistance, encodeAngle12, encodeBound, encodeCenter, encodeDepth20, encodeLogScale, encodeNdc,
-  encodeOpacity, eyeFrame, fixedQuadSize, fragmentAlpha, frameQuat, gaussianAlpha, gaussianQuadSize, mahalanobis2, makeBound, mipInflate, output,
-  radialSortDistance, rayDensity, rayVertex, screenBound, sortDistance, splatInView, storedOpacity, unproject, viewBasis, viewCov, weighted,
+  boundCorner,
+  boundFromCov,
+  clipBoundToScreen,
+  cullClipXY,
+  cullDepth,
+  cullInvisible,
+  decodeAngle12,
+  decodeBound,
+  decodeCenter,
+  decodeDepth20,
+  decodeLogScale,
+  decodeNdc,
+  decodeOpacity,
+  depthSortDistance,
+  encodeAngle12,
+  encodeBound,
+  encodeCenter,
+  encodeDepth20,
+  encodeLogScale,
+  encodeNdc,
+  encodeOpacity,
+  eyeFrame,
+  fixedQuadSize,
+  fragmentAlpha,
+  frameQuat,
+  gaussianAlpha,
+  gaussianQuadSize,
+  mahalanobis2,
+  makeBound,
+  mipInflate,
+  output,
+  radialSortDistance,
+  rayDensity,
+  rayVertex,
+  screenBound,
+  sortDistance,
+  splatInView,
+  storedOpacity,
+  unproject,
+  viewBasis,
+  viewCov,
+  weighted,
   type SplatForm,
 } from "./projection.tsl";
-import type { BuiltinProjection, BuiltinSplatProjection, ProjectionInputs, ResolvedSplatProjection, SplatProjectionDef } from "./projections.tsl";
+import type {
+  BuiltinProjection,
+  BuiltinSplatProjection,
+  ProjectionInputs,
+  ResolvedSplatProjection,
+  SplatProjectionDef,
+} from "./projections.tsl";
 import { SplatProjectionProgram } from "./SplatProjectionProgram";
 
 /**
@@ -20,7 +64,8 @@ import { SplatProjectionProgram } from "./SplatProjectionProgram";
  */
 export class SplatProjection {
   /** The built-in methods. */
-  static readonly METHODS: readonly BuiltinProjection[] = SplatProjectionProgram.BUILTIN;
+  static readonly METHODS: readonly BuiltinProjection[] =
+    SplatProjectionProgram.BUILTIN;
 
   /** The most uint32 words a projection writes per splat, for the eye count in use. */
   static readonly MAX_WORDS = SplatProjectionProgram.MAX_WORDS;
@@ -32,9 +77,18 @@ export class SplatProjection {
    * @param name The method name renderers use. A built-in name throws.
    * @return The definition after extends, with its defaults set.
    */
-  static define<B extends BuiltinProjection>(name: string, def: SplatProjectionDef<ProjectionInputs[B]> & { extends: B }): ResolvedSplatProjection<ProjectionInputs[B]>;
-  static define<F extends SplatForm>(name: string, def: SplatProjectionDef<F>): ResolvedSplatProjection<F>;
-  static define(name: string, def: SplatProjectionDef): ResolvedSplatProjection {
+  static define<B extends BuiltinProjection>(
+    name: string,
+    def: SplatProjectionDef<ProjectionInputs[B]> & { extends: B },
+  ): ResolvedSplatProjection<ProjectionInputs[B]>;
+  static define<F extends SplatForm>(
+    name: string,
+    def: SplatProjectionDef<F>,
+  ): ResolvedSplatProjection<F>;
+  static define(
+    name: string,
+    def: SplatProjectionDef,
+  ): ResolvedSplatProjection {
     return SplatProjectionProgram.define(name, def).def;
   }
 
@@ -43,7 +97,9 @@ export class SplatProjection {
    *
    * @param name A registered name. An unknown one throws.
    */
-  static get<M extends BuiltinProjection>(name: M): BuiltinSplatProjection<ProjectionInputs[M]>;
+  static get<M extends BuiltinProjection>(
+    name: M,
+  ): BuiltinSplatProjection<ProjectionInputs[M]>;
   static get(name: string): ResolvedSplatProjection;
   static get(name: string): ResolvedSplatProjection {
     return SplatProjectionProgram.of(name).def;

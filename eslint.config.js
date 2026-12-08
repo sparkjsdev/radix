@@ -25,12 +25,51 @@ export default [
       "no-undef": "off",
     },
   },
-  layer(["src/gpu/**/*.ts"], ["../worker/*", "../wgpu/*", "../render/*", "../controls/*"], "gpu/ imports neither worker/, wgpu/, render/ nor controls/"),
-  layer(["src/wgpu/**/*.ts"], ["../worker/*", "../render/*", "../controls/*"], "wgpu/ imports neither worker/, render/ nor controls/"),
-  layer(["src/render/**/*.ts"], ["../controls/*"], "render/ does not import controls/"),
-  layer(["src/core/**/*.ts"], ["three", "three/*", "../gpu/*", "../wgpu/*", "../worker/*", "../render/*", "../controls/*"], "core/ imports neither three nor the other layers"),
-  layer(["src/worker/**/*.ts"], ["three", "three/*", "../gpu/*", "../wgpu/*", "../render/*", "../controls/*"], "worker/ imports core/ only"),
-  layer(["src/controls/**/*.ts"], ["../core/*", "../gpu/*", "../wgpu/*", "../worker/*", "../render/*"], "controls/ imports three only"),
+  layer(
+    ["src/gpu/**/*.ts"],
+    ["../worker/*", "../wgpu/*", "../render/*", "../controls/*"],
+    "gpu/ imports neither worker/, wgpu/, render/ nor controls/",
+  ),
+  layer(
+    ["src/wgpu/**/*.ts"],
+    ["../worker/*", "../render/*", "../controls/*"],
+    "wgpu/ imports neither worker/, render/ nor controls/",
+  ),
+  layer(
+    ["src/render/**/*.ts"],
+    ["../controls/*"],
+    "render/ does not import controls/",
+  ),
+  layer(
+    ["src/core/**/*.ts"],
+    [
+      "three",
+      "three/*",
+      "../gpu/*",
+      "../wgpu/*",
+      "../worker/*",
+      "../render/*",
+      "../controls/*",
+    ],
+    "core/ imports neither three nor the other layers",
+  ),
+  layer(
+    ["src/worker/**/*.ts"],
+    [
+      "three",
+      "three/*",
+      "../gpu/*",
+      "../wgpu/*",
+      "../render/*",
+      "../controls/*",
+    ],
+    "worker/ imports core/ only",
+  ),
+  layer(
+    ["src/controls/**/*.ts"],
+    ["../core/*", "../gpu/*", "../wgpu/*", "../worker/*", "../render/*"],
+    "controls/ imports three only",
+  ),
   {
     files: ["scripts/**/*.mjs", "eslint.config.js"],
     languageOptions: {

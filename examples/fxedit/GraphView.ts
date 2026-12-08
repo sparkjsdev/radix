@@ -1,4 +1,13 @@
-import { canLink, GROUP_INPUT, GROUP_OUTPUT, groupOf, splitPort, type NodeDef, type PortType, type Value } from "./fx/index.js";
+import {
+  canLink,
+  GROUP_INPUT,
+  GROUP_OUTPUT,
+  groupOf,
+  splitPort,
+  type NodeDef,
+  type PortType,
+  type Value,
+} from "./fx/index.js";
 import { choice, scrubber, valueEditor } from "./editors.js";
 import { NEW_PORT, type Change, type GraphDoc } from "./GraphDoc.js";
 import { Juice } from "./juice.js";
@@ -9,7 +18,15 @@ import type { EditorSettings } from "./settings.js";
 import type { Sound } from "./sound.js";
 import { Animator, Spring } from "./springs.js";
 import type { Theme } from "./themes.js";
-import { bezierPath, fitRoute, orthoPath, orthoRoute, Rope, routeOk, type Obstacle } from "./wires.js";
+import {
+  bezierPath,
+  fitRoute,
+  orthoPath,
+  orthoRoute,
+  Rope,
+  routeOk,
+  type Obstacle,
+} from "./wires.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const MIN_ZOOM = 0.2;
@@ -82,10 +99,19 @@ interface LevelMove {
   cardEl?: HTMLElement;
 }
 
-const compose = (a: Cam, b: Cam): Cam => ({ x: a.x + a.zoom * b.x, y: a.y + a.zoom * b.y, zoom: a.zoom * b.zoom });
-const invert = (c: Cam): Cam => ({ x: -c.x / c.zoom, y: -c.y / c.zoom, zoom: 1 / c.zoom });
+const compose = (a: Cam, b: Cam): Cam => ({
+  x: a.x + a.zoom * b.x,
+  y: a.y + a.zoom * b.y,
+  zoom: a.zoom * b.zoom,
+});
+const invert = (c: Cam): Cam => ({
+  x: -c.x / c.zoom,
+  y: -c.y / c.zoom,
+  zoom: 1 / c.zoom,
+});
 const camCss = (c: Cam) => `translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeInOut = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const smooth = (a: number, b: number, t: number) => {
   const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return x * x * (3 - 2 * x);
@@ -93,9 +119,32 @@ const smooth = (a: number, b: number, t: number) => {
 
 type Drag =
   | { kind: "pan"; pointer: number; x: number; y: number }
-  | { kind: "nodes"; pointer: number; x: number; y: number; items: { view: NodeView; x: number; y: number }[]; moved: boolean }
-  | { kind: "wire"; pointer: number; out: boolean; anchor: string; type: PortType; temp: SVGGElement; snapped?: string; x0: number; y0: number }
-  | { kind: "marquee"; pointer: number; x: number; y: number; base: Set<string> };
+  | {
+      kind: "nodes";
+      pointer: number;
+      x: number;
+      y: number;
+      items: { view: NodeView; x: number; y: number }[];
+      moved: boolean;
+    }
+  | {
+      kind: "wire";
+      pointer: number;
+      out: boolean;
+      anchor: string;
+      type: PortType;
+      temp: SVGGElement;
+      snapped?: string;
+      x0: number;
+      y0: number;
+    }
+  | {
+      kind: "marquee";
+      pointer: number;
+      x: number;
+      y: number;
+      base: Set<string>;
+    };
 
 export interface GraphViewOptions {
   animator: Animator;
@@ -104,7 +153,8 @@ export interface GraphViewOptions {
   settings: EditorSettings;
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, v));
 
 export class GraphView {
   readonly root: HTMLElement;
@@ -133,7 +183,11 @@ export class GraphView {
   private nodes = new Map<string, NodeView>();
   private wires = new Map<string, WireView>();
   private cam = { x: 0, y: 0, zoom: 1 };
-  private camSprings = { x: new Spring(0, 0.2), y: new Spring(0, 0.2), zoom: new Spring(1, 1e-4) };
+  private camSprings = {
+    x: new Spring(0, 0.2),
+    y: new Spring(0, 0.2),
+    zoom: new Spring(1, 1e-4),
+  };
   private camAnimating = false;
   private drag?: Drag;
   private pointer = { x: 0, y: 0 };
@@ -142,7 +196,8 @@ export class GraphView {
   private errors: string[] = [];
   // A layout is writing positions into the doc (sync leaves nodes alone)
   private laying = false;
-  private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
+    .matches;
   private crumbs: HTMLElement;
   // The level on screen (doc.path joined), each level's last camera, and the move under way
   private levelKey = "";
@@ -150,7 +205,11 @@ export class GraphView {
   private levelMove?: LevelMove;
   private navigating = false;
 
-  constructor(container: HTMLElement, doc: GraphDoc, { animator, sound, theme, settings }: GraphViewOptions) {
+  constructor(
+    container: HTMLElement,
+    doc: GraphDoc,
+    { animator, sound, theme, settings }: GraphViewOptions,
+  ) {
     this.doc = doc;
     this.animator = animator;
     this.sound = sound;
@@ -179,7 +238,9 @@ export class GraphView {
     this.crumbs = document.createElement("nav");
     this.crumbs.className = "fx-crumbs";
     this.crumbs.hidden = true;
-    this.crumbs.addEventListener("pointerdown", (event) => event.stopPropagation());
+    this.crumbs.addEventListener("pointerdown", (event) =>
+      event.stopPropagation(),
+    );
     this.root.append(this.world, this.marquee, hud, this.crumbs);
     container.append(this.root);
 
@@ -187,22 +248,36 @@ export class GraphView {
     this.palette = new Palette(this.root, () => doc.paletteDefs());
     this.palette.onClose = () => this.root.focus({ preventScroll: true });
 
-    this.root.addEventListener("pointerdown", (event) => this.pointerDown(event));
-    this.root.addEventListener("pointermove", (event) => this.pointerMove(event));
+    this.root.addEventListener("pointerdown", (event) =>
+      this.pointerDown(event),
+    );
+    this.root.addEventListener("pointermove", (event) =>
+      this.pointerMove(event),
+    );
     this.root.addEventListener("pointerup", (event) => this.pointerUp(event));
-    this.root.addEventListener("pointercancel", (event) => this.pointerUp(event));
-    this.root.addEventListener("wheel", (event) => this.wheel(event), { passive: false });
+    this.root.addEventListener("pointercancel", (event) =>
+      this.pointerUp(event),
+    );
+    this.root.addEventListener("wheel", (event) => this.wheel(event), {
+      passive: false,
+    });
     this.root.addEventListener("dblclick", (event) => {
       // A press on a node captures the pointer to the root: look under it
-      const target = (document.elementFromPoint(event.clientX, event.clientY) ?? event.target) as HTMLElement;
+      const target = (document.elementFromPoint(event.clientX, event.clientY) ??
+        event.target) as HTMLElement;
       const group = target.closest<HTMLElement>(".fx-node.group-node");
-      if (group && !target.closest(".fx-edit, input, select, button, textarea")) {
+      if (
+        group &&
+        !target.closest(".fx-edit, input, select, button, textarea")
+      ) {
         void this.enter(group.dataset.id!);
       } else if (!target.closest(".fx-node, .fx-palette, .fx-crumbs")) {
         this.openPalette(this.pointer.x, this.pointer.y);
       }
     });
-    this.root.addEventListener("contextmenu", (event) => event.preventDefault());
+    this.root.addEventListener("contextmenu", (event) =>
+      event.preventDefault(),
+    );
     this.root.addEventListener("pointerenter", () => (this.active = true));
     this.root.addEventListener("pointerleave", () => (this.active = false));
     document.addEventListener("keydown", (event) => this.keyDown(event));
@@ -233,19 +308,29 @@ export class GraphView {
       if (change.reason === "load") {
         this.levelCams.clear();
       }
-      if ((change.reason === "enter" || change.reason === "exit" || (change.reason === "history" && moved))) {
+      if (
+        change.reason === "enter" ||
+        change.reason === "exit" ||
+        (change.reason === "history" && moved)
+      ) {
         // enter() and exit() animate; other level changes just show the level
         this.sync(true, true);
         if (!this.navigating) {
-          void this.settle().then((cam) => this.setCamera(cam.x, cam.y, cam.zoom, false));
+          void this.settle().then((cam) =>
+            this.setCamera(cam.x, cam.y, cam.zoom, false),
+          );
         }
       } else {
         this.sync(change.reason === "load");
       }
       if (change.reason === "load") {
-        const unplaced = Object.values(this.doc.level.nodes).some((node) => !node.position);
+        const unplaced = Object.values(this.doc.level.nodes).some(
+          (node) => !node.position,
+        );
         this.root.classList.toggle("appearing", unplaced);
-        requestAnimationFrame(() => (unplaced ? void this.layout() : this.fit()));
+        requestAnimationFrame(() =>
+          unplaced ? void this.layout() : this.fit(),
+        );
       }
       this.updateCrumbs();
     } else if (change.kind === "layout") {
@@ -271,13 +356,19 @@ export class GraphView {
       this.wires.forEach((wire) => wire.group.remove());
       this.wires.clear();
     }
-    const center = this.screenToWorld(this.root.clientWidth / 2, this.root.clientHeight / 2);
+    const center = this.screenToWorld(
+      this.root.clientWidth / 2,
+      this.root.clientHeight / 2,
+    );
     const built: NodeView[] = [];
     for (const [id, node] of Object.entries(graph.nodes)) {
       let view = this.nodes.get(id);
       const signature = this.signature(id);
       if (!view) {
-        const [x, y] = node.position ?? [center[0] - 90 + (Math.random() - 0.5) * 30, center[1] - 50 + (Math.random() - 0.5) * 30];
+        const [x, y] = node.position ?? [
+          center[0] - 90 + (Math.random() - 0.5) * 30,
+          center[1] - 50 + (Math.random() - 0.5) * 30,
+        ];
         view = this.createNode(id, x, y);
         if (load && !swap && !node.position) {
           view.el.classList.add("pending");
@@ -291,7 +382,12 @@ export class GraphView {
       }
       view.signature = signature;
       const position = node.position;
-      if (!this.laying && position && (position[0] !== Math.round(view.x.target) || position[1] !== Math.round(view.y.target))) {
+      if (
+        !this.laying &&
+        position &&
+        (position[0] !== Math.round(view.x.target) ||
+          position[1] !== Math.round(view.y.target))
+      ) {
         this.moveTo(view, position[0], position[1]);
         this.dropRoutes(id);
       }
@@ -300,13 +396,21 @@ export class GraphView {
 
     const links = new Map(graph.links.map((link) => [link.to, link.from]));
     for (const [to, wire] of this.wires) {
-      if (links.get(to) !== wire.from || !this.nodes.has(splitPort(wire.from)[0]) || !this.nodes.has(splitPort(to)[0])) {
+      if (
+        links.get(to) !== wire.from ||
+        !this.nodes.has(splitPort(wire.from)[0]) ||
+        !this.nodes.has(splitPort(to)[0])
+      ) {
         wire.group.remove();
         this.wires.delete(to);
       }
     }
     for (const [to, from] of links) {
-      if (!this.wires.has(to) && this.nodes.has(splitPort(from)[0]) && this.nodes.has(splitPort(to)[0])) {
+      if (
+        !this.wires.has(to) &&
+        this.nodes.has(splitPort(from)[0]) &&
+        this.nodes.has(splitPort(to)[0])
+      ) {
         this.addWire(from, to, !load);
       }
     }
@@ -327,13 +431,36 @@ export class GraphView {
   private signature(id: string) {
     const graph = this.doc.level;
     const node = graph.nodes[id];
-    const linked = graph.links.filter((link) => splitPort(link.to)[0] === id).map((link) => link.to).sort();
-    const labels = Object.entries(graph.params ?? {}).filter(([, port]) => splitPort(port)[0] === id);
+    const linked = graph.links
+      .filter((link) => splitPort(link.to)[0] === id)
+      .map((link) => link.to)
+      .sort();
+    const labels = Object.entries(graph.params ?? {}).filter(
+      ([, port]) => splitPort(port)[0] === id,
+    );
     // A group card or boundary shows the group's ports and name
     const inner = groupOf(node.type);
-    const group = inner !== undefined ? this.doc.graph.groups?.[inner] : node.type === GROUP_INPUT || node.type === GROUP_OUTPUT ? this.doc.group : undefined;
-    const shape = group && [group.label, group.inputs, group.outputs, Object.keys(group.nodes).length];
-    return JSON.stringify([node.type, node.inputs, node.options, node.note, linked, labels, shape]);
+    const group =
+      inner !== undefined
+        ? this.doc.graph.groups?.[inner]
+        : node.type === GROUP_INPUT || node.type === GROUP_OUTPUT
+          ? this.doc.group
+          : undefined;
+    const shape = group && [
+      group.label,
+      group.inputs,
+      group.outputs,
+      Object.keys(group.nodes).length,
+    ];
+    return JSON.stringify([
+      node.type,
+      node.inputs,
+      node.options,
+      node.note,
+      linked,
+      labels,
+      shape,
+    ]);
   }
 
   private createNode(id: string, x: number, y: number): NodeView {
@@ -342,8 +469,18 @@ export class GraphView {
     el.dataset.id = id;
     this.layer.append(el);
     const view: NodeView = {
-      id, el, signature: "", x: new Spring(x), y: new Spring(y), scale: new Spring(1, 1e-3),
-      ins: new Map(), outs: new Map(), width: 0, height: 0, dirty: true, moving: false,
+      id,
+      el,
+      signature: "",
+      x: new Spring(x),
+      y: new Spring(y),
+      scale: new Spring(1, 1e-3),
+      ins: new Map(),
+      outs: new Map(),
+      width: 0,
+      height: 0,
+      dirty: true,
+      moving: false,
     };
     this.nodes.set(id, view);
     this.buildNode(view);
@@ -379,11 +516,19 @@ export class GraphView {
     name.className = "fx-id";
     name.textContent = id;
     head.append(title, name);
-    head.title = def ? `${def.id}${def.description ? `\n${def.description}` : ""}` : `unknown node type ${node.type}`;
+    head.title = def
+      ? `${def.id}${def.description ? `\n${def.description}` : ""}`
+      : `unknown node type ${node.type}`;
     el.append(head);
-    const boundary = node.type === GROUP_INPUT ? "in" : node.type === GROUP_OUTPUT ? "out" : undefined;
+    const boundary =
+      node.type === GROUP_INPUT
+        ? "in"
+        : node.type === GROUP_OUTPUT
+          ? "out"
+          : undefined;
     const groupName = groupOf(node.type);
-    const group = groupName !== undefined ? this.doc.graph.groups?.[groupName] : undefined;
+    const group =
+      groupName !== undefined ? this.doc.graph.groups?.[groupName] : undefined;
     if (group) {
       el.classList.add("group-node");
       const open = document.createElement("button");
@@ -393,7 +538,9 @@ export class GraphView {
       open.textContent = "open";
       open.addEventListener("click", () => void this.enter(id));
       head.append(open);
-      const inside = Object.values(group.nodes).filter((n) => n.type !== GROUP_INPUT && n.type !== GROUP_OUTPUT).length;
+      const inside = Object.values(group.nodes).filter(
+        (n) => n.type !== GROUP_INPUT && n.type !== GROUP_OUTPUT,
+      ).length;
       const meta = document.createElement("div");
       meta.className = "fx-group-meta";
       meta.textContent = `${inside} node${inside === 1 ? "" : "s"} inside`;
@@ -416,7 +563,9 @@ export class GraphView {
     const rows = document.createElement("div");
     rows.className = "fx-rows";
     el.append(rows);
-    const labels = new Map(Object.entries(graph.params ?? {}).map(([label, port]) => [port, label]));
+    const labels = new Map(
+      Object.entries(graph.params ?? {}).map(([label, port]) => [port, label]),
+    );
 
     for (const [output, type] of Object.entries(def.outputs)) {
       const row = document.createElement("div");
@@ -434,7 +583,11 @@ export class GraphView {
         eye.className = "fx-eye";
         eye.dataset.port = `${id}.${output}`;
         eye.title = "Probe: show this value as color";
-        eye.addEventListener("click", () => this.onProbe?.(this.probe === eye.dataset.port ? undefined : eye.dataset.port));
+        eye.addEventListener("click", () =>
+          this.onProbe?.(
+            this.probe === eye.dataset.port ? undefined : eye.dataset.port,
+          ),
+        );
         row.append(eye);
       }
       row.append(this.portElement(view, "out", output, type));
@@ -468,18 +621,22 @@ export class GraphView {
         set.className = "fx-set fx-edit";
         set.textContent = "set";
         set.title = "Unset: this part of the splat is left alone";
-        set.addEventListener("click", () => this.doc.setValue(id, input, structuredClone(inputDef.default)));
+        set.addEventListener("click", () =>
+          this.doc.setValue(id, input, structuredClone(inputDef.default)),
+        );
         row.classList.add("absent");
         row.append(set);
       } else {
         const value = node.inputs?.[input] ?? inputDef.default;
-        row.append(valueEditor(inputDef.type, value, inputDef, {
-          input: (next: Value) => {
-            this.doc.setValue(id, input, next, `${id}.${input}`);
-            this.sound.play("tick");
-          },
-          commit: () => this.doc.endGesture(),
-        }));
+        row.append(
+          valueEditor(inputDef.type, value, inputDef, {
+            input: (next: Value) => {
+              this.doc.setValue(id, input, next, `${id}.${input}`);
+              this.sound.play("tick");
+            },
+            commit: () => this.doc.endGesture(),
+          }),
+        );
         if (inputDef.optional) {
           const clear = document.createElement("button");
           clear.type = "button";
@@ -508,16 +665,27 @@ export class GraphView {
       row.append(label);
       const value = node.options?.[option] ?? optionDef.default;
       if (optionDef.choices) {
-        row.append(choice(String(value), optionDef.choices, { input: (next) => this.doc.setOption(id, option, next), commit: () => {} }));
+        row.append(
+          choice(String(value), optionDef.choices, {
+            input: (next) => this.doc.setOption(id, option, next),
+            commit: () => {},
+          }),
+        );
       } else {
         let pending = Number(value);
-        row.append(scrubber(pending, { min: optionDef.min, max: optionDef.max, integer: true }, {
-          input: (next) => {
-            pending = next;
-            this.sound.play("tick");
-          },
-          commit: () => this.doc.setOption(id, option, pending),
-        }));
+        row.append(
+          scrubber(
+            pending,
+            { min: optionDef.min, max: optionDef.max, integer: true },
+            {
+              input: (next) => {
+                pending = next;
+                this.sound.play("tick");
+              },
+              commit: () => this.doc.setOption(id, option, pending),
+            },
+          ),
+        );
       }
       rows.append(row);
     }
@@ -541,7 +709,8 @@ export class GraphView {
     row.className = `fx-row ${dir} new-port`;
     const label = document.createElement("span");
     label.className = "fx-label";
-    label.textContent = dir === "out" ? "drop a wire: new input" : "drop a wire: new output";
+    label.textContent =
+      dir === "out" ? "drop a wire: new input" : "drop a wire: new output";
     const port = this.portElement(view, dir, NEW_PORT, "float");
     port.classList.add("new");
     port.title = "Drop a wire here to add a port to the group";
@@ -549,7 +718,12 @@ export class GraphView {
     return row;
   }
 
-  private portElement(view: NodeView, dir: "in" | "out", name: string, type: PortType) {
+  private portElement(
+    view: NodeView,
+    dir: "in" | "out",
+    name: string,
+    type: PortType,
+  ) {
     const el = document.createElement("span");
     el.className = `fx-port ${dir} type-${type}`;
     el.dataset.node = view.id;
@@ -566,7 +740,11 @@ export class GraphView {
     for (const port of [...view.ins.values(), ...view.outs.values()]) {
       let x = port.el.offsetWidth / 2;
       let y = port.el.offsetHeight / 2;
-      for (let e: HTMLElement | null = port.el; e && e !== view.el; e = e.offsetParent as HTMLElement | null) {
+      for (
+        let e: HTMLElement | null = port.el;
+        e && e !== view.el;
+        e = e.offsetParent as HTMLElement | null
+      ) {
         x += e.offsetLeft;
         y += e.offsetTop;
       }
@@ -593,7 +771,11 @@ export class GraphView {
 
     if (this.camAnimating) {
       const { x, y, zoom } = this.camSprings;
-      const moving = [x.step(dt, stiffness * 0.7, 1), y.step(dt, stiffness * 0.7, 1), zoom.step(dt, stiffness * 0.7, 1)].some(Boolean);
+      const moving = [
+        x.step(dt, stiffness * 0.7, 1),
+        y.step(dt, stiffness * 0.7, 1),
+        zoom.step(dt, stiffness * 0.7, 1),
+      ].some(Boolean);
       this.cam = { x: x.value, y: y.value, zoom: zoom.value };
       this.applyCamera();
       this.camAnimating = moving;
@@ -623,7 +805,11 @@ export class GraphView {
     }
 
     for (const wire of this.wires.values()) {
-      if (wire.awake || moved.has(splitPort(wire.from)[0]) || moved.has(splitPort(wire.to)[0])) {
+      if (
+        wire.awake ||
+        moved.has(splitPort(wire.from)[0]) ||
+        moved.has(splitPort(wire.to)[0])
+      ) {
         this.updateWire(wire, dt);
         active ||= wire.awake;
       }
@@ -634,7 +820,10 @@ export class GraphView {
     return active;
   }
 
-  private portPosition(port: string, dir: "in" | "out"): [number, number] | undefined {
+  private portPosition(
+    port: string,
+    dir: "in" | "out",
+  ): [number, number] | undefined {
     const [node, name] = splitPort(port);
     const view = this.nodes.get(node);
     const p = view && (dir === "in" ? view.ins : view.outs).get(name);
@@ -663,12 +852,25 @@ export class GraphView {
   // At its target and not being dragged
   private resting(id: string) {
     const view = this.nodes.get(id);
-    const dragged = this.drag?.kind === "nodes" && this.drag.items.some((item) => item.view === view);
-    return Boolean(view && !dragged && view.x.value === view.x.target && view.y.value === view.y.target);
+    const dragged =
+      this.drag?.kind === "nodes" &&
+      this.drag.items.some((item) => item.view === view);
+    return Boolean(
+      view &&
+      !dragged &&
+      view.x.value === view.x.target &&
+      view.y.value === view.y.target,
+    );
   }
 
   private obstacles(): Obstacle[] {
-    return [...this.nodes.values()].map((view) => ({ id: view.id, x: view.x.target, y: view.y.target, w: view.width, h: view.height }));
+    return [...this.nodes.values()].map((view) => ({
+      id: view.id,
+      x: view.x.target,
+      y: view.y.target,
+      w: view.width,
+      h: view.height,
+    }));
   }
 
   // Its wires get new routes once it rests
@@ -690,11 +892,18 @@ export class GraphView {
     let d: string;
     const [fromNode, toNode] = [splitPort(wire.from)[0], splitPort(wire.to)[0]];
     // Resting wires take right-angle routes (with ropes only backward ones), moving ones curves
-    if (this.resting(fromNode) && this.resting(toNode) && (this.theme.wire !== "rope" || b[0] < a[0])) {
+    if (
+      this.resting(fromNode) &&
+      this.resting(toNode) &&
+      (this.theme.wire !== "rope" || b[0] < a[0])
+    ) {
       // A stored route that no longer leaves and enters its ports sideways is replaced
       let route = wire.route && fitRoute(wire.route, a, b);
       if (!route || !routeOk(route, a, b)) {
-        route = wire.route = orthoRoute(a, b, this.obstacles(), [fromNode, toNode]);
+        route = wire.route = orthoRoute(a, b, this.obstacles(), [
+          fromNode,
+          toNode,
+        ]);
       }
       wire.rope = undefined;
       wire.awake = false;
@@ -754,11 +963,19 @@ export class GraphView {
   private zoomAt(sx: number, sy: number, factor: number) {
     const zoom = clamp(this.cam.zoom * factor, MIN_ZOOM, MAX_ZOOM);
     const k = zoom / this.cam.zoom;
-    this.setCamera(sx - (sx - this.cam.x) * k, sy - (sy - this.cam.y) * k, zoom, false);
+    this.setCamera(
+      sx - (sx - this.cam.x) * k,
+      sy - (sy - this.cam.y) * k,
+      zoom,
+      false,
+    );
   }
 
   // Frame every node where it is headed, or at positions
-  fit({ animate = true, positions }: { animate?: boolean; positions?: Map<string, [number, number]> } = {}) {
+  fit({
+    animate = true,
+    positions,
+  }: { animate?: boolean; positions?: Map<string, [number, number]> } = {}) {
     if (this.nodes.size === 0) {
       return;
     }
@@ -767,7 +984,9 @@ export class GraphView {
   }
 
   // Where every node is headed, or positions: [x0, y0, x1, y1]
-  private bounds(positions?: Map<string, [number, number]>): [number, number, number, number] {
+  private bounds(
+    positions?: Map<string, [number, number]>,
+  ): [number, number, number, number] {
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
@@ -788,28 +1007,59 @@ export class GraphView {
     const height = this.root.clientHeight;
     const pad = 40;
     // The whole graph unless too small to read, else it overflows and pans
-    const zoom = clamp(Math.min((width - 2 * pad) / Math.max(1, x1 - x0), (height - 2 * pad) / Math.max(1, y1 - y0)), 0.36, 1.1);
-    const x = (x1 - x0) * zoom > width - 2 * pad ? pad - x0 * zoom : width / 2 - ((x0 + x1) / 2) * zoom;
-    const y = (y1 - y0) * zoom > height - 2 * pad ? pad - y0 * zoom : height / 2 - ((y0 + y1) / 2) * zoom;
+    const zoom = clamp(
+      Math.min(
+        (width - 2 * pad) / Math.max(1, x1 - x0),
+        (height - 2 * pad) / Math.max(1, y1 - y0),
+      ),
+      0.36,
+      1.1,
+    );
+    const x =
+      (x1 - x0) * zoom > width - 2 * pad
+        ? pad - x0 * zoom
+        : width / 2 - ((x0 + x1) / 2) * zoom;
+    const y =
+      (y1 - y0) * zoom > height - 2 * pad
+        ? pad - y0 * zoom
+        : height / 2 - ((y0 + y1) / 2) * zoom;
     return { x, y, zoom };
   }
 
-  async layout({ animate = true, quiet = false }: { animate?: boolean; quiet?: boolean } = {}) {
+  async layout({
+    animate = true,
+    quiet = false,
+  }: { animate?: boolean; quiet?: boolean } = {}) {
     const boxes = new Map<string, NodeBox>();
     for (const [id, view] of this.nodes) {
       boxes.set(id, {
         width: view.width,
         height: view.height,
         ports: [
-          ...[...view.ins].map(([name, port]) => ({ name, side: "in" as const, x: port.x, y: port.y })),
-          ...[...view.outs].map(([name, port]) => ({ name, side: "out" as const, x: port.x, y: port.y })),
+          ...[...view.ins].map(([name, port]) => ({
+            name,
+            side: "in" as const,
+            x: port.x,
+            y: port.y,
+          })),
+          ...[...view.outs].map(([name, port]) => ({
+            name,
+            side: "out" as const,
+            x: port.x,
+            y: port.y,
+          })),
         ],
       });
     }
     let positions: Map<string, [number, number]>;
     let routes: Map<string, [number, number][]>;
     try {
-      ({ positions, routes } = await autoLayout(this.doc.level, boxes, this.settings, { width: this.root.clientWidth, height: this.root.clientHeight }));
+      ({ positions, routes } = await autoLayout(
+        this.doc.level,
+        boxes,
+        this.settings,
+        { width: this.root.clientWidth, height: this.root.clientHeight },
+      ));
     } catch (error) {
       this.juice.toast(`layout failed: ${String(error)}`, "error");
       this.nodes.forEach((view) => view.el.classList.remove("pending"));
@@ -822,7 +1072,9 @@ export class GraphView {
     }
     const instant = !animate || this.instant;
     // Hidden new nodes appear in place left to right, then the wires fade in
-    const appearing = [...this.nodes.values()].some((view) => view.el.classList.contains("pending"));
+    const appearing = [...this.nodes.values()].some((view) =>
+      view.el.classList.contains("pending"),
+    );
     let last = 0;
     for (const [id, [x, y]] of positions) {
       const view = this.nodes.get(id);
@@ -897,7 +1149,8 @@ export class GraphView {
     const period = 1 / Math.max(0.05, this.settings.flowSpeed);
     this.root.classList.toggle("flow-on", this.flow);
     this.root.style.setProperty("--flow-period", `${period.toFixed(3)}s`);
-    const delay = (id: string) => `${(((depth.get(id) ?? 0) / (deepest + 1)) * period).toFixed(3)}s`;
+    const delay = (id: string) =>
+      `${(((depth.get(id) ?? 0) / (deepest + 1)) * period).toFixed(3)}s`;
     for (const [id, view] of this.nodes) {
       view.el.style.setProperty("--flow-delay", delay(id));
       view.el.classList.toggle("unreached", !reach.has(id));
@@ -906,7 +1159,10 @@ export class GraphView {
     for (const wire of this.wires.values()) {
       const from = splitPort(wire.from)[0];
       wire.group.style.setProperty("--flow-delay", delay(from));
-      wire.group.classList.toggle("unreached", !reach.has(splitPort(wire.to)[0]));
+      wire.group.classList.toggle(
+        "unreached",
+        !reach.has(splitPort(wire.to)[0]),
+      );
     }
   }
 
@@ -920,9 +1176,16 @@ export class GraphView {
       view.el.classList.toggle("probed", id === node);
     }
     for (const wire of this.wires.values()) {
-      wire.group.classList.toggle("probe-chain", chain.has(splitPort(wire.from)[0]) && chain.has(splitPort(wire.to)[0]));
+      wire.group.classList.toggle(
+        "probe-chain",
+        chain.has(splitPort(wire.from)[0]) && chain.has(splitPort(wire.to)[0]),
+      );
     }
-    this.root.querySelectorAll<HTMLElement>(".fx-eye").forEach((eye) => eye.classList.toggle("on", eye.dataset.port === this.probe));
+    this.root
+      .querySelectorAll<HTMLElement>(".fx-eye")
+      .forEach((eye) =>
+        eye.classList.toggle("on", eye.dataset.port === this.probe),
+      );
   }
 
   // Marks the nodes that validation messages name
@@ -948,7 +1211,9 @@ export class GraphView {
       if (!inGroup && here !== undefined) {
         continue;
       }
-      const message = inGroup ? inGroup[2] : full.replace(/^(Node [^/\s:(]+)\/\S+/, "$1");
+      const message = inGroup
+        ? inGroup[2]
+        : full.replace(/^(Node [^/\s:(]+)\/\S+/, "$1");
       const cycle = /^Cycle through (.+)$/.exec(message);
       if (cycle) {
         cycle[1].split(" -> ").forEach((id) => mark(id, message));
@@ -960,13 +1225,20 @@ export class GraphView {
         mark(link[2], message);
         continue;
       }
-      const match = /^Node ([^\s:(]+)/.exec(message) ?? /^Input ([^.\s]+)\./.exec(message) ?? /^Param "[^"]*": (?:no input |optional input )?([^.\s]+)\./.exec(message);
+      const match =
+        /^Node ([^\s:(]+)/.exec(message) ??
+        /^Input ([^.\s]+)\./.exec(message) ??
+        /^Param "[^"]*": (?:no input |optional input )?([^.\s]+)\./.exec(
+          message,
+        );
       mark(match?.[1], message);
     }
     for (const [id, view] of this.nodes) {
       const messages = byNode.get(id);
       view.el.classList.toggle("has-error", Boolean(messages));
-      view.el.querySelector(".fx-head")?.setAttribute("data-error", messages?.join("\n") ?? "");
+      view.el
+        .querySelector(".fx-head")
+        ?.setAttribute("data-error", messages?.join("\n") ?? "");
     }
     return byNode;
   }
@@ -974,7 +1246,10 @@ export class GraphView {
   shakeErrors() {
     for (const view of this.nodes.values()) {
       if (view.el.classList.contains("has-error")) {
-        this.juice.shake(view.el, this.theme.name === "neon" ? "fx-glitch" : "fx-shake");
+        this.juice.shake(
+          view.el,
+          this.theme.name === "neon" ? "fx-glitch" : "fx-shake",
+        );
       }
     }
   }
@@ -983,7 +1258,9 @@ export class GraphView {
     for (const id of outputNodes(this.doc.level, this.doc.lookup)) {
       const view = this.nodes.get(id);
       if (view) {
-        this.juice.burst(view.x.target + view.width / 2, view.y.target + 16, { count: this.theme.burst === "confetti" ? 26 : undefined });
+        this.juice.burst(view.x.target + view.width / 2, view.y.target + 16, {
+          count: this.theme.burst === "confetti" ? 26 : undefined,
+        });
         this.juice.shake(view.el, "fx-pop");
       }
     }
@@ -1037,8 +1314,13 @@ export class GraphView {
       return undefined;
     }
     const rect = this.root.getBoundingClientRect();
-    const p = port ? (port.dir === "in" ? view.ins : view.outs).get(port.name) : undefined;
-    const [x, y] = this.worldToScreen(view.x.value + (p ? p.x : view.width / 2), view.y.value + (p ? p.y : 14));
+    const p = port
+      ? (port.dir === "in" ? view.ins : view.outs).get(port.name)
+      : undefined;
+    const [x, y] = this.worldToScreen(
+      view.x.value + (p ? p.x : view.width / 2),
+      view.y.value + (p ? p.y : 14),
+    );
     return { x: rect.left + x, y: rect.top + y };
   }
 
@@ -1056,17 +1338,35 @@ export class GraphView {
     ghost.classList.add("fx-ghost");
     ghost.setAttribute("aria-hidden", "true");
     if (card) {
-      ghost.querySelector(`.fx-node[data-id="${CSS.escape(card)}"]`)?.classList.add("zoom-card");
+      ghost
+        .querySelector(`.fx-node[data-id="${CSS.escape(card)}"]`)
+        ?.classList.add("zoom-card");
     }
     return ghost;
   }
 
   // The parent camera that lays the card (world box r) over the inside's box b
   // as the inside's camera f frames it
-  private cardCamera(r: [number, number, number, number], b: [number, number, number, number], f: Cam): Cam {
-    const [bx0, by0, bx1, by1] = [b[0] * f.zoom + f.x, b[1] * f.zoom + f.y, b[2] * f.zoom + f.x, b[3] * f.zoom + f.y];
-    const zoom = Math.max((bx1 - bx0) / Math.max(1, r[2] - r[0]), (by1 - by0) / Math.max(1, r[3] - r[1]));
-    return { zoom, x: (bx0 + bx1) / 2 - ((r[0] + r[2]) / 2) * zoom, y: (by0 + by1) / 2 - ((r[1] + r[3]) / 2) * zoom };
+  private cardCamera(
+    r: [number, number, number, number],
+    b: [number, number, number, number],
+    f: Cam,
+  ): Cam {
+    const [bx0, by0, bx1, by1] = [
+      b[0] * f.zoom + f.x,
+      b[1] * f.zoom + f.y,
+      b[2] * f.zoom + f.x,
+      b[3] * f.zoom + f.y,
+    ];
+    const zoom = Math.max(
+      (bx1 - bx0) / Math.max(1, r[2] - r[0]),
+      (by1 - by0) / Math.max(1, r[3] - r[1]),
+    );
+    return {
+      zoom,
+      x: (bx0 + bx1) / 2 - ((r[0] + r[2]) / 2) * zoom,
+      y: (by0 + by1) / 2 - ((r[1] + r[3]) / 2) * zoom,
+    };
   }
 
   // The parent zooms through the card as the inside grows out of it
@@ -1081,14 +1381,29 @@ export class GraphView {
     }
     const c0 = { ...this.cam };
     this.levelCams.set(this.levelKey, c0);
-    const card: [number, number, number, number] = [view.x.target, view.y.target, view.x.target + view.width, view.y.target + view.height];
+    const card: [number, number, number, number] = [
+      view.x.target,
+      view.y.target,
+      view.x.target + view.width,
+      view.y.target + view.height,
+    ];
     const ghost = this.makeGhost(id);
     this.root.insertBefore(ghost, this.world);
     this.world.style.opacity = "0";
     this.doc.enter(id);
     const f = await this.settle();
     const cardEl = ghost.querySelector<HTMLElement>(".zoom-card") ?? undefined;
-    this.startLevelMove({ ghost, entering: true, c0, cz: this.cardCamera(card, this.bounds(), f), f, card: [(card[0] + card[2]) / 2, (card[1] + card[3]) / 2], from: 0, to: 1, cardEl });
+    this.startLevelMove({
+      ghost,
+      entering: true,
+      c0,
+      cz: this.cardCamera(card, this.bounds(), f),
+      f,
+      card: [(card[0] + card[2]) / 2, (card[1] + card[3]) / 2],
+      from: 0,
+      to: 1,
+      cardEl,
+    });
     this.sound.play("open");
     this.onLevel?.();
   }
@@ -1114,10 +1429,30 @@ export class GraphView {
     const view = this.nodes.get(anchor);
     const [x0, y0, x1, y1] = this.bounds();
     const card: [number, number, number, number] = view
-      ? [view.x.target, view.y.target, view.x.target + view.width, view.y.target + view.height]
-      : [(x0 + x1) / 2 - 90, (y0 + y1) / 2 - 50, (x0 + x1) / 2 + 90, (y0 + y1) / 2 + 50];
+      ? [
+          view.x.target,
+          view.y.target,
+          view.x.target + view.width,
+          view.y.target + view.height,
+        ]
+      : [
+          (x0 + x1) / 2 - 90,
+          (y0 + y1) / 2 - 50,
+          (x0 + x1) / 2 + 90,
+          (y0 + y1) / 2 + 50,
+        ];
     view?.el.classList.add("zoom-card");
-    this.startLevelMove({ ghost, entering: false, c0, cz: this.cardCamera(card, inside, f), f, card: [(card[0] + card[2]) / 2, (card[1] + card[3]) / 2], from: 1, to: 0, cardEl: view?.el });
+    this.startLevelMove({
+      ghost,
+      entering: false,
+      c0,
+      cz: this.cardCamera(card, inside, f),
+      f,
+      card: [(card[0] + card[2]) / 2, (card[1] + card[3]) / 2],
+      from: 1,
+      to: 0,
+      cardEl: view?.el,
+    });
     if (view) {
       this.selection = new Set([anchor]);
       this.applySelection();
@@ -1143,10 +1478,16 @@ export class GraphView {
     move.t = Math.min(move.duration, move.t + dt);
     const k = move.duration > 0 ? easeInOut(move.t / move.duration) : 1;
     const p = move.from + (move.to - move.from) * k;
-    const { c0, cz, card: [cx, cy] } = move;
+    const {
+      c0,
+      cz,
+      card: [cx, cy],
+    } = move;
     const zoom = c0.zoom * (cz.zoom / c0.zoom) ** p;
-    const sx = cx * c0.zoom + c0.x + (cx * cz.zoom + cz.x - (cx * c0.zoom + c0.x)) * p;
-    const sy = cy * c0.zoom + c0.y + (cy * cz.zoom + cz.y - (cy * c0.zoom + c0.y)) * p;
+    const sx =
+      cx * c0.zoom + c0.x + (cx * cz.zoom + cz.x - (cx * c0.zoom + c0.x)) * p;
+    const sy =
+      cy * c0.zoom + c0.y + (cy * cz.zoom + cz.y - (cy * c0.zoom + c0.y)) * p;
     const parent: Cam = { zoom, x: sx - cx * zoom, y: sy - cy * zoom };
     const inside = compose(compose(parent, invert(cz)), move.f);
     const parentOpacity = 1 - smooth(0.35, 0.9, p);
@@ -1154,8 +1495,12 @@ export class GraphView {
     this.cam = move.entering ? inside : parent;
     this.applyCamera();
     move.ghost.style.transform = camCss(move.entering ? parent : inside);
-    move.ghost.style.opacity = String(move.entering ? parentOpacity : insideOpacity);
-    this.world.style.opacity = String(move.entering ? insideOpacity : parentOpacity);
+    move.ghost.style.opacity = String(
+      move.entering ? parentOpacity : insideOpacity,
+    );
+    this.world.style.opacity = String(
+      move.entering ? insideOpacity : parentOpacity,
+    );
     move.cardEl?.style.setProperty("--open", p.toFixed(3));
     if (move.t < move.duration) {
       return true;
@@ -1243,40 +1588,57 @@ export class GraphView {
   groupSelection() {
     const ids = [...this.selection].filter((id) => {
       const type = this.doc.level.nodes[id]?.type;
-      return this.nodes.has(id) && type !== GROUP_INPUT && type !== GROUP_OUTPUT && !this.doc.def(id)?.output;
+      return (
+        this.nodes.has(id) &&
+        type !== GROUP_INPUT &&
+        type !== GROUP_OUTPUT &&
+        !this.doc.def(id)?.output
+      );
     });
-    const problem = ids.length === 0 ? "select nodes to group (Shift-drag)" : this.doc.groupProblem(ids);
+    const problem =
+      ids.length === 0
+        ? "select nodes to group (Shift-drag)"
+        : this.doc.groupProblem(ids);
     if (problem) {
       this.juice.toast(problem, "error");
       this.sound.play("error");
       return;
     }
     const views = ids.map((id) => this.nodes.get(id)!);
-    const cx = views.reduce((sum, v) => sum + v.x.target + v.width / 2, 0) / views.length;
-    const cy = views.reduce((sum, v) => sum + v.y.target + v.height / 2, 0) / views.length;
+    const cx =
+      views.reduce((sum, v) => sum + v.x.target + v.width / 2, 0) /
+      views.length;
+    const cy =
+      views.reduce((sum, v) => sum + v.y.target + v.height / 2, 0) /
+      views.length;
     if (!this.instant) {
       for (const view of views) {
         this.moveTo(view, cx - view.width / 2, cy - view.height / 2);
         view.scale.target = 0.55;
       }
     }
-    setTimeout(() => {
-      const id = this.doc.groupNodes(ids);
-      views.forEach((view) => (view.scale.target = 1));
-      if (!id) {
-        return;
-      }
-      this.selection = new Set([id]);
-      this.applySelection();
-      const view = this.nodes.get(id);
-      if (view) {
-        this.moveTo(view, cx - view.width / 2, cy - view.height / 2, true);
-        this.doc.moveNodes(new Map([[id, [view.x.target, view.y.target]]]));
-        this.juice.burst(cx, cy, { count: this.theme.burst === "confetti" ? 22 : 14 });
-      }
-      this.juice.toast("grouped: double-click the card to open it", "ok");
-      this.sound.play("add");
-    }, this.instant ? 0 : 220);
+    setTimeout(
+      () => {
+        const id = this.doc.groupNodes(ids);
+        views.forEach((view) => (view.scale.target = 1));
+        if (!id) {
+          return;
+        }
+        this.selection = new Set([id]);
+        this.applySelection();
+        const view = this.nodes.get(id);
+        if (view) {
+          this.moveTo(view, cx - view.width / 2, cy - view.height / 2, true);
+          this.doc.moveNodes(new Map([[id, [view.x.target, view.y.target]]]));
+          this.juice.burst(cx, cy, {
+            count: this.theme.burst === "confetti" ? 22 : 14,
+          });
+        }
+        this.juice.toast("grouped: double-click the card to open it", "ok");
+        this.sound.play("add");
+      },
+      this.instant ? 0 : 220,
+    );
   }
 
   ungroupSelection() {
@@ -1289,7 +1651,9 @@ export class GraphView {
     const placed: string[] = [];
     for (const id of groups) {
       const card = this.nodes.get(id);
-      const [ox, oy] = card ? [card.x.value + card.width / 2, card.y.value + card.height / 2] : [0, 0];
+      const [ox, oy] = card
+        ? [card.x.value + card.width / 2, card.y.value + card.height / 2]
+        : [0, 0];
       const ids = this.doc.ungroup(id);
       for (const nodeId of ids) {
         const view = this.nodes.get(nodeId);
@@ -1344,11 +1708,23 @@ export class GraphView {
     if (nodeEl && event.button === 0 && !this.space) {
       this.startNodeDrag(nodeEl.dataset.id!, event);
     } else if (event.button === 0 && event.shiftKey) {
-      this.drag = { kind: "marquee", pointer: event.pointerId, x: sx, y: sy, base: new Set(this.selection) };
+      this.drag = {
+        kind: "marquee",
+        pointer: event.pointerId,
+        x: sx,
+        y: sy,
+        base: new Set(this.selection),
+      };
       this.marquee.hidden = false;
       this.updateMarquee(sx, sy);
     } else {
-      if (event.button === 0 && !nodeEl && !this.space && !event.shiftKey && this.selection.size > 0) {
+      if (
+        event.button === 0 &&
+        !nodeEl &&
+        !this.space &&
+        !event.shiftKey &&
+        this.selection.size > 0
+      ) {
         this.selection.clear();
         this.applySelection();
       }
@@ -1382,7 +1758,14 @@ export class GraphView {
       view.el.style.zIndex = String((this.zTop += 1));
       view.scale.target = 1.04;
     }
-    this.drag = { kind: "nodes", pointer: event.pointerId, x, y, items, moved: false };
+    this.drag = {
+      kind: "nodes",
+      pointer: event.pointerId,
+      x,
+      y,
+      items,
+      moved: false,
+    };
     this.sound.play("pick");
     this.animator.wake();
   }
@@ -1416,12 +1799,23 @@ export class GraphView {
     temp.append(document.createElementNS(SVG, "path"));
     this.wireLayer.append(temp);
     const [sx, sy] = this.local(event);
-    this.drag = { kind: "wire", pointer: event.pointerId, out, anchor, type, temp, x0: sx, y0: sy };
+    this.drag = {
+      kind: "wire",
+      pointer: event.pointerId,
+      out,
+      anchor,
+      type,
+      temp,
+      x0: sx,
+      y0: sy,
+    };
     this.root.classList.add("wiring");
     for (const view of this.nodes.values()) {
       for (const [portName, port] of out ? view.ins : view.outs) {
         const other = `${view.id}.${portName}`;
-        const ok = !(out ? this.doc.canConnect(anchor, other) : this.doc.canConnect(other, anchor));
+        const ok = !(out
+          ? this.doc.canConnect(anchor, other)
+          : this.doc.canConnect(other, anchor));
         port.el.classList.toggle("compatible", ok);
         port.el.classList.toggle("incompatible", !ok);
       }
@@ -1440,9 +1834,13 @@ export class GraphView {
     if (!anchor) {
       return;
     }
-    const end = drag.snapped ? this.portPosition(drag.snapped, drag.out ? "in" : "out") : undefined;
+    const end = drag.snapped
+      ? this.portPosition(drag.snapped, drag.out ? "in" : "out")
+      : undefined;
     const [ex, ey] = end ?? this.screenToWorld(this.pointer.x, this.pointer.y);
-    const d = drag.out ? bezierPath(anchor[0], anchor[1], ex, ey) : bezierPath(ex, ey, anchor[0], anchor[1]);
+    const d = drag.out
+      ? bezierPath(anchor[0], anchor[1], ex, ey)
+      : bezierPath(ex, ey, anchor[0], anchor[1]);
     drag.temp.firstElementChild!.setAttribute("d", d);
   }
 
@@ -1478,7 +1876,10 @@ export class GraphView {
           if (!port.el.classList.contains("compatible")) {
             continue;
           }
-          const distance = Math.hypot(view.x.value + port.x - wx, view.y.value + port.y - wy);
+          const distance = Math.hypot(
+            view.x.value + port.x - wx,
+            view.y.value + port.y - wy,
+          );
           if (distance < bestDistance) {
             bestDistance = distance;
             best = `${view.id}.${name}`;
@@ -1486,10 +1887,14 @@ export class GraphView {
         }
       }
       if (best !== drag.snapped) {
-        this.root.querySelectorAll(".fx-port.hover").forEach((el) => el.classList.remove("hover"));
+        this.root
+          .querySelectorAll(".fx-port.hover")
+          .forEach((el) => el.classList.remove("hover"));
         if (best) {
           const [node, name] = splitPort(best);
-          (drag.out ? this.nodes.get(node)?.ins : this.nodes.get(node)?.outs)?.get(name)?.el.classList.add("hover");
+          (drag.out ? this.nodes.get(node)?.ins : this.nodes.get(node)?.outs)
+            ?.get(name)
+            ?.el.classList.add("hover");
           this.sound.play("tick");
         }
         drag.snapped = best;
@@ -1533,9 +1938,17 @@ export class GraphView {
   private endWire(drag: Extract<Drag, { kind: "wire" }>, event: PointerEvent) {
     drag.temp.remove();
     this.root.classList.remove("wiring");
-    this.root.querySelectorAll(".fx-port.compatible, .fx-port.incompatible, .fx-port.hover").forEach((el) => el.classList.remove("compatible", "incompatible", "hover"));
+    this.root
+      .querySelectorAll(
+        ".fx-port.compatible, .fx-port.incompatible, .fx-port.hover",
+      )
+      .forEach((el) =>
+        el.classList.remove("compatible", "incompatible", "hover"),
+      );
     if (drag.snapped) {
-      const [from, to] = drag.out ? [drag.anchor, drag.snapped] : [drag.snapped, drag.anchor];
+      const [from, to] = drag.out
+        ? [drag.anchor, drag.snapped]
+        : [drag.snapped, drag.anchor];
       const error = this.doc.link(from, to);
       if (error) {
         this.juice.toast(error, "error");
@@ -1543,22 +1956,32 @@ export class GraphView {
       } else {
         const at = this.portPosition(to, "in");
         if (at) {
-          this.juice.burst(at[0], at[1], { count: this.theme.burst === "confetti" ? 10 : 8 });
+          this.juice.burst(at[0], at[1], {
+            count: this.theme.burst === "confetti" ? 10 : 8,
+          });
         }
         this.sound.play("connect");
       }
       return;
     }
-    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(".fx-port");
+    const hit = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>(".fx-port");
     if (hit) {
       const other = `${hit.dataset.node}.${hit.dataset.port}`;
-      const error = (hit.dataset.dir === "in") === drag.out
-        ? (drag.out ? this.doc.canConnect(drag.anchor, other) : this.doc.canConnect(other, drag.anchor))
-        : "Connect an output to an input";
+      const error =
+        (hit.dataset.dir === "in") === drag.out
+          ? drag.out
+            ? this.doc.canConnect(drag.anchor, other)
+            : this.doc.canConnect(other, drag.anchor)
+          : "Connect an output to an input";
       if (error) {
         const nodeEl = hit.closest(".fx-node");
         if (nodeEl) {
-          this.juice.shake(nodeEl, this.theme.name === "neon" ? "fx-glitch" : "fx-shake");
+          this.juice.shake(
+            nodeEl,
+            this.theme.name === "neon" ? "fx-glitch" : "fx-shake",
+          );
         }
         this.juice.toast(error, "error");
         this.sound.play("error");
@@ -1571,29 +1994,44 @@ export class GraphView {
     }
     // Dropped on nothing: add a node that takes the wire
     const type = drag.type;
-    const filter = (def: NodeDef) => drag.out
-      ? Object.values(def.inputs).some((input) => canLink(type, input.type))
-      : Object.values(def.outputs).some((output) => canLink(output, type));
-    this.palette.show(sx, sy, (def) => {
-      const [wx, wy] = this.screenToWorld(sx, sy);
-      const id = this.doc.addNode(def.id, [drag.out ? wx : wx - 190, wy - 30]);
-      this.popAdded(id);
-      // The first port of the wire's own type, else the first that fits
-      if (drag.out) {
-        const inputs = Object.entries(def.inputs);
-        const input = (inputs.find(([, i]) => i.type === type) ?? inputs.find(([, i]) => canLink(type, i.type)))?.[0];
-        if (input) {
-          this.doc.link(drag.anchor, `${id}.${input}`);
+    const filter = (def: NodeDef) =>
+      drag.out
+        ? Object.values(def.inputs).some((input) => canLink(type, input.type))
+        : Object.values(def.outputs).some((output) => canLink(output, type));
+    this.palette.show(
+      sx,
+      sy,
+      (def) => {
+        const [wx, wy] = this.screenToWorld(sx, sy);
+        const id = this.doc.addNode(def.id, [
+          drag.out ? wx : wx - 190,
+          wy - 30,
+        ]);
+        this.popAdded(id);
+        // The first port of the wire's own type, else the first that fits
+        if (drag.out) {
+          const inputs = Object.entries(def.inputs);
+          const input = (
+            inputs.find(([, i]) => i.type === type) ??
+            inputs.find(([, i]) => canLink(type, i.type))
+          )?.[0];
+          if (input) {
+            this.doc.link(drag.anchor, `${id}.${input}`);
+          }
+        } else {
+          const outputs = Object.entries(def.outputs);
+          const output = (
+            outputs.find(([, o]) => o === type) ??
+            outputs.find(([, o]) => canLink(o, type))
+          )?.[0];
+          if (output) {
+            this.doc.link(`${id}.${output}`, drag.anchor);
+          }
         }
-      } else {
-        const outputs = Object.entries(def.outputs);
-        const output = (outputs.find(([, o]) => o === type) ?? outputs.find(([, o]) => canLink(o, type)))?.[0];
-        if (output) {
-          this.doc.link(`${id}.${output}`, drag.anchor);
-        }
-      }
-      this.sound.play("connect");
-    }, { filter, title: drag.out ? `takes ${type}` : `gives ${type}` });
+        this.sound.play("connect");
+      },
+      { filter, title: drag.out ? `takes ${type}` : `gives ${type}` },
+    );
     this.sound.play("open");
   }
 
@@ -1606,12 +2044,22 @@ export class GraphView {
     const y0 = Math.min(drag.y, sy);
     const x1 = Math.max(drag.x, sx);
     const y1 = Math.max(drag.y, sy);
-    Object.assign(this.marquee.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
+    Object.assign(this.marquee.style, {
+      left: `${x0}px`,
+      top: `${y0}px`,
+      width: `${x1 - x0}px`,
+      height: `${y1 - y0}px`,
+    });
     const [wx0, wy0] = this.screenToWorld(x0, y0);
     const [wx1, wy1] = this.screenToWorld(x1, y1);
     this.selection = new Set(drag.base);
     for (const view of this.nodes.values()) {
-      if (view.x.value < wx1 && view.x.value + view.width > wx0 && view.y.value < wy1 && view.y.value + view.height > wy0) {
+      if (
+        view.x.value < wx1 &&
+        view.x.value + view.width > wx0 &&
+        view.y.value < wy1 &&
+        view.y.value + view.height > wy0
+      ) {
         this.selection.add(view.id);
       }
     }
@@ -1631,12 +2079,22 @@ export class GraphView {
     event.preventDefault();
     const [sx, sy] = this.local(event);
     // Mouse wheels and pinches zoom; two-finger scrolls pan
-    const mouseWheel = event.deltaMode === 1 || (event.deltaX === 0 && Math.abs(event.deltaY) >= 40 && Number.isInteger(event.deltaY));
+    const mouseWheel =
+      event.deltaMode === 1 ||
+      (event.deltaX === 0 &&
+        Math.abs(event.deltaY) >= 40 &&
+        Number.isInteger(event.deltaY));
     if (event.ctrlKey || event.metaKey || mouseWheel) {
-      const scale = event.deltaMode === 1 ? 0.05 : event.ctrlKey ? 0.012 : 0.0018;
+      const scale =
+        event.deltaMode === 1 ? 0.05 : event.ctrlKey ? 0.012 : 0.0018;
       this.zoomAt(sx, sy, Math.exp(-event.deltaY * scale));
     } else {
-      this.setCamera(this.cam.x - event.deltaX, this.cam.y - event.deltaY, this.cam.zoom, false);
+      this.setCamera(
+        this.cam.x - event.deltaX,
+        this.cam.y - event.deltaY,
+        this.cam.zoom,
+        false,
+      );
     }
   }
 
@@ -1654,7 +2112,11 @@ export class GraphView {
   private popAdded(id: string) {
     const view = this.nodes.get(id);
     if (view) {
-      this.juice.burst(view.x.target + view.width / 2, view.y.target + view.height / 2, { count: 10 });
+      this.juice.burst(
+        view.x.target + view.width / 2,
+        view.y.target + view.height / 2,
+        { count: 10 },
+      );
     }
     this.sound.play("add");
   }
@@ -1666,7 +2128,11 @@ export class GraphView {
     }
     for (const id of ids) {
       const view = this.nodes.get(id)!;
-      this.juice.burst(view.x.value + view.width / 2, view.y.value + view.height / 2, { count: 12 });
+      this.juice.burst(
+        view.x.value + view.width / 2,
+        view.y.value + view.height / 2,
+        { count: 12 },
+      );
     }
     this.selection.clear();
     this.doc.removeNodes(ids);
@@ -1678,7 +2144,11 @@ export class GraphView {
       return;
     }
     const target = event.target as HTMLElement;
-    if (this.palette.open || target.closest?.("input, textarea, select") || target.isContentEditable) {
+    if (
+      this.palette.open ||
+      target.closest?.("input, textarea, select") ||
+      target.isContentEditable
+    ) {
       return;
     }
     const mod = event.metaKey || event.ctrlKey;
@@ -1707,7 +2177,10 @@ export class GraphView {
       } else {
         this.groupSelection();
       }
-    } else if ((event.key === "Enter" && !mod) || (mod && event.key === "ArrowDown")) {
+    } else if (
+      (event.key === "Enter" && !mod) ||
+      (mod && event.key === "ArrowDown")
+    ) {
       const [only] = this.selection;
       if (this.selection.size !== 1 || !this.doc.isGroupNode(only)) {
         return;

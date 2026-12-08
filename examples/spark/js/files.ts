@@ -2,8 +2,19 @@
 import type * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  GpuArrays, GpuShPalette, SplatCollection, SplatGenerator, Splats, loadSplatFile as readSplatFile,
-  type AnySplatObject, type ArrayData, type ShPalette, type ShTarget, type SplatLayout, type SplatModifier, type SplatTarget,
+  GpuArrays,
+  GpuShPalette,
+  SplatCollection,
+  SplatGenerator,
+  Splats,
+  loadSplatFile as readSplatFile,
+  type AnySplatObject,
+  type ArrayData,
+  type ShPalette,
+  type ShTarget,
+  type SplatLayout,
+  type SplatModifier,
+  type SplatTarget,
 } from "@sparkjsdev/radix";
 
 export interface LoadedFile {
@@ -24,16 +35,31 @@ export interface LoadOptions {
   sh?: ShTarget;
 }
 
-export async function loadSplatFile(renderer: WebGPURenderer, url: string, { layout, encoding, onProgress, sh }: LoadOptions = {}): Promise<LoadedFile> {
-  const { splats, shPalette } = await readSplatFile(url, { layout, encoding, onProgress, sh });
+export async function loadSplatFile(
+  renderer: WebGPURenderer,
+  url: string,
+  { layout, encoding, onProgress, sh }: LoadOptions = {},
+): Promise<LoadedFile> {
+  const { splats, shPalette } = await readSplatFile(url, {
+    layout,
+    encoding,
+    onProgress,
+    sh,
+  });
   return fileOf(renderer, splats, shPalette);
 }
 
 // A table on the GPU, its LoD tree's leaves as indices
-export function fileOf(renderer: WebGPURenderer, data: ArrayData, shPalette?: ShPalette): LoadedFile {
+export function fileOf(
+  renderer: WebGPURenderer,
+  data: ArrayData,
+  shPalette?: ShPalette,
+): LoadedFile {
   const leaves = lodLeaves(data);
   return {
-    data, arrays: GpuArrays.fromData(renderer, data), indices: leaves && SplatGenerator.indices(renderer, leaves),
+    data,
+    arrays: GpuArrays.fromData(renderer, data),
+    indices: leaves && SplatGenerator.indices(renderer, leaves),
     shPalette: shPalette && GpuShPalette.upload(renderer, shPalette),
   };
 }
@@ -59,14 +85,29 @@ function lodLeaves(data: ArrayData) {
 }
 
 // modifiers run in object space
-export function fileObject(file: LoadedFile, { matrixWorld, modifiers }: {
-  matrixWorld?: THREE.Matrix4;
-  modifiers?: SplatModifier[];
-} = {}): AnySplatObject {
+export function fileObject(
+  file: LoadedFile,
+  {
+    matrixWorld,
+    modifiers,
+  }: {
+    matrixWorld?: THREE.Matrix4;
+    modifiers?: SplatModifier[];
+  } = {},
+): AnySplatObject {
   const { arrays, indices, shPalette } = file;
   if (!indices && !modifiers) {
     return SplatCollection.arrays(arrays, { matrixWorld, shPalette });
   }
-  const generator = SplatGenerator.forArrays(arrays, { remap: indices ? "indices" : undefined, modifiers, shPalette });
-  return { generator, data: { splats: arrays, indices, shPalette }, count: indices ? indices.count : arrays.count, matrixWorld };
+  const generator = SplatGenerator.forArrays(arrays, {
+    remap: indices ? "indices" : undefined,
+    modifiers,
+    shPalette,
+  });
+  return {
+    generator,
+    data: { splats: arrays, indices, shPalette },
+    count: indices ? indices.count : arrays.count,
+    matrixWorld,
+  };
 }

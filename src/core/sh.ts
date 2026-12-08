@@ -27,7 +27,12 @@ export interface ShCodec {
    * @param coeffs Sh.COEFFICIENTS[degree] * 3 values.
    * @param at The first word.
    */
-  encode(coeffs: ArrayLike<number>, degree: ShDegree, out: Uint32Array, at: number): void;
+  encode(
+    coeffs: ArrayLike<number>,
+    degree: ShDegree,
+    out: Uint32Array,
+    at: number,
+  ): void;
   /**
    * Decodes an entry.
    *
@@ -35,7 +40,12 @@ export interface ShCodec {
    * @param out Holds at least Sh.COEFFICIENTS[degree] * 3 values.
    * @return out.
    */
-  decode(words: Uint32Array, at: number, degree: ShDegree, out: Float32Array): Float32Array;
+  decode(
+    words: Uint32Array,
+    at: number,
+    degree: ShDegree,
+    out: Float32Array,
+  ): Float32Array;
 }
 
 /** A per-splat SH bundle, as Sh.find returns it. */
@@ -50,8 +60,18 @@ const MAX_DEGREE = 4;
 const VALUES = COEFFICIENTS[MAX_DEGREE] * 3;
 const PACKED_BAND_BYTES = [10, 16, 22, 28];
 const PACKED_BYTES = [0, 10, 26, 48, 76];
-const EXT_CHANNELS: Record<ShDegree, string[]> = { 1: ["A"], 2: ["A", "B"], 3: ["A", "B", "C", "D"], 4: ["A", "B", "C", "D", "E", "F"] };
-const PACKED_CHANNELS: Record<ShDegree, string[]> = { 1: ["A"], 2: ["A", "B"], 3: ["A", "B", "C"], 4: ["A", "B", "C", "D", "E"] };
+const EXT_CHANNELS: Record<ShDegree, string[]> = {
+  1: ["A"],
+  2: ["A", "B"],
+  3: ["A", "B", "C", "D"],
+  4: ["A", "B", "C", "D", "E", "F"],
+};
+const PACKED_CHANNELS: Record<ShDegree, string[]> = {
+  1: ["A"],
+  2: ["A", "B"],
+  3: ["A", "B", "C"],
+  4: ["A", "B", "C", "D", "E"],
+};
 
 const SCALE_BIAS = 192;
 const SCALE_STEPS = 16;
@@ -65,7 +85,10 @@ export function encodeShScale(max: number) {
   if (!(max > 0)) {
     return 0;
   }
-  let code = Math.max(1, Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS));
+  let code = Math.max(
+    1,
+    Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS),
+  );
   while (code < 255 && decodeShScale(code) < max) {
     code += 1;
   }
@@ -81,10 +104,16 @@ export function decodeShScale(code: number) {
   return code === 0 ? 0 : 2 ** ((code - SCALE_BIAS) / SCALE_STEPS);
 }
 
-const getByte = (words: Uint32Array, at: number, b: number) => (words[at + (b >> 2)] >>> ((b & 3) * 8)) & 0xff;
+const getByte = (words: Uint32Array, at: number, b: number) =>
+  (words[at + (b >> 2)] >>> ((b & 3) * 8)) & 0xff;
 
 // Packs bytes into words, zero-padding the last: startBytes, putByte, endBytes
-const bytes: { out: Uint32Array; at: number; word: number; shift: number } = { out: new Uint32Array(0), at: 0, word: 0, shift: 0 };
+const bytes: { out: Uint32Array; at: number; word: number; shift: number } = {
+  out: new Uint32Array(0),
+  at: 0,
+  word: 0,
+  shift: 0,
+};
 const startBytes = (out: Uint32Array, at: number) => {
   bytes.out = out;
   bytes.at = at;
@@ -148,7 +177,14 @@ const packed: ShCodec = {
       const scale = decodeShScale(code);
       putByte(code);
       for (let v = first; v < end; v += 1) {
-        putByte(scale > 0 ? Math.max(-127, Math.min(127, Math.round((coeffs[v] / scale) * 127))) : 0);
+        putByte(
+          scale > 0
+            ? Math.max(
+                -127,
+                Math.min(127, Math.round((coeffs[v] / scale) * 127)),
+              )
+            : 0,
+        );
       }
     }
     endBytes();
@@ -160,7 +196,8 @@ const packed: ShCodec = {
       const end = COEFFICIENTS[band + 1] * 3;
       const scale = decodeShScale(getByte(words, at, byte)) / 127;
       for (let v = first; v < end; v += 1) {
-        out[v] = ((getByte(words, at, byte + 1 + v - first) << 24) >> 24) * scale;
+        out[v] =
+          ((getByte(words, at, byte + 1 + v - first) << 24) >> 24) * scale;
       }
       byte += PACKED_BAND_BYTES[band];
     }
@@ -171,7 +208,10 @@ const packed: ShCodec = {
 const CODECS: Record<ShCodecName, ShCodec> = { ext, packed };
 
 // For Sh.find: each label's codec, with bit d set for each degree d that has it
-const channelLookup = new Map<string, { codec: ShCodecName; degrees: number }>();
+const channelLookup = new Map<
+  string,
+  { codec: ShCodecName; degrees: number }
+>();
 const channelCounts = {} as Record<ShCodecName, number[]>;
 for (const codec of Object.values(CODECS)) {
   channelCounts[codec.name] = [0, 0, 0, 0, 0];
@@ -190,7 +230,8 @@ for (const codec of Object.values(CODECS)) {
   }
 }
 
-const shDegreeOf = (n: number): ShDegree | undefined => (n === 1 || n === 2 || n === 3 || n === 4 ? n : undefined);
+const shDegreeOf = (n: number): ShDegree | undefined =>
+  n === 1 || n === 2 || n === 3 || n === 4 ? n : undefined;
 
 /**
  * Spherical harmonics codecs, per-splat bundles and the CPU evaluator, matching
@@ -239,12 +280,24 @@ export class Sh {
 
   /** Defines a codec's per-splat bundle. */
   static bundle(codec: ShCodecName, degree: ShDegree): BundleDef {
-    return defineBundle(Object.fromEntries(Sh.codec(codec).channels(degree).map((suffix) => [`${codec}Sh${suffix}`, "uint32x4" as const])));
+    return defineBundle(
+      Object.fromEntries(
+        Sh.codec(codec)
+          .channels(degree)
+          .map((suffix) => [`${codec}Sh${suffix}`, "uint32x4" as const]),
+      ),
+    );
   }
 
   /** Adds an empty per-splat SH bundle to a table. */
-  static add(data: ArrayData, codec: ShCodecName, degree: ShDegree): ArrayBundle {
-    data.addBundle(Sh.bundleName(codec), Sh.bundle(codec, degree), { meta: { codec, degree } });
+  static add(
+    data: ArrayData,
+    codec: ShCodecName,
+    degree: ShDegree,
+  ): ArrayBundle {
+    data.addBundle(Sh.bundleName(codec), Sh.bundle(codec, degree), {
+      meta: { codec, degree },
+    });
     return data.bundles[Sh.bundleName(codec)];
   }
 
@@ -253,7 +306,9 @@ export class Sh {
    *
    * @param bundles The bundles of an ArrayData or GpuArrays.
    */
-  static find(bundles: Record<string, BundleLike & { meta?: Record<string, unknown> }>): FoundSh | undefined {
+  static find(
+    bundles: Record<string, BundleLike & { meta?: Record<string, unknown> }>,
+  ): FoundSh | undefined {
     // Called per object per frame, so it allocates only its result
     for (const name in bundles) {
       const bundle = bundles[name];
@@ -262,7 +317,11 @@ export class Sh {
       let count = 0;
       for (const label in bundle.channels) {
         const entry = channelLookup.get(label);
-        if (!entry || bundle.channels[label]?.format !== "uint32x4" || (codec !== undefined && entry.codec !== codec)) {
+        if (
+          !entry ||
+          bundle.channels[label]?.format !== "uint32x4" ||
+          (codec !== undefined && entry.codec !== codec)
+        ) {
           codec = undefined;
           break;
         }
@@ -291,7 +350,11 @@ export class Sh {
    *   in meta.ignoredShDegree.
    * @return The encoder, or undefined when there is no SH or it is skipped.
    */
-  static prepare(data: ArrayData, degree: number, target: ShTarget = "ext"): ((i: number, coeffs: ArrayLike<number>) => void) | undefined {
+  static prepare(
+    data: ArrayData,
+    degree: number,
+    target: ShTarget = "ext",
+  ): ((i: number, coeffs: ArrayLike<number>) => void) | undefined {
     const d = shDegreeOf(degree);
     data.meta.ignoredShDegree = d && target === false ? d : 0;
     if (!d || target === false) {
@@ -307,7 +370,10 @@ export class Sh {
    *
    * @param [found=Sh.find(data.bundles)] The bundle.
    */
-  static encoder(data: ArrayData, found = Sh.find(data.bundles)): (i: number, coeffs: ArrayLike<number>) => void {
+  static encoder(
+    data: ArrayData,
+    found = Sh.find(data.bundles),
+  ): (i: number, coeffs: ArrayLike<number>) => void {
     if (!found) {
       throw new Error("No SH bundle");
     }
@@ -337,7 +403,10 @@ export class Sh {
    * @return The decoder, whose out holds at least COEFFICIENTS[degree] * 3
    *   values.
    */
-  static decoder(data: ArrayData, found = Sh.find(data.bundles)): (i: number, out: Float32Array) => Float32Array {
+  static decoder(
+    data: ArrayData,
+    found = Sh.find(data.bundles),
+  ): (i: number, out: Float32Array) => Float32Array {
     if (!found) {
       throw new Error("No SH bundle");
     }
@@ -367,7 +436,11 @@ export class Sh {
    *   degree.
    * @return data itself when it already is in codec, else a new table.
    */
-  static convert(data: ArrayData, codec: ShCodecName, { degree }: { degree?: ShDegree } = {}): ArrayData {
+  static convert(
+    data: ArrayData,
+    codec: ShCodecName,
+    { degree }: { degree?: ShDegree } = {},
+  ): ArrayData {
     const found = Sh.find(data.bundles);
     if (!found) {
       return data;
@@ -394,12 +467,21 @@ export class Sh {
    *
    * @param dir A unit vector in object space, from the view to the splat.
    */
-  static evaluate(coeffs: ArrayLike<number>, dir: { x: number; y: number; z: number }, degree: number, out = [0, 0, 0]) {
+  static evaluate(
+    coeffs: ArrayLike<number>,
+    dir: { x: number; y: number; z: number },
+    degree: number,
+    out = [0, 0, 0],
+  ) {
     Sh.basis(dir, basis);
     out[0] = 0;
     out[1] = 0;
     out[2] = 0;
-    for (let k = 0; k < COEFFICIENTS[Math.max(0, Math.min(MAX_DEGREE, degree))]; k += 1) {
+    for (
+      let k = 0;
+      k < COEFFICIENTS[Math.max(0, Math.min(MAX_DEGREE, degree))];
+      k += 1
+    ) {
       out[0] += coeffs[k * 3] * basis[k];
       out[1] += coeffs[k * 3 + 1] * basis[k];
       out[2] += coeffs[k * 3 + 2] * basis[k];
@@ -413,7 +495,10 @@ export class Sh {
    * @param dir A unit vector.
    * @return out.
    */
-  static basis<T extends Float64Array | Float32Array | number[] = Float64Array>(dir: { x: number; y: number; z: number }, out: T = new Float64Array(COEFFICIENTS[MAX_DEGREE]) as T): T {
+  static basis<T extends Float64Array | Float32Array | number[] = Float64Array>(
+    dir: { x: number; y: number; z: number },
+    out: T = new Float64Array(COEFFICIENTS[MAX_DEGREE]) as T,
+  ): T {
     const { x, y, z } = dir;
     const xx = x * x;
     const yy = y * y;
@@ -449,14 +534,28 @@ export class Sh {
 
 const basis = new Float64Array(COEFFICIENTS[MAX_DEGREE]);
 
-const channelArrays = (bundle: ArrayBundle) => Object.values(bundle.channels).map((channel) => channel.data as Uint32Array);
-const channelRecord = (bundle: ArrayBundle) => Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data])) as Record<string, TypedArray>;
+const channelArrays = (bundle: ArrayBundle) =>
+  Object.values(bundle.channels).map((channel) => channel.data as Uint32Array);
+const channelRecord = (bundle: ArrayBundle) =>
+  Object.fromEntries(
+    Object.entries(bundle.channels).map(([label, channel]) => [
+      label,
+      channel.data,
+    ]),
+  ) as Record<string, TypedArray>;
 
 function shareBundles(data: ArrayData, without: string) {
-  const out = new ArrayData({ count: data.count, capacity: data.capacity, meta: { ...data.meta } });
+  const out = new ArrayData({
+    count: data.count,
+    capacity: data.capacity,
+    meta: { ...data.meta },
+  });
   for (const [name, bundle] of Object.entries(data.bundles)) {
     if (name !== without) {
-      out.addBundle(name, bundle.def, { data: channelRecord(bundle), meta: bundle.meta });
+      out.addBundle(name, bundle.def, {
+        data: channelRecord(bundle),
+        meta: bundle.meta,
+      });
     }
   }
   return out;
@@ -497,7 +596,12 @@ export class ShPalette {
    *
    * @param [options.stride=ShPalette.strideOf(codec, degree)] Texels per entry.
    */
-  static create({ codec, degree, size, stride }: {
+  static create({
+    codec,
+    degree,
+    size,
+    stride,
+  }: {
     codec: ShCodecName;
     degree: ShDegree;
     size: number;
@@ -505,10 +609,14 @@ export class ShPalette {
   }): ShPalette {
     const s = stride ?? ShPalette.strideOf(codec, degree);
     if (s < Sh.texels(codec, degree)) {
-      throw new Error(`Palette stride ${s} below the codec's ${Sh.texels(codec, degree)} texels`);
+      throw new Error(
+        `Palette stride ${s} below the codec's ${Sh.texels(codec, degree)} texels`,
+      );
     }
     const data = new ArrayData({ count: size * s, meta: {} });
-    data.addBundle("shPalette", PALETTE, { meta: { codec, degree, size, stride: s } });
+    data.addBundle("shPalette", PALETTE, {
+      meta: { codec, degree, size, stride: s },
+    });
     return new ShPalette(data);
   }
 
@@ -540,7 +648,12 @@ export class ShPalette {
 
   /** Encodes entry n. */
   set(n: number, coeffs: ArrayLike<number>) {
-    Sh.codec(this.codec).encode(coeffs, this.degree, this.words, n * this.stride * 4);
+    Sh.codec(this.codec).encode(
+      coeffs,
+      this.degree,
+      this.words,
+      n * this.stride * 4,
+    );
   }
 
   /**
@@ -549,7 +662,12 @@ export class ShPalette {
    * @return out.
    */
   get(n: number, out: Float32Array = new Float32Array(VALUES)): Float32Array {
-    return Sh.codec(this.codec).decode(this.words, n * this.stride * 4, this.degree, out);
+    return Sh.codec(this.codec).decode(
+      this.words,
+      n * this.stride * 4,
+      this.degree,
+      out,
+    );
   }
 
   /**
@@ -559,7 +677,12 @@ export class ShPalette {
    *   entry.
    */
   convert(codec: ShCodecName, { stride }: { stride?: number } = {}): ShPalette {
-    const out = ShPalette.create({ codec, degree: this.degree, size: this.size, stride });
+    const out = ShPalette.create({
+      codec,
+      degree: this.degree,
+      size: this.size,
+      stride,
+    });
     const coeffs = new Float32Array(VALUES);
     for (let n = 0; n < this.size; n += 1) {
       out.set(n, this.get(n, coeffs));
@@ -574,7 +697,11 @@ export class ShPalette {
    * @param [codec=this.codec] The codec's name.
    * @return data.
    */
-  expand(data: ArrayData, labels: ArrayLike<number>, codec: ShCodecName = this.codec) {
+  expand(
+    data: ArrayData,
+    labels: ArrayLike<number>,
+    codec: ShCodecName = this.codec,
+  ) {
     Sh.add(data, codec, this.degree);
     const encode = Sh.encoder(data);
     const coeffs = new Float32Array(VALUES);
@@ -596,6 +723,10 @@ export class ShPalette {
     if (!labels) {
       return data;
     }
-    return this.expand(shareBundles(data, "shLabel"), labels.subarray(0, data.count), codec);
+    return this.expand(
+      shareBundles(data, "shLabel"),
+      labels.subarray(0, data.count),
+      codec,
+    );
   }
 }

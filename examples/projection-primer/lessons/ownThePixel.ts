@@ -1,9 +1,19 @@
 // Lesson 5: a whole fragment stage, where every splat's footprint is a picture
-import { FLIGHT, confetti, view, type Context, type Lesson } from "../lesson.js";
+import {
+  FLIGHT,
+  confetti,
+  view,
+  type Context,
+  type Lesson,
+} from "../lesson.js";
 import { STAMPS, setLetter, stamp, type Stamp } from "../projections.js";
 import { Spring } from "../spring.js";
 
-const CHOICES: { id: Stamp; label: string }[] = [{ id: "star", label: "★" }, { id: "heart", label: "♥" }, { id: "ring", label: "◯" }];
+const CHOICES: { id: Stamp; label: string }[] = [
+  { id: "star", label: "★" },
+  { id: "heart", label: "♥" },
+  { id: "ring", label: "◯" },
+];
 const LETTERS = "RADIXSPLAT&?!@#";
 
 let chosen: Stamp = "star";
@@ -39,13 +49,30 @@ export const ownThePixel: Lesson = {
     stamp.from.value = STAMPS.indexOf("disc");
     blend.set(0);
     blend.target = 1;
-    stage.pool.morphTo([{ key: "confetti", rows: confetti(), breath: 0.004 }], FLIGHT);
+    stage.pool.morphTo(
+      [{ key: "confetti", rows: confetti(), breath: 0.004 }],
+      FLIGHT,
+    );
     view(stage, { spin: 0.18 });
   },
   screen: () => ({
-    caption: "`fragment` can also be one function that replaces the whole stage, and so can `vertex`. Use parts for small changes, and a function when you need nothing from the base. Here the function samples a picture at the pixel's position in the quad, so each splat takes that shape. `SplatProjection.output` discards nearly transparent pixels and premultiplies the color.",
+    caption:
+      "`fragment` can also be one function that replaces the whole stage, and so can `vertex`. Use parts for small changes, and a function when you need nothing from the base. Here the function samples a picture at the pixel's position in the quad, so each splat takes that shape. `SplatProjection.output` discards nearly transparent pixels and premultiplies the color.",
     code: "fragment: ({ varyings: v }) =>\n  SplatProjection.output(v.rgb,\n    v.opacity.mul(picture.sample(uvOf(v)).a))",
-    chips: [...CHOICES.map(({ id, label }) => ({ id, label, name: id, lit: chosen === id })), { id: "letter", label: letter, name: `the letter ${letter}`, lit: chosen === "letter" }],
+    chips: [
+      ...CHOICES.map(({ id, label }) => ({
+        id,
+        label,
+        name: id,
+        lit: chosen === id,
+      })),
+      {
+        id: "letter",
+        label: letter,
+        name: `the letter ${letter}`,
+        lit: chosen === "letter",
+      },
+    ],
     prompt: "Pick a shape, or type a letter:",
     hint: "zoom in to see single splats",
   }),

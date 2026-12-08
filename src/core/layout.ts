@@ -33,7 +33,8 @@ export class TextureLayout {
   /** The most elements per texel. */
   static readonly MAX_PACKING = 4;
   /** Elements that fill whole rows at every packing. */
-  static readonly ROW_ELEMENTS = TextureLayout.WIDTH * TextureLayout.MAX_PACKING;
+  static readonly ROW_ELEMENTS =
+    TextureLayout.WIDTH * TextureLayout.MAX_PACKING;
   // Every WebGL2 device's MAX_TEXTURE_SIZE allows this
   /** The largest height, in rows. */
   static readonly MAX_HEIGHT = 4096;
@@ -66,7 +67,10 @@ export class TextureLayout {
   /** Returns the layout for a number of texels, throwing when they do not fit. */
   static for(texels: number): TextureLayout {
     const rows = Math.max(1, Math.ceil(texels / TextureLayout.WIDTH));
-    const height = Math.min(TextureLayout.MAX_HEIGHT, 2 ** Math.max(0, Math.floor(Math.log2(rows / 2))));
+    const height = Math.min(
+      TextureLayout.MAX_HEIGHT,
+      2 ** Math.max(0, Math.floor(Math.log2(rows / 2))),
+    );
 
     // At least 2, since WebGL renders to one layer only of multi-layer targets
     const layers = Math.max(2, Math.ceil(rows / height));
@@ -78,7 +82,10 @@ export class TextureLayout {
 
   /** Rounds a capacity up to whole rows at every packing, a multiple of 4096. */
   static alignCapacity(count: number) {
-    return Math.max(1, Math.ceil(count / TextureLayout.ROW_ELEMENTS)) * TextureLayout.ROW_ELEMENTS;
+    return (
+      Math.max(1, Math.ceil(count / TextureLayout.ROW_ELEMENTS)) *
+      TextureLayout.ROW_ELEMENTS
+    );
   }
 
   /** Covers a range of texels with the fewest rectangles. */
@@ -109,7 +116,13 @@ export class TextureLayout {
   }
 
   /** Splits a copy between two layouts into rectangles. */
-  static copySpans(src: TextureLayout, srcStart: number, dst: TextureLayout, dstStart: number, count: number): CopySpan[] {
+  static copySpans(
+    src: TextureLayout,
+    srcStart: number,
+    dst: TextureLayout,
+    dstStart: number,
+    count: number,
+  ): CopySpan[] {
     const width = TextureLayout.WIDTH;
     const position = (layout: TextureLayout, t: number) => {
       const layerSize = width * layout.height;
@@ -127,10 +140,19 @@ export class TextureLayout {
 
       let span: CopySpan;
       if (s.x === 0 && d.x === 0 && left >= width) {
-        const rows = Math.min(Math.floor(left / width), src.height - s.y, dst.height - d.y);
+        const rows = Math.min(
+          Math.floor(left / width),
+          src.height - s.y,
+          dst.height - d.y,
+        );
         span = { src: s, dst: d, width, rows };
       } else {
-        span = { src: s, dst: d, width: Math.min(left, width - s.x, width - d.x), rows: 1 };
+        span = {
+          src: s,
+          dst: d,
+          width: Math.min(left, width - s.x, width - d.x),
+          rows: 1,
+        };
       }
       spans.push(span);
       done += span.width * span.rows;

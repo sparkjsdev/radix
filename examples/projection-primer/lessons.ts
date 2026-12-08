@@ -11,4 +11,15 @@ import { remix } from "./lessons/remix.js";
 import { title } from "./lessons/title.js";
 import { vertexParts } from "./lessons/vertexParts.js";
 
-export const LESSONS: Lesson[] = [title, oneSplatLesson, fragmentParts, vertexParts, ownWords, ownThePixel, dataPerObject, orderAndBlend, moreThanColor, remix];
+export const LESSONS: Lesson[] = [
+  title,
+  oneSplatLesson,
+  fragmentParts,
+  vertexParts,
+  ownWords,
+  ownThePixel,
+  dataPerObject,
+  orderAndBlend,
+  moreThanColor,
+  remix,
+];

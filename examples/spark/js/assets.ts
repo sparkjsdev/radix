@@ -62,10 +62,16 @@ export function asset(name: string) {
   return localBase ? `${localBase.replace(/\/$/, "")}/${name}` : ASSETS[name];
 }
 
-type GlbMaterial = THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null };
+type GlbMaterial = THREE.Material & {
+  color?: THREE.Color;
+  map?: THREE.Texture | null;
+};
 
 // unlit follows Spark's loadDelitGLB; "env" also renders back faces, for environment spheres
-export async function loadGlb(name: string, { unlit }: { unlit?: boolean | "env" } = {}) {
+export async function loadGlb(
+  name: string,
+  { unlit }: { unlit?: boolean | "env" } = {},
+) {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   const { scene } = await new GLTFLoader().loadAsync(asset(name));
   if (!unlit) {
@@ -77,7 +83,9 @@ export async function loadGlb(name: string, { unlit }: { unlit?: boolean | "env"
     if (!mesh.isMesh) {
       return;
     }
-    const material = new THREE.MeshBasicMaterial({ map: mesh.material.map ?? null });
+    const material = new THREE.MeshBasicMaterial({
+      map: mesh.material.map ?? null,
+    });
     if (mesh.material.color) {
       material.color.copy(mesh.material.color);
     }

@@ -1,7 +1,26 @@
 import {
-  boundaryNode, canLink, GROUP_INPUT, GROUP_OUTPUT, GROUP_PREFIX, groupOf, groupsInside, instancePaths, linkSources, splitPort, validate,
-  valueFits, withGroups, zeroValue, type Graph, type GraphGroup, type GraphLevel, type GraphNode, type NodeDef, type NodeLookup,
-  type PortType, type Value,
+  boundaryNode,
+  canLink,
+  GROUP_INPUT,
+  GROUP_OUTPUT,
+  GROUP_PREFIX,
+  groupOf,
+  groupsInside,
+  instancePaths,
+  linkSources,
+  splitPort,
+  validate,
+  valueFits,
+  withGroups,
+  zeroValue,
+  type Graph,
+  type GraphGroup,
+  type GraphLevel,
+  type GraphNode,
+  type NodeDef,
+  type NodeLookup,
+  type PortType,
+  type Value,
 } from "./fx/index.js";
 
 export interface EditorRegistry extends NodeLookup {
@@ -24,9 +43,21 @@ const HISTORY = 200;
 // The boundary nodes' port that adds a group port when wired
 export const NEW_PORT = "+";
 
-const sanitize = (text: string) => text.replace(/[^A-Za-z0-9_-]/g, "").replace(/^[^A-Za-z_]+/, "") || "port";
+const sanitize = (text: string) =>
+  text.replace(/[^A-Za-z0-9_-]/g, "").replace(/^[^A-Za-z_]+/, "") || "port";
 // "Noise scale" -> "noiseScale"
-const camel = (text: string) => sanitize(text.trim().split(/\s+/).map((word, i) => (i === 0 ? word.charAt(0).toLowerCase() + word.slice(1) : word.charAt(0).toUpperCase() + word.slice(1))).join(""));
+const camel = (text: string) =>
+  sanitize(
+    text
+      .trim()
+      .split(/\s+/)
+      .map((word, i) =>
+        i === 0
+          ? word.charAt(0).toLowerCase() + word.slice(1)
+          : word.charAt(0).toUpperCase() + word.slice(1),
+      )
+      .join(""),
+  );
 
 export class GraphDoc {
   graph: Graph;
@@ -91,7 +122,11 @@ export class GraphDoc {
 
   // Node types at this level (groups and, inside one, its boundary nodes)
   get lookup(): NodeLookup {
-    this.cachedLookup ??= withGroups(this.registry, this.graph.groups, this.groupName);
+    this.cachedLookup ??= withGroups(
+      this.registry,
+      this.graph.groups,
+      this.groupName,
+    );
     return this.cachedLookup;
   }
 
@@ -99,11 +134,17 @@ export class GraphDoc {
   placeableGroups(): string[] {
     const here = this.groupName;
     const groups = this.graph.groups ?? {};
-    return Object.keys(groups).filter((name) => here === undefined || (name !== here && !groupsInside(groups, name).has(here)));
+    return Object.keys(groups).filter(
+      (name) =>
+        here === undefined ||
+        (name !== here && !groupsInside(groups, name).has(here)),
+    );
   }
 
   paletteDefs(): NodeDef[] {
-    const groups = this.placeableGroups().map((name) => this.lookup.get(`${GROUP_PREFIX}${name}`)!).filter(Boolean);
+    const groups = this.placeableGroups()
+      .map((name) => this.lookup.get(`${GROUP_PREFIX}${name}`)!)
+      .filter(Boolean);
     return [...this.registry.list(), ...groups];
   }
 
@@ -136,7 +177,9 @@ export class GraphDoc {
   // A param at this level as flat names, one per instance of the group
   flatParams(param: string): string[] {
     const name = this.groupName;
-    return name === undefined ? [param] : instancePaths(this.graph, name).map((prefix) => `${prefix}/${param}`);
+    return name === undefined
+      ? [param]
+      : instancePaths(this.graph, name).map((prefix) => `${prefix}/${param}`);
   }
 
   get canUndo() {
@@ -168,7 +211,11 @@ export class GraphDoc {
   // Optional, unlinked and without a value: build sees nothing
   isAbsent(node: string, input: string) {
     const def = this.def(node)?.inputs[input];
-    return def?.optional === true && !this.sourceOf(`${node}.${input}`) && this.level.nodes[node].inputs?.[input] === undefined;
+    return (
+      def?.optional === true &&
+      !this.sourceOf(`${node}.${input}`) &&
+      this.level.nodes[node].inputs?.[input] === undefined
+    );
   }
 
   // Undo snapshot, unless this edit continues the gesture key
@@ -225,7 +272,10 @@ export class GraphDoc {
   addNode(type: string, position: [number, number]) {
     this.record();
     const id = this.newId(type);
-    this.level.nodes[id] = { type, position: [Math.round(position[0]), Math.round(position[1])] };
+    this.level.nodes[id] = {
+      type,
+      position: [Math.round(position[0]), Math.round(position[1])],
+    };
     this.emit({ kind: "structure" });
     return id;
   }
@@ -233,15 +283,29 @@ export class GraphDoc {
   removeNodes(ids: Iterable<string>) {
     const level = this.level;
     // A group keeps its boundary nodes
-    const gone = new Set([...ids].filter((id) => level.nodes[id] && level.nodes[id].type !== GROUP_INPUT && level.nodes[id].type !== GROUP_OUTPUT));
+    const gone = new Set(
+      [...ids].filter(
+        (id) =>
+          level.nodes[id] &&
+          level.nodes[id].type !== GROUP_INPUT &&
+          level.nodes[id].type !== GROUP_OUTPUT,
+      ),
+    );
     if (gone.size === 0) {
       return;
     }
     this.record();
     gone.forEach((id) => delete level.nodes[id]);
-    level.links = level.links.filter((link) => !gone.has(splitPort(link.from)[0]) && !gone.has(splitPort(link.to)[0]));
+    level.links = level.links.filter(
+      (link) =>
+        !gone.has(splitPort(link.from)[0]) && !gone.has(splitPort(link.to)[0]),
+    );
     if (level.params) {
-      level.params = Object.fromEntries(Object.entries(level.params).filter(([, port]) => !gone.has(splitPort(port)[0])));
+      level.params = Object.fromEntries(
+        Object.entries(level.params).filter(
+          ([, port]) => !gone.has(splitPort(port)[0]),
+        ),
+      );
     }
     this.emit({ kind: "structure" });
   }
@@ -250,8 +314,10 @@ export class GraphDoc {
   canConnect(from: string, to: string): string | undefined {
     const [fromNode, fromPort] = splitPort(from);
     const [toNode, toPort] = splitPort(to);
-    const newIn = fromPort === NEW_PORT && this.level.nodes[fromNode]?.type === GROUP_INPUT;
-    const newOut = toPort === NEW_PORT && this.level.nodes[toNode]?.type === GROUP_OUTPUT;
+    const newIn =
+      fromPort === NEW_PORT && this.level.nodes[fromNode]?.type === GROUP_INPUT;
+    const newOut =
+      toPort === NEW_PORT && this.level.nodes[toNode]?.type === GROUP_OUTPUT;
     const fromType = newIn ? undefined : this.def(fromNode)?.outputs[fromPort];
     const toType = newOut ? undefined : this.def(toNode)?.inputs[toPort]?.type;
     if ((!fromType && !newIn) || (!toType && !newOut) || (newIn && newOut)) {
@@ -314,18 +380,33 @@ export class GraphDoc {
     level.links = level.links.filter((link) => link.to !== to);
     level.links.push({ from, to });
     if (level.params) {
-      level.params = Object.fromEntries(Object.entries(level.params).filter(([, port]) => port !== to));
+      level.params = Object.fromEntries(
+        Object.entries(level.params).filter(([, port]) => port !== to),
+      );
     }
     this.emit({ kind: "structure" });
     return undefined;
   }
 
   // Adds a group port without record or emit, and returns its name
-  private addPort(group: GraphGroup, dir: "in" | "out", name: string, type: PortType, value?: Value, like?: { min?: number; max?: number; step?: number }) {
+  private addPort(
+    group: GraphGroup,
+    dir: "in" | "out",
+    name: string,
+    type: PortType,
+    value?: Value,
+    like?: { min?: number; max?: number; step?: number },
+  ) {
     const ports = dir === "in" ? group.inputs : group.outputs;
     const port = this.newId(sanitize(name), ports);
     if (dir === "in") {
-      group.inputs[port] = { type, default: structuredClone(value ?? zeroValue(type)), min: like?.min, max: like?.max, step: like?.step };
+      group.inputs[port] = {
+        type,
+        default: structuredClone(value ?? zeroValue(type)),
+        min: like?.min,
+        max: like?.max,
+        step: like?.step,
+      };
     } else {
       group.outputs[port] = type;
     }
@@ -336,7 +417,11 @@ export class GraphDoc {
   removeGroupPort(dir: "in" | "out", port: string) {
     const name = this.groupName;
     const group = this.group;
-    if (name === undefined || !group || !(dir === "in" ? group.inputs[port] : group.outputs[port])) {
+    if (
+      name === undefined ||
+      !group ||
+      !(dir === "in" ? group.inputs[port] : group.outputs[port])
+    ) {
       return;
     }
     this.record();
@@ -345,27 +430,41 @@ export class GraphDoc {
     } else {
       delete group.outputs[port];
     }
-    const boundary = boundaryNode(group, dir === "in" ? GROUP_INPUT : GROUP_OUTPUT)!;
+    const boundary = boundaryNode(
+      group,
+      dir === "in" ? GROUP_INPUT : GROUP_OUTPUT,
+    )!;
     const inside = `${boundary}.${port}`;
-    group.links = group.links.filter((link) => link.from !== inside && link.to !== inside);
+    group.links = group.links.filter(
+      (link) => link.from !== inside && link.to !== inside,
+    );
     if (dir === "out") {
       const node = group.nodes[boundary];
       if (node.inputs) {
         delete node.inputs[port];
       }
     }
-    for (const level of [this.graph, ...Object.values(this.graph.groups ?? {})]) {
+    for (const level of [
+      this.graph,
+      ...Object.values(this.graph.groups ?? {}),
+    ]) {
       for (const [id, node] of Object.entries(level.nodes)) {
         if (node.type !== `${GROUP_PREFIX}${name}`) {
           continue;
         }
         const outside = `${id}.${port}`;
-        level.links = level.links.filter((link) => (dir === "in" ? link.to !== outside : link.from !== outside));
+        level.links = level.links.filter((link) =>
+          dir === "in" ? link.to !== outside : link.from !== outside,
+        );
         if (dir === "in" && node.inputs) {
           delete node.inputs[port];
         }
         if (level.params) {
-          level.params = Object.fromEntries(Object.entries(level.params).filter(([, target]) => target !== outside));
+          level.params = Object.fromEntries(
+            Object.entries(level.params).filter(
+              ([, target]) => target !== outside,
+            ),
+          );
         }
       }
     }
@@ -403,14 +502,23 @@ export class GraphDoc {
     this.record(gesture);
     target.inputs = { ...target.inputs, [input]: structuredClone(value) };
     const param = `${node}.${input}`;
-    this.emit(absent ? { kind: "structure" } : this.sourceOf(param) ? { kind: "layout" } : { kind: "value", param, params: this.flatParams(param), value });
+    this.emit(
+      absent
+        ? { kind: "structure" }
+        : this.sourceOf(param)
+          ? { kind: "layout" }
+          : { kind: "value", param, params: this.flatParams(param), value },
+    );
   }
 
   // Make an optional input absent again
   clearValue(node: string, input: string) {
     const level = this.level;
     const target = level.nodes[node];
-    if (target?.inputs?.[input] === undefined || !this.def(node)?.inputs[input]?.optional) {
+    if (
+      target?.inputs?.[input] === undefined ||
+      !this.def(node)?.inputs[input]?.optional
+    ) {
       return;
     }
     this.record();
@@ -418,7 +526,11 @@ export class GraphDoc {
     delete inputs[input];
     target.inputs = inputs;
     if (level.params) {
-      level.params = Object.fromEntries(Object.entries(level.params).filter(([, port]) => port !== `${node}.${input}`));
+      level.params = Object.fromEntries(
+        Object.entries(level.params).filter(
+          ([, port]) => port !== `${node}.${input}`,
+        ),
+      );
     }
     this.emit({ kind: "structure" });
   }
@@ -438,7 +550,12 @@ export class GraphDoc {
     const nodes = this.level.nodes;
     const moved = [...positions].filter(([id, [x, y]]) => {
       const position = nodes[id]?.position;
-      return nodes[id] && (!position || Math.round(x) !== position[0] || Math.round(y) !== position[1]);
+      return (
+        nodes[id] &&
+        (!position ||
+          Math.round(x) !== position[0] ||
+          Math.round(y) !== position[1])
+      );
     });
     if (moved.length === 0) {
       return;
@@ -466,9 +583,15 @@ export class GraphDoc {
         }
       }
     }
-    const upstream = new Set([...chosen].flatMap((id) => [...this.upstream(id)]));
-    const between = [...downstream].find((id) => !chosen.has(id) && upstream.has(id));
-    return between ? `a wire leaves the selection and comes back through ${between}: add it to the selection` : undefined;
+    const upstream = new Set(
+      [...chosen].flatMap((id) => [...this.upstream(id)]),
+    );
+    const between = [...downstream].find(
+      (id) => !chosen.has(id) && upstream.has(id),
+    );
+    return between
+      ? `a wire leaves the selection and comes back through ${between}: add it to the selection`
+      : undefined;
   }
 
   // Wires crossing the selection become the group's ports, and knobs on the
@@ -476,19 +599,38 @@ export class GraphDoc {
   // if anything was grouped.
   groupNodes(ids: Iterable<string>, label = "Group"): string | undefined {
     const level = this.level;
-    const chosen = new Set([...ids].filter((id) => {
-      const def = this.def(id);
-      return def && !def.output && level.nodes[id].type !== GROUP_INPUT && level.nodes[id].type !== GROUP_OUTPUT;
-    }));
+    const chosen = new Set(
+      [...ids].filter((id) => {
+        const def = this.def(id);
+        return (
+          def &&
+          !def.output &&
+          level.nodes[id].type !== GROUP_INPUT &&
+          level.nodes[id].type !== GROUP_OUTPUT
+        );
+      }),
+    );
     if (chosen.size === 0 || this.groupProblem(chosen)) {
       return undefined;
     }
     this.record();
     this.graph.groups ??= {};
     const name = this.newId(sanitize(label.toLowerCase()), this.graph.groups);
-    const inputId = this.newId("inputs", Object.fromEntries([...chosen].map((id) => [id, true])));
-    const outputId = this.newId("outputs", Object.fromEntries([...chosen, inputId].map((id) => [id, true])));
-    const group: GraphGroup = { label, inputs: {}, outputs: {}, nodes: {}, links: [] };
+    const inputId = this.newId(
+      "inputs",
+      Object.fromEntries([...chosen].map((id) => [id, true])),
+    );
+    const outputId = this.newId(
+      "outputs",
+      Object.fromEntries([...chosen, inputId].map((id) => [id, true])),
+    );
+    const group: GraphGroup = {
+      label,
+      inputs: {},
+      outputs: {},
+      nodes: {},
+      links: [],
+    };
 
     const boxes = [...chosen].map((id) => level.nodes[id].position ?? [0, 0]);
     const x0 = Math.min(...boxes.map(([x]) => x));
@@ -502,11 +644,24 @@ export class GraphDoc {
       }
       group.nodes[id] = node;
     }
-    group.nodes[inputId] = { type: GROUP_INPUT, position: [0, Math.round((y1 - y0) / 2)] };
-    group.nodes[outputId] = { type: GROUP_OUTPUT, position: [x1 - x0 + 520, Math.round((y1 - y0) / 2)] };
+    group.nodes[inputId] = {
+      type: GROUP_INPUT,
+      position: [0, Math.round((y1 - y0) / 2)],
+    };
+    group.nodes[outputId] = {
+      type: GROUP_OUTPUT,
+      position: [x1 - x0 + 520, Math.round((y1 - y0) / 2)],
+    };
 
     // The folded nodes leave, so the card may take one of their ids
-    const instance = this.newId(name, Object.fromEntries(Object.keys(level.nodes).filter((id) => !chosen.has(id)).map((id) => [id, true])));
+    const instance = this.newId(
+      name,
+      Object.fromEntries(
+        Object.keys(level.nodes)
+          .filter((id) => !chosen.has(id))
+          .map((id) => [id, true]),
+      ),
+    );
     const outer: GraphLevel["links"] = [];
     const inputFor = new Map<string, string>();
     const outputFor = new Map<string, string>();
@@ -522,7 +677,14 @@ export class GraphDoc {
           const [toNode, toPort] = splitPort(link.to);
           const type = this.def(fromNode)!.outputs[fromPort];
           const target = this.def(toNode)!.inputs[toPort];
-          port = this.addPort(group, "in", toPort, type, target.type === type ? target.default : undefined, target);
+          port = this.addPort(
+            group,
+            "in",
+            toPort,
+            type,
+            target.type === type ? target.default : undefined,
+            target,
+          );
           inputFor.set(link.from, port);
           outer.push({ from: link.from, to: `${instance}.${port}` });
         }
@@ -531,7 +693,12 @@ export class GraphDoc {
         let port = outputFor.get(link.from);
         if (!port) {
           const [fromNode, fromPort] = splitPort(link.from);
-          port = this.addPort(group, "out", fromPort, this.def(fromNode)!.outputs[fromPort]);
+          port = this.addPort(
+            group,
+            "out",
+            fromPort,
+            this.def(fromNode)!.outputs[fromPort],
+          );
           outputFor.set(link.from, port);
           group.links.push({ from: link.from, to: `${outputId}.${port}` });
         }
@@ -550,7 +717,14 @@ export class GraphDoc {
         }
         const def = this.def(node)!.inputs[input];
         const value = level.nodes[node].inputs?.[input] ?? def.default;
-        const port = this.addPort(group, "in", camel(labelName), def.type, value, def);
+        const port = this.addPort(
+          group,
+          "in",
+          camel(labelName),
+          def.type,
+          value,
+          def,
+        );
         group.links.push({ from: `${inputId}.${port}`, to: target });
         instanceInputs[port] = structuredClone(value);
         level.params[labelName] = `${instance}.${port}`;
@@ -587,10 +761,16 @@ export class GraphDoc {
     const rename = new Map<string, string>();
     const taken: Record<string, unknown> = { ...level.nodes };
     delete taken[id];
-    const inner = Object.entries(group.nodes).filter(([innerId]) => innerId !== inputId && innerId !== outputId);
+    const inner = Object.entries(group.nodes).filter(
+      ([innerId]) => innerId !== inputId && innerId !== outputId,
+    );
     const positions = inner.map(([, node]) => node.position ?? [0, 0]);
-    const cx = positions.reduce((sum, [x]) => sum + x, 0) / Math.max(1, positions.length);
-    const cy = positions.reduce((sum, [, y]) => sum + y, 0) / Math.max(1, positions.length);
+    const cx =
+      positions.reduce((sum, [x]) => sum + x, 0) /
+      Math.max(1, positions.length);
+    const cy =
+      positions.reduce((sum, [, y]) => sum + y, 0) /
+      Math.max(1, positions.length);
     const [ix, iy] = instance.position ?? [0, 0];
     // The card goes first: its contents may take its id
     delete level.nodes[id];
@@ -600,7 +780,10 @@ export class GraphDoc {
       rename.set(innerId, newId);
       const copy = structuredClone(node);
       if (copy.position) {
-        copy.position = [Math.round(ix + copy.position[0] - cx), Math.round(iy + copy.position[1] - cy)];
+        copy.position = [
+          Math.round(ix + copy.position[0] - cx),
+          Math.round(iy + copy.position[1] - cy),
+        ];
       }
       level.nodes[newId] = copy;
     }
@@ -608,29 +791,64 @@ export class GraphDoc {
       const [node, name2] = splitPort(port);
       return `${rename.get(node) ?? node}.${name2}`;
     };
-    const outerSource = new Map(level.links.filter((link) => splitPort(link.to)[0] === id).map((link) => [splitPort(link.to)[1], link.from]));
-    const outerTargets = level.links.filter((link) => splitPort(link.from)[0] === id);
-    const links = level.links.filter((link) => splitPort(link.to)[0] !== id && splitPort(link.from)[0] !== id);
+    const outerSource = new Map(
+      level.links
+        .filter((link) => splitPort(link.to)[0] === id)
+        .map((link) => [splitPort(link.to)[1], link.from]),
+    );
+    const outerTargets = level.links.filter(
+      (link) => splitPort(link.from)[0] === id,
+    );
+    const links = level.links.filter(
+      (link) => splitPort(link.to)[0] !== id && splitPort(link.from)[0] !== id,
+    );
     const relabel = new Map<string, string>();
     for (const link of group.links) {
       const [fromNode, fromPort] = splitPort(link.from);
       const [toNode, toPort] = splitPort(link.to);
       // Where the value comes from outside: a wire, or the instance's value
-      const source = fromNode === inputId ? outerSource.get(fromPort) : at(link.from);
-      const targets = toNode === outputId ? outerTargets.filter((outerLink) => splitPort(outerLink.from)[1] === toPort).map((outerLink) => outerLink.to) : [at(link.to)];
+      const source =
+        fromNode === inputId ? outerSource.get(fromPort) : at(link.from);
+      const targets =
+        toNode === outputId
+          ? outerTargets
+              .filter((outerLink) => splitPort(outerLink.from)[1] === toPort)
+              .map((outerLink) => outerLink.to)
+          : [at(link.to)];
       for (const target of targets) {
         if (source) {
           links.push({ from: source, to: target });
         } else if (fromNode === inputId) {
           const [targetNode, targetInput] = splitPort(target);
-          const type = lookup.get(level.nodes[targetNode]?.type ?? "")?.inputs[targetInput]?.type
-            ?? this.lookup.get(level.nodes[targetNode]?.type ?? "")?.inputs[targetInput]?.type;
-          let value = instance.inputs?.[fromPort] ?? group.inputs[fromPort]?.default;
-          if (type && value !== undefined && !valueFits(type, value) && typeof value === "number") {
-            value = zeroValue(type) === 0 ? value : (zeroValue(type) as number[]).map(() => value as number);
+          const type =
+            lookup.get(level.nodes[targetNode]?.type ?? "")?.inputs[targetInput]
+              ?.type ??
+            this.lookup.get(level.nodes[targetNode]?.type ?? "")?.inputs[
+              targetInput
+            ]?.type;
+          let value =
+            instance.inputs?.[fromPort] ?? group.inputs[fromPort]?.default;
+          if (
+            type &&
+            value !== undefined &&
+            !valueFits(type, value) &&
+            typeof value === "number"
+          ) {
+            value =
+              zeroValue(type) === 0
+                ? value
+                : (zeroValue(type) as number[]).map(() => value as number);
           }
-          if (type && value !== undefined && valueFits(type, value) && level.nodes[targetNode]) {
-            level.nodes[targetNode].inputs = { ...level.nodes[targetNode].inputs, [targetInput]: structuredClone(value) };
+          if (
+            type &&
+            value !== undefined &&
+            valueFits(type, value) &&
+            level.nodes[targetNode]
+          ) {
+            level.nodes[targetNode].inputs = {
+              ...level.nodes[targetNode].inputs,
+              [targetInput]: structuredClone(value),
+            };
             if (!relabel.has(`${id}.${fromPort}`)) {
               relabel.set(`${id}.${fromPort}`, target);
             }
@@ -640,15 +858,24 @@ export class GraphDoc {
     }
     level.links = links;
     if (level.params) {
-      level.params = Object.fromEntries(Object.entries(level.params).flatMap(([labelName, target]) => {
-        if (splitPort(target)[0] !== id) {
-          return [[labelName, target]];
-        }
-        const next = relabel.get(target);
-        return next ? [[labelName, next]] : [];
-      }));
+      level.params = Object.fromEntries(
+        Object.entries(level.params).flatMap(([labelName, target]) => {
+          if (splitPort(target)[0] !== id) {
+            return [[labelName, target]];
+          }
+          const next = relabel.get(target);
+          return next ? [[labelName, next]] : [];
+        }),
+      );
     }
-    if (instancePaths(this.graph, name).length === 0 && !Object.values(this.graph.groups ?? {}).some((g) => Object.values(g.nodes).some((node) => node.type === `${GROUP_PREFIX}${name}`))) {
+    if (
+      instancePaths(this.graph, name).length === 0 &&
+      !Object.values(this.graph.groups ?? {}).some((g) =>
+        Object.values(g.nodes).some(
+          (node) => node.type === `${GROUP_PREFIX}${name}`,
+        ),
+      )
+    ) {
       delete this.graph.groups![name];
     }
     this.emit({ kind: "structure" });

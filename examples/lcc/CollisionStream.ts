@@ -51,7 +51,10 @@ export class CollisionStream {
   }
 
   // The scene's collision, or undefined when it has none
-  static async open(scene: { v1?: LccScene; v2?: Lcc2Scene }, decoders: LccDecoders): Promise<CollisionStream | undefined> {
+  static async open(
+    scene: { v1?: LccScene; v2?: Lcc2Scene },
+    decoders: LccDecoders,
+  ): Promise<CollisionStream | undefined> {
     const entries: Entry[] = [];
     if (scene.v1) {
       const source = scene.v1.source;
@@ -62,11 +65,21 @@ export class CollisionStream {
       const [x0, y0, z0, , , z1] = header.box;
       for (const mesh of header.meshes) {
         const box = Float32Array.of(
-          x0 + mesh.x * header.cellLengthX, y0 + mesh.y * header.cellLengthY, z0,
-          x0 + (mesh.x + 1) * header.cellLengthX, y0 + (mesh.y + 1) * header.cellLengthY, z1,
+          x0 + mesh.x * header.cellLengthX,
+          y0 + mesh.y * header.cellLengthY,
+          z0,
+          x0 + (mesh.x + 1) * header.cellLengthX,
+          y0 + (mesh.y + 1) * header.cellLengthY,
+          z1,
         );
         const what: { mesh: LciMesh } = { mesh };
-        entries.push({ id: `${mesh.x}_${mesh.y}`, box, state: "idle", waiters: [], load: (signal) => decoders.collision(source, what, signal) });
+        entries.push({
+          id: `${mesh.x}_${mesh.y}`,
+          box,
+          state: "idle",
+          waiters: [],
+          load: (signal) => decoders.collision(source, what, signal),
+        });
       }
     } else if (scene.v2) {
       const v2 = scene.v2;
@@ -74,9 +87,22 @@ export class CollisionStream {
         if (v2.mesh[node] < 0) {
           continue;
         }
-        const paths = (name: string) => (v2.source.kind === "files" ? [v2.path(name), name.split("/").pop()!] : [name]);
-        const what = { node: v2.ids[node], ply: paths(v2.meshFiles[v2.mesh[node]]), btree: paths(v2.bvhFiles[v2.bvh[node]]) };
-        entries.push({ id: v2.ids[node], box: v2.bounds.slice(node * 6, node * 6 + 6), state: "idle", waiters: [], load: (signal) => decoders.collision(v2.source, what, signal) });
+        const paths = (name: string) =>
+          v2.source.kind === "files"
+            ? [v2.path(name), name.split("/").pop()!]
+            : [name];
+        const what = {
+          node: v2.ids[node],
+          ply: paths(v2.meshFiles[v2.mesh[node]]),
+          btree: paths(v2.bvhFiles[v2.bvh[node]]),
+        };
+        entries.push({
+          id: v2.ids[node],
+          box: v2.bounds.slice(node * 6, node * 6 + 6),
+          state: "idle",
+          waiters: [],
+          load: (signal) => decoders.collision(v2.source, what, signal),
+        });
       }
       if (entries.length === 0) {
         return undefined;
@@ -92,15 +118,28 @@ export class CollisionStream {
     }
     for (const entry of this.entries) {
       const d = boxDistance(entry.box, eye);
-      if (entry.state === "loaded" && d > this.radius * DROP && !this.wanted.has(entry)) {
+      if (
+        entry.state === "loaded" &&
+        d > this.radius * DROP &&
+        !this.wanted.has(entry)
+      ) {
         this.set.chunks.delete(entry.id);
         entry.state = "idle";
         this.changed();
       }
     }
     const queue = this.entries
-      .filter((entry) => entry.state === "idle" && (this.wanted.has(entry) || boxDistance(entry.box, eye) <= this.radius))
-      .sort((a, b) => Number(this.wanted.has(b)) - Number(this.wanted.has(a)) || boxDistance(a.box, eye) - boxDistance(b.box, eye));
+      .filter(
+        (entry) =>
+          entry.state === "idle" &&
+          (this.wanted.has(entry) ||
+            boxDistance(entry.box, eye) <= this.radius),
+      )
+      .sort(
+        (a, b) =>
+          Number(this.wanted.has(b)) - Number(this.wanted.has(a)) ||
+          boxDistance(a.box, eye) - boxDistance(b.box, eye),
+      );
     for (const entry of queue) {
       if (this.loads >= MAX_LOADS) {
         break;
@@ -130,7 +169,9 @@ export class CollisionStream {
     } catch (error) {
       entry.state = "failed";
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        this.onError(`Collision ${entry.id}: ${error instanceof Error ? error.message : String(error)}`);
+        this.onError(
+          `Collision ${entry.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     } finally {
       entry.controller = undefined;
@@ -144,26 +185,38 @@ export class CollisionStream {
 
   // The entries whose box is within `margin` of `point`
   near(point: Vec3, margin: number) {
-    return this.entries.filter((entry) => boxDistance(entry.box, point) <= margin);
+    return this.entries.filter(
+      (entry) => boxDistance(entry.box, point) <= margin,
+    );
   }
 
   // Whether every chunk near `point` has loaded (or failed)
   loadedAt(point: Vec3, margin: number) {
-    return this.near(point, margin).every((entry) => entry.state === "loaded" || entry.state === "failed");
+    return this.near(point, margin).every(
+      (entry) => entry.state === "loaded" || entry.state === "failed",
+    );
   }
 
   // Resolves when the chunks near `point` have loaded (asking for them first)
   ready(point: Vec3, margin: number): Promise<void> {
-    const waits = this.near(point, margin).filter((entry) => entry.state !== "loaded" && entry.state !== "failed").map((entry) => {
-      this.wanted.add(entry);
-      return new Promise<void>((resolve) => entry.waiters.push(resolve));
-    });
+    const waits = this.near(point, margin)
+      .filter((entry) => entry.state !== "loaded" && entry.state !== "failed")
+      .map((entry) => {
+        this.wanted.add(entry);
+        return new Promise<void>((resolve) => entry.waiters.push(resolve));
+      });
     return Promise.all(waits).then(() => {});
   }
 
   private changed() {
-    const loaded = this.entries.filter((entry) => entry.state === "loaded").length;
-    Object.assign(this.stats, { loaded, failed: this.entries.filter((entry) => entry.state === "failed").length, triangles: this.set.triangles });
+    const loaded = this.entries.filter(
+      (entry) => entry.state === "loaded",
+    ).length;
+    Object.assign(this.stats, {
+      loaded,
+      failed: this.entries.filter((entry) => entry.state === "failed").length,
+      triangles: this.set.triangles,
+    });
     this.onChange();
   }
 

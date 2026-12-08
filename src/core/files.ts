@@ -7,7 +7,12 @@ import { readResponse, span, type Progress } from "./progress";
 import { RAD_CHUNK_MAGIC, RAD_MAGIC, RadFile } from "./rad";
 import { RDX_MAGIC, RdxFile } from "./rdx";
 import { Sh, type ShPalette, type ShTarget } from "./sh";
-import { Splats, type LoadedSplats, type SplatLayout, type SplatReadOptions } from "./splats";
+import {
+  Splats,
+  type LoadedSplats,
+  type SplatLayout,
+  type SplatReadOptions,
+} from "./splats";
 import { SPZ_MAGIC, SpzFile } from "./spz";
 import { fileName } from "./url";
 
@@ -17,10 +22,14 @@ export type SplatFormat = "ply" | "compressed-ply" | "spz" | "rad" | "rdx";
 /**
  * fetch options for a splat file's URL. The load's own signal aborts it.
  */
-export type SplatRequestInit = Omit<RequestInit, "signal" | "body" | "window" | "method">;
+export type SplatRequestInit = Omit<
+  RequestInit,
+  "signal" | "body" | "window" | "method"
+>;
 
 /** Read options, plus a name whose extension tells formats apart when the first bytes do not. */
-export type SplatLoadOptions<L extends SplatLayout = "extSplats"> = SplatReadOptions<L> & { name?: string };
+export type SplatLoadOptions<L extends SplatLayout = "extSplats"> =
+  SplatReadOptions<L> & { name?: string };
 
 /** The options of every writer, each format reading its own. */
 export interface SplatWriteOptions {
@@ -103,7 +112,14 @@ export class SplatFiles {
    * @return The format, where compressed PLY is "ply".
    */
   static detectFormat(bytes: Uint8Array, name = ""): SplatFormat {
-    const magic = bytes.byteLength >= 4 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true) : 0;
+    const magic =
+      bytes.byteLength >= 4
+        ? new DataView(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength,
+          ).getUint32(0, true)
+        : 0;
     if (magic === RDX_MAGIC) {
       return "rdx";
     }
@@ -113,8 +129,16 @@ export class SplatFiles {
     if (bytes[0] === 0x70 && bytes[1] === 0x6c && bytes[2] === 0x79) {
       return "ply";
     }
-    const extension = name.toLowerCase().replace(/[?#].*$/, "").split(".").pop();
-    if ((bytes[0] === 0x1f && bytes[1] === 0x8b) || magic === SPZ_MAGIC || extension === "spz") {
+    const extension = name
+      .toLowerCase()
+      .replace(/[?#].*$/, "")
+      .split(".")
+      .pop();
+    if (
+      (bytes[0] === 0x1f && bytes[1] === 0x8b) ||
+      magic === SPZ_MAGIC ||
+      extension === "spz"
+    ) {
       return "spz";
     }
     throw new Error(`Unknown splat file format${name ? `: ${name}` : ""}`);
@@ -125,16 +149,36 @@ export class SplatFiles {
    *
    * @return The splats, and a palette for RAD's clustered SH.
    */
-  static async decode<L extends SplatLayout = "extSplats">(bytes: Uint8Array<ArrayBuffer>, {
-    name = "", progress, layout = "extSplats" as L, encoding, sh, coordinateSystem,
-  }: SplatLoadOptions<L> = {}): Promise<LoadedSplats<L>> {
+  static async decode<L extends SplatLayout = "extSplats">(
+    bytes: Uint8Array<ArrayBuffer>,
+    {
+      name = "",
+      progress,
+      layout = "extSplats" as L,
+      encoding,
+      sh,
+      coordinateSystem,
+    }: SplatLoadOptions<L> = {},
+  ): Promise<LoadedSplats<L>> {
     const options = { progress, layout, encoding, sh, coordinateSystem };
     switch (SplatFiles.detectFormat(bytes, name)) {
-      case "rdx": return { splats: SplatFiles.withSh(Splats.convert(await RdxFile.decode(bytes, { progress }), { layout, encoding }), sh) };
-      case "rad": return RadFile.read(bytes, options);
+      case "rdx":
+        return {
+          splats: SplatFiles.withSh(
+            Splats.convert(await RdxFile.decode(bytes, { progress }), {
+              layout,
+              encoding,
+            }),
+            sh,
+          ),
+        };
+      case "rad":
+        return RadFile.read(bytes, options);
       case "ply":
-      case "compressed-ply": return PlyFile.read(bytes, options);
-      case "spz": return SpzFile.read(bytes, options);
+      case "compressed-ply":
+        return PlyFile.read(bytes, options);
+      case "spz":
+        return SpzFile.read(bytes, options);
     }
   }
 
@@ -164,16 +208,25 @@ export class SplatFiles {
    * Writes a table in any format: its splats and SH, with the LoD tree for
    * RAD, or every serialized bundle for RDX.
    */
-  static async encode(data: ArrayData, format: SplatFormat, options: SplatWriteOptions & { progress?: Progress } = {}): Promise<Uint8Array<ArrayBuffer>> {
+  static async encode(
+    data: ArrayData,
+    format: SplatFormat,
+    options: SplatWriteOptions & { progress?: Progress } = {},
+  ): Promise<Uint8Array<ArrayBuffer>> {
     if (options.shPalette && format !== "rad" && options.sh !== false) {
       data = options.shPalette.expanded(data);
     }
     switch (format) {
-      case "ply": return PlyFile.write(data, options);
-      case "compressed-ply": return CompressedPlyFile.write(data, options);
-      case "spz": return SpzFile.write(data, options);
-      case "rad": return RadFile.write(data, options);
-      case "rdx": return RdxFile.encode(data, options);
+      case "ply":
+        return PlyFile.write(data, options);
+      case "compressed-ply":
+        return CompressedPlyFile.write(data, options);
+      case "spz":
+        return SpzFile.write(data, options);
+      case "rad":
+        return RadFile.write(data, options);
+      case "rdx":
+        return RdxFile.encode(data, options);
     }
   }
 
@@ -184,14 +237,25 @@ export class SplatFiles {
    *   40%.
    * @return The splats, and a palette for RAD's clustered SH.
    */
-  static async fetch<L extends SplatLayout = "extSplats">(url: string, { init, progress, ...target }: SplatReadOptions<L> & {
-    init?: RequestInit;
-  } = {}): Promise<LoadedSplats<L>> {
+  static async fetch<L extends SplatLayout = "extSplats">(
+    url: string,
+    {
+      init,
+      progress,
+      ...target
+    }: SplatReadOptions<L> & {
+      init?: RequestInit;
+    } = {},
+  ): Promise<LoadedSplats<L>> {
     const response = await fetch(url, init);
     if (!response.ok) {
       throw new Error(`Failed to load ${fileName(url)}: ${response.status}`);
     }
     const bytes = await readResponse(response, span(progress, 0, 0.4));
-    return SplatFiles.decode(bytes, { ...target, name: fileName(url), progress: span(progress, 0.4, 1) });
+    return SplatFiles.decode(bytes, {
+      ...target,
+      name: fileName(url),
+      progress: span(progress, 0.4, 1),
+    });
   }
 }

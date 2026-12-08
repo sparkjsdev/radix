@@ -27,7 +27,14 @@ export interface OptionDef {
 }
 
 // effect: a whole effect as one node, group: group instances and boundary nodes
-export type NodeCategory = "input" | "field" | "math" | "color" | "effect" | "group" | "splat";
+export type NodeCategory =
+  | "input"
+  | "field"
+  | "math"
+  | "color"
+  | "effect"
+  | "group"
+  | "splat";
 
 export interface NodeSource {
   name: string;
@@ -71,8 +78,18 @@ export interface NodeDef {
   // The graph's one output node, which writes the splat
   output?: boolean;
   source?: NodeSource;
-  build(inputs: Record<string, TslNode>, ctx: BuildContext): Record<string, TslNode>;
+  build(
+    inputs: Record<string, TslNode>,
+    ctx: BuildContext,
+  ): Record<string, TslNode>;
 }
 
 // Components of a port type's values (bool is one)
-export const PORT_COMPONENTS: Record<PortType, number> = { float: 1, bool: 1, vec2: 2, vec3: 3, color: 3, vec4: 4 };
+export const PORT_COMPONENTS: Record<PortType, number> = {
+  float: 1,
+  bool: 1,
+  vec2: 2,
+  vec3: 3,
+  color: 3,
+  vec4: 4,
+};

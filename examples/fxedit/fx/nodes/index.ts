@@ -6,6 +6,13 @@ import { mathNodes } from "./math.js";
 import { splatNodes } from "./splat.js";
 import { worldLabsNodes } from "./worldlabs.js";
 
-export const builtinNodes = [...inputNodes, ...fieldNodes, ...mathNodes, ...colorNodes, ...worldLabsNodes, ...splatNodes];
+export const builtinNodes = [
+  ...inputNodes,
+  ...fieldNodes,
+  ...mathNodes,
+  ...colorNodes,
+  ...worldLabsNodes,
+  ...splatNodes,
+];
 
 export const fxNodes = new NodeRegistry(builtinNodes);

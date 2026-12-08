@@ -18,10 +18,31 @@
 // they are the spawn placements in scene.json.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrays, SplatCollection, SplatGenerator, loadSplats, type AnySplatObject } from "@sparkjsdev/radix";
+import {
+  ArrayData,
+  GpuArrays,
+  SplatCollection,
+  SplatGenerator,
+  loadSplats,
+  type AnySplatObject,
+} from "@sparkjsdev/radix";
 import { fetchData } from "./data.js";
-import { FLAG_FULLBRIGHT, FLAG_FUZZ, MAX_SLOTS, SLOT_SHIFT, THING_TABLE, type DoomLighting, type ThingLight } from "./lighting.js";
-import { FF_FRAMEMASK, FF_FULLBRIGHT, MOBJ, PLAYER, type SimSnapshot } from "./sim/DoomSim.js";
+import {
+  FLAG_FULLBRIGHT,
+  FLAG_FUZZ,
+  MAX_SLOTS,
+  SLOT_SHIFT,
+  THING_TABLE,
+  type DoomLighting,
+  type ThingLight,
+} from "./lighting.js";
+import {
+  FF_FRAMEMASK,
+  FF_FULLBRIGHT,
+  MOBJ,
+  PLAYER,
+  type SimSnapshot,
+} from "./sim/DoomSim.js";
 
 // Sprite plane orientation (] key, GUI "Sprites"): true faces the direction
 // the current rotation view was drawn from (turns with the thing, snaps with
@@ -77,12 +98,17 @@ export class SpriteAtlas {
   }
 
   static async load(url: string, renderer: WebGPURenderer) {
-    const info = await (await fetchData(url)).json() as SpriteAtlasFile;
+    const info = (await (await fetchData(url)).json()) as SpriteAtlasFile;
     const data = await loadSplats(new URL(info.file, url).href);
     if (data.count > 1 << SLOT_SHIFT) {
-      throw new Error(`The sprite atlas has ${data.count} splats, more than the ${1 << SLOT_SHIFT} a thing list can address`);
+      throw new Error(
+        `The sprite atlas has ${data.count} splats, more than the ${1 << SLOT_SHIFT} a thing list can address`,
+      );
     }
-    return new SpriteAtlas(info, GpuArrays.fromData(renderer, data, { bundles: ["extSplats"] }));
+    return new SpriteAtlas(
+      info,
+      GpuArrays.fromData(renderer, data, { bundles: ["extSplats"] }),
+    );
   }
 
   get spriteNames() {
@@ -108,11 +134,20 @@ export class SpriteAtlas {
 // lighting.things (the weapon's sprites)
 export class SpriteObject {
   readonly matrix = new THREE.Matrix4();
-  readonly light: ThingLight = { light: 255, depth: 0, fullbright: false, fuzz: false };
+  readonly light: ThingLight = {
+    light: 255,
+    depth: 0,
+    fullbright: false,
+    fuzz: false,
+  };
   view?: AtlasView;
   readonly lighting: DoomLighting;
   readonly atlas: SpriteAtlas;
-  private made?: { view: AtlasView; matrixWorld: THREE.Matrix4; object: AnySplatObject };
+  private made?: {
+    view: AtlasView;
+    matrixWorld: THREE.Matrix4;
+    object: AnySplatObject;
+  };
 
   constructor(lighting: DoomLighting, atlas: SpriteAtlas) {
     this.lighting = lighting;
@@ -130,7 +165,16 @@ export class SpriteObject {
       this.made = {
         view,
         matrixWorld,
-        object: SplatCollection.object({ generator: this.lighting.things, data: { atlas: this.atlas.splats, offset: view.offset, state: this.light }, count: view.count, matrixWorld }),
+        object: SplatCollection.object({
+          generator: this.lighting.things,
+          data: {
+            atlas: this.atlas.splats,
+            offset: view.offset,
+            state: this.light,
+          },
+          count: view.count,
+          matrixWorld,
+        }),
       };
     }
     return this.made.object;
@@ -156,7 +200,10 @@ interface Thing {
 // A table of slots and the lists made over it (one per level)
 class Batch {
   readonly table: GpuArrays;
-  readonly data = new ArrayData({ count: MAX_SLOTS }).addBundle("table", THING_TABLE);
+  readonly data = new ArrayData({ count: MAX_SLOTS }).addBundle(
+    "table",
+    THING_TABLE,
+  );
   slots = 0;
   // Lists made (their serials) and not yet released; freed slots with the
   // serial of the last list made when they were freed
@@ -166,7 +213,11 @@ class Batch {
   retired = false;
 
   constructor(renderer: WebGPURenderer) {
-    this.table = new GpuArrays({ renderer, bundles: { table: THING_TABLE }, capacity: MAX_SLOTS });
+    this.table = new GpuArrays({
+      renderer,
+      bundles: { table: THING_TABLE },
+      capacity: MAX_SLOTS,
+    });
   }
 
   allocate(): number {
@@ -210,7 +261,11 @@ export class ThingManager {
   private made?: { version: number; object?: AnySplatObject };
   private readonly pool: GpuArrays[] = [];
 
-  constructor(atlas: SpriteAtlas, lighting: DoomLighting, renderer: WebGPURenderer) {
+  constructor(
+    atlas: SpriteAtlas,
+    lighting: DoomLighting,
+    renderer: WebGPURenderer,
+  ) {
     this.atlas = atlas;
     this.lighting = lighting;
     this.renderer = renderer;
@@ -263,7 +318,9 @@ export class ThingManager {
     this.clear();
     placements.forEach((info, i) => {
       if (info.views.some((id) => !this.atlas.viewById(id))) {
-        this.warnOnce(`Thing ${info.name}: missing sprite view ${info.views.join(",")}`);
+        this.warnOnce(
+          `Thing ${info.name}: missing sprite view ${info.views.join(",")}`,
+        );
         return;
       }
       const thing = this.add(i);
@@ -288,7 +345,11 @@ export class ThingManager {
     const s = 1 / this.unitsPerMeter;
     for (const thing of this.things.values()) {
       const { prev: a, curr: b } = thing;
-      thing.position.set((a.x + (b.x - a.x) * alpha) * s, (a.z + (b.z - a.z) * alpha) * s, -(a.y + (b.y - a.y) * alpha) * s);
+      thing.position.set(
+        (a.x + (b.x - a.x) * alpha) * s,
+        (a.z + (b.z - a.z) * alpha) * s,
+        -(a.y + (b.y - a.y) * alpha) * s,
+      );
       thing.angle = lerpAngle(a.angle, b.angle, alpha);
     }
   }
@@ -347,11 +408,16 @@ export class ThingManager {
         thing.prev.x = p[po + MOBJ.X] / 65536;
         thing.prev.y = p[po + MOBJ.Y] / 65536;
         thing.prev.z = p[po + MOBJ.Z] / 65536;
-        thing.prev.angle = ((p[po + MOBJ.ANGLE] >>> 0) / 4294967296) * Math.PI * 2;
+        thing.prev.angle =
+          ((p[po + MOBJ.ANGLE] >>> 0) / 4294967296) * Math.PI * 2;
       } else {
         Object.assign(thing.prev, c);
       }
-      if (!known || !sameLevel || Math.hypot(c.x - thing.prev.x, c.y - thing.prev.y) > SNAP_DISTANCE) {
+      if (
+        !known ||
+        !sameLevel ||
+        Math.hypot(c.x - thing.prev.x, c.y - thing.prev.y) > SNAP_DISTANCE
+      ) {
         Object.assign(thing.prev, c);
       }
     }
@@ -375,7 +441,9 @@ export class ThingManager {
     for (const thing of this.things.values()) {
       const { position } = thing;
       const toThing = Math.atan2(-(position.z - eye.z), position.x - eye.x);
-      const relative = (((toThing - thing.angle + (Math.PI / 8) * 9) % TWO_PI) + TWO_PI) % TWO_PI;
+      const relative =
+        (((toThing - thing.angle + (Math.PI / 8) * 9) % TWO_PI) + TWO_PI) %
+        TWO_PI;
       const rotation = Math.floor(relative / (Math.PI / 4)) & 7;
       let yaw;
       if (idealFacing) {
@@ -385,7 +453,9 @@ export class ThingManager {
         yaw = Math.atan2(eye.x - position.x, eye.z - position.z);
       }
       const name = this.atlas.spriteNames[thing.spriteIndex];
-      const view = name ? this.atlas.view(name, thing.frame, rotation) : undefined;
+      const view = name
+        ? this.atlas.view(name, thing.frame, rotation)
+        : undefined;
       if (view !== thing.view) {
         thing.view = view;
         this.version += 1;
@@ -395,7 +465,16 @@ export class ThingManager {
       const was = [p[at], p[at + 1], p[at + 2], p[at + 3]];
       p.set([position.x, position.y, position.z, yaw], at);
       this.moved ||= was.some((value, i) => value !== p[at + i]);
-      light.data.set([this.lighting.lightOf(thing.sector), this.lighting.depthOf(position), (thing.fullbright ? FLAG_FULLBRIGHT : 0) | (thing.fuzz ? FLAG_FUZZ : 0), 0], at);
+      light.data.set(
+        [
+          this.lighting.lightOf(thing.sector),
+          this.lighting.depthOf(position),
+          (thing.fullbright ? FLAG_FULLBRIGHT : 0) |
+            (thing.fuzz ? FLAG_FUZZ : 0),
+          0,
+        ],
+        at,
+      );
     }
     if (this.batch.slots > 0) {
       this.batch.table.upload(this.batch.data, { count: this.batch.slots });
@@ -428,7 +507,11 @@ export class ThingManager {
     const batch = this.batch;
     const serial = (batch.serial += 1);
     batch.live.add(serial);
-    const list = SplatGenerator.indices(this.renderer, entries, this.pool.pop());
+    const list = SplatGenerator.indices(
+      this.renderer,
+      entries,
+      this.pool.pop(),
+    );
     return SplatCollection.object({
       generator: this.lighting.batch,
       data: { atlas: this.atlas.splats, list, table: batch.table },

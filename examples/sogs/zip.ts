@@ -19,7 +19,11 @@ export class ZipArchive {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
     let end = -1;
-    for (let at = bytes.byteLength - 22; at >= Math.max(0, bytes.byteLength - 22 - 65535); at -= 1) {
+    for (
+      let at = bytes.byteLength - 22;
+      at >= Math.max(0, bytes.byteLength - 22 - 65535);
+      at -= 1
+    ) {
       if (view.getUint32(at, true) === EOCD) {
         end = at;
         break;
@@ -41,7 +45,9 @@ export class ZipArchive {
         throw new Error("ZIP: bad central directory");
       }
       const nameLength = view.getUint16(at + 28, true);
-      const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+      const name = decoder.decode(
+        bytes.subarray(at + 46, at + 46 + nameLength),
+      );
       this.entries.set(name, {
         name,
         method: view.getUint16(at + 10, true),
@@ -49,12 +55,22 @@ export class ZipArchive {
         size: view.getUint32(at + 24, true),
         headerOffset: view.getUint32(at + 42, true),
       });
-      at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+      at +=
+        46 +
+        nameLength +
+        view.getUint16(at + 30, true) +
+        view.getUint16(at + 32, true);
     }
   }
 
   static isZip(bytes: Uint8Array) {
-    return bytes.byteLength >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
+    return (
+      bytes.byteLength >= 4 &&
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      bytes[2] === 3 &&
+      bytes[3] === 4
+    );
   }
 
   async read(name: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -62,12 +78,17 @@ export class ZipArchive {
     if (!entry) {
       throw new Error(`ZIP: no entry ${name}`);
     }
-    const view = new DataView(this.bytes.buffer, this.bytes.byteOffset, this.bytes.byteLength);
+    const view = new DataView(
+      this.bytes.buffer,
+      this.bytes.byteOffset,
+      this.bytes.byteLength,
+    );
     const at = entry.headerOffset;
     if (view.getUint32(at, true) !== LOCAL) {
       throw new Error(`ZIP: bad local header for ${name}`);
     }
-    const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
+    const start =
+      at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
     const data = this.bytes.subarray(start, start + entry.compressedSize);
     if (entry.method === 0) {
       return data.slice();
@@ -75,7 +96,9 @@ export class ZipArchive {
     if (entry.method !== 8) {
       throw new Error(`ZIP: ${name} uses compression method ${entry.method}`);
     }
-    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const stream = new Blob([data])
+      .stream()
+      .pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
 }

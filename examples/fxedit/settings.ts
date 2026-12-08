@@ -43,7 +43,9 @@ export function defaultSettings(): EditorSettings {
 export function loadSettings(): EditorSettings {
   const settings = defaultSettings();
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<EditorSettings>;
+    const saved = JSON.parse(
+      localStorage.getItem(KEY) ?? "{}",
+    ) as Partial<EditorSettings>;
     const { motion, ...rest } = saved;
     Object.assign(settings, rest);
     for (const name of Object.keys(settings.motion) as ThemeName[]) {

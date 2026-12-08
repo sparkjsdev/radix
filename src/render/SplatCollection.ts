@@ -1,7 +1,11 @@
 import * as THREE from "three/webgpu";
 import { Splats, type BundleLike } from "../core/splats";
 import type { GpuArrays } from "../gpu/GpuArrays";
-import { SplatGenerator, type AnySplatGenerator, type StoredSplats } from "../gpu/splatGenerator";
+import {
+  SplatGenerator,
+  type AnySplatGenerator,
+  type StoredSplats,
+} from "../gpu/splatGenerator";
 import type { SplatObjectParams } from "./splatParams";
 
 /** Splats of a generator placed in the world, one entry of a collection. */
@@ -28,7 +32,10 @@ export interface SplatObject<Data = unknown> {
 }
 
 /** A splat object of any data. */
-export type AnySplatObject = Omit<SplatObject, "generator" | "data"> & { readonly generator: AnySplatGenerator; readonly data?: unknown };
+export type AnySplatObject = Omit<SplatObject, "generator" | "data"> & {
+  readonly generator: AnySplatGenerator;
+  readonly data?: unknown;
+};
 
 /** An object of a collection, at its offset in the projected splats. */
 export interface MappedObject {
@@ -58,14 +65,21 @@ export class SplatCollection {
    */
   constructor(objects: readonly AnySplatObject[]) {
     let offset = 0;
-    this.objects = Object.freeze(objects.map((object) => {
-      for (const key of LOCKED) {
-        Object.defineProperty(object, key, { value: object[key], writable: false, configurable: false, enumerable: true });
-      }
-      const mapped = Object.freeze({ object, offset });
-      offset += object.count;
-      return mapped;
-    }));
+    this.objects = Object.freeze(
+      objects.map((object) => {
+        for (const key of LOCKED) {
+          Object.defineProperty(object, key, {
+            value: object[key],
+            writable: false,
+            configurable: false,
+            enumerable: true,
+          });
+        }
+        const mapped = Object.freeze({ object, offset });
+        offset += object.count;
+        return mapped;
+      }),
+    );
     this.count = offset;
   }
 
@@ -87,15 +101,29 @@ export class SplatCollection {
    *   or false for none.
    * @param [options.shPalette] The arrays of an SH palette.
    */
-  static arrays(arrays: GpuArrays, { sh, shPalette, ...object }: Partial<Omit<SplatObject, "generator" | "data">> & {
-    sh?: number | false;
-    shPalette?: GpuArrays;
-  } = {}): SplatObject<StoredSplats> {
+  static arrays(
+    arrays: GpuArrays,
+    {
+      sh,
+      shPalette,
+      ...object
+    }: Partial<Omit<SplatObject, "generator" | "data">> & {
+      sh?: number | false;
+      shPalette?: GpuArrays;
+    } = {},
+  ): SplatObject<StoredSplats> {
     if (!Splats.findBundle(arrays.bundles as Record<string, BundleLike>)) {
-      throw new Error("SplatCollection.arrays: no splat bundle in these arrays");
+      throw new Error(
+        "SplatCollection.arrays: no splat bundle in these arrays",
+      );
     }
     const generator = SplatGenerator.forArrays(arrays, { sh, shPalette });
-    return { count: arrays.count, ...object, generator, data: { splats: arrays, shPalette } };
+    return {
+      count: arrays.count,
+      ...object,
+      generator,
+      data: { splats: arrays, shPalette },
+    };
   }
 
   /**
@@ -104,6 +132,10 @@ export class SplatCollection {
    * @return Its world transform, or the identity.
    */
   static matrixWorldOf(object: AnySplatObject): THREE.Matrix4 {
-    return (typeof object.matrixWorld === "function" ? object.matrixWorld() : object.matrixWorld) ?? IDENTITY;
+    return (
+      (typeof object.matrixWorld === "function"
+        ? object.matrixWorld()
+        : object.matrixWorld) ?? IDENTITY
+    );
   }
 }

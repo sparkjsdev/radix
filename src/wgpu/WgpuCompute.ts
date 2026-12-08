@@ -1,9 +1,18 @@
-import type { IndirectStorageBufferAttribute, WebGPURenderer } from "three/webgpu";
+import type {
+  IndirectStorageBufferAttribute,
+  WebGPURenderer,
+} from "three/webgpu";
 import { isWebGPUBackend } from "../gpu/backend";
 import { TSL, type TslNode } from "../gpu/tsl";
-import { SCAN_WORKGROUP, scanTier, threadRank, workgroupExclusiveScan } from "./workgroupScan";
+import {
+  SCAN_WORKGROUP,
+  scanTier,
+  threadRank,
+  workgroupExclusiveScan,
+} from "./workgroupScan";
 
-const { Fn, globalId, instanceIndex, localId, numWorkgroups, workgroupId } = TSL;
+const { Fn, globalId, instanceIndex, localId, numWorkgroups, workgroupId } =
+  TSL;
 
 /** The builtins a WgpuCompute body gets. */
 export interface ComputeIds {
@@ -16,7 +25,10 @@ export interface ComputeIds {
 }
 
 /** A thread count, workgroups per dimension, or an indirect buffer of 3 uint32 workgroup counts. */
-export type DispatchSize = number | [number, number?, number?] | IndirectStorageBufferAttribute;
+export type DispatchSize =
+  | number
+  | [number, number?, number?]
+  | IndirectStorageBufferAttribute;
 
 export function requireWebGPU(renderer: WebGPURenderer, what: string) {
   if (!isWebGPUBackend(renderer)) {
@@ -63,14 +75,28 @@ export class WgpuCompute {
    * @param options.body Writes the kernel in TSL, given the builtins.
    * @param [options.label] The kernel's name in GPU profilers.
    */
-  constructor({ workgroupSize = [64], body, label }: {
+  constructor({
+    workgroupSize = [64],
+    body,
+    label,
+  }: {
     workgroupSize?: [number] | [number, number] | [number, number, number];
     body: (ids: ComputeIds) => void;
     label?: string;
   }) {
-    this.workgroupSize = [workgroupSize[0], workgroupSize[1] ?? 1, workgroupSize[2] ?? 1];
+    this.workgroupSize = [
+      workgroupSize[0],
+      workgroupSize[1] ?? 1,
+      workgroupSize[2] ?? 1,
+    ];
     this.computeNode = Fn(() => {
-      body({ globalId, localId, workgroupId, numWorkgroups, index: instanceIndex });
+      body({
+        globalId,
+        localId,
+        workgroupId,
+        numWorkgroups,
+        index: instanceIndex,
+      });
     })().computeKernel(this.workgroupSize);
 
     if (label) {
@@ -88,7 +114,8 @@ export class WgpuCompute {
 
   /** Sets the dispatch size, called by WgpuComputeBatch before it dispatches. */
   prepare(size: DispatchSize): TslNode {
-    this.computeNode.dispatchSize = typeof size === "number" ? size : dispatchArgument(size);
+    this.computeNode.dispatchSize =
+      typeof size === "number" ? size : dispatchArgument(size);
     return this.computeNode;
   }
 
@@ -106,7 +133,9 @@ function sizeKey(size: DispatchSize): string | IndirectStorageBufferAttribute {
   if (typeof size === "number") {
     return `${size}`;
   }
-  return Array.isArray(size) ? `${size[0]},${size[1] ?? 1},${size[2] ?? 1}` : size;
+  return Array.isArray(size)
+    ? `${size[0]},${size[1] ?? 1},${size[2] ?? 1}`
+    : size;
 }
 
 /**
@@ -125,7 +154,10 @@ export class WgpuComputeBatch {
 
   /** Queues a dispatch of a kernel. */
   add(kernel: WgpuCompute, size: DispatchSize): this {
-    const empty = typeof size === "number" ? size <= 0 : Array.isArray(size) && size[0] <= 0;
+    const empty =
+      typeof size === "number"
+        ? size <= 0
+        : Array.isArray(size) && size[0] <= 0;
     if (!empty) {
       this.queue.push({ kernel, size });
     }
@@ -151,7 +183,10 @@ export class WgpuComputeBatch {
 
     // A node has one dispatch size per pass
     let pass: { kernel: WgpuCompute; size: DispatchSize }[] = [];
-    const sizes = new Map<WgpuCompute, string | IndirectStorageBufferAttribute>();
+    const sizes = new Map<
+      WgpuCompute,
+      string | IndirectStorageBufferAttribute
+    >();
     const flush = () => {
       if (pass.length > 0) {
         renderer.compute(pass.map(({ kernel, size }) => kernel.prepare(size)));

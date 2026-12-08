@@ -27,7 +27,12 @@ export const ICONS = {
   center: icon("center", (g, color) => {
     fill(g, color, () => g.arc(7, 7, 2.3, 0, Math.PI * 2));
     stroke(g, color, () => {
-      for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      for (const [x, y] of [
+        [0, -1],
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+      ]) {
         g.moveTo(7 + x * 4.3, 7 + y * 4.3);
         g.lineTo(7 + x * 6.3, 7 + y * 6.3);
       }
@@ -36,12 +41,17 @@ export const ICONS = {
   // Sizes: an ellipse with its long and short axes
   scales: icon("scales", (g, color) => {
     stroke(g, color, () => g.ellipse(7, 7, 6.2, 3.4, 0, 0, Math.PI * 2));
-    stroke(g, color, () => {
-      g.moveTo(0.8, 7);
-      g.lineTo(13.2, 7);
-      g.moveTo(7, 3.6);
-      g.lineTo(7, 10.4);
-    }, 0.9);
+    stroke(
+      g,
+      color,
+      () => {
+        g.moveTo(0.8, 7);
+        g.lineTo(13.2, 7);
+        g.moveTo(7, 3.6);
+        g.lineTo(7, 10.4);
+      },
+      0.9,
+    );
   }),
   // A turn: most of a circle, ending in an arrowhead
   turn: icon("turn", (g, color) => {
@@ -79,7 +89,9 @@ export const ICONS = {
   }),
   // A flat ellipse at a slant: what an eye sees of a splat
   ellipse: icon("ellipse", (g, color) => {
-    fill(g, color, () => g.ellipse(7, 7, 6, 3.1, -0.5, Math.PI / 2, Math.PI * 1.5));
+    fill(g, color, () =>
+      g.ellipse(7, 7, 6, 3.1, -0.5, Math.PI / 2, Math.PI * 1.5),
+    );
     stroke(g, color, () => g.ellipse(7, 7, 6, 3.1, -0.5, 0, Math.PI * 2));
   }),
   // One corner of a quad

@@ -18,6 +18,8 @@ export class NodeRegistry {
   }
 
   list(category?: NodeCategory): NodeDef[] {
-    return [...this.defs.values()].filter((def) => !category || def.category === category);
+    return [...this.defs.values()].filter(
+      (def) => !category || def.category === category,
+    );
   }
 }

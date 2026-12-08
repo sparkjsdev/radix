@@ -124,7 +124,10 @@ input {
   background: var(--button-bg);
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.15s, box-shadow 0.15s, translate 0.1s;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    translate 0.1s;
 }
 
 .bar button:hover,
@@ -466,7 +469,8 @@ kbd {
   cursor: default;
   background-color: var(--graph-bg);
   background-image: var(--grid);
-  background-size: calc(var(--grid-size, 24px) * var(--zoom, 1)) calc(var(--grid-size, 24px) * var(--zoom, 1));
+  background-size: calc(var(--grid-size, 24px) * var(--zoom, 1))
+    calc(var(--grid-size, 24px) * var(--zoom, 1));
   background-position: var(--cam-x, 0) var(--cam-y, 0);
   user-select: none;
   -webkit-user-select: none;
@@ -528,7 +532,10 @@ kbd {
   border: var(--node-border);
   box-shadow: var(--node-shadow);
   will-change: transform;
-  transition: box-shadow 0.2s, opacity 0.25s, filter 0.25s;
+  transition:
+    box-shadow 0.2s,
+    opacity 0.25s,
+    filter 0.25s;
   cursor: grab;
   --cat: var(--cat-math);
 }
@@ -560,12 +567,16 @@ kbd {
 /* Two sheets behind a group card show there is more inside */
 .fx-node.group-node {
   width: 216px;
-  --sheets: 6px 6px 0 -1px color-mix(in srgb, var(--cat) 45%, transparent), 12px 12px 0 -2px color-mix(in srgb, var(--cat) 25%, transparent);
+  --sheets:
+    6px 6px 0 -1px color-mix(in srgb, var(--cat) 45%, transparent),
+    12px 12px 0 -2px color-mix(in srgb, var(--cat) 25%, transparent);
   box-shadow: var(--sheets), var(--node-shadow);
 }
 
 .fx-node.group-node:hover {
-  --sheets: 8px 9px 0 -1px color-mix(in srgb, var(--cat) 55%, transparent), 16px 18px 0 -2px color-mix(in srgb, var(--cat) 30%, transparent);
+  --sheets:
+    8px 9px 0 -1px color-mix(in srgb, var(--cat) 55%, transparent),
+    16px 18px 0 -2px color-mix(in srgb, var(--cat) 30%, transparent);
 }
 
 .fx-node.group-node.selected,
@@ -586,7 +597,9 @@ body[data-theme] .fx-node.group-node.selected {
   color: inherit;
   font: 600 10px var(--font);
   cursor: pointer;
-  transition: background 0.15s, scale 0.15s;
+  transition:
+    background 0.15s,
+    scale 0.15s;
 }
 
 .fx-open:hover {
@@ -699,7 +712,9 @@ body[data-theme] .fx-node.group-node.selected {
 }
 
 .fx-graph.in-group {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cat-group) 35%, transparent), inset 0 0 60px color-mix(in srgb, var(--cat-group) 10%, transparent);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--cat-group) 35%, transparent),
+    inset 0 0 60px color-mix(in srgb, var(--cat-group) 10%, transparent);
 }
 
 /* The still copy of the level being left */
@@ -713,7 +728,9 @@ body[data-theme] .fx-node.group-node.selected {
 }
 
 .fx-node.zoom-card {
-  box-shadow: 0 0 0 2px var(--cat), 0 0 40px color-mix(in srgb, var(--cat) 60%, transparent);
+  box-shadow:
+    0 0 0 2px var(--cat),
+    0 0 40px color-mix(in srgb, var(--cat) 60%, transparent);
   transition: none;
 }
 
@@ -844,7 +861,10 @@ body[data-theme] .fx-node.group-node.selected {
   background: var(--c);
   border: var(--port-border);
   cursor: crosshair;
-  transition: scale 0.15s, opacity 0.15s, box-shadow 0.15s;
+  transition:
+    scale 0.15s,
+    opacity 0.15s,
+    box-shadow 0.15s;
   z-index: 2;
 }
 
@@ -873,7 +893,9 @@ body[data-theme] .fx-node.group-node.selected {
 
 .wiring .fx-port.compatible {
   scale: 1.35;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), 0 0 12px var(--c);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent),
+    0 0 12px var(--c);
   animation: fx-breathe 0.9s ease-in-out infinite;
 }
 
@@ -884,7 +906,9 @@ body[data-theme] .fx-node.group-node.selected {
 
 @keyframes fx-breathe {
   50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 15%, transparent), 0 0 18px var(--c);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--c) 15%, transparent),
+      0 0 18px var(--c);
   }
 }
 
@@ -922,7 +946,9 @@ body[data-theme] .fx-node.group-node.selected {
   cursor: pointer;
   opacity: 0.35;
   position: relative;
-  transition: opacity 0.15s, background 0.15s;
+  transition:
+    opacity 0.15s,
+    background 0.15s;
 }
 
 .fx-eye::before {
@@ -1057,7 +1083,9 @@ body[data-theme] .fx-node.group-node.selected {
 }
 
 .fx-color.hdr {
-  box-shadow: 0 0 0 2px #fff, 0 0 8px var(--swatch);
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 8px var(--swatch);
 }
 
 .fx-color input {
@@ -1116,7 +1144,9 @@ body[data-theme] .fx-node.group-node.selected {
   stroke: var(--c);
   stroke-width: var(--wire-width);
   stroke-linecap: round;
-  transition: opacity 0.25s, stroke-width 0.2s;
+  transition:
+    opacity 0.25s,
+    stroke-width 0.2s;
 }
 
 .fx-flow {
@@ -1215,7 +1245,9 @@ body[data-theme] .fx-node.group-node.selected {
 }
 
 .fx-node.has-error {
-  box-shadow: 0 0 0 2px var(--error), 0 0 20px color-mix(in srgb, var(--error) 50%, transparent);
+  box-shadow:
+    0 0 0 2px var(--error),
+    0 0 20px color-mix(in srgb, var(--error) 50%, transparent);
 }
 
 .fx-node.has-error .fx-head::before {
@@ -1297,7 +1329,7 @@ body[data-theme] .fx-node.group-node.selected {
 }
 
 .fx-glitch {
-  animation: fx-glitch 0.45s steps(2) ;
+  animation: fx-glitch 0.45s steps(2);
 }
 
 @keyframes fx-glitch {
@@ -1307,7 +1339,8 @@ body[data-theme] .fx-node.group-node.selected {
   }
   40% {
     translate: 5px -2px;
-    filter: drop-shadow(-5px 0 0 #ff2a6d) drop-shadow(5px 0 0 #05d9e8) hue-rotate(90deg);
+    filter: drop-shadow(-5px 0 0 #ff2a6d) drop-shadow(5px 0 0 #05d9e8)
+      hue-rotate(90deg);
   }
   60% {
     translate: -3px 0;
@@ -1341,7 +1374,9 @@ body[data-theme] .fx-node.group-node.selected {
   margin-top: -1px;
   border-radius: 2px;
   background: var(--color);
-  box-shadow: 0 0 6px var(--color), 0 0 12px var(--color);
+  box-shadow:
+    0 0 6px var(--color),
+    0 0 12px var(--color);
   transform-origin: 0 50%;
   rotate: var(--angle);
   animation-name: fx-spark;
@@ -1433,7 +1468,9 @@ body[data-theme] .fx-node.group-node.selected {
   color: var(--toast-ink);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   animation: fx-toast-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
-  transition: opacity 0.4s, translate 0.4s;
+  transition:
+    opacity 0.4s,
+    translate 0.4s;
   white-space: nowrap;
 }
 
@@ -1594,9 +1631,17 @@ body[data-theme="neon"] {
   --render-bg: #000;
   --editor-bg: #07060d;
   --bar-bg: rgba(14, 11, 28, 0.95);
-  --lesson-bg: linear-gradient(90deg, rgba(57, 243, 255, 0.07), rgba(255, 61, 242, 0.05));
+  --lesson-bg: linear-gradient(
+    90deg,
+    rgba(57, 243, 255, 0.07),
+    rgba(255, 61, 242, 0.05)
+  );
   --graph-bg: #07060d;
-  --grid: radial-gradient(circle, rgba(120, 140, 255, 0.22) 1px, transparent 1.4px);
+  --grid: radial-gradient(
+    circle,
+    rgba(120, 140, 255, 0.22) 1px,
+    transparent 1.4px
+  );
   --grid-size: 22px;
   --divider: #16122c;
   --button-bg: rgba(40, 30, 80, 0.55);
@@ -1606,13 +1651,23 @@ body[data-theme="neon"] {
   --button-on: #39f3ff;
   --button-on-ink: #07060d;
   --button-on-shadow: 0 0 14px #39f3ff;
-  --node-bg: linear-gradient(180deg, rgba(30, 24, 58, 0.96), rgba(12, 9, 26, 0.96));
+  --node-bg: linear-gradient(
+    180deg,
+    rgba(30, 24, 58, 0.96),
+    rgba(12, 9, 26, 0.96)
+  );
   --node-border: 1px solid rgba(130, 120, 255, 0.35);
   --node-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 22px -8px var(--cat);
   --node-shadow-lift: 0 22px 50px rgba(0, 0, 0, 0.7), 0 0 30px -4px var(--cat);
-  --node-shadow-selected: 0 0 0 1px var(--accent), 0 0 26px var(--accent), 0 10px 30px rgba(0, 0, 0, 0.6);
+  --node-shadow-selected:
+    0 0 0 1px var(--accent), 0 0 26px var(--accent),
+    0 10px 30px rgba(0, 0, 0, 0.6);
   --node-shadow-probed: 0 0 0 2px var(--accent2), 0 0 34px var(--accent2);
-  --head-bg: linear-gradient(90deg, color-mix(in srgb, var(--cat) 30%, transparent), transparent 80%);
+  --head-bg: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cat) 30%, transparent),
+    transparent 80%
+  );
   --head-ink: #fff;
   --note-ink: #9fa8d8;
   --label-ink: #8f98c4;
@@ -1620,7 +1675,11 @@ body[data-theme="neon"] {
   --edit-bg: rgba(0, 0, 0, 0.45);
   --edit-border: 1px solid rgba(120, 110, 255, 0.25);
   --edit-radius: 3px;
-  --edit-fill: linear-gradient(90deg, rgba(57, 243, 255, 0.12), rgba(57, 243, 255, 0.35));
+  --edit-fill: linear-gradient(
+    90deg,
+    rgba(57, 243, 255, 0.12),
+    rgba(57, 243, 255, 0.35)
+  );
   --edit-active: rgba(57, 243, 255, 0.18);
   --wire-width: 2.2px;
   --flow-ink: #fff;
@@ -1654,7 +1713,12 @@ body[data-theme="neon"] .fx-graph::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0 1px,
+      transparent 1px 3px
+    ),
     radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55));
 }
 
@@ -1681,7 +1745,10 @@ body[data-theme="neon"] .fx-port {
     box-shadow: var(--node-shadow);
   }
   12% {
-    box-shadow: 0 0 0 1px var(--cat), 0 0 38px var(--cat), 0 10px 30px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      0 0 0 1px var(--cat),
+      0 0 38px var(--cat),
+      0 10px 30px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -1693,14 +1760,19 @@ body[data-theme="toybox"] {
   --accent2: #4d96ff;
   --line: rgba(43, 33, 64, 0.15);
   --font: "Avenir Next", "Nunito", "Segoe UI", system-ui, sans-serif;
-  --title-font: "Arial Rounded MT Bold", "Avenir Next", "Nunito", system-ui, sans-serif;
+  --title-font:
+    "Arial Rounded MT Bold", "Avenir Next", "Nunito", system-ui, sans-serif;
   --radius: 16px;
   --render-bg: #fbe7c6;
   --editor-bg: #fff3dc;
   --bar-bg: #ffe9c2;
   --lesson-bg: #fff8ea;
   --graph-bg: #fff3dc;
-  --grid: radial-gradient(circle, rgba(43, 33, 64, 0.16) 2px, transparent 2.5px);
+  --grid: radial-gradient(
+    circle,
+    rgba(43, 33, 64, 0.16) 2px,
+    transparent 2.5px
+  );
   --grid-size: 30px;
   --divider: #2b2140;
   --button-bg: #fff;
@@ -1810,7 +1882,8 @@ body[data-theme="glass"] {
   --accent: #9fd8ff;
   --accent2: #d3b8ff;
   --line: rgba(255, 255, 255, 0.1);
-  --font: -apple-system, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font:
+    -apple-system, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
   --title-font: -apple-system, "SF Pro Display", "Inter", system-ui, sans-serif;
   --title-weight: 500;
   --radius: 14px;
@@ -1819,7 +1892,9 @@ body[data-theme="glass"] {
   --bar-bg: rgba(255, 255, 255, 0.04);
   --lesson-bg: rgba(255, 255, 255, 0.03);
   --graph-bg: transparent;
-  --grid: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  --grid:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   --grid-size: 40px;
   --divider: transparent;
   --button-bg: rgba(255, 255, 255, 0.06);
@@ -1829,12 +1904,21 @@ body[data-theme="glass"] {
   --button-on: rgba(159, 216, 255, 0.9);
   --button-on-ink: #0b0f16;
   --button-on-shadow: 0 0 20px rgba(159, 216, 255, 0.5);
-  --node-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  --node-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.13),
+    rgba(255, 255, 255, 0.05)
+  );
   --node-border: 1px solid rgba(255, 255, 255, 0.2);
-  --node-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  --node-shadow-lift: 0 26px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  --node-shadow-selected: 0 0 0 1.5px rgba(159, 216, 255, 0.9), 0 12px 40px rgba(0, 0, 0, 0.35), 0 0 30px rgba(159, 216, 255, 0.25);
-  --node-shadow-probed: 0 0 0 1.5px var(--accent2), 0 0 40px rgba(211, 184, 255, 0.45);
+  --node-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --node-shadow-lift:
+    0 26px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --node-shadow-selected:
+    0 0 0 1.5px rgba(159, 216, 255, 0.9), 0 12px 40px rgba(0, 0, 0, 0.35),
+    0 0 30px rgba(159, 216, 255, 0.25);
+  --node-shadow-probed:
+    0 0 0 1.5px var(--accent2), 0 0 40px rgba(211, 184, 255, 0.45);
   --head-bg: transparent;
   --head-ink: rgba(255, 255, 255, 0.95);
   --note-ink: rgba(220, 230, 255, 0.6);
@@ -1843,7 +1927,11 @@ body[data-theme="glass"] {
   --edit-bg: rgba(0, 0, 0, 0.22);
   --edit-border: 1px solid rgba(255, 255, 255, 0.1);
   --edit-radius: 999px;
-  --edit-fill: linear-gradient(90deg, rgba(159, 216, 255, 0.1), rgba(211, 184, 255, 0.35));
+  --edit-fill: linear-gradient(
+    90deg,
+    rgba(159, 216, 255, 0.1),
+    rgba(211, 184, 255, 0.35)
+  );
   --edit-active: rgba(159, 216, 255, 0.2);
   --wire-width: 1.6px;
   --flow-ink: rgba(255, 255, 255, 0.95);
@@ -1897,7 +1985,9 @@ body.overlay #editor-pane {
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(24px) saturate(1.6);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 body[data-theme="glass"] .fx-head {
@@ -1946,6 +2036,9 @@ body[data-theme="glass"] #pane {
     box-shadow: var(--node-shadow);
   }
   14% {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--cat) 70%, transparent), 0 0 36px color-mix(in srgb, var(--cat) 45%, transparent), var(--node-shadow);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--cat) 70%, transparent),
+      0 0 36px color-mix(in srgb, var(--cat) 45%, transparent),
+      var(--node-shadow);
   }
 }

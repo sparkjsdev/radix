@@ -22,7 +22,10 @@ export class SortKeys {
   static readonly KEY16_HI = (159 << 23) - 1;
 
   /** The bundle projections write sort keys to, read back as a little-endian Uint32Array. */
-  static readonly KEYS = defineBundle({ key: "unorm8x4" }, { serialize: false });
+  static readonly KEYS = defineBundle(
+    { key: "unorm8x4" },
+    { serialize: false },
+  );
 
   /** Returns the key of splats that are not drawn, all ones. */
   static invalid(bits: SortKeyBits) {
@@ -48,9 +51,14 @@ export class SortKeys {
       return mask;
     }
 
-    const q = bits === 32 ? f
-      : bits === 24 ? f >>> 7
-      : (Math.min(Math.max(f, SortKeys.KEY16_LO), SortKeys.KEY16_HI) - SortKeys.KEY16_LO) >>> 13;
+    const q =
+      bits === 32
+        ? f
+        : bits === 24
+          ? f >>> 7
+          : (Math.min(Math.max(f, SortKeys.KEY16_LO), SortKeys.KEY16_HI) -
+              SortKeys.KEY16_LO) >>>
+            13;
     // q grows with distance, so ascending keys run back to front. Invalid keys
     // alone use the top 8-bit digit.
     return Math.min((mask ^ q) >>> 0, SortKeys.validMax(bits));
@@ -63,23 +71,33 @@ export class SortKeys {
    *   the indices are written to.
    * @return The ordering, and visible, the number of valid keys.
    */
-  static sort<O extends Uint32Array = Uint32Array<ArrayBuffer>>({ keys, count, bits, ordering = new Uint32Array(TextureLayout.alignCapacity(count)) as O }: {
+  static sort<O extends Uint32Array = Uint32Array<ArrayBuffer>>({
+    keys,
+    count,
+    bits,
+    ordering = new Uint32Array(TextureLayout.alignCapacity(count)) as O,
+  }: {
     keys: Uint32Array;
     count: number;
     bits: SortKeyBits;
     ordering?: O;
   }): { ordering: O; visible: number } {
     if (ordering.length < count) {
-      throw new Error(`SortKeys.sort: ordering holds ${ordering.length} of ${count} indices`);
+      throw new Error(
+        `SortKeys.sort: ordering holds ${ordering.length} of ${count} indices`,
+      );
     }
     if (scratchIndex.length < count) {
       scratchIndex = new Uint32Array(count);
       scratchDigit = new Uint16Array(count);
     }
 
-    const visible = bits === 16 ? sort1x16(keys, count, ordering)
-      : bits === 24 ? sort11x13(keys, count, ordering)
-      : sort2x16(keys, count, ordering);
+    const visible =
+      bits === 16
+        ? sort1x16(keys, count, ordering)
+        : bits === 24
+          ? sort11x13(keys, count, ordering)
+          : sort2x16(keys, count, ordering);
     return { ordering, visible };
   }
 }

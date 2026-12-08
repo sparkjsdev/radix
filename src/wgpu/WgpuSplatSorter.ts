@@ -32,19 +32,34 @@ export class WgpuSplatSorter {
   constructor(renderer: WebGPURenderer) {
     requireWebGPU(renderer, "WgpuSplatSorter");
     this.renderer = renderer;
-    this.compact = new WgpuCompact({ renderer, key: (i) => GpuSortKeys.unpack(this.keys.load("key", i)) });
-    this.radix = new WgpuRadixSort({ renderer, keys: this.compact.keys, values: this.compact.values });
+    this.compact = new WgpuCompact({
+      renderer,
+      key: (i) => GpuSortKeys.unpack(this.keys.load("key", i)),
+    });
+    this.radix = new WgpuRadixSort({
+      renderer,
+      keys: this.compact.keys,
+      values: this.compact.values,
+    });
     this.values = this.compact.values;
 
-    const indirect = this.indirect = new WgpuBuffer({ renderer, format: "uint32", count: 5, indirect: true, label: "radix_splatDrawArgs" });
-    const count = this.count = this.compact.count.element(uint(0));
+    const indirect = (this.indirect = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: 5,
+      indirect: true,
+      label: "radix_splatDrawArgs",
+    }));
+    const count = (this.count = this.compact.count.element(uint(0)));
     const quads = WgpuSplatSorter.QUADS_PER_INSTANCE;
     this.args = new WgpuCompute({
       label: "radix_splatDrawArgs",
       workgroupSize: [1],
       body: () => {
         indirect.element(uint(0)).assign(uint(quads * 6));
-        indirect.element(uint(1)).assign(count.add(uint(quads - 1)).div(uint(quads)));
+        indirect
+          .element(uint(1))
+          .assign(count.add(uint(quads - 1)).div(uint(quads)));
         indirect.element(uint(2)).assign(uint(0));
         indirect.element(uint(3)).assign(uint(0));
         indirect.element(uint(4)).assign(uint(0));

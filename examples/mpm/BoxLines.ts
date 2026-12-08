@@ -4,14 +4,17 @@ import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js"
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { TSL } from "@sparkjsdev/radix";
 
-const { abs, clamp, float, length, materialLineWidth, max, uniform, uv, vec2 } = TSL;
+const { abs, clamp, float, length, materialLineWidth, max, uniform, uv, vec2 } =
+  TSL;
 
 const EDGES = 12;
 
 // A transparent Line2NodeMaterial composites over a copy of the opaque pass,
 // which has no splats: build it as opaque, keep it transparent for the render list
 class BlendedLineMaterial extends Line2NodeMaterial {
-  setupDiffuseColor(builder: Parameters<Line2NodeMaterial["setupDiffuseColor"]>[0]) {
+  setupDiffuseColor(
+    builder: Parameters<Line2NodeMaterial["setupDiffuseColor"]>[0],
+  ) {
     this.transparent = false;
     super.setupDiffuseColor(builder);
     this.transparent = true;
@@ -32,10 +35,20 @@ function unitBoxSegments() {
       end[a] = 1;
       list.push(...start, ...end);
     };
-    for (const [pb, pc] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    for (const [pb, pc] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]) {
       segment(edges, pb, pc);
     }
-    for (const [pb, pc] of [[0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
+    for (const [pb, pc] of [
+      [0.5, 0],
+      [0.5, 1],
+      [0, 0.5],
+      [1, 0.5],
+    ]) {
       segment(midlines, pb, pc);
     }
   }
@@ -44,7 +57,13 @@ function unitBoxSegments() {
 
 export class BoxLines extends LineSegments2 {
   // width in pixels, hold and fade in seconds
-  readonly settings = { width: 2, idle: 0.15, hold: 0.3, fade: 1.0, midlines: true };
+  readonly settings = {
+    width: 2,
+    idle: 0.15,
+    hold: 0.3,
+    fade: 1.0,
+    midlines: true,
+  };
   readonly opacity = uniform(1);
   private lastActive = -Infinity;
   private readonly size = new THREE.Vector3();
@@ -67,7 +86,9 @@ export class BoxLines extends LineSegments2 {
     // pixel of the line (drawn one pixel wider) by the distance from its axis
     const { x, y } = uv();
     const r = length(vec2(x, max(abs(y).sub(1), 0)));
-    material.opacityNode = this.opacity.mul(clamp(float(1).sub(r).mul(materialLineWidth).mul(0.5), 0, 1));
+    material.opacityNode = this.opacity.mul(
+      clamp(float(1).sub(r).mul(materialLineWidth).mul(0.5), 0, 1),
+    );
   }
 
   // Show the lines at full opacity
@@ -86,7 +107,12 @@ export class BoxLines extends LineSegments2 {
     this.material.linewidth = settings.width + 1;
     this.geometry.instanceCount = settings.midlines ? 2 * EDGES : EDGES;
     const idle = (now - this.lastActive) / 1000 - settings.hold;
-    const t = settings.fade > 0 ? THREE.MathUtils.smoothstep(idle, 0, settings.fade) : idle > 0 ? 1 : 0;
+    const t =
+      settings.fade > 0
+        ? THREE.MathUtils.smoothstep(idle, 0, settings.fade)
+        : idle > 0
+          ? 1
+          : 0;
     this.opacity.value = settings.idle + (1 - settings.idle) * (1 - t);
   }
 }

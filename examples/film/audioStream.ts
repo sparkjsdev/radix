@@ -23,7 +23,10 @@ const AHEAD = 10;
 export function heardTime(context: AudioContext) {
   const stamp = context.getOutputTimestamp?.();
   if (stamp?.contextTime && stamp.performanceTime) {
-    const since = context.state === "running" ? (performance.now() - stamp.performanceTime) / 1000 : 0;
+    const since =
+      context.state === "running"
+        ? (performance.now() - stamp.performanceTime) / 1000
+        : 0;
     return stamp.contextTime + Math.min(Math.max(since, 0), 0.1);
   }
   return context.currentTime - (context.outputLatency || 0);
@@ -56,21 +59,33 @@ export class ScoreStream {
 
   constructor(score: GpuScore) {
     this.score = score;
-    this.context = new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
+    this.context = new AudioContext({
+      sampleRate: RATE,
+      latencyHint: "playback",
+    });
     this.gain = this.context.createGain();
     this.gain.connect(this.context.destination);
-    this.ready = this.context.audioWorklet.addModule(new URL("./scoreSink.js", import.meta.url)).then(() => {
-      const node = new AudioWorkletNode(this.context, "film-score", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { chunk: CHUNK, frames: Math.round(score.duration * RATE) } });
-      node.connect(this.gain);
-      node.port.onmessage = ({ data }) => {
-        if (data.type === "missing") {
-          this.missing = data.frames;
-        }
-      };
-      this.node = node;
-      this.queued.forEach((chunk) => this.post(chunk.index, chunk.samples));
-      this.queued = [];
-    });
+    this.ready = this.context.audioWorklet
+      .addModule(new URL("./scoreSink.js", import.meta.url))
+      .then(() => {
+        const node = new AudioWorkletNode(this.context, "film-score", {
+          numberOfInputs: 0,
+          outputChannelCount: [2],
+          processorOptions: {
+            chunk: CHUNK,
+            frames: Math.round(score.duration * RATE),
+          },
+        });
+        node.connect(this.gain);
+        node.port.onmessage = ({ data }) => {
+          if (data.type === "missing") {
+            this.missing = data.frames;
+          }
+        };
+        this.node = node;
+        this.queued.forEach((chunk) => this.post(chunk.index, chunk.samples));
+        this.queued = [];
+      });
   }
 
   // Film seconds being heard (before play, where it will start)
@@ -94,7 +109,8 @@ export class ScoreStream {
     await this.ready;
     await this.context.resume();
     this.startAt = this.context.currentTime + 0.1;
-    const offset = Math.round(this.startAt * RATE) - Math.round(this.from * RATE);
+    const offset =
+      Math.round(this.startAt * RATE) - Math.round(this.from * RATE);
     this.node!.port.postMessage({ type: "start", offset });
   }
 
@@ -128,7 +144,9 @@ export class ScoreStream {
       this.queued.push({ index, samples });
       return;
     }
-    this.node.port.postMessage({ type: "chunks", index, samples }, [samples.buffer]);
+    this.node.port.postMessage({ type: "chunks", index, samples }, [
+      samples.buffer,
+    ]);
   }
 
   // Seconds of audio rendered past what is being heard
@@ -147,7 +165,11 @@ export class ScoreStream {
       if (this.next < this.score.chunks && behind > 0) {
         const index = this.next;
         const batch = this.ahead() < LOW ? BURST : CALM;
-        const count = Math.min(batch, this.score.chunks - index, Math.max(1, Math.ceil(behind / (CHUNK / RATE))));
+        const count = Math.min(
+          batch,
+          this.score.chunks - index,
+          Math.max(1, Math.ceil(behind / (CHUNK / RATE))),
+        );
         const generation = this.generation;
         this.next += count;
         this.rendered += count;

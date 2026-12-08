@@ -1,4 +1,9 @@
-import { InspectorBase, TimestampQuery, type ComputeNode, type WebGPURenderer } from "three/webgpu";
+import {
+  InspectorBase,
+  TimestampQuery,
+  type ComputeNode,
+  type WebGPURenderer,
+} from "three/webgpu";
 
 /** The times GpuProfiler.collect averages per frame. */
 export interface GpuProfile {
@@ -59,8 +64,14 @@ export class GpuProfiler extends InspectorBase {
       return;
     }
     const nodes = Array.isArray(computeNode) ? computeNode : [computeNode];
-    const name = nodes.map((node) => node.name).filter(Boolean).join(",");
-    this.passes.set(uid, { phase: this.label !== "other" ? this.label : (name || "compute"), frame: this.frame });
+    const name = nodes
+      .map((node) => node.name)
+      .filter(Boolean)
+      .join(",");
+    this.passes.set(uid, {
+      phase: this.label !== "other" ? this.label : name || "compute",
+      frame: this.frame,
+    });
   }
 
   /** Called by three as a render starts. */
@@ -89,11 +100,18 @@ export class GpuProfiler extends InspectorBase {
   get supported() {
     const renderer = this.getRenderer() as WebGPURenderer | null;
     const gl = this.backend()?.gl;
-    return renderer !== null && (gl ? gl.getExtension("EXT_disjoint_timer_query_webgl2") !== null : renderer.hasFeature("timestamp-query"));
+    return (
+      renderer !== null &&
+      (gl
+        ? gl.getExtension("EXT_disjoint_timer_query_webgl2") !== null
+        : renderer.hasFeature("timestamp-query"))
+    );
   }
 
   private backend() {
-    return (this.getRenderer() as WebGPURenderer | null)?.backend as { trackTimestamp?: boolean; gl?: WebGL2RenderingContext } | undefined;
+    return (this.getRenderer() as WebGPURenderer | null)?.backend as
+      | { trackTimestamp?: boolean; gl?: WebGL2RenderingContext }
+      | undefined;
   }
 
   /**
@@ -109,7 +127,11 @@ export class GpuProfiler extends InspectorBase {
     if (renderer && this.active) {
       await renderer.resolveTimestampsAsync(TimestampQuery.RENDER);
       await renderer.resolveTimestampsAsync(TimestampQuery.COMPUTE);
-      const pools = (renderer.backend as unknown as { timestampQueryPool: Record<string, PoolLike | undefined> }).timestampQueryPool;
+      const pools = (
+        renderer.backend as unknown as {
+          timestampQueryPool: Record<string, PoolLike | undefined>;
+        }
+      ).timestampQueryPool;
       for (const type of [TimestampQuery.RENDER, TimestampQuery.COMPUTE]) {
         for (const [uid, ms] of pools[type]?.timestamps ?? []) {
           const pass = this.passes.get(uid);
@@ -129,7 +151,9 @@ export class GpuProfiler extends InspectorBase {
     }
 
     const cpuFrames = Math.max(1, this.cpuFrames.size);
-    const cpu = Object.fromEntries(Object.entries(this.cpu).map(([name, ms]) => [name, ms / cpuFrames]));
+    const cpu = Object.fromEntries(
+      Object.entries(this.cpu).map(([name, ms]) => [name, ms / cpuFrames]),
+    );
     const resolved = Math.max(1, frames.size);
     this.cpu = {};
     this.cpuFrames.clear();
@@ -137,12 +161,22 @@ export class GpuProfiler extends InspectorBase {
     if (frames.size === 0 && Object.keys(cpu).length === 0) {
       return undefined;
     }
-    return { gpu: Object.fromEntries(Object.entries(gpu).map(([name, ms]) => [name, ms / resolved])), cpu, frames: frames.size };
+    return {
+      gpu: Object.fromEntries(
+        Object.entries(gpu).map(([name, ms]) => [name, ms / resolved]),
+      ),
+      cpu,
+      frames: frames.size,
+    };
   }
 
   /** Formats times as one line, with phases sorted by time. */
   static format(profile: GpuProfile) {
-    const list = (times: Record<string, number>) => Object.entries(times).sort((a, b) => b[1] - a[1]).map(([name, ms]) => `${name} ${ms.toFixed(2)}`).join(", ");
+    const list = (times: Record<string, number>) =>
+      Object.entries(times)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, ms]) => `${name} ${ms.toFixed(2)}`)
+        .join(", ");
     return `GPU ${list(profile.gpu) || "-"} | CPU ${list(profile.cpu) || "-"} ms`;
   }
 }

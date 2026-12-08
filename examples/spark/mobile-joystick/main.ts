@@ -1,6 +1,10 @@
 // Spark's mobile-joystick: the valley with an on-screen joystick on touch devices
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
@@ -13,24 +17,41 @@ const DEAD_ZONE = 0.15;
 const page = examplePage("mobile-joystick");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 camera.position.set(0, 1.6, 0);
 
-const renderer = await windowRenderer(camera, { antialias: true, pixelRatio: Math.min(devicePixelRatio, 2) });
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const renderer = await windowRenderer(camera, {
+  antialias: true,
+  pixelRatio: Math.min(devicePixelRatio, 2),
+});
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 const valley = new THREE.Object3D();
 valley.quaternion.set(1, 0, 0, 0);
 valley.position.set(0, 0, -3);
 scene.add(valley);
 
-const file = await loadSplatFile(renderer, asset("valley.spz"), { onProgress: page.progress("valley") });
+const file = await loadSplatFile(renderer, asset("valley.spz"), {
+  onProgress: page.progress("valley"),
+});
 const splats = new SplatRenderer({ renderer });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: valley.matrixWorld })]);
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: valley.matrixWorld }),
+]);
 scene.add(splats);
 
 // Touch devices but not headsets; the stick in -1..1 per axis, y positive backward
-const touch = navigator.maxTouchPoints > 0 && !/OculusBrowser|Quest/i.test(navigator.userAgent);
+const touch =
+  navigator.maxTouchPoints > 0 &&
+  !/OculusBrowser|Quest/i.test(navigator.userAgent);
 const stick = new THREE.Vector2();
 if (touch) {
   const base = document.createElement("div");
@@ -44,10 +65,16 @@ if (touch) {
   let active: number | undefined;
   const move = (event: PointerEvent) => {
     const rect = base.getBoundingClientRect();
-    const offset = new THREE.Vector2(event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2).clampLength(0, radius);
+    const offset = new THREE.Vector2(
+      event.clientX - rect.left - rect.width / 2,
+      event.clientY - rect.top - rect.height / 2,
+    ).clampLength(0, radius);
     knob.style.transform = `translate(${offset.x}px, ${offset.y}px)`;
     stick.copy(offset).divideScalar(radius);
-    stick.set(Math.abs(stick.x) < DEAD_ZONE ? 0 : stick.x, Math.abs(stick.y) < DEAD_ZONE ? 0 : stick.y);
+    stick.set(
+      Math.abs(stick.x) < DEAD_ZONE ? 0 : stick.x,
+      Math.abs(stick.y) < DEAD_ZONE ? 0 : stick.y,
+    );
   };
   const release = (event: PointerEvent) => {
     if (event.pointerId === active) {
@@ -66,21 +93,33 @@ if (touch) {
       move(event);
     }
   });
-  base.addEventListener("pointermove", (event) => event.pointerId === active && move(event));
+  base.addEventListener(
+    "pointermove",
+    (event) => event.pointerId === active && move(event),
+  );
   base.addEventListener("pointerup", release);
   base.addEventListener("pointercancel", release);
 }
 
-page.legend(touch ? "Use the joystick to move, drag to look around" : "WASD to move, drag to look around");
+page.legend(
+  touch
+    ? "Use the joystick to move, drag to look around"
+    : "WASD to move, drag to look around",
+);
 page.ready(renderer);
 
 let lastTime: number | undefined;
 renderer.setAnimationLoop((time) => {
-  const delta = lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.1);
+  const delta =
+    lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.1);
   lastTime = time;
   controls.update();
 
   const moved = controls.object;
-  moved.position.add(new THREE.Vector3(stick.x, 0, stick.y).multiplyScalar(MOVE_SPEED * delta).applyQuaternion(moved.quaternion));
+  moved.position.add(
+    new THREE.Vector3(stick.x, 0, stick.y)
+      .multiplyScalar(MOVE_SPEED * delta)
+      .applyQuaternion(moved.quaternion),
+  );
   renderer.render(scene, camera);
 });

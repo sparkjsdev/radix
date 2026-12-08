@@ -6,17 +6,51 @@ import { Sh, type ShDegree, type ShPalette } from "./sh";
 import { Splats, type ExtSplat, type Splat } from "./splats";
 
 /** Where +x, +y and +z point, each R or L, U or D, B or F. */
-export type CoordinateSystem = "LDB" | "RDB" | "LUB" | "RUB" | "LDF" | "RDF" | "LUF" | "RUF"
-  | "LFD" | "RFD" | "LFU" | "RFU" | "LBD" | "RBD" | "LBU" | "RBU";
+export type CoordinateSystem =
+  | "LDB"
+  | "RDB"
+  | "LUB"
+  | "RUB"
+  | "LDF"
+  | "RDF"
+  | "LUF"
+  | "RUF"
+  | "LFD"
+  | "RFD"
+  | "LFU"
+  | "RFU"
+  | "LBD"
+  | "RBD"
+  | "LBU"
+  | "RBU";
 
 // SPZ's code is the index plus 1
 const SYSTEMS: readonly CoordinateSystem[] = [
-  "LDB", "RDB", "LUB", "RUB", "LDF", "RDF", "LUF", "RUF",
-  "LFD", "RFD", "LFU", "RFU", "LBD", "RBD", "LBU", "RBU",
+  "LDB",
+  "RDB",
+  "LUB",
+  "RUB",
+  "LDF",
+  "RDF",
+  "LUF",
+  "RUF",
+  "LFD",
+  "RFD",
+  "LFU",
+  "RFU",
+  "LBD",
+  "RBD",
+  "LBU",
+  "RBU",
 ];
 
 const DIRECTIONS: Record<string, readonly number[]> = {
-  R: [1, 0, 0], L: [-1, 0, 0], U: [0, 1, 0], D: [0, -1, 0], B: [0, 0, 1], F: [0, 0, -1],
+  R: [1, 0, 0],
+  L: [-1, 0, 0],
+  U: [0, 1, 0],
+  D: [0, -1, 0],
+  B: [0, 0, 1],
+  F: [0, 0, -1],
 };
 
 // Where the system's x, y and z point, in RUB
@@ -72,11 +106,14 @@ function bandMatrix(m: number[], l: number): Float64Array {
   const b = new Float64Array(Sh.COEFFICIENTS[Sh.MAX_DEGREE]);
   for (const d of FIT) {
     Sh.basis(d, a);
-    Sh.basis({
-      x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
-      y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
-      z: m[2] * d.x + m[5] * d.y + m[8] * d.z,
-    }, b);
+    Sh.basis(
+      {
+        x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
+        y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
+        z: m[2] * d.x + m[5] * d.y + m[8] * d.z,
+      },
+      b,
+    );
     for (let i = 0; i < size; i += 1) {
       for (let j = 0; j < size; j += 1) {
         normal[i * size + j] += a[start + i] * a[start + j];
@@ -88,13 +125,22 @@ function bandMatrix(m: number[], l: number): Float64Array {
   for (let col = 0; col < size; col += 1) {
     let pivot = col;
     for (let row = col + 1; row < size; row += 1) {
-      if (Math.abs(normal[row * size + col]) > Math.abs(normal[pivot * size + col])) {
+      if (
+        Math.abs(normal[row * size + col]) >
+        Math.abs(normal[pivot * size + col])
+      ) {
         pivot = row;
       }
     }
     for (let j = 0; j < size; j += 1) {
-      [normal[col * size + j], normal[pivot * size + j]] = [normal[pivot * size + j], normal[col * size + j]];
-      [right[col * size + j], right[pivot * size + j]] = [right[pivot * size + j], right[col * size + j]];
+      [normal[col * size + j], normal[pivot * size + j]] = [
+        normal[pivot * size + j],
+        normal[col * size + j],
+      ];
+      [right[col * size + j], right[pivot * size + j]] = [
+        right[pivot * size + j],
+        right[col * size + j],
+      ];
     }
     const inv = 1 / normal[col * size + col];
     for (let row = 0; row < size; row += 1) {
@@ -114,7 +160,9 @@ function bandMatrix(m: number[], l: number): Float64Array {
     }
   }
   // Exact integers, so flips copy values bit for bit
-  return right.map((v) => (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v));
+  return right.map((v) =>
+    Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v,
+  );
 }
 
 class Converter implements AxesConverter {
@@ -167,10 +215,14 @@ class Converter implements AxesConverter {
     const ms = this.scratch;
     for (let i = 0; i < 3; i += 1) {
       for (let j = 0; j < 3; j += 1) {
-        ms[i * 3 + j] = m[i * 3] * s[j] + m[i * 3 + 1] * s[3 + j] + m[i * 3 + 2] * s[6 + j];
+        ms[i * 3 + j] =
+          m[i * 3] * s[j] + m[i * 3 + 1] * s[3 + j] + m[i * 3 + 2] * s[6 + j];
       }
     }
-    const at = (i: number, j: number) => ms[i * 3] * m[j * 3] + ms[i * 3 + 1] * m[j * 3 + 1] + ms[i * 3 + 2] * m[j * 3 + 2];
+    const at = (i: number, j: number) =>
+      ms[i * 3] * m[j * 3] +
+      ms[i * 3 + 1] * m[j * 3 + 1] +
+      ms[i * 3 + 2] * m[j * 3 + 2];
     c.xx = at(0, 0);
     c.yy = at(1, 1);
     c.zz = at(2, 2);
@@ -234,7 +286,10 @@ export class Axes {
     return m;
   }
 
-  static converter(from: CoordinateSystem, to: CoordinateSystem): AxesConverter {
+  static converter(
+    from: CoordinateSystem,
+    to: CoordinateSystem,
+  ): AxesConverter {
     return new Converter(Axes.matrix(from, to));
   }
 
@@ -245,11 +300,23 @@ export class Axes {
    * @param [options.from=data.meta.coordinateSystem] The system the data is in.
    * @param [options.shPalette] An SH palette to convert as well.
    */
-  static convert(data: ArrayData, to: CoordinateSystem, {
-    from = data.meta.coordinateSystem as CoordinateSystem | undefined, shPalette, progress,
-  }: { from?: CoordinateSystem; shPalette?: ShPalette; progress?: Progress } = {}): ArrayData {
+  static convert(
+    data: ArrayData,
+    to: CoordinateSystem,
+    {
+      from = data.meta.coordinateSystem as CoordinateSystem | undefined,
+      shPalette,
+      progress,
+    }: {
+      from?: CoordinateSystem;
+      shPalette?: ShPalette;
+      progress?: Progress;
+    } = {},
+  ): ArrayData {
     if (!from) {
-      throw new Error("Axes.convert: the data's coordinate system is unknown (pass `from`)");
+      throw new Error(
+        "Axes.convert: the data's coordinate system is unknown (pass `from`)",
+      );
     }
     const c = Axes.converter(from, to);
     if (!c.identity) {

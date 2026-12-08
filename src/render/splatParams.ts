@@ -118,9 +118,22 @@ const nodes = {
 export type SplatParamNodes = typeof nodes;
 
 export class SplatParams {
-  static readonly VIEW: Readonly<SplatViewParams> = { maxStdDev: Math.sqrt(8), minAlpha: 0.5 / 255, falloff: 1 };
+  static readonly VIEW: Readonly<SplatViewParams> = {
+    maxStdDev: Math.sqrt(8),
+    minAlpha: 0.5 / 255,
+    falloff: 1,
+  };
   static readonly OBJECT: Readonly<SplatObjectParams> = {
-    lodInflate: true, blurAmount: 0.3, preBlurAmount: 0, clipXY: 1.4, minPixelRadius: 0, maxPixelRadius: 512, minContribution: 0, focalDistance: 0, apertureTan: 0, sortGuard: 0,
+    lodInflate: true,
+    blurAmount: 0.3,
+    preBlurAmount: 0,
+    clipXY: 1.4,
+    minPixelRadius: 0,
+    maxPixelRadius: 512,
+    minContribution: 0,
+    focalDistance: 0,
+    apertureTan: 0,
+    sortGuard: 0,
     maxShDegree: 4,
   };
 
@@ -132,9 +145,15 @@ export class SplatParams {
     nodes.falloff.value = params.falloff;
   }
 
-  static setObject(params: SplatObjectParams, overrides?: Partial<SplatObjectParams>) {
-    for (const key of Object.keys(SplatParams.OBJECT) as (keyof SplatObjectParams)[]) {
-      (nodes[key] as { value: unknown }).value = overrides?.[key] ?? params[key];
+  static setObject(
+    params: SplatObjectParams,
+    overrides?: Partial<SplatObjectParams>,
+  ) {
+    for (const key of Object.keys(
+      SplatParams.OBJECT,
+    ) as (keyof SplatObjectParams)[]) {
+      (nodes[key] as { value: unknown }).value =
+        overrides?.[key] ?? params[key];
     }
   }
 }

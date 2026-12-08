@@ -10,14 +10,21 @@ const page = examplePage("raycasting");
 page.legend("Click to select");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 10);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.1,
+  10,
+);
 camera.position.set(0, -0.25, -1.5);
 camera.lookAt(0, -0.15, 0);
 
 const renderer = await windowRenderer(camera);
 
 const splats = new SplatSet({ renderer, scene });
-const head = await loadSplatFile(renderer, asset("robot-head.spz"), { onProgress: page.progress("robot-head") });
+const head = await loadSplatFile(renderer, asset("robot-head.spz"), {
+  onProgress: page.progress("robot-head"),
+});
 const robots = Array.from({ length: 5 }, (_, i) => {
   const model = splats.of(head);
   model.rotation.x = Math.PI;
@@ -33,7 +40,10 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 renderer.domElement.addEventListener("click", (event) => {
-  pointer.set((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
+  pointer.set(
+    (event.clientX / innerWidth) * 2 - 1,
+    -(event.clientY / innerHeight) * 2 + 1,
+  );
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObjects(robots.map((robot) => robot.model))[0];
   const robot = robots.find((robot) => robot.model === hit?.object);

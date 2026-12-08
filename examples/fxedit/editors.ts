@@ -19,10 +19,23 @@ export function formatNumber(value: number) {
     return String(value);
   }
   const abs = Math.abs(value);
-  return String(Number(abs >= 100 ? value.toFixed(1) : abs >= 1 ? value.toFixed(2) : value.toFixed(3)));
+  return String(
+    Number(
+      abs >= 100
+        ? value.toFixed(1)
+        : abs >= 1
+          ? value.toFixed(2)
+          : value.toFixed(3),
+    ),
+  );
 }
 
-export function scrubber(value: number, range: Range, handlers: EditHandlers<number>, axis?: string) {
+export function scrubber(
+  value: number,
+  range: Range,
+  handlers: EditHandlers<number>,
+  axis?: string,
+) {
   const el = document.createElement("span");
   el.className = "fx-scrub fx-edit";
   el.tabIndex = 0;
@@ -39,7 +52,8 @@ export function scrubber(value: number, range: Range, handlers: EditHandlers<num
   el.append(fill, text);
 
   let current = value;
-  const ranged = range.min !== undefined && range.max !== undefined && range.max > range.min;
+  const ranged =
+    range.min !== undefined && range.max !== undefined && range.max > range.min;
   const show = (v: number) => {
     text.textContent = formatNumber(v);
     if (ranged) {
@@ -50,7 +64,10 @@ export function scrubber(value: number, range: Range, handlers: EditHandlers<num
     let out = v;
     if (range.integer) {
       out = Math.round(out);
-      out = Math.max(range.min ?? -Infinity, Math.min(range.max ?? Infinity, out));
+      out = Math.max(
+        range.min ?? -Infinity,
+        Math.min(range.max ?? Infinity, out),
+      );
     } else if (range.step) {
       out = Math.round(out / range.step) * range.step;
     }
@@ -58,14 +75,21 @@ export function scrubber(value: number, range: Range, handlers: EditHandlers<num
   };
   show(current);
 
-  let start: { x: number; value: number; moved: boolean; id: number } | undefined;
+  let start:
+    | { x: number; value: number; moved: boolean; id: number }
+    | undefined;
   el.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || el.classList.contains("typing")) {
       return;
     }
     event.stopPropagation();
     el.setPointerCapture(event.pointerId);
-    start = { x: event.clientX, value: current, moved: false, id: event.pointerId };
+    start = {
+      x: event.clientX,
+      value: current,
+      moved: false,
+      id: event.pointerId,
+    };
     el.classList.add("scrubbing");
   });
   el.addEventListener("pointermove", (event) => {
@@ -77,7 +101,13 @@ export function scrubber(value: number, range: Range, handlers: EditHandlers<num
       return;
     }
     start.moved = true;
-    const rate = (range.integer ? 0.08 : ranged ? (range.max! - range.min!) / 160 : Math.max(Math.abs(start.value), 0.5) * 0.01) * (event.shiftKey ? 0.1 : 1);
+    const rate =
+      (range.integer
+        ? 0.08
+        : ranged
+          ? (range.max! - range.min!) / 160
+          : Math.max(Math.abs(start.value), 0.5) * 0.01) *
+      (event.shiftKey ? 0.1 : 1);
     const next = clean(start.value + dx * rate);
     if (next !== current) {
       current = next;
@@ -145,7 +175,10 @@ export function scrubber(value: number, range: Range, handlers: EditHandlers<num
   return el;
 }
 
-const hex = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+const hex = (v: number) =>
+  Math.round(Math.max(0, Math.min(1, v)) * 255)
+    .toString(16)
+    .padStart(2, "0");
 
 export function colorEditor(value: number[], handlers: EditHandlers<number[]>) {
   const el = document.createElement("label");
@@ -155,11 +188,18 @@ export function colorEditor(value: number[], handlers: EditHandlers<number[]>) {
   field.value = `#${value.map(hex).join("")}`;
   el.style.setProperty("--swatch", field.value);
   // Above 1 (glow) the swatch shows the clamped color with a ring
-  el.classList.toggle("hdr", value.some((v) => v > 1));
+  el.classList.toggle(
+    "hdr",
+    value.some((v) => v > 1),
+  );
   field.addEventListener("input", () => {
     el.style.setProperty("--swatch", field.value);
     const n = parseInt(field.value.slice(1), 16);
-    handlers.input([(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Number((c / 255).toFixed(4))));
+    handlers.input(
+      [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) =>
+        Number((c / 255).toFixed(4)),
+      ),
+    );
   });
   field.addEventListener("change", () => handlers.commit());
   el.append(field);
@@ -185,7 +225,11 @@ export function toggle(value: boolean, handlers: EditHandlers<boolean>) {
   return el;
 }
 
-export function choice(value: string, choices: string[], handlers: EditHandlers<string>) {
+export function choice(
+  value: string,
+  choices: string[],
+  handlers: EditHandlers<string>,
+) {
   const el = document.createElement("select");
   el.className = "fx-choice fx-edit";
   for (const option of choices) {
@@ -198,7 +242,12 @@ export function choice(value: string, choices: string[], handlers: EditHandlers<
   return el;
 }
 
-export function valueEditor(type: PortType, value: Value, range: Range, handlers: EditHandlers<Value>): HTMLElement {
+export function valueEditor(
+  type: PortType,
+  value: Value,
+  range: Range,
+  handlers: EditHandlers<Value>,
+): HTMLElement {
   if (type === "bool") {
     return toggle(Boolean(value), handlers as EditHandlers<boolean>);
   }
@@ -212,13 +261,20 @@ export function valueEditor(type: PortType, value: Value, range: Range, handlers
   const row = document.createElement("span");
   row.className = "fx-vec fx-edit";
   values.forEach((v, i) => {
-    row.append(scrubber(v, range, {
-      input: (next) => {
-        values[i] = next;
-        handlers.input([...values]);
-      },
-      commit: handlers.commit,
-    }, "xyzw"[i]));
+    row.append(
+      scrubber(
+        v,
+        range,
+        {
+          input: (next) => {
+            values[i] = next;
+            handlers.input([...values]);
+          },
+          commit: handlers.commit,
+        },
+        "xyzw"[i],
+      ),
+    );
   });
   return row;
 }

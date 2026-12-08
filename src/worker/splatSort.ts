@@ -21,14 +21,24 @@ export interface SortedSplats {
  * @param [options.worker] Where the sort runs, by default the shared pool where
  *   workers are available, else this thread.
  */
-export async function sortSplatKeys(keys: Uint32Array<ArrayBuffer>, { bits, ordering, worker }: {
-  bits: SortKeyBits;
-  ordering?: Uint32Array<ArrayBuffer>;
-  worker?: WorkerChoice;
-}): Promise<SortedSplats> {
+export async function sortSplatKeys(
+  keys: Uint32Array<ArrayBuffer>,
+  {
+    bits,
+    ordering,
+    worker,
+  }: {
+    bits: SortKeyBits;
+    ordering?: Uint32Array<ArrayBuffer>;
+    worker?: WorkerChoice;
+  },
+): Promise<SortedSplats> {
   const count = keys.length;
   // Reuse needs a whole capacity, which a table takes without a copy
-  const reuse = ordering && ordering.length >= TextureLayout.alignCapacity(count) ? ordering : undefined;
+  const reuse =
+    ordering && ordering.length >= TextureLayout.alignCapacity(count)
+      ? ordering
+      : undefined;
 
   const target = workerTarget(worker);
   if (!target) {

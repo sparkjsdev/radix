@@ -5,10 +5,13 @@
 // The hosted exports: the dated GCS folder of scripts/data.mjs
 // (scripts/build-site.mjs rewrites this line for its --data). A copy
 // elsewhere is read with ?data=<url>.
-export const DATA_ROOT = "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/";
+export const DATA_ROOT =
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/";
 
 export function dataBase(name: string): string {
-  return new URLSearchParams(location.search).get("data") ?? `${DATA_ROOT}${name}/`;
+  return (
+    new URLSearchParams(location.search).get("data") ?? `${DATA_ROOT}${name}/`
+  );
 }
 
 // fetch(url), throwing an Error that names the address when it fails

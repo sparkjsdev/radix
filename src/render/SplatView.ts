@@ -8,7 +8,11 @@ import { SplatCamera } from "./splatCamera";
 import { SplatCollection } from "./SplatCollection";
 import type { SplatObjectParams, SplatViewParams } from "./splatParams";
 import { SplatProjectionProgram } from "./SplatProjectionProgram";
-import { projectCollection, readSortKeys, type ProjectSettings } from "./SplatProjector";
+import {
+  projectCollection,
+  readSortKeys,
+  type ProjectSettings,
+} from "./SplatProjector";
 import type { SplatRenderer } from "./SplatRenderer";
 import type { ModifierSpace } from "./splatTransform.tsl";
 
@@ -103,7 +107,12 @@ export class SplatView {
   private sortRequested = false;
   // sort is what the keys depend on beside the camera: the key width, the sort settings and the projection's keys program
   private sortedFrom?: {
-    collection: SplatCollection; sort: string; position: THREE.Vector3; quaternion: THREE.Quaternion; projection: number[]; matrices: number[][];
+    collection: SplatCollection;
+    sort: string;
+    position: THREE.Vector3;
+    quaternion: THREE.Quaternion;
+    projection: number[];
+    matrices: number[][];
   };
 
   /** @internal Made by SplatRenderer.viewFor */
@@ -142,7 +151,9 @@ export class SplatView {
   async sort(camera: THREE.Camera): Promise<SplatOrder> {
     this.checkDisposed();
     if (this.splats.sortMode === "gpu" && !this.splats.sortWorker) {
-      throw new Error("SplatView.sort: a CPU sort needs sortMode \"cpu\" or a sortWorker");
+      throw new Error(
+        'SplatView.sort: a CPU sort needs sortMode "cpu" or a sortWorker',
+      );
     }
     const settings = this.splats.settingsOf(this);
     const { collection, sortBits: bits } = settings;
@@ -157,12 +168,24 @@ export class SplatView {
       const timing = { keysMs: 0, sortMs: 0 };
       if (collection.count > 0) {
         const renderer = this.splats.renderer;
-        const keys = this.keyArrays.pop() ?? new GpuArrays({ renderer, bundles: { sortKeys: SortKeys.KEYS }, storage: isWebGPUBackend(renderer) });
+        const keys =
+          this.keyArrays.pop() ??
+          new GpuArrays({
+            renderer,
+            bundles: { sortKeys: SortKeys.KEYS },
+            storage: isWebGPUBackend(renderer),
+          });
         const start = performance.now();
         let read: Uint32Array<ArrayBuffer>;
         try {
           SplatCamera.set(renderer, camera);
-          projectCollection({ renderer, settings, collection, arrays: keys, pass: "keys" });
+          projectCollection({
+            renderer,
+            settings,
+            collection,
+            arrays: keys,
+            pass: "keys",
+          });
           this.checkDisposed();
           read = await readSortKeys(keys, collection.count);
         } finally {
@@ -197,11 +220,23 @@ export class SplatView {
    *   applied.
    */
   apply(order: SplatOrder): boolean {
-    if (this.disposed || this.splats.sortMode !== "cpu" || !this.pending.has(order.version)) {
+    if (
+      this.disposed ||
+      this.splats.sortMode !== "cpu" ||
+      !this.pending.has(order.version)
+    ) {
       return false;
     }
-    const data = new ArrayData({ count: order.visible }).addBundle("indices", ArrayData.INDICES, { data: { index: order.ordering } });
-    this.orderArrays ??= new GpuArrays({ renderer: this.splats.renderer, bundles: { indices: ArrayData.INDICES }, capacity: 1 });
+    const data = new ArrayData({ count: order.visible }).addBundle(
+      "indices",
+      ArrayData.INDICES,
+      { data: { index: order.ordering } },
+    );
+    this.orderArrays ??= new GpuArrays({
+      renderer: this.splats.renderer,
+      bundles: { indices: ArrayData.INDICES },
+      capacity: 1,
+    });
     this.orderArrays.upload(data);
     this._order = order;
     for (const version of [...this.pending.keys()]) {
@@ -232,9 +267,20 @@ export class SplatView {
    * @internal SplatRenderer's, before a render in cpu mode, after
    * autoSort's step: the applied order's collection, with its indices
    */
-  drawn(camera: THREE.Camera): { collection: SplatCollection; arrays: GpuArrays; visible: number } | undefined {
+  drawn(
+    camera: THREE.Camera,
+  ):
+    | { collection: SplatCollection; arrays: GpuArrays; visible: number }
+    | undefined {
     this.autoSortStep(camera);
-    return this._order && this.orderArrays && { collection: this._order.collection, arrays: this.orderArrays, visible: this._order.visible };
+    return (
+      this._order &&
+      this.orderArrays && {
+        collection: this._order.collection,
+        arrays: this.orderArrays,
+        visible: this._order.visible,
+      }
+    );
   }
 
   /** @internal The collections this view holds live: its own, and in cpu mode its orders' */
@@ -267,7 +313,10 @@ export class SplatView {
     if (!this.pending.has(version)) {
       return;
     }
-    if (version < this.landed || (this._order && version <= this._order.version)) {
+    if (
+      version < this.landed ||
+      (this._order && version <= this._order.version)
+    ) {
       this.pending.delete(version);
     } else {
       this.pending.delete(this.landed);
@@ -287,7 +336,14 @@ export class SplatView {
       return;
     }
     const settings = this.splats.settingsOf(this);
-    if (settings.collection.count === 0 || !(this.sortRequested || (settings.autoSort && this.needsSort(camera, settings, settings.autoSort)))) {
+    if (
+      settings.collection.count === 0 ||
+      !(
+        this.sortRequested ||
+        (settings.autoSort &&
+          this.needsSort(camera, settings, settings.autoSort))
+      )
+    ) {
       return;
     }
     this.sortRequested = false;
@@ -296,8 +352,12 @@ export class SplatView {
     const quaternion = new THREE.Quaternion();
     camera.matrixWorld.decompose(position, quaternion, new THREE.Vector3());
     this.sortedFrom = {
-      collection: settings.collection, sort: sortOf(settings), position, quaternion,
-      projection: [...lensOf(camera).elements], matrices: matrices(settings.collection),
+      collection: settings.collection,
+      sort: sortOf(settings),
+      position,
+      quaternion,
+      projection: [...lensOf(camera).elements],
+      matrices: matrices(settings.collection),
     };
     this.autoSorting = true;
     this.sort(camera)
@@ -315,10 +375,19 @@ export class SplatView {
       });
   }
 
-  private needsSort(camera: THREE.Camera, settings: ViewSettings, auto: AutoSort) {
+  private needsSort(
+    camera: THREE.Camera,
+    settings: ViewSettings,
+    auto: AutoSort,
+  ) {
     const { collection, objectParams } = settings;
     const from = this.sortedFrom;
-    if (!this._order || !from || from.collection !== collection || from.sort !== sortOf(settings)) {
+    if (
+      !this._order ||
+      !from ||
+      from.collection !== collection ||
+      from.sort !== sortOf(settings)
+    ) {
       return true;
     }
     camera.updateMatrixWorld();
@@ -329,12 +398,27 @@ export class SplatView {
       return true;
     }
     // A radial order holds for every direction from one position, unless a guard drops what is out of view
-    const turns = !settings.sortRadial || !SplatProjectionProgram.of(settings.method).hasDefaultSort
-      || objectParams.sortGuard > 0 || collection.objects.some(({ object }) => (object.params?.sortGuard ?? 0) > 0);
-    if (turns && (quaternion.angleTo(from.quaternion) > auto.angle || lensOf(camera).elements.some((value, k) => value !== from.projection[k]))) {
+    const turns =
+      !settings.sortRadial ||
+      !SplatProjectionProgram.of(settings.method).hasDefaultSort ||
+      objectParams.sortGuard > 0 ||
+      collection.objects.some(
+        ({ object }) => (object.params?.sortGuard ?? 0) > 0,
+      );
+    if (
+      turns &&
+      (quaternion.angleTo(from.quaternion) > auto.angle ||
+        lensOf(camera).elements.some(
+          (value, k) => value !== from.projection[k],
+        ))
+    ) {
       return true;
     }
-    return collection.objects.some(({ object }, i) => SplatCollection.matrixWorldOf(object).elements.some((value, k) => value !== from.matrices[i][k]));
+    return collection.objects.some(({ object }, i) =>
+      SplatCollection.matrixWorldOf(object).elements.some(
+        (value, k) => value !== from.matrices[i][k],
+      ),
+    );
   }
 }
 
@@ -343,12 +427,20 @@ function sortOf({ method, sortBits, sortRadial, sortDepthBias }: ViewSettings) {
 }
 
 function matrices(collection: SplatCollection) {
-  return collection.objects.map(({ object }) => [...SplatCollection.matrixWorldOf(object).elements]);
+  return collection.objects.map(({ object }) => [
+    ...SplatCollection.matrixWorldOf(object).elements,
+  ]);
 }
 
 function lensOf(camera: THREE.Camera): THREE.Matrix4 {
   const array = camera as THREE.ArrayCamera;
-  return (array.isArrayCamera && array.cameras.length > 0 ? array.cameras[0] : camera).projectionMatrix;
+  return (
+    array.isArrayCamera && array.cameras.length > 0 ? array.cameras[0] : camera
+  ).projectionMatrix;
 }
 
-const scratch = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3() };
+const scratch = {
+  position: new THREE.Vector3(),
+  quaternion: new THREE.Quaternion(),
+  scale: new THREE.Vector3(),
+};

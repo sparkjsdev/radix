@@ -1,5 +1,11 @@
 import * as THREE from "three/webgpu";
-import { BlendMode, NodeMaterial, type IndirectStorageBufferAttribute, type MRTNode, type WebGPURenderer } from "three/webgpu";
+import {
+  BlendMode,
+  NodeMaterial,
+  type IndirectStorageBufferAttribute,
+  type MRTNode,
+  type WebGPURenderer,
+} from "three/webgpu";
 import { ArrayData } from "../core/ArrayData";
 import type { SortKeyBits } from "../core/sort";
 import { isWebGPUBackend } from "../gpu/backend";
@@ -14,12 +20,30 @@ import { outputLinear } from "./projection.tsl";
 import type { ProjectionMethod } from "./projections.tsl";
 import { SplatCamera } from "./splatCamera";
 import { SplatCollection, type AnySplatObject } from "./SplatCollection";
-import { makeDrawMaterial, outputIsLinear, quadIndices, setDrawNodes, type DrawOptions } from "./splatDraw";
-import { SplatParams, type SplatObjectParams, type SplatViewParams } from "./splatParams";
-import { SplatProjectionProgram, type ProjectedSchema } from "./SplatProjectionProgram";
+import {
+  makeDrawMaterial,
+  outputIsLinear,
+  quadIndices,
+  setDrawNodes,
+  type DrawOptions,
+} from "./splatDraw";
+import {
+  SplatParams,
+  type SplatObjectParams,
+  type SplatViewParams,
+} from "./splatParams";
+import {
+  SplatProjectionProgram,
+  type ProjectedSchema,
+} from "./SplatProjectionProgram";
 import { projectCollection } from "./SplatProjector";
 import type { ModifierSpace } from "./splatTransform.tsl";
-import { SplatView, type AutoSort, type SplatViewOptions, type ViewSettings } from "./SplatView";
+import {
+  SplatView,
+  type AutoSort,
+  type SplatViewOptions,
+  type ViewSettings,
+} from "./SplatView";
 
 const { uniform } = TSL;
 
@@ -125,15 +149,22 @@ let sharedSortPool: WorkerPool | undefined;
  * - sortMode "gpu" sorts every render on WebGPU.
  * - sortMode "cpu" draws each view's order, sorted on a worker a few frames late.
  */
-export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, NodeMaterial> {
+export class SplatRenderer extends THREE.Mesh<
+  THREE.InstancedBufferGeometry,
+  NodeMaterial
+> {
   // Undisposed renderers, and objects with a release not yet released
   private static readonly renderers = new Set<WeakRef<SplatRenderer>>();
   private static readonly watched = new Set<AnySplatObject>();
-  private static readonly lost = new FinalizationRegistry<RendererToken>((token) => {
-    console.warn("SplatRenderer: a renderer was garbage-collected without dispose(); its objects are released now");
-    SplatRenderer.renderers.delete(token.ref);
-    SplatRenderer.sweep();
-  });
+  private static readonly lost = new FinalizationRegistry<RendererToken>(
+    (token) => {
+      console.warn(
+        "SplatRenderer: a renderer was garbage-collected without dispose(); its objects are released now",
+      );
+      SplatRenderer.renderers.delete(token.ref);
+      SplatRenderer.sweep();
+    },
+  );
 
   /**
    * The size of the shared sort pool, read at the first CPU sort.
@@ -144,7 +175,9 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
 
   /** The worker pool for CPU sorts of renderers without a sortWorker. */
   static get sortPool(): WorkerPool {
-    return (sharedSortPool ??= new WorkerPool({ size: SplatRenderer.sortWorkers }));
+    return (sharedSortPool ??= new WorkerPool({
+      size: SplatRenderer.sortWorkers,
+    }));
   }
 
   readonly renderer: WebGPURenderer;
@@ -197,12 +230,30 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   private preparedAt = -1;
   private orderReader = new GpuArrayReader(ArrayData.INDICES);
   private orderCount = uniform(0, "uint");
-  private drawState!: { for: Projected; projected: GpuArrayReader; sorter?: WgpuSplatSorter };
+  private drawState!: {
+    for: Projected;
+    projected: GpuArrayReader;
+    sorter?: WgpuSplatSorter;
+  };
 
   /** Makes a renderer to add to a scene. */
   constructor({
-    renderer, collection = SplatCollection.EMPTY, method = "ewa", sortBits = 24, sortRadial = true, sortDepthBias = 1, params, objectParams, modifier,
-    covModifier, modifierSpace = "view", sortMode, autoSort = { distance: 0, angle: 0 }, sortWorker, viewKey = (camera) => camera, onInvalidate,
+    renderer,
+    collection = SplatCollection.EMPTY,
+    method = "ewa",
+    sortBits = 24,
+    sortRadial = true,
+    sortDepthBias = 1,
+    params,
+    objectParams,
+    modifier,
+    covModifier,
+    modifierSpace = "view",
+    sortMode,
+    autoSort = { distance: 0, angle: 0 },
+    sortWorker,
+    viewKey = (camera) => camera,
+    onInvalidate,
   }: SplatRendererOptions) {
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setIndex(QUAD_INDEX);
@@ -245,7 +296,10 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
    * @return The same node.
    */
   static blendOutputs<T extends MRTNode>(mrtNode: T): T {
-    const mrt = mrtNode as unknown as { outputNodes: Record<string, unknown>; blendModes: Record<string, BlendMode | undefined> };
+    const mrt = mrtNode as unknown as {
+      outputNodes: Record<string, unknown>;
+      blendModes: Record<string, BlendMode | undefined>;
+    };
     for (const name of Object.keys(mrt.outputNodes)) {
       mrt.blendModes[name] ??= new BlendMode(THREE.MaterialBlending);
     }
@@ -333,7 +387,11 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   }
 
   /** Projects and sorts for the render's camera, called by three. */
-  onBeforeRender(_renderer: unknown, _scene: THREE.Scene, camera: THREE.Camera) {
+  onBeforeRender(
+    _renderer: unknown,
+    _scene: THREE.Scene,
+    camera: THREE.Camera,
+  ) {
     // Projecting would make GPU resources again
     if (this.disposed) {
       this.geometry.instanceCount = 0;
@@ -389,8 +447,16 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   /** @internal The settings `view` draws with: its own over this renderer's */
   settingsOf(view?: SplatView): ViewSettings {
     const own: ViewSettings = {
-      collection: this._collection, method: this._method, sortBits: this.sortBits, sortRadial: this.sortRadial, sortDepthBias: this.sortDepthBias,
-      params: this.params, objectParams: this.objectParams, modifier: this.modifier, covModifier: this.covModifier, modifierSpace: this.modifierSpace,
+      collection: this._collection,
+      method: this._method,
+      sortBits: this.sortBits,
+      sortRadial: this.sortRadial,
+      sortDepthBias: this.sortDepthBias,
+      params: this.params,
+      objectParams: this.objectParams,
+      modifier: this.modifier,
+      covModifier: this.covModifier,
+      modifierSpace: this.modifierSpace,
       autoSort: this.autoSort,
     };
     if (!view) {
@@ -404,8 +470,12 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       sortDepthBias: view.sortDepthBias ?? own.sortDepthBias,
       params: over(own.params, view.params),
       objectParams: over(own.objectParams, view.objectParams),
-      modifier: view.modifier === null ? undefined : view.modifier ?? own.modifier,
-      covModifier: view.covModifier === null ? undefined : view.covModifier ?? own.covModifier,
+      modifier:
+        view.modifier === null ? undefined : (view.modifier ?? own.modifier),
+      covModifier:
+        view.covModifier === null
+          ? undefined
+          : (view.covModifier ?? own.covModifier),
       modifierSpace: view.modifierSpace ?? own.modifierSpace,
       autoSort: view.autoSort ?? own.autoSort,
     };
@@ -416,7 +486,10 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     if (this.disposed) {
       throw new Error("SplatRenderer.sortKeys: the renderer is disposed");
     }
-    return sortSplatKeys(keys, { bits, worker: this.sortWorker ?? SplatRenderer.sortPool });
+    return sortSplatKeys(keys, {
+      bits,
+      worker: this.sortWorker ?? SplatRenderer.sortPool,
+    });
   }
 
   /** @internal A view was disposed */
@@ -436,10 +509,14 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       return;
     }
     const next = new Set<SplatCollection>([this._collection]);
-    this._views.forEach((view) => view.collections().forEach((collection) => next.add(collection)));
+    this._views.forEach((view) =>
+      view.collections().forEach((collection) => next.add(collection)),
+    );
     const retired = [...this.live].some((collection) => !next.has(collection));
     for (const collection of next) {
-      for (const { object } of this.live.has(collection) ? [] : collection.objects) {
+      for (const { object } of this.live.has(collection)
+        ? []
+        : collection.objects) {
         if (object.release) {
           SplatRenderer.watched.add(object);
         }
@@ -462,7 +539,9 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
         collection.objects.forEach(({ object }) => live.add(object));
       }
     }
-    const done = [...SplatRenderer.watched].filter((object) => !live.has(object));
+    const done = [...SplatRenderer.watched].filter(
+      (object) => !live.has(object),
+    );
     done.forEach((object) => SplatRenderer.watched.delete(object));
     done.forEach((object) => object.release?.());
   }
@@ -471,7 +550,9 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   private viewOf(camera: THREE.Camera): SplatView | undefined {
     if (this.view) {
       if (this.view.splats !== this) {
-        throw new Error("SplatRenderer: its view belongs to another SplatRenderer");
+        throw new Error(
+          "SplatRenderer: its view belongs to another SplatRenderer",
+        );
       }
       return this.view;
     }
@@ -482,7 +563,9 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     }
     if (this._views.size >= MANY_VIEWS && !this.warnedViews) {
       this.warnedViews = true;
-      console.warn(`SplatRenderer: renders have made ${this._views.size} views, one per camera; for cameras made anew, set viewKey (or view)`);
+      console.warn(
+        `SplatRenderer: renders have made ${this._views.size} views, one per camera; for cameras made anew, set viewKey (or view)`,
+      );
     }
     return this.viewFor(key);
   }
@@ -490,11 +573,13 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
   private update(camera: THREE.Camera) {
     const gpu = this._sortMode === "gpu";
     if (gpu && !isWebGPUBackend(this.renderer)) {
-      throw new Error("SplatRenderer: sortMode \"gpu\" needs WebGPU (use \"cpu\")");
+      throw new Error('SplatRenderer: sortMode "gpu" needs WebGPU (use "cpu")');
     }
     const view = this.viewOf(camera);
     const settings = this.settingsOf(view);
-    const drawn = gpu ? { collection: settings.collection } : view!.drawn(camera);
+    const drawn = gpu
+      ? { collection: settings.collection }
+      : view!.drawn(camera);
     SplatCamera.set(this.renderer, camera);
     if (!drawn || drawn.collection.count === 0) {
       this.geometry.instanceCount = 0;
@@ -504,17 +589,31 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
     const phase = this.phase ?? ((_name, run) => run());
     // A name defined again has a new program
     const projection = SplatProjectionProgram.of(this._method);
-    if (this.projected.projection !== projection || this.projected.eyes !== SplatCamera.eyes) {
+    if (
+      this.projected.projection !== projection ||
+      this.projected.eyes !== SplatCamera.eyes
+    ) {
       this.projected.arrays.dispose();
       this.projected = this.makeProjected(projection, SplatCamera.eyes);
     }
     const arrays = this.projected.arrays;
-    phase("project", () => projectCollection({ renderer: this.renderer, settings, collection: drawn.collection, arrays, pass: "full", cullKeys: gpu }));
+    phase("project", () =>
+      projectCollection({
+        renderer: this.renderer,
+        settings,
+        collection: drawn.collection,
+        arrays,
+        pass: "full",
+        cullKeys: gpu,
+      }),
+    );
     let sorter: WgpuSplatSorter | undefined;
     let visible = arrays.count;
     if (gpu) {
       sorter = this.sorter ??= new WgpuSplatSorter(this.renderer);
-      phase("sort", () => sorter!.sort(arrays, arrays.count, settings.sortBits));
+      phase("sort", () =>
+        sorter!.sort(arrays, arrays.count, settings.sortBits),
+      );
     } else {
       const order = drawn as { arrays: GpuArrays; visible: number };
       this.orderReader.bind(order.arrays, "indices");
@@ -522,26 +621,43 @@ export class SplatRenderer extends THREE.Mesh<THREE.InstancedBufferGeometry, Nod
       visible = Math.min(order.visible, arrays.count);
     }
 
-    if (this.drawState.for !== this.projected || this.drawState.sorter !== sorter) {
+    if (
+      this.drawState.for !== this.projected ||
+      this.drawState.sorter !== sorter
+    ) {
       this.buildMaterial(sorter);
     }
     this.drawState.projected.bind(arrays, "projected");
     outputLinear.value = outputIsLinear(this.renderer) ? 1 : 0;
 
     // three skips a draw with no instances, even an indirect one
-    this.geometry.setIndirect(sorter ? (sorter.indirect.attribute as IndirectStorageBufferAttribute) : (null as never));
+    this.geometry.setIndirect(
+      sorter
+        ? (sorter.indirect.attribute as IndirectStorageBufferAttribute)
+        : (null as never),
+    );
     this.geometry.instanceCount = Math.ceil(visible / QUADS);
   }
 
-  private makeProjected(projection: SplatProjectionProgram, eyes: number): Projected {
-    const arrays = new GpuArrays({ renderer: this.renderer, bundles: projection.outputs(eyes), capacity: 1, storage: isWebGPUBackend(this.renderer) });
+  private makeProjected(
+    projection: SplatProjectionProgram,
+    eyes: number,
+  ): Projected {
+    const arrays = new GpuArrays({
+      renderer: this.renderer,
+      bundles: projection.outputs(eyes),
+      capacity: 1,
+      storage: isWebGPUBackend(this.renderer),
+    });
     return { projection, eyes, arrays };
   }
 
   private buildMaterial(sorter: WgpuSplatSorter | undefined) {
     const { projection, eyes, arrays } = this.projected;
     const projected = projection.reader(eyes).bind(arrays, "projected");
-    const order: DrawOptions["order"] = sorter ? (i) => sorter.values.element(i) : (i) => this.orderReader.load("index", i);
+    const order: DrawOptions["order"] = sorter
+      ? (i) => sorter.values.element(i)
+      : (i) => this.orderReader.load("index", i);
     const count = sorter ? sorter.count : this.orderCount;
     const options = { projection, eyes, projected, order, count, quads: QUADS };
 

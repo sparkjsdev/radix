@@ -1,7 +1,13 @@
 // Spark's glsl: a butterfly with a world-space color wave and an object-space
 // radial warp, Spark's injected GLSL rewritten in TSL
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer, TSL, type SplatNode } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  type SplatNode,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
@@ -11,10 +17,18 @@ const { cos, length, sin, uniform, vec3 } = TSL;
 const page = examplePage("glsl");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 const animateT = uniform(0);
 
@@ -22,7 +36,11 @@ const animateT = uniform(0);
 const wave = (s: SplatNode) => {
   const out = s.toVar();
   const pos = s.get("center");
-  const waveRgb = vec3(sin(pos.x.mul(56)).mul(0.4).add(0.6), sin(pos.y.mul(78)).mul(0.4).add(0.6), cos(pos.z.mul(90)).mul(0.4).add(0.6));
+  const waveRgb = vec3(
+    sin(pos.x.mul(56)).mul(0.4).add(0.6),
+    sin(pos.y.mul(78)).mul(0.4).add(0.6),
+    cos(pos.z.mul(90)).mul(0.4).add(0.6),
+  );
   out.get("rgb").assign(s.get("rgb").mul(waveRgb));
   return out;
 };
@@ -32,7 +50,11 @@ const warp = (s: SplatNode) => {
   const out = s.toVar();
   const pos = s.get("center");
   const r = length(pos);
-  const newR = r.mul(sin(r.mul(15).add(animateT.mul(3))).mul(0.1).add(1));
+  const newR = r.mul(
+    sin(r.mul(15).add(animateT.mul(3)))
+      .mul(0.1)
+      .add(1),
+  );
   out.get("center").assign(pos.mul(newR.div(r)));
   return out;
 };
@@ -42,9 +64,17 @@ butterfly.rotation.x = Math.PI;
 butterfly.position.set(0, 0, -1.5);
 scene.add(butterfly);
 
-const file = await loadSplatFile(renderer, asset("butterfly.spz"), { onProgress: page.progress("butterfly") });
-const splats = new SplatRenderer({ renderer, modifier: wave, modifierSpace: "world" });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: butterfly.matrixWorld, modifiers: [warp] })]);
+const file = await loadSplatFile(renderer, asset("butterfly.spz"), {
+  onProgress: page.progress("butterfly"),
+});
+const splats = new SplatRenderer({
+  renderer,
+  modifier: wave,
+  modifierSpace: "world",
+});
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: butterfly.matrixWorld, modifiers: [warp] }),
+]);
 scene.add(splats);
 page.ready(renderer);
 

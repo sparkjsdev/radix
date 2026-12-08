@@ -5,7 +5,15 @@
 //   --data <url>   Doom's and Quake's data folder (default RADIX_DATA_URL in scripts/data.mjs)
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
@@ -16,15 +24,25 @@ const SITE = path.join(root, "build/site");
 const DOCS = "docs";
 const REPO = "https://github.com/sparkjsdev/radix";
 const dataArg = process.argv.indexOf("--data");
-const DATA_URL = dataArg >= 0 ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/") : RADIX_DATA_URL;
+const DATA_URL =
+  dataArg >= 0
+    ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/")
+    : RADIX_DATA_URL;
 
 // The node_modules files the examples' import maps load, and each package's license file. npm's
 // tweakpane has none: examples/THIRD_PARTY_NOTICES.txt, published with the pages, holds its license
 // and elkjs' source statement.
 const MODULES = [
-  "three/build", "three/LICENSE", "lil-gui/dist", "lil-gui/LICENSE.md", "tweakpane/dist",
-  "@tweakpane/plugin-essentials/dist", "@tweakpane/plugin-essentials/LICENSE.txt",
-  "elkjs/lib/elk-api.js", "elkjs/lib/elk-worker.min.js", "elkjs/LICENSE.md",
+  "three/build",
+  "three/LICENSE",
+  "lil-gui/dist",
+  "lil-gui/LICENSE.md",
+  "tweakpane/dist",
+  "@tweakpane/plugin-essentials/dist",
+  "@tweakpane/plugin-essentials/LICENSE.txt",
+  "elkjs/lib/elk-api.js",
+  "elkjs/lib/elk-worker.min.js",
+  "elkjs/LICENSE.md",
 ];
 
 // Files shown as highlighted source pages (.md as plain text)
@@ -32,15 +50,18 @@ const SOURCE = /\.(ts|mjs|js|md)$/;
 const CODE = /\.(ts|mjs|js)$/;
 
 const posix = (file) => file.split(path.sep).join("/");
-const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeHtml = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 
 async function listFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
-  const files = await Promise.all(entries.map((entry) => {
-    const file = path.join(dir, entry.name);
-    return entry.isDirectory() ? listFiles(file) : [file];
-  }));
+  const files = await Promise.all(
+    entries.map((entry) => {
+      const file = path.join(dir, entry.name);
+      return entry.isDirectory() ? listFiles(file) : [file];
+    }),
+  );
   return files.flat();
 }
 
@@ -50,7 +71,11 @@ async function copy(from) {
 
 const git = (...args) => {
   try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
   } catch {
     return "";
   }
@@ -61,7 +86,11 @@ function published(file, tracked) {
   if (file.startsWith("build/examples/")) {
     const source = file.slice("build/".length);
     const page = source.match(/^examples\/([^/]+)\/\1\.html$/)?.[1];
-    return tracked.has(source) || tracked.has(source.replace(/\.js$/, ".ts")) || (page !== undefined && tracked.has(`examples/${page}/index.html`));
+    return (
+      tracked.has(source) ||
+      tracked.has(source.replace(/\.js$/, ".ts")) ||
+      (page !== undefined && tracked.has(`examples/${page}/index.html`))
+    );
   }
   return tracked.has(file) || /^docs\/ref\/[^/]+\.html$/.test(file);
 }
@@ -76,27 +105,50 @@ function linksOf(page) {
   for (const match of html.matchAll(/\bfrom\s*"(\.{1,2}\/[^"]+)"/g)) {
     links.push(match[1]);
   }
-  return links.filter((link) => link && !link.includes("${") && !/^([a-z]+:|#|\/\/)/i.test(link)).map((link) => link.split(/[?#]/)[0]).filter(Boolean);
+  return links
+    .filter(
+      (link) =>
+        link && !link.includes("${") && !/^([a-z]+:|#|\/\/)/i.test(link),
+    )
+    .map((link) => link.split(/[?#]/)[0])
+    .filter(Boolean);
 }
 
 function importMapOf(html) {
-  return [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)].flatMap((map) => Object.values(JSON.parse(map[1]).imports ?? {}));
+  return [
+    ...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g),
+  ].flatMap((map) => Object.values(JSON.parse(map[1]).imports ?? {}));
 }
 
-execFileSync(process.execPath, [path.join(root, "scripts/build-lib.mjs")], { cwd: root, stdio: "inherit" });
-execFileSync(process.execPath, [path.join(root, "scripts/build-single.mjs"), "--no-build"], { cwd: root, stdio: "inherit" });
+execFileSync(process.execPath, [path.join(root, "scripts/build-lib.mjs")], {
+  cwd: root,
+  stdio: "inherit",
+});
+execFileSync(
+  process.execPath,
+  [path.join(root, "scripts/build-single.mjs"), "--no-build"],
+  { cwd: root, stdio: "inherit" },
+);
 await rm(SITE, { recursive: true, force: true });
 await mkdir(SITE, { recursive: true });
 
-const tracked = new Set(git("ls-files", "-z", "--", DOCS, "examples", "src").split("\0").filter(Boolean));
+const tracked = new Set(
+  git("ls-files", "-z", "--", DOCS, "examples", "src")
+    .split("\0")
+    .filter(Boolean),
+);
 if (tracked.size === 0) {
-  throw new Error("git ls-files lists no files in docs/, examples/ or src/: the site is built from a git checkout");
+  throw new Error(
+    "git ls-files lists no files in docs/, examples/ or src/: the site is built from a git checkout",
+  );
 }
 
 await copy("dist");
 await copy("LICENSE");
 for (const dir of ["build/examples", DOCS]) {
-  for (const file of (await listFiles(path.join(root, dir))).map((file) => posix(path.relative(root, file)))) {
+  for (const file of (await listFiles(path.join(root, dir))).map((file) =>
+    posix(path.relative(root, file)),
+  )) {
     if (published(file, tracked)) {
       await copy(file);
     }
@@ -108,14 +160,24 @@ for (const entry of MODULES) {
 
 // Of three/examples/jsm, the files the pages import and the files those import
 const jsm = new Set();
-for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter((file) => file.endsWith(".js"))) {
-  for (const match of (await readFile(file, "utf8")).matchAll(/["']three\/(?:examples\/jsm|addons)\/([^"']+)["']/g)) {
+for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter(
+  (file) => file.endsWith(".js"),
+)) {
+  for (const match of (await readFile(file, "utf8")).matchAll(
+    /["']three\/(?:examples\/jsm|addons)\/([^"']+)["']/g,
+  )) {
     jsm.add(`node_modules/three/examples/jsm/${match[1]}`);
   }
 }
 const { metafile } = await esbuild.build({
-  entryPoints: [...jsm], absWorkingDir: root, bundle: true, write: false, metafile: true, outdir: "jsm",
-  external: ["three", "three/*"], logLevel: "error",
+  entryPoints: [...jsm],
+  absWorkingDir: root,
+  bundle: true,
+  write: false,
+  metafile: true,
+  outdir: "jsm",
+  external: ["three", "three/*"],
+  logLevel: "error",
 });
 for (const file of Object.keys(metafile.inputs)) {
   await copy(file);
@@ -123,14 +185,23 @@ for (const file of Object.keys(metafile.inputs)) {
 
 // The sources: every .ts of the library and the examples, and what else the docs link to
 
-const sources = new Set([...await listFiles(path.join(root, "src")), ...await listFiles(path.join(root, "examples"))]
-  .map((file) => posix(path.relative(root, file)))
-  .filter((file) => file.endsWith(".ts") && tracked.has(file)));
+const sources = new Set(
+  [
+    ...(await listFiles(path.join(root, "src"))),
+    ...(await listFiles(path.join(root, "examples"))),
+  ]
+    .map((file) => posix(path.relative(root, file)))
+    .filter((file) => file.endsWith(".ts") && tracked.has(file)),
+);
 
 const missing = [];
-for (const page of (await listFiles(path.join(root, DOCS))).filter((file) => file.endsWith(".html"))) {
+for (const page of (await listFiles(path.join(root, DOCS))).filter((file) =>
+  file.endsWith(".html"),
+)) {
   for (const link of linksOf(await readFile(page, "utf8"))) {
-    const target = posix(path.relative(root, path.resolve(path.dirname(page), link)));
+    const target = posix(
+      path.relative(root, path.resolve(path.dirname(page), link)),
+    );
     if (target.startsWith("..") || target.startsWith("build/")) {
       continue;
     }
@@ -169,7 +240,11 @@ function treeOf(files) {
     node.folders.forEach(merge);
     if (node.folders.size === 1 && node.files.length === 0 && node.name) {
       const [only] = node.folders.values();
-      Object.assign(node, { name: `${node.name}/${only.name}`, folders: only.folders, files: only.files });
+      Object.assign(node, {
+        name: `${node.name}/${only.name}`,
+        folders: only.folders,
+        files: only.files,
+      });
     }
   };
   top.folders.forEach(merge);
@@ -184,7 +259,9 @@ function outlineOf(file, lines) {
   lines.forEach((line, i) => {
     const match = file.endsWith(".md")
       ? line.match(/^#{1,3}\s+(.+)/)
-      : line.match(/^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|interface|type|enum)\s+([\w$]+)/);
+      : line.match(
+          /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|interface|type|enum)\s+([\w$]+)/,
+        );
     if (match) {
       outline.push([i + 1, match[1]]);
     }
@@ -206,8 +283,15 @@ function importTarget(file, specifier) {
   if (!specifier.startsWith(".")) {
     return undefined;
   }
-  const base = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
-  return [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}/index.ts`].find((candidate) => sources.has(candidate));
+  const base = path.posix.normalize(
+    path.posix.join(path.posix.dirname(file), specifier),
+  );
+  return [
+    base,
+    base.replace(/\.js$/, ".ts"),
+    `${base}.ts`,
+    `${base}/index.ts`,
+  ].find((candidate) => sources.has(candidate));
 }
 
 // A line of escaped code with its import specifiers linked to their source
@@ -216,14 +300,20 @@ function linkImports(file, line) {
   if (/^\s*(\/\/|\/\*|\*)/.test(line)) {
     return line;
   }
-  return line.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g, (all, before, quote, specifier) => {
-    const target = importTarget(file, specifier);
-    if (!target) {
-      return all;
-    }
-    const href = path.posix.relative(path.posix.dirname(file), `${target}.html`);
-    return `${before}<a class="import" href="${href}" title="${target}">${quote}${specifier}${quote}</a>`;
-  });
+  return line.replace(
+    /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g,
+    (all, before, quote, specifier) => {
+      const target = importTarget(file, specifier);
+      if (!target) {
+        return all;
+      }
+      const href = path.posix.relative(
+        path.posix.dirname(file),
+        `${target}.html`,
+      );
+      return `${before}<a class="import" href="${href}" title="${target}">${quote}${specifier}${quote}</a>`;
+    },
+  );
 }
 
 // The built example page a source belongs to, if any
@@ -243,28 +333,43 @@ function examplePageOf(file) {
 
 function sourcePage(file, text) {
   const dir = path.posix.dirname(file);
-  const to = (target) => path.posix.relative(dir, target) || path.posix.basename(target);
+  const to = (target) =>
+    path.posix.relative(dir, target) || path.posix.basename(target);
   const lines = text.replace(/\n$/, "").split("\n");
   const outline = outlineOf(file, lines);
   const example = examplePageOf(file);
 
   // Folders open down to this file
-  const render = (node, prefix) => [...node.folders.values()].map((folder) => {
-    const full = prefix ? `${prefix}/${folder.name}` : folder.name;
-    const open = `${file}`.startsWith(`${full}/`);
-    return `<details${open ? " open" : ""}><summary>${folder.name}</summary>${render(folder, full)}${
-      folder.files.map((other) => `<a href="${to(`${other}.html`)}"${other === file ? ' class="on"' : ""}>${path.posix.basename(other)}</a>`).join("")
-    }</details>`;
-  }).join("");
+  const render = (node, prefix) =>
+    [...node.folders.values()]
+      .map((folder) => {
+        const full = prefix ? `${prefix}/${folder.name}` : folder.name;
+        const open = `${file}`.startsWith(`${full}/`);
+        return `<details${open ? " open" : ""}><summary>${folder.name}</summary>${render(folder, full)}${folder.files
+          .map(
+            (other) =>
+              `<a href="${to(`${other}.html`)}"${other === file ? ' class="on"' : ""}>${path.posix.basename(other)}</a>`,
+          )
+          .join("")}</details>`;
+      })
+      .join("");
   const nav = render(tree, "");
   const links = [
     `<a href="${to(file)}">raw</a>`,
     example ? `<a href="${to(example)}">open the example</a>` : "",
     `<a href="${to("build/examples/index.html")}">all examples</a>`,
     `<a href="${to("index.html")}">site home</a>`,
-  ].filter(Boolean).join(" · ");
-  const gutter = lines.map((_, i) => `<a id="L${i + 1}" href="#L${i + 1}">${i + 1}</a>`).join("\n");
-  const code = lines.map((line) => (CODE.test(file) ? linkImports(file, escapeHtml(line)) : escapeHtml(line))).join("\n");
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const gutter = lines
+    .map((_, i) => `<a id="L${i + 1}" href="#L${i + 1}">${i + 1}</a>`)
+    .join("\n");
+  const code = lines
+    .map((line) =>
+      CODE.test(file) ? linkImports(file, escapeHtml(line)) : escapeHtml(line),
+    )
+    .join("\n");
 
   return `<!doctype html>
 <html lang="en">
@@ -332,21 +437,35 @@ ${outline.length ? `<p class="outline">${file.endsWith(".md") ? "Headings" : "Ex
 }
 
 for (const file of sources) {
-  await writeFile(path.join(SITE, `${file}.html`), sourcePage(file, await readFile(path.join(root, file), "utf8")));
+  await writeFile(
+    path.join(SITE, `${file}.html`),
+    sourcePage(file, await readFile(path.join(root, file), "utf8")),
+  );
 }
 
 // In the site's copies, links to sources open their pages
 
-const sitePages = (await listFiles(SITE)).filter((file) => file.endsWith(".html") && !file.includes(`${path.sep}node_modules${path.sep}`));
-for (const page of sitePages.filter((file) => posix(path.relative(SITE, file)).startsWith(`${DOCS}/`))) {
+const sitePages = (await listFiles(SITE)).filter(
+  (file) =>
+    file.endsWith(".html") &&
+    !file.includes(`${path.sep}node_modules${path.sep}`),
+);
+for (const page of sitePages.filter((file) =>
+  posix(path.relative(SITE, file)).startsWith(`${DOCS}/`),
+)) {
   const html = await readFile(page, "utf8");
-  const linked = html.replace(/\bhref="([^"#?]+)([^"]*)"/g, (all, link, rest) => {
-    if (/^[a-z]+:/i.test(link)) {
-      return all;
-    }
-    const target = posix(path.relative(SITE, path.resolve(path.dirname(page), link)));
-    return sources.has(target) ? `href="${link}.html${rest}"` : all;
-  });
+  const linked = html.replace(
+    /\bhref="([^"#?]+)([^"]*)"/g,
+    (all, link, rest) => {
+      if (/^[a-z]+:/i.test(link)) {
+        return all;
+      }
+      const target = posix(
+        path.relative(SITE, path.resolve(path.dirname(page), link)),
+      );
+      return sources.has(target) ? `href="${link}.html${rest}"` : all;
+    },
+  );
   await writeFile(page, linked);
 }
 
@@ -354,8 +473,14 @@ for (const page of sitePages.filter((file) => posix(path.relative(SITE, file)).s
 const siteJs = path.join(SITE, DOCS, "site.js");
 let siteJsText = await readFile(siteJs, "utf8");
 for (const [from, to] of [
-  ['<a class="brand" href="${root}index.html">', '<a class="brand" href="${root}../index.html" title="Radix: the repo, getting started, examples, docs and sources">'],
-  ['const SOURCE = "https://github.com/sparkjsdev/radix/tree/main/src";', 'const SOURCE = "../src/index.ts.html";'],
+  [
+    '<a class="brand" href="${root}index.html">',
+    '<a class="brand" href="${root}../index.html" title="Radix: the repo, getting started, examples, docs and sources">',
+  ],
+  [
+    'const SOURCE = "https://github.com/sparkjsdev/radix/tree/main/src";',
+    'const SOURCE = "../src/index.ts.html";',
+  ],
 ]) {
   if (!siteJsText.includes(from)) {
     throw new Error(`${DOCS}/site.js: no ${from} to rewrite for the site`);
@@ -369,9 +494,17 @@ const sparkIndex = path.join(SITE, "build/examples/spark/index.html");
 const built = 'href="./${example.name}/main.js">Radix source</a>';
 const sparkHtml = await readFile(sparkIndex, "utf8");
 if (!sparkHtml.includes(built)) {
-  throw new Error(`build/examples/spark/index.html: no ${built} to point at the source pages`);
+  throw new Error(
+    `build/examples/spark/index.html: no ${built} to point at the source pages`,
+  );
 }
-await writeFile(sparkIndex, sparkHtml.replace(built, 'href="../../../examples/spark/${example.name}/main.ts.html">Radix source</a>'));
+await writeFile(
+  sparkIndex,
+  sparkHtml.replace(
+    built,
+    'href="../../../examples/spark/${example.name}/main.ts.html">Radix source</a>',
+  ),
+);
 
 // Doom's and Quake's data from GCS, or from --data
 const dataLine = /^export const DATA_ROOT = .*$/m;
@@ -379,14 +512,24 @@ for (const page of ["doom", "quake"]) {
   const dataJs = path.join(SITE, `build/examples/${page}/data.js`);
   const dataJsText = await readFile(dataJs, "utf8");
   if (!dataLine.test(dataJsText)) {
-    throw new Error(`build/examples/${page}/data.js: no DATA_ROOT line to point at the hosted data`);
+    throw new Error(
+      `build/examples/${page}/data.js: no DATA_ROOT line to point at the hosted data`,
+    );
   }
-  await writeFile(dataJs, dataJsText.replace(dataLine, `export const DATA_ROOT = ${JSON.stringify(DATA_URL)};`));
+  await writeFile(
+    dataJs,
+    dataJsText.replace(
+      dataLine,
+      `export const DATA_ROOT = ${JSON.stringify(DATA_URL)};`,
+    ),
+  );
 }
 
 const commit = git("rev-parse", "--short", "HEAD");
 
-await writeFile(path.join(SITE, "index.html"), `<!doctype html>
+await writeFile(
+  path.join(SITE, "index.html"),
+  `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -435,26 +578,42 @@ npm run serve:site   # http://localhost:8002/</code></pre>
 <script src="${DOCS}/site.js"></script>
 </body>
 </html>
-`);
+`,
+);
 
 // The single-file builds are not checked: their inline code holds no links
-const single = (page) => /^build\/examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
+const single = (page) =>
+  /^build\/examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
 
 const broken = [];
-for (const page of (await listFiles(SITE)).filter((file) => file.endsWith(".html") && !file.includes(`${path.sep}node_modules${path.sep}`) && !single(file))) {
+for (const page of (await listFiles(SITE)).filter(
+  (file) =>
+    file.endsWith(".html") &&
+    !file.includes(`${path.sep}node_modules${path.sep}`) &&
+    !single(file),
+)) {
   const html = await readFile(page, "utf8");
-  const at = (link) => path.resolve(path.dirname(page), decodeURIComponent(link));
+  const at = (link) =>
+    path.resolve(path.dirname(page), decodeURIComponent(link));
   // Links name files (a bucket serves no folder's index.html); the source
   // pages' import links sit in their code
-  const imports = [...html.matchAll(/<a class="import" href="([^"]+)"/g)].map((match) => match[1]);
+  const imports = [...html.matchAll(/<a class="import" href="([^"]+)"/g)].map(
+    (match) => match[1],
+  );
   for (const link of [...linksOf(html), ...imports]) {
     if (link.endsWith("/") || !isFile(at(link))) {
       broken.push(`${posix(path.relative(SITE, page))} -> ${link}`);
     }
   }
   for (const address of importMapOf(html)) {
-    if (!(address.endsWith("/") ? existsSync(at(address)) && statSync(at(address)).isDirectory() : isFile(at(address)))) {
-      broken.push(`${posix(path.relative(SITE, page))} -> ${address} (import map)`);
+    if (
+      !(address.endsWith("/")
+        ? existsSync(at(address)) && statSync(at(address)).isDirectory()
+        : isFile(at(address)))
+    ) {
+      broken.push(
+        `${posix(path.relative(SITE, page))} -> ${address} (import map)`,
+      );
     }
   }
 }
@@ -463,9 +622,13 @@ let bytes = 0;
 for (const file of await listFiles(SITE)) {
   bytes += (await stat(file)).size;
 }
-console.log(`Built build/site/: ${sources.size} source pages, ${(bytes / 1e6).toFixed(1)} MB`);
+console.log(
+  `Built build/site/: ${sources.size} source pages, ${(bytes / 1e6).toFixed(1)} MB`,
+);
 if (missing.length) {
-  console.warn(`Docs links to files that do not exist (not copied):\n  ${missing.join("\n  ")}`);
+  console.warn(
+    `Docs links to files that do not exist (not copied):\n  ${missing.join("\n  ")}`,
+  );
 }
 if (broken.length) {
   console.error(`Broken links in the site:\n  ${broken.join("\n  ")}`);

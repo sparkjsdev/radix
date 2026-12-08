@@ -22,7 +22,10 @@ export class Spring {
   step(dt: number) {
     for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 240) {
       const h = Math.min(left, 1 / 240);
-      this.velocity += (this.stiffness * (this.target - this.value) - this.damping * this.velocity) * h;
+      this.velocity +=
+        (this.stiffness * (this.target - this.value) -
+          this.damping * this.velocity) *
+        h;
       this.value += this.velocity * h;
     }
   }
@@ -31,5 +34,7 @@ export class Spring {
 // Whether the page's motion should be slight: the system's setting, or ?motion=reduced | full
 export const reducedMotion = (() => {
   const asked = new URLSearchParams(location.search).get("motion");
-  return asked ? asked === "reduced" : matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return asked
+    ? asked === "reduced"
+    : matchMedia("(prefers-reduced-motion: reduce)").matches;
 })();

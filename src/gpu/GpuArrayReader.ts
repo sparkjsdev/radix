@@ -12,7 +12,12 @@ const { int, ivec2, nodeObject, select, uint, uniform } = TSL;
 // For raw texel loads, without TextureNode's WebGL y-flip and per-clone UV
 // uniform. clone() passes uv, level and bias through this constructor.
 class ArrayTextureNode extends TextureNode {
-  constructor(value: THREE.Texture, uvNode?: TslNode, levelNode?: TslNode, biasNode?: TslNode) {
+  constructor(
+    value: THREE.Texture,
+    uvNode?: TslNode,
+    levelNode?: TslNode,
+    biasNode?: TslNode,
+  ) {
     super(value, uvNode, levelNode, biasNode);
     this.updateMatrix = false;
   }
@@ -30,7 +35,10 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
   // log2 and mask of the bound layout's height
   private yBits: TslNode;
   private yMask: TslNode;
-  private channels: Record<string, { format: ArrayFormat; texelFormat: ArrayFormat; node: TslNode }> = {};
+  private channels: Record<
+    string,
+    { format: ArrayFormat; texelFormat: ArrayFormat; node: TslNode }
+  > = {};
 
   /** Builds the reads of a bundle, bound to nothing. */
   constructor(def: D) {
@@ -42,7 +50,11 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
     for (const [label, format] of Object.entries(def.channels)) {
       const { scalar, components } = ArrayFormats.info(format);
       const texelFormat = ArrayFormats.make(scalar, components * def.packing);
-      this.channels[label] = { format, texelFormat, node: nodeObject(new ArrayTextureNode(placeholder(texelFormat))) };
+      this.channels[label] = {
+        format,
+        texelFormat,
+        node: nodeObject(new ArrayTextureNode(placeholder(texelFormat))),
+      };
     }
   }
 
@@ -64,13 +76,17 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
 
     const source = arrays.bundle(name);
     if (source.def.packing !== this.def.packing) {
-      throw new Error(`Bundle ${name} has packing ${source.def.packing}, the reader ${this.def.packing}`);
+      throw new Error(
+        `Bundle ${name} has packing ${source.def.packing}, the reader ${this.def.packing}`,
+      );
     }
     for (const label in this.channels) {
       const channel = this.channels[label];
       const texture = source.channels[label];
       if (texture?.format !== channel.format) {
-        throw new Error(`Channel ${name}.${label} missing or not ${channel.format}`);
+        throw new Error(
+          `Channel ${name}.${label} missing or not ${channel.format}`,
+        );
       }
       channel.node.value = texture.texture;
     }
@@ -84,7 +100,11 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
   /** Reads an element, typed by the channel's format, or zero past count. */
   load(channel: keyof D["channels"] & string, index: TslNode): TslNode {
     const { node } = gpuFormatInfo(this.channel(channel).format);
-    return select(index.lessThan(this.count), this.fetch(channel, index), TSL[node as keyof typeof TSL](0));
+    return select(
+      index.lessThan(this.count),
+      this.fetch(channel, index),
+      TSL[node as keyof typeof TSL](0),
+    );
   }
 
   /** Reads an element without a bounds check. */
@@ -93,14 +113,23 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
     const components = ArrayFormats.info(format).components;
     const packing = this.def.packing;
 
-    const { x, y, layer } = texelCoord(packing === 1 ? index : index.shiftRight(uint(Math.log2(packing))), this.yBits, this.yMask);
-    const texel = node.load(ivec2(int(x), int(y))).depth(int(layer)).toVar();
+    const { x, y, layer } = texelCoord(
+      packing === 1 ? index : index.shiftRight(uint(Math.log2(packing))),
+      this.yBits,
+      this.yMask,
+    );
+    const texel = node
+      .load(ivec2(int(x), int(y)))
+      .depth(int(layer))
+      .toVar();
     if (packing === 1) {
       return components === 1 ? texel.x : components === 2 ? texel.xy : texel;
     }
 
     const slot = index.bitAnd(uint(packing - 1));
-    return components === 1 ? texel.element(slot) : select(slot.equal(uint(0)), texel.xy, texel.zw);
+    return components === 1
+      ? texel.element(slot)
+      : select(slot.equal(uint(0)), texel.xy, texel.zw);
   }
 
   private channel(label: string) {
@@ -118,7 +147,11 @@ const placeholders = new Map<string, THREE.Texture>();
 function placeholder(texelFormat: ArrayFormat) {
   let texture = placeholders.get(texelFormat);
   if (!texture) {
-    texture = makeArrayTexture(`radix_readerPlaceholder_${texelFormat}`, texelFormat, TextureLayout.for(1));
+    texture = makeArrayTexture(
+      `radix_readerPlaceholder_${texelFormat}`,
+      texelFormat,
+      TextureLayout.for(1),
+    );
     placeholders.set(texelFormat, texture);
   }
   return texture;

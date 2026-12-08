@@ -43,7 +43,19 @@ export class Rows {
   }
 
   // Colors are sRGB in 0..1, sizes standard deviations, quat a QuatOct32 code
-  push(x: number, y: number, z: number, sx: number, sy: number, sz: number, r: number, g: number, b: number, a: number, quat = IDENTITY) {
+  push(
+    x: number,
+    y: number,
+    z: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    r: number,
+    g: number,
+    b: number,
+    a: number,
+    quat = IDENTITY,
+  ) {
     this.reserve(this.count + 1);
     const o = this.count * 4;
     this.pos[o] = x;
@@ -52,7 +64,8 @@ export class Rows {
     this.shape[o] = half(sx) | (half(sy) << 16);
     this.shape[o + 1] = half(sz);
     this.shape[o + 2] = quat;
-    this.shape[o + 3] = (byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24)) >>> 0;
+    this.shape[o + 3] =
+      (byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24)) >>> 0;
     this.count += 1;
   }
 
@@ -74,7 +87,8 @@ export class Rows {
 
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
 
-export const quatCode = (x: number, y: number, z: number, w: number) => Encoding.encodeQuatOct32({ x, y, z, w });
+export const quatCode = (x: number, y: number, z: number, w: number) =>
+  Encoding.encodeQuatOct32({ x, y, z, w });
 
 export interface RasterOptions {
   // Raster pixels per unit
@@ -89,7 +103,13 @@ export interface RasterOptions {
 let scratch: HTMLCanvasElement | undefined;
 
 // A drawing of width x height units, centered on the origin with y up, as one splat per covered pixel
-export function rasterRows(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void, { density = 1, sigma = 0.6, z = 0, opacity = 1 }: RasterOptions = {}, into = new Rows()) {
+export function rasterRows(
+  width: number,
+  height: number,
+  draw: (g: CanvasRenderingContext2D) => void,
+  { density = 1, sigma = 0.6, z = 0, opacity = 1 }: RasterOptions = {},
+  into = new Rows(),
+) {
   const w = Math.max(1, Math.ceil(width * density));
   const h = Math.max(1, Math.ceil(height * density));
   const canvas = (scratch ??= document.createElement("canvas"));
@@ -109,7 +129,18 @@ export function rasterRows(width: number, height: number, draw: (g: CanvasRender
     for (let px = 0; px < w; px += 1, o += 4) {
       const a = data[o + 3];
       if (a >= 8) {
-        into.push((px + 0.5) / density - width / 2, height / 2 - (py + 0.5) / density, z, size, size, 0, data[o] / 255, data[o + 1] / 255, data[o + 2] / 255, (a / 255) * opacity);
+        into.push(
+          (px + 0.5) / density - width / 2,
+          height / 2 - (py + 0.5) / density,
+          z,
+          size,
+          size,
+          0,
+          data[o] / 255,
+          data[o + 1] / 255,
+          data[o + 2] / 255,
+          (a / 255) * opacity,
+        );
       }
     }
   }
@@ -117,7 +148,8 @@ export function rasterRows(width: number, height: number, draw: (g: CanvasRender
 }
 
 export const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-export const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+export const MONO =
+  'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
 export interface TextStyle {
   // The font size and line height, in units
@@ -143,11 +175,28 @@ interface Word {
 }
 
 // Text as splats, wrapped at maxWidth, with `spans in backticks` in the accent color and font
-export function textRows(text: string, style: TextStyle, raster: RasterOptions = {}) {
-  const { size, lineHeight = size * 1.3, weight = 500, font = SANS, color = "#f3f1ff", accent = color, accentFont = font, maxWidth = Infinity, align = "center" } = style;
+export function textRows(
+  text: string,
+  style: TextStyle,
+  raster: RasterOptions = {},
+) {
+  const {
+    size,
+    lineHeight = size * 1.3,
+    weight = 500,
+    font = SANS,
+    color = "#f3f1ff",
+    accent = color,
+    accentFont = font,
+    maxWidth = Infinity,
+    align = "center",
+  } = style;
   const plain = `${weight} ${size}px ${font}`;
   const marked = `${accentFont === font ? weight : 500} ${accentFont === font ? size : size * 0.92}px ${accentFont}`;
-  const measure = (scratch ??= document.createElement("canvas")).getContext("2d", { willReadFrequently: true })!;
+  const measure = (scratch ??= document.createElement("canvas")).getContext(
+    "2d",
+    { willReadFrequently: true },
+  )!;
   measure.setTransform(1, 0, 0, 1, 0, 0);
 
   measure.font = plain;
@@ -171,7 +220,13 @@ export function textRows(text: string, style: TextStyle, raster: RasterOptions =
         if (piece === "") {
           continue;
         }
-        const word: Word = { text: piece, font: spanFont, color: s % 2 === 1 ? accent : color, width: measure.measureText(piece).width, space };
+        const word: Word = {
+          text: piece,
+          font: spanFont,
+          color: s % 2 === 1 ? accent : color,
+          width: measure.measureText(piece).width,
+          space,
+        };
         const line = lines.at(-1)!;
         const joins = glued && line.length > 0;
         const gap = line.length === 0 || joins ? 0 : line.at(-1)!.space;
@@ -190,53 +245,121 @@ export function textRows(text: string, style: TextStyle, raster: RasterOptions =
     });
   });
 
-  const widths = lines.map((line) => line.reduce((sum, word, i) => sum + word.width + (i < line.length - 1 ? word.space : 0), 0));
+  const widths = lines.map((line) =>
+    line.reduce(
+      (sum, word, i) =>
+        sum + word.width + (i < line.length - 1 ? word.space : 0),
+      0,
+    ),
+  );
   const blockWidth = Math.ceil(Math.max(1, ...widths)) + 2;
   const blockHeight = Math.ceil(lines.length * lineHeight);
-  const rows = rasterRows(blockWidth, blockHeight, (g) => {
-    g.textBaseline = "middle";
-    lines.forEach((line, l) => {
-      let x = align === "center" ? (blockWidth - widths[l]) / 2 : 1;
-      for (const word of line) {
-        g.font = word.font;
-        g.fillStyle = word.color;
-        g.fillText(word.text, x, (l + 0.5) * lineHeight);
-        x += word.width + word.space;
-      }
-    });
-  }, raster);
+  const rows = rasterRows(
+    blockWidth,
+    blockHeight,
+    (g) => {
+      g.textBaseline = "middle";
+      lines.forEach((line, l) => {
+        let x = align === "center" ? (blockWidth - widths[l]) / 2 : 1;
+        for (const word of line) {
+          g.font = word.font;
+          g.fillStyle = word.color;
+          g.fillText(word.text, x, (l + 0.5) * lineHeight);
+          x += word.width + word.space;
+        }
+      });
+    },
+    raster,
+  );
   return { rows, width: blockWidth, height: blockHeight, lines: lines.length };
 }
 
-const CODE_COLORS = { string: "#b9f29a", comment: "#8480a6", number: "#ffb86b", key: "#8fd8ff", member: "#ffd98a", word: "#ff9add", plain: "#ece9ff", mark: "#a7a2cc" };
-const CODE_WORDS = new Set(["const", "new", "return", "true", "false", "extends", "import", "from"]);
-const CODE_TOKEN = /("(?:[^"\\]|\\.)*")|(\/\/.*$)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*:)|(\.[A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*)|(\s+)|(.)/g;
+const CODE_COLORS = {
+  string: "#b9f29a",
+  comment: "#8480a6",
+  number: "#ffb86b",
+  key: "#8fd8ff",
+  member: "#ffd98a",
+  word: "#ff9add",
+  plain: "#ece9ff",
+  mark: "#a7a2cc",
+};
+const CODE_WORDS = new Set([
+  "const",
+  "new",
+  "return",
+  "true",
+  "false",
+  "extends",
+  "import",
+  "from",
+]);
+const CODE_TOKEN =
+  /("(?:[^"\\]|\\.)*")|(\/\/.*$)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*:)|(\.[A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*)|(\s+)|(.)/g;
 
 // Lines of code as splats, colored by token, shrunk to fit maxWidth
-export function codeRows(code: string, size: number, maxWidth: number, raster: RasterOptions = {}) {
+export function codeRows(
+  code: string,
+  size: number,
+  maxWidth: number,
+  raster: RasterOptions = {},
+) {
   const lines = code.split("\n");
-  const measure = (scratch ??= document.createElement("canvas")).getContext("2d", { willReadFrequently: true })!;
+  const measure = (scratch ??= document.createElement("canvas")).getContext(
+    "2d",
+    { willReadFrequently: true },
+  )!;
   measure.setTransform(1, 0, 0, 1, 0, 0);
   measure.font = `500 ${size}px ${MONO}`;
-  const longest = Math.max(...lines.map((line) => measure.measureText(line).width));
-  const fitted = Math.max(9, Math.min(size, (size * maxWidth) / Math.max(longest, 1)));
+  const longest = Math.max(
+    ...lines.map((line) => measure.measureText(line).width),
+  );
+  const fitted = Math.max(
+    9,
+    Math.min(size, (size * maxWidth) / Math.max(longest, 1)),
+  );
   const font = `500 ${fitted}px ${MONO}`;
   measure.font = font;
   const lineHeight = Math.round(fitted * 1.42);
-  const width = Math.ceil(Math.max(...lines.map((line) => measure.measureText(line).width))) + 2;
+  const width =
+    Math.ceil(
+      Math.max(...lines.map((line) => measure.measureText(line).width)),
+    ) + 2;
   const height = lines.length * lineHeight;
-  const rows = rasterRows(width, height, (g) => {
-    g.font = font;
-    g.textBaseline = "middle";
-    lines.forEach((line, l) => {
-      for (const token of line.matchAll(CODE_TOKEN)) {
-        const [text, string, comment, number, key, member, word] = token;
-        g.fillStyle = string ? CODE_COLORS.string : comment ? CODE_COLORS.comment : number ? CODE_COLORS.number : key ? CODE_COLORS.key : member ? CODE_COLORS.member
-          : word ? (CODE_WORDS.has(word) ? CODE_COLORS.word : CODE_COLORS.plain) : CODE_COLORS.mark;
-        // Each token starts where the line up to it ends, so kerning never drifts
-        g.fillText(text, 1 + g.measureText(line.slice(0, token.index)).width, (l + 0.5) * lineHeight);
-      }
-    });
-  }, raster);
+  const rows = rasterRows(
+    width,
+    height,
+    (g) => {
+      g.font = font;
+      g.textBaseline = "middle";
+      lines.forEach((line, l) => {
+        for (const token of line.matchAll(CODE_TOKEN)) {
+          const [text, string, comment, number, key, member, word] = token;
+          g.fillStyle = string
+            ? CODE_COLORS.string
+            : comment
+              ? CODE_COLORS.comment
+              : number
+                ? CODE_COLORS.number
+                : key
+                  ? CODE_COLORS.key
+                  : member
+                    ? CODE_COLORS.member
+                    : word
+                      ? CODE_WORDS.has(word)
+                        ? CODE_COLORS.word
+                        : CODE_COLORS.plain
+                      : CODE_COLORS.mark;
+          // Each token starts where the line up to it ends, so kerning never drifts
+          g.fillText(
+            text,
+            1 + g.measureText(line.slice(0, token.index)).width,
+            (l + 0.5) * lineHeight,
+          );
+        }
+      });
+    },
+    raster,
+  );
   return { rows, width, height, lines: lines.length };
 }

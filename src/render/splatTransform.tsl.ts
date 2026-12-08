@@ -1,12 +1,29 @@
 import * as THREE from "three/webgpu";
 import { GpuSplatMath } from "../gpu/math.tsl";
 import { SplatGenerator } from "../gpu/splatGenerator";
-import { GpuSplats, type CovSplatNode, type SplatNode } from "../gpu/splats.tsl";
+import {
+  GpuSplats,
+  type CovSplatNode,
+  type SplatNode,
+} from "../gpu/splats.tsl";
 import { TSL, type TslNode } from "../gpu/tsl";
 import type { SplatForm } from "./projection.tsl";
 import { SplatCamera } from "./splatCamera";
 
-const { If, cross, dot, float, length, normalize, select, transpose, uint, uniform, vec3, vec4 } = TSL;
+const {
+  If,
+  cross,
+  dot,
+  float,
+  length,
+  normalize,
+  select,
+  transpose,
+  uint,
+  uniform,
+  vec3,
+  vec4,
+} = TSL;
 
 /** Where a modifier runs: head space for "view", or the frame of a matrix read every render. */
 export type ModifierSpace = "view" | "world" | "object" | THREE.Matrix4;
@@ -33,9 +50,15 @@ export const transforms = { a: transformNodes(), b: transformNodes() };
 // det(M) > 0, since a mirror has no rotation quaternion
 export function isUniformScale(m: THREE.Matrix4, tolerance = 1e-6) {
   const e = m.elements;
-  const cols = [[e[0], e[1], e[2]], [e[4], e[5], e[6]], [e[8], e[9], e[10]]];
-  const d = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-  const s2 = (d(cols[0], cols[0]) + d(cols[1], cols[1]) + d(cols[2], cols[2])) / 3;
+  const cols = [
+    [e[0], e[1], e[2]],
+    [e[4], e[5], e[6]],
+    [e[8], e[9], e[10]],
+  ];
+  const d = (p: number[], q: number[]) =>
+    p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const s2 =
+    (d(cols[0], cols[0]) + d(cols[1], cols[1]) + d(cols[2], cols[2])) / 3;
   if (!(s2 > 0)) {
     return false;
   }
@@ -62,7 +85,10 @@ function setTransform(t: TransformNodes, m: THREE.Matrix4) {
 }
 
 // Splits object to head around the modifier's space, in float64
-export function setTransforms(object: THREE.Matrix4, space: ModifierSpace | undefined) {
+export function setTransforms(
+  object: THREE.Matrix4,
+  space: ModifierSpace | undefined,
+) {
   const head = SplatCamera.head;
   const { a, b } = scratch;
   if (space === undefined || space === "view") {
@@ -89,7 +115,10 @@ export function setTransforms(object: THREE.Matrix4, space: ModifierSpace | unde
     scratch.head.copy(head);
     scratch.headToWorld.copy(head).invert();
   }
-  SplatGenerator.setContext(object, head, { toWorld: scratch.spaceToWorld.multiplyMatrices(scratch.headToWorld, b), toHead: b });
+  SplatGenerator.setContext(object, head, {
+    toWorld: scratch.spaceToWorld.multiplyMatrices(scratch.headToWorld, b),
+    toHead: b,
+  });
 }
 
 const scratch = {
@@ -106,10 +135,16 @@ const scratch = {
 export function transformCov(c: CovSplatNode, t: TransformNodes): CovSplatNode {
   const out = GpuSplats.CovSplat().toVar();
   const M = GpuSplatMath.mat3FromMat4(t.matrix).toVar();
-  const cov = M.mul(GpuSplatMath.covMatrix(c.get("xxyyzz"), c.get("xyxzyz"))).mul(transpose(M)).toVar();
+  const cov = M.mul(GpuSplatMath.covMatrix(c.get("xxyyzz"), c.get("xyxzyz")))
+    .mul(transpose(M))
+    .toVar();
   out.get("center").assign(t.matrix.mul(vec4(c.get("center"), 1.0)).xyz);
-  out.get("xxyyzz").assign(vec3(cov.element(0).x, cov.element(1).y, cov.element(2).z));
-  out.get("xyxzyz").assign(vec3(cov.element(0).y, cov.element(0).z, cov.element(1).z));
+  out
+    .get("xxyyzz")
+    .assign(vec3(cov.element(0).x, cov.element(1).y, cov.element(2).z));
+  out
+    .get("xyxzyz")
+    .assign(vec3(cov.element(0).y, cov.element(0).z, cov.element(1).z));
   out.get("rgb").assign(c.get("rgb"));
   out.get("opacity").assign(c.get("opacity"));
   out.get("index").assign(c.get("index"));
@@ -119,16 +154,28 @@ export function transformCov(c: CovSplatNode, t: TransformNodes): CovSplatNode {
   const c1 = M.element(1).toVar();
   const c2 = M.element(2).toVar();
   const n = c.get("normal").toVar();
-  const cofactor = cross(c1, c2).mul(n.x).add(cross(c2, c0).mul(n.y)).add(cross(c0, c1).mul(n.z)).toVar();
-  const signed = cofactor.mul(select(dot(c0, cross(c1, c2)).lessThan(0.0), float(-1.0), float(1.0))).toVar();
-  out.get("normal").assign(select(length(signed).greaterThan(0.0), normalize(signed), vec3(0.0)));
+  const cofactor = cross(c1, c2)
+    .mul(n.x)
+    .add(cross(c2, c0).mul(n.y))
+    .add(cross(c0, c1).mul(n.z))
+    .toVar();
+  const signed = cofactor
+    .mul(select(dot(c0, cross(c1, c2)).lessThan(0.0), float(-1.0), float(1.0)))
+    .toVar();
+  out
+    .get("normal")
+    .assign(
+      select(length(signed).greaterThan(0.0), normalize(signed), vec3(0.0)),
+    );
   return out;
 }
 
 function transformUniform(s: SplatNode, t: TransformNodes): SplatNode {
   const out = GpuSplats.Splat().toVar();
   out.get("center").assign(t.matrix.mul(vec4(s.get("center"), 1.0)).xyz);
-  out.get("quaternion").assign(GpuSplatMath.quatMul(t.quat, normalize(s.get("quaternion"))));
+  out
+    .get("quaternion")
+    .assign(GpuSplatMath.quatMul(t.quat, normalize(s.get("quaternion"))));
   out.get("scales").assign(s.get("scales").mul(t.scale));
   out.get("rgb").assign(s.get("rgb"));
   out.get("opacity").assign(s.get("opacity"));
@@ -147,19 +194,33 @@ export function transformSplat(s: SplatNode, t: TransformNodes): SplatNode {
 }
 
 // A 3DGS splat wanted next as a covariance converts first, exact for any matrix
-export function transformForm(node: SplatNode | CovSplatNode, form: SplatForm, t: TransformNodes, next?: SplatForm): { node: SplatNode | CovSplatNode; form: SplatForm } {
+export function transformForm(
+  node: SplatNode | CovSplatNode,
+  form: SplatForm,
+  t: TransformNodes,
+  next?: SplatForm,
+): { node: SplatNode | CovSplatNode; form: SplatForm } {
   if (form === "cov") {
     return { node: transformCov(node as CovSplatNode, t), form: "cov" };
   }
   if (next === "cov") {
-    return { node: transformCov(GpuSplats.toCov(node as SplatNode), t), form: "cov" };
+    return {
+      node: transformCov(GpuSplats.toCov(node as SplatNode), t),
+      form: "cov",
+    };
   }
   return { node: transformSplat(node as SplatNode, t), form: "splat" };
 }
 
-export function convertForm(node: SplatNode | CovSplatNode, from: SplatForm, to: SplatForm): SplatNode | CovSplatNode {
+export function convertForm(
+  node: SplatNode | CovSplatNode,
+  from: SplatForm,
+  to: SplatForm,
+): SplatNode | CovSplatNode {
   if (from === to) {
     return node;
   }
-  return to === "cov" ? GpuSplats.toCov(node as SplatNode) : GpuSplats.fromCov(node as CovSplatNode);
+  return to === "cov"
+    ? GpuSplats.toCov(node as SplatNode)
+    : GpuSplats.fromCov(node as CovSplatNode);
 }

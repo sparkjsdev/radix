@@ -1,8 +1,14 @@
 import type { Schema } from "../core/bundles";
 import type { GpuArrays } from "../gpu/GpuArrays";
 import {
-  countWrites, writeItemTexels, writerChannels, writerVars,
-  type ArrayWriter, type WriteItem, type WriterOutput, type WriterOutputs,
+  countWrites,
+  writeItemTexels,
+  writerChannels,
+  writerVars,
+  type ArrayWriter,
+  type WriteItem,
+  type WriterOutput,
+  type WriterOutputs,
 } from "../gpu/GpuArrayWriter";
 import { gpuFormatInfo } from "../gpu/gpuFormats";
 import { TSL, type TslNode } from "../gpu/tsl";
@@ -18,7 +24,10 @@ const MAX_COMPUTE_WRITER_CHANNELS = 4;
  * The compute version of GpuArrayWriter, on the WebGPU backend only. write must
  * not read the arrays it writes.
  */
-export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O, true> {
+export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<
+  O,
+  true
+> {
   static readonly MAX_CHANNELS = MAX_COMPUTE_WRITER_CHANNELS;
 
   readonly outputs: O;
@@ -31,7 +40,11 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O
   readonly run = runComputeWriters;
   readonly kernel: WgpuCompute;
   private stores: Record<string, WgpuArrayStore> = {};
-  private range = { start: uniform(0, "uint"), count: uniform(0, "uint"), first: uniform(0, "uint") };
+  private range = {
+    start: uniform(0, "uint"),
+    count: uniform(0, "uint"),
+    first: uniform(0, "uint"),
+  };
 
   /**
    * Builds the writer's kernel.
@@ -42,7 +55,12 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O
    * @param [options.label] The kernel's name in GPU profilers, by default made
    *   from the channel names.
    */
-  constructor({ outputs, write, workgroupSize = 64, label }: {
+  constructor({
+    outputs,
+    write,
+    workgroupSize = 64,
+    label,
+  }: {
     outputs: O;
     write: (index: TslNode, out: WriterOutputs<O>) => void;
     workgroupSize?: number;
@@ -55,11 +73,15 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O
 
     for (const { bundle, channel, texelFormat } of channels) {
       if (!gpuFormatInfo(texelFormat).storable) {
-        throw new Error(`Writer output ${bundle}.${channel}: ${texelFormat} cannot be a storage texture`);
+        throw new Error(
+          `Writer output ${bundle}.${channel}: ${texelFormat} cannot be a storage texture`,
+        );
       }
     }
     if (channels.length > MAX_COMPUTE_WRITER_CHANNELS) {
-      throw new Error(`Compute writer writes ${channels.length} channels (at most ${MAX_COMPUTE_WRITER_CHANNELS})`);
+      throw new Error(
+        `Compute writer writes ${channels.length} channels (at most ${MAX_COMPUTE_WRITER_CHANNELS})`,
+      );
     }
     for (const [bundle, def] of Object.entries(outputs)) {
       this.stores[bundle] = new WgpuArrayStore(def);
@@ -68,13 +90,17 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O
     const { start, count, first } = this.range;
     this.kernel = new WgpuCompute({
       workgroupSize: [workgroupSize],
-      label: label ?? `radix_write_${channels.map(({ bundle, channel }) => `${bundle}_${channel}`).join("_")}`,
+      label:
+        label ??
+        `radix_write_${channels.map(({ bundle, channel }) => `${bundle}_${channel}`).join("_")}`,
       body: ({ index }) => {
         If(index.lessThan(count), () => {
           const { out, vars } = writerVars(channels);
           write(index.mul(uint(packing)).add(first), out as WriterOutputs<O>);
           const texel = index.add(start).toVar();
-          channels.forEach(({ bundle, channel }, i) => this.stores[bundle].storeTexel(channel, texel, vars[i]));
+          channels.forEach(({ bundle, channel }, i) =>
+            this.stores[bundle].storeTexel(channel, texel, vars[i]),
+          );
         });
       },
     });
@@ -87,7 +113,12 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<O
    * @param end The texel after the last.
    * @param first The element index of the first texel.
    */
-  prepare(arrays: GpuArrays<Schema, true>, start: number, end: number, first: number) {
+  prepare(
+    arrays: GpuArrays<Schema, true>,
+    start: number,
+    end: number,
+    first: number,
+  ) {
     for (const [bundle, store] of Object.entries(this.stores)) {
       store.bind(arrays, bundle);
     }
@@ -110,7 +141,12 @@ export function runComputeWriters(arrays: GpuArrays, items: WriteItem[]) {
     }
     const writer = item.writer as unknown as WgpuArrayWriter;
     const { start, end } = writeItemTexels(arrays, item);
-    writer.prepare(arrays as GpuArrays<Schema, true>, start, end, item.first ?? 0);
+    writer.prepare(
+      arrays as GpuArrays<Schema, true>,
+      start,
+      end,
+      item.first ?? 0,
+    );
     writer.kernel.dispatch(arrays.renderer, end - start);
   }
   countWrites(arrays, items);

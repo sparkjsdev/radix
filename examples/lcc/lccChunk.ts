@@ -12,7 +12,14 @@ export interface DecodedChunk {
   sh: boolean;
 }
 
-export async function decodeChunk(core: typeof Core, bytes: Uint8Array<ArrayBuffer>, name: string, wantSh: boolean): Promise<DecodedChunk> {
-  const data = (await core.SplatFiles.decode(bytes, { name, sh: wantSh ? "ext" : false })).splats as unknown as Core.ArrayData;
+export async function decodeChunk(
+  core: typeof Core,
+  bytes: Uint8Array<ArrayBuffer>,
+  name: string,
+  wantSh: boolean,
+): Promise<DecodedChunk> {
+  const data = (
+    await core.SplatFiles.decode(bytes, { name, sh: wantSh ? "ext" : false })
+  ).splats as unknown as Core.ArrayData;
   return { data, sh: core.Sh.find(data.bundles) !== undefined };
 }

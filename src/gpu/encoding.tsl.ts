@@ -3,8 +3,30 @@
 import { TSL, type TslNode } from "./tsl";
 
 const {
-  Fn, If, abs, acos, ceil, clamp, cos, float, floor, int, length, log2, max, min, normalize, packHalf2x16, select, sin, uint,
-  uintBitsToFloat, unpackHalf2x16, vec2, vec3, vec4,
+  Fn,
+  If,
+  abs,
+  acos,
+  ceil,
+  clamp,
+  cos,
+  float,
+  floor,
+  int,
+  length,
+  log2,
+  max,
+  min,
+  normalize,
+  packHalf2x16,
+  select,
+  sin,
+  uint,
+  uintBitsToFloat,
+  unpackHalf2x16,
+  vec2,
+  vec3,
+  vec4,
 } = TSL;
 
 const PI = Math.PI;
@@ -15,27 +37,51 @@ export const roundHalfUp = (x: TslNode) => floor(x.add(0.5));
 const encodeExtRgb = Fn(([rgb]: [TslNode]) => {
   const absRgb = abs(rgb).toVar();
   const maxAbs = max(absRgb.x, max(absRgb.y, absRgb.z)).toVar();
-  const base = clamp(int(select(maxAbs.greaterThan(0.0), ceil(log2(maxAbs)), float(0.0))).add(int(15)), int(0), int(31)).toVar();
+  const base = clamp(
+    int(select(maxAbs.greaterThan(0.0), ceil(log2(maxAbs)), float(0.0))).add(
+      int(15),
+    ),
+    int(0),
+    int(31),
+  ).toVar();
   // 255 * 2^(15 - base) from float bits, exact so halfway magnitudes round up
   // as on the CPU
-  const scale = uintBitsToFloat(uint(int(142).sub(base)).shiftLeft(uint(23))).mul(255.0).toVar();
+  const scale = uintBitsToFloat(uint(int(142).sub(base)).shiftLeft(uint(23)))
+    .mul(255.0)
+    .toVar();
   const magnitude = (v: TslNode) => uint(min(roundHalfUp(v.mul(scale)), 255.0));
 
   const signs = select(rgb.x.lessThan(0.0), uint(1), uint(0))
     .bitOr(select(rgb.y.lessThan(0.0), uint(2), uint(0)))
     .bitOr(select(rgb.z.lessThan(0.0), uint(4), uint(0)));
-  return magnitude(absRgb.x).bitOr(magnitude(absRgb.y).shiftLeft(uint(8))).bitOr(magnitude(absRgb.z).shiftLeft(uint(16)))
+  return magnitude(absRgb.x)
+    .bitOr(magnitude(absRgb.y).shiftLeft(uint(8)))
+    .bitOr(magnitude(absRgb.z).shiftLeft(uint(16)))
     .bitOr(uint(base).shiftLeft(uint(3)).bitOr(signs).shiftLeft(uint(24)));
 });
 
 const decodeExtRgb = Fn(([encoded]: [TslNode]) => {
   // 2^(e - 15) from float bits, exact and cheaper than exp2
-  const unit = uintBitsToFloat(encoded.shiftRight(uint(27)).add(uint(112)).shiftLeft(uint(23))).div(255.0).toVar();
+  const unit = uintBitsToFloat(
+    encoded.shiftRight(uint(27)).add(uint(112)).shiftLeft(uint(23)),
+  )
+    .div(255.0)
+    .toVar();
   const channel = (shift: number, signBit: number) => {
-    const value = float(encoded.shiftRight(uint(shift)).bitAnd(uint(0xff))).mul(unit);
-    return select(encoded.bitAnd(uint(signBit)).notEqual(uint(0)), value.negate(), value);
+    const value = float(encoded.shiftRight(uint(shift)).bitAnd(uint(0xff))).mul(
+      unit,
+    );
+    return select(
+      encoded.bitAnd(uint(signBit)).notEqual(uint(0)),
+      value.negate(),
+      value,
+    );
   };
-  return vec3(channel(0, 0x1000000), channel(8, 0x2000000), channel(16, 0x4000000));
+  return vec3(
+    channel(0, 0x1000000),
+    channel(8, 0x2000000),
+    channel(16, 0x4000000),
+  );
 });
 
 const octDecoders = new Map<number, TslNode>();
@@ -47,8 +93,16 @@ function octDecoder(bits: number) {
   if (!decode) {
     const maxCode = 2 ** bits - 1;
     decode = Fn(([c]: [TslNode]) => {
-      const x = float(c.bitAnd(uint(maxCode))).div(maxCode).mul(2.0).sub(1.0).toVar();
-      const y = float(c.shiftRight(uint(bits)).bitAnd(uint(maxCode))).div(maxCode).mul(2.0).sub(1.0).toVar();
+      const x = float(c.bitAnd(uint(maxCode)))
+        .div(maxCode)
+        .mul(2.0)
+        .sub(1.0)
+        .toVar();
+      const y = float(c.shiftRight(uint(bits)).bitAnd(uint(maxCode)))
+        .div(maxCode)
+        .mul(2.0)
+        .sub(1.0)
+        .toVar();
       const z = float(1.0).sub(abs(x)).sub(abs(y)).toVar();
       const t = max(z.negate(), 0.0).toVar();
       x.addAssign(select(x.greaterThanEqual(0.0), t.negate(), t));
@@ -73,11 +127,21 @@ function octEncoder(bits: number) {
         const p = dir.xy.div(l1).toVar();
         If(dir.z.lessThan(0.0), () => {
           const px = p.x.toVar();
-          p.x.assign(float(1.0).sub(abs(p.y)).mul(select(px.greaterThanEqual(0.0), float(1.0), float(-1.0))));
-          p.y.assign(float(1.0).sub(abs(px)).mul(select(p.y.greaterThanEqual(0.0), float(1.0), float(-1.0))));
+          p.x.assign(
+            float(1.0)
+              .sub(abs(p.y))
+              .mul(select(px.greaterThanEqual(0.0), float(1.0), float(-1.0))),
+          );
+          p.y.assign(
+            float(1.0)
+              .sub(abs(px))
+              .mul(select(p.y.greaterThanEqual(0.0), float(1.0), float(-1.0))),
+          );
         });
         const uw = p.mul(0.5).add(0.5).mul(maxCode).toVar();
-        const code = uint(roundHalfUp(uw.x)).bitOr(uint(roundHalfUp(uw.y)).shiftLeft(uint(bits))).toVar();
+        const code = uint(roundHalfUp(uw.x))
+          .bitOr(uint(roundHalfUp(uw.y)).shiftLeft(uint(bits)))
+          .toVar();
         result.assign(select(code.equal(uint(0)), uint(allOnes), code));
       });
       return result;
@@ -87,23 +151,40 @@ function octEncoder(bits: number) {
   return encode;
 }
 
-function encodeQuatOct(q: TslNode, axisBits: number, angleBits: number): TslNode {
+function encodeQuatOct(
+  q: TslNode,
+  axisBits: number,
+  angleBits: number,
+): TslNode {
   const angleMax = 2 ** angleBits - 1;
   const result = uint(0).toVar();
   const len = length(q).toVar();
   If(len.greaterThan(0.0), () => {
-    const s = select(q.w.lessThan(0.0), float(-1.0), float(1.0)).div(len).toVar();
+    const s = select(q.w.lessThan(0.0), float(-1.0), float(1.0))
+      .div(len)
+      .toVar();
     const angle = acos(min(q.w.mul(s), 1.0)).mul(2.0);
     const angleCode = uint(roundHalfUp(angle.div(PI).mul(angleMax)));
-    result.assign(octEncoder(axisBits)(q.xyz.mul(s)).bitOr(angleCode.shiftLeft(uint(2 * axisBits))));
+    result.assign(
+      octEncoder(axisBits)(q.xyz.mul(s)).bitOr(
+        angleCode.shiftLeft(uint(2 * axisBits)),
+      ),
+    );
   });
   return result;
 }
 
-function decodeQuatOct(code: TslNode, axisBits: number, angleBits: number): TslNode {
+function decodeQuatOct(
+  code: TslNode,
+  axisBits: number,
+  angleBits: number,
+): TslNode {
   const angleMax = 2 ** angleBits - 1;
   const axis = octDecoder(axisBits)(code.bitAnd(uint(2 ** (2 * axisBits) - 1)));
-  const half = float(code.shiftRight(uint(2 * axisBits)).bitAnd(uint(angleMax))).div(angleMax).mul(PI / 2).toVar();
+  const half = float(code.shiftRight(uint(2 * axisBits)).bitAnd(uint(angleMax)))
+    .div(angleMax)
+    .mul(PI / 2)
+    .toVar();
   return vec4(axis.mul(sin(half)), cos(half));
 }
 

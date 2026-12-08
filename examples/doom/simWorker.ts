@@ -7,7 +7,12 @@
 // the DoomWorkerIn / DoomWorkerOut unions below; game.ts is the other end.
 // No import map applies in a worker: relative imports only.
 
-import { DoomSim, TIC_MS, type DoomModule, type RadixAudioHooks } from "./sim/DoomSim.js";
+import {
+  DoomSim,
+  TIC_MS,
+  type DoomModule,
+  type RadixAudioHooks,
+} from "./sim/DoomSim.js";
 
 // A savegame file (doomsav<slot>.dsg) to restore into, or written by, Doom's
 // in-memory filesystem
@@ -17,7 +22,15 @@ export interface SaveFile {
 }
 
 export type DoomWorkerIn =
-  | { type: "init"; moduleUrl: string; wasmUrl: string; wad: Uint8Array; wadName?: string; args: string[]; saves?: SaveFile[] }
+  | {
+      type: "init";
+      moduleUrl: string;
+      wasmUrl: string;
+      wad: Uint8Array;
+      wadName?: string;
+      args: string[];
+      saves?: SaveFile[];
+    }
   | { type: "key"; key: number; pressed: boolean; typed: number }
   | { type: "mouse"; dx: number }
   | { type: "buttons"; mask: number }
@@ -51,8 +64,22 @@ export interface TickMessage {
 }
 
 export type AudioMessage =
-  | { type: "audio"; event: "sfxStart"; channel: number; lumpnum: number; bytes?: Uint8Array; vol: number; sep: number }
-  | { type: "audio"; event: "sfxUpdate"; channel: number; vol: number; sep: number }
+  | {
+      type: "audio";
+      event: "sfxStart";
+      channel: number;
+      lumpnum: number;
+      bytes?: Uint8Array;
+      vol: number;
+      sep: number;
+    }
+  | {
+      type: "audio";
+      event: "sfxUpdate";
+      channel: number;
+      vol: number;
+      sep: number;
+    }
   | { type: "audio"; event: "sfxStop"; channel: number }
   | { type: "audio"; event: "musicRegister"; handle: number; bytes: Uint8Array }
   | { type: "audio"; event: "musicUnregister"; handle: number }
@@ -100,7 +127,12 @@ function audioHooks(): RadixAudioHooks {
       const heap = module.HEAPU8;
       // DMX header: u16 format, u16 rate, u32 sample count (+32 padding)
       const rate = heap[ptr + 2] | (heap[ptr + 3] << 8);
-      const count = (heap[ptr + 4] | (heap[ptr + 5] << 8) | (heap[ptr + 6] << 16) | (heap[ptr + 7] << 24)) >>> 0;
+      const count =
+        (heap[ptr + 4] |
+          (heap[ptr + 5] << 8) |
+          (heap[ptr + 6] << 16) |
+          (heap[ptr + 7] << 24)) >>>
+        0;
       if (rate <= 0 || count <= 32 || len <= 8 + 32) {
         return -1;
       }
@@ -110,29 +142,45 @@ function audioHooks(): RadixAudioHooks {
         bytes = heap.slice(ptr, ptr + len);
         sentLumps.add(lumpnum);
       }
-      post({ type: "audio", event: "sfxStart", channel, lumpnum, bytes, vol, sep }, bytes ? [bytes.buffer] : []);
+      post(
+        { type: "audio", event: "sfxStart", channel, lumpnum, bytes, vol, sep },
+        bytes ? [bytes.buffer] : [],
+      );
       return channel;
     },
-    sfxUpdate: (channel, vol, sep) => post({ type: "audio", event: "sfxUpdate", channel, vol, sep }),
+    sfxUpdate: (channel, vol, sep) =>
+      post({ type: "audio", event: "sfxUpdate", channel, vol, sep }),
     sfxStop: (channel) => {
       sfxEndTime.delete(channel);
       post({ type: "audio", event: "sfxStop", channel });
     },
-    sfxIsPlaying: (channel) => (sfxEndTime.get(channel) ?? 0) > performance.now(),
+    sfxIsPlaying: (channel) =>
+      (sfxEndTime.get(channel) ?? 0) > performance.now(),
     musicRegister: (ptr, len, isMidi) => {
       if (!module || isMidi === 0) {
         return 0;
       }
       const handle = nextSongHandle++;
       const bytes = module.HEAPU8.slice(ptr, ptr + len);
-      post({ type: "log", text: `music: registered song ${handle} (${len} bytes)` });
-      post({ type: "audio", event: "musicRegister", handle, bytes }, [bytes.buffer]);
+      post({
+        type: "log",
+        text: `music: registered song ${handle} (${len} bytes)`,
+      });
+      post({ type: "audio", event: "musicRegister", handle, bytes }, [
+        bytes.buffer,
+      ]);
       return handle;
     },
-    musicUnregister: (handle) => post({ type: "audio", event: "musicUnregister", handle }),
+    musicUnregister: (handle) =>
+      post({ type: "audio", event: "musicUnregister", handle }),
     musicPlay: (handle, looping) => {
       musicPlaying = true;
-      post({ type: "audio", event: "musicPlay", handle, looping: looping !== 0 });
+      post({
+        type: "audio",
+        event: "musicPlay",
+        handle,
+        looping: looping !== 0,
+      });
     },
     musicStop: () => {
       musicPlaying = false;
@@ -140,7 +188,8 @@ function audioHooks(): RadixAudioHooks {
     },
     musicPause: () => post({ type: "audio", event: "musicPause" }),
     musicResume: () => post({ type: "audio", event: "musicResume" }),
-    musicSetVolume: (volume) => post({ type: "audio", event: "musicSetVolume", volume }),
+    musicSetVolume: (volume) =>
+      post({ type: "audio", event: "musicSetVolume", volume }),
     musicIsPlaying: () => musicPlaying,
   };
 }
@@ -173,8 +222,13 @@ function postTick(tics: number) {
     height: sim.height,
   };
   post(message, [
-    message.info.buffer, message.player.buffer, message.sectors.buffer, message.sides.buffer,
-    message.mobjs.buffer, message.visibleSubsectors.buffer, frame.buffer,
+    message.info.buffer,
+    message.player.buffer,
+    message.sectors.buffer,
+    message.sides.buffer,
+    message.mobjs.buffer,
+    message.visibleSubsectors.buffer,
+    frame.buffer,
   ]);
 }
 
@@ -237,7 +291,9 @@ function loop() {
   }
   // Wake at the next tic boundary (the sim keeps a steady 35 Hz cadence);
   // update() itself enforces the rate if the timer fires early
-  const wait = sim.paused ? TIC_MS : Math.max(0, Math.min(TIC_MS, sim.nextTickTime - performance.now()));
+  const wait = sim.paused
+    ? TIC_MS
+    : Math.max(0, Math.min(TIC_MS, sim.nextTickTime - performance.now()));
   setTimeout(loop, wait);
 }
 
@@ -268,7 +324,10 @@ self.onmessage = (event: MessageEvent<DoomWorkerIn>) => {
   switch (message.type) {
     case "init":
       init(message).catch((error: unknown) => {
-        post({ type: "error", message: error instanceof Error ? error.message : String(error) });
+        post({
+          type: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
       });
       break;
     case "key":

@@ -12,7 +12,8 @@ import { GpuScore } from "../../film/gpuAudio.js";
 import type { ScoreData } from "../../film/score.js";
 
 // The hosted files: a dated GCS folder
-export const AUDIO_ROOT = "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261011/fractals/";
+export const AUDIO_ROOT =
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261011/fractals/";
 
 export interface Clock {
   time(): number;
@@ -39,7 +40,9 @@ export class WallClock implements Clock {
   private at = 0;
   private since = NaN;
   time() {
-    return Number.isNaN(this.since) ? this.at : this.at + (performance.now() - this.since) / 1000;
+    return Number.isNaN(this.since)
+      ? this.at
+      : this.at + (performance.now() - this.since) / 1000;
   }
   play() {
     this.since = performance.now();
@@ -83,7 +86,9 @@ export class FileMusic implements Music {
       try {
         const response = await fetch(new URL(`${name}.m4a`, folder));
         if (response.ok) {
-          this.buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+          this.buffer = await this.context.decodeAudioData(
+            await response.arrayBuffer(),
+          );
           return;
         }
       } catch {
@@ -94,7 +99,9 @@ export class FileMusic implements Music {
   }
 
   time() {
-    return Number.isNaN(this.startAt) ? 0 : heardTime(this.context) - this.startAt;
+    return Number.isNaN(this.startAt)
+      ? 0
+      : heardTime(this.context) - this.startAt;
   }
 
   play() {
@@ -138,7 +145,11 @@ export class FileMusic implements Music {
   }
 
   setVolume(volume: number) {
-    this.gain.gain.setTargetAtTime(volume * volume, this.context.currentTime, 0.02);
+    this.gain.gain.setTargetAtTime(
+      volume * volume,
+      this.context.currentTime,
+      0.02,
+    );
   }
 
   dispose() {
@@ -180,7 +191,10 @@ export class GpuMusic implements Music {
   }
 
   ready(seconds: number) {
-    return this.stream.ahead() >= seconds || this.stream.rendered >= this.score.chunks;
+    return (
+      this.stream.ahead() >= seconds ||
+      this.stream.rendered >= this.score.chunks
+    );
   }
 
   ahead() {
@@ -192,7 +206,11 @@ export class GpuMusic implements Music {
   }
 
   setVolume(volume: number) {
-    this.stream.gain.gain.setTargetAtTime(volume * volume, this.stream.context.currentTime, 0.02);
+    this.stream.gain.gain.setTargetAtTime(
+      volume * volume,
+      this.stream.context.currentTime,
+      0.02,
+    );
   }
 
   dispose() {

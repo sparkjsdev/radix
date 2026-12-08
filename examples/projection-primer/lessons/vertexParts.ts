@@ -9,26 +9,30 @@ export const vertexParts = fieldsLesson({
   method: "primer-parts",
   fields: {
     decode: {
-      caption: "The vertex stage runs three parts in order: `decode`, `quadSize`, `placeCorner`. A fourth, `center`, is theirs to call. `decode` unpacks the words into a color and an opacity, and decides whether the splat is drawn. Here it calls the `ewa` version, then hides a random share of the splats.",
+      caption:
+        "The vertex stage runs three parts in order: `decode`, `quadSize`, `placeCorner`. A fourth, `center`, is theirs to call. `decode` unpacks the words into a color and an opacity, and decides whether the splat is drawn. Here it calls the `ewa` version, then hides a random share of the splats.",
       code: 'const ewa = SplatProjection.get("ewa");\nvertex: { decode(ctx) {\n  const d = ewa.vertex.decode(ctx);\n  return { ...d, visible: d.visible\n    .and(random(d.rgb).lessThan(share)) }; } }',
       slider: "splats drawn",
       period: 6,
     },
     quadSize: {
-      caption: "`quadSize` sets how far the quad extends from the splat's center, in standard deviations. A Gaussian has no edge, so the quad has to cut it off somewhere. With a small quad, the cut is visible.",
+      caption:
+        "`quadSize` sets how far the quad extends from the splat's center, in standard deviations. A Gaussian has no edge, so the quad has to cut it off somewhere. With a small quad, the cut is visible.",
       code: "vertex: { quadSize: (ctx) => ({\n  ...SplatProjection.gaussianQuadSize(ctx),\n  cutoffStdDev: size }) }",
       slider: "quad size",
       period: 4,
     },
     placeCorner: {
-      caption: "`placeCorner` positions one corner of the quad on screen and sets the varyings. Here it calls the `ewa` version, then shifts the corner sideways along a wave.",
+      caption:
+        "`placeCorner` positions one corner of the quad on screen and sets the varyings. Here it calls the `ewa` version, then shifts the corner sideways along a wave.",
       code: 'vertex: { placeCorner(ctx) {\n  ewa.vertex.placeCorner(ctx);\n  const at = ctx.out.get("position");\n  at.x.addAssign(wave(at).mul(push)); } }',
       slider: "push",
       period: 6,
     },
     center: {
-      caption: "`center` returns the splat's center in view space. The stage never runs it: it is there for `placeCorner`, to move a quad by where its splat is or to build a quad of its own. Here each quad moves away from the middle of the view and keeps its size, so the rose comes apart.",
-      code: "vertex: { placeCorner(ctx) {\n  ewa.vertex.placeCorner(ctx);\n  const mid = ewa.vertex.center(ctx);\n  const by = vec4(mid.xy.mul(spread), 0, 0);\n  const at = ctx.out.get(\"position\");\n  at.addAssign(ctx.view.projection.mul(by)); } }",
+      caption:
+        "`center` returns the splat's center in view space. The stage never runs it: it is there for `placeCorner`, to move a quad by where its splat is or to build a quad of its own. Here each quad moves away from the middle of the view and keeps its size, so the rose comes apart.",
+      code: 'vertex: { placeCorner(ctx) {\n  ewa.vertex.placeCorner(ctx);\n  const mid = ewa.vertex.center(ctx);\n  const by = vec4(mid.xy.mul(spread), 0, 0);\n  const at = ctx.out.get("position");\n  at.addAssign(ctx.view.projection.mul(by)); } }',
       slider: "spread",
       period: 5,
       zoom: 0.72,

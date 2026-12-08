@@ -6,8 +6,13 @@ export interface Pixels {
   height: number;
 }
 
-export function decodeBitmap(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
-  return createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+export function decodeBitmap(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<ImageBitmap> {
+  return createImageBitmap(new Blob([bytes], { type: "image/webp" }), {
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
 }
 
 let gl: WebGL2RenderingContext | undefined;
@@ -29,15 +34,33 @@ export function readPixels(bitmap: ImageBitmap): Pixels {
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.COLOR_ATTACHMENT0,
+    gl.TEXTURE_2D,
+    texture,
+    0,
+  );
   const rgba = new Uint8Array(width * height * 4);
   gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
   // Drop the image's storage until the next one
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA8,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    null,
+  );
   return { rgba, width, height };
 }
 
-export async function decodePixels(bytes: Uint8Array<ArrayBuffer>): Promise<Pixels> {
+export async function decodePixels(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Pixels> {
   const bitmap = await decodeBitmap(bytes);
   try {
     return readPixels(bitmap);

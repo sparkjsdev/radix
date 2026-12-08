@@ -37,14 +37,22 @@ export class SplatPicker {
       this.centers[i * 3] = s.center.x;
       this.centers[i * 3 + 1] = s.center.y;
       this.centers[i * 3 + 2] = s.center.z;
-      this.radii[i] = s.opacity < minOpacity ? -1 : SIGMAS * Math.max(s.scales.x, s.scales.y, s.scales.z);
+      this.radii[i] =
+        s.opacity < minOpacity
+          ? -1
+          : SIGMAS * Math.max(s.scales.x, s.scales.y, s.scales.z);
     }
     this.splat = s;
   }
 
   // Where the opacity met along origin + t dir first reaches coverage, so
   // many faint splats stop the ray like one opaque one; dir need not be unit
-  intersect(origin: Vec3Like, dir: Vec3Like, near = 0, far = Infinity): { t: number; index: number } | undefined {
+  intersect(
+    origin: Vec3Like,
+    dir: Vec3Like,
+    near = 0,
+    far = Infinity,
+  ): { t: number; index: number } | undefined {
     const { centers, radii, splat: s } = this;
     const dd = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
     const length = Math.sqrt(dd);
@@ -62,7 +70,11 @@ export class SplatPicker {
       const px = ox - along * dir.x;
       const py = oy - along * dir.y;
       const pz = oz - along * dir.z;
-      if (px * px + py * py + pz * pz > r * r || along + r / length < near || along - r / length > far) {
+      if (
+        px * px + py * py + pz * pz > r * r ||
+        along + r / length < near ||
+        along - r / length > far
+      ) {
         continue;
       }
       const hit = this.closest(i, s, origin, dir);
@@ -91,7 +103,12 @@ export class SplatPicker {
 
   // The ray's closest approach to splat i in its Gaussian's metric, from the
   // picker's center, so edited centers move the splat
-  closest(i: number, s: ExtSplat, origin: Vec3Like, dir: Vec3Like): Approach | undefined {
+  closest(
+    i: number,
+    s: ExtSplat,
+    origin: Vec3Like,
+    dir: Vec3Like,
+  ): Approach | undefined {
     this.decode(i, s);
     const { centers } = this;
     const { x: qx, y: qy, z: qz, w: qw } = s.quaternion;
@@ -99,7 +116,15 @@ export class SplatPicker {
     const sy = Math.max(s.scales.y, 1e-9);
     const sz = Math.max(s.scales.z, 1e-9);
     // Into the splat's frame: rotate by the conjugate, divide by the scales
-    const p = rotateConjugate(origin.x - centers[i * 3], origin.y - centers[i * 3 + 1], origin.z - centers[i * 3 + 2], qx, qy, qz, qw);
+    const p = rotateConjugate(
+      origin.x - centers[i * 3],
+      origin.y - centers[i * 3 + 1],
+      origin.z - centers[i * 3 + 2],
+      qx,
+      qy,
+      qz,
+      qw,
+    );
     const v = rotateConjugate(dir.x, dir.y, dir.z, qx, qy, qz, qw);
     const [px, py, pz] = [p[0] / sx, p[1] / sy, p[2] / sz];
     const [vx, vy, vz] = [v[0] / sx, v[1] / sy, v[2] / sz];
@@ -110,16 +135,32 @@ export class SplatPicker {
     if (m2 > SIGMAS * SIGMAS) {
       return undefined;
     }
-    return { t, alpha: Math.min(0.99, s.opacity * Math.exp(-0.5 * m2)), index: i };
+    return {
+      t,
+      alpha: Math.min(0.99, s.opacity * Math.exp(-0.5 * m2)),
+      index: i,
+    };
   }
 }
 
 // v rotated by the conjugate of the unit quaternion q
-function rotateConjugate(vx: number, vy: number, vz: number, qx: number, qy: number, qz: number, qw: number) {
+function rotateConjugate(
+  vx: number,
+  vy: number,
+  vz: number,
+  qx: number,
+  qy: number,
+  qz: number,
+  qw: number,
+) {
   const [x, y, z] = [-qx, -qy, -qz];
   // t = 2 cross(q.xyz, v); v + w t + cross(q.xyz, t)
   const tx = 2 * (y * vz - z * vy);
   const ty = 2 * (z * vx - x * vz);
   const tz = 2 * (x * vy - y * vx);
-  return [vx + qw * tx + (y * tz - z * ty), vy + qw * ty + (z * tx - x * tz), vz + qw * tz + (x * ty - y * tx)];
+  return [
+    vx + qw * tx + (y * tz - z * ty),
+    vy + qw * ty + (z * tx - x * tz),
+    vz + qw * tz + (x * ty - y * tx),
+  ];
 }

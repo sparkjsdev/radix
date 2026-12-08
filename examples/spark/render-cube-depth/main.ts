@@ -4,42 +4,70 @@
 // Spark uses a second SparkRenderer.
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type CubeRenderTarget } from "three/webgpu";
-import { CameraControls, TSL, type SplatModifier, type TslNode } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  TSL,
+  type SplatModifier,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { asset, loadGlb } from "../js/assets.js";
 import { readCubeTargets, renderCubeMap } from "../js/cube.js";
 import { SplatSet } from "../js/objects.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 
-const { Fn, float, floor, fract, positionWorld, select, uniform, vec3, vec4 } = TSL;
+const { Fn, float, floor, fract, positionWorld, select, uniform, vec3, vec4 } =
+  TSL;
 
 const page = examplePage("render-cube-depth");
-const legend = page.legend("<label><input type=\"checkbox\" autocomplete=\"off\"> Depth</label>");
+const legend = page.legend(
+  '<label><input type="checkbox" autocomplete="off"> Depth</label>',
+);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 camera.position.set(0, 0.5, 0);
 
 const renderer = await windowRenderer(camera, { directCanvas: false });
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 const splats = new SplatSet({ renderer, scene });
-const fireplace = await splats.load(asset("fireplace.spz"), { onProgress: page.progress("fireplace") });
+const fireplace = await splats.load(asset("fireplace.spz"), {
+  onProgress: page.progress("fireplace"),
+});
 fireplace.rotation.x = Math.PI;
 fireplace.position.set(0.5, 0, -1);
 fireplace.scale.setScalar(0.5);
 
 const duck = await loadGlb("rubberduck.glb");
 duck.position.set(0, 0.45, -0.4);
-scene.add(duck, new THREE.AmbientLight(0xffffff, 1), new THREE.DirectionalLight(0xffffff, 1));
+scene.add(
+  duck,
+  new THREE.AmbientLight(0xffffff, 1),
+  new THREE.DirectionalLight(0xffffff, 1),
+);
 
 // three's packDepthToRGB of a depth in [0, 1]
 const packDepthToRGB = Fn(([v]: TslNode[]) => {
   const scaled = v.mul(256 * 256).toVar();
   const b = fract(scaled);
-  const rest = floor(scaled).mul(1 / 256).toVar();
+  const rest = floor(scaled)
+    .mul(1 / 256)
+    .toVar();
   const g = fract(rest).mul(256 / 255);
   const r = floor(rest).mul(1 / 255);
-  return select(v.lessThanEqual(0), vec3(0), select(v.greaterThanEqual(1), vec3(1), vec3(r, g, b)));
+  return select(
+    v.lessThanEqual(0),
+    vec3(0),
+    select(v.greaterThanEqual(1), vec3(1), vec3(r, g, b)),
+  );
 });
 
 // The main camera's world to clip transform
@@ -52,7 +80,9 @@ const depth01 = (world: TslNode) => {
 const encodeDepth: SplatModifier = (s) => {
   const out = s.toVar();
   out.get("rgb").assign(packDepthToRGB(depth01(s.get("center"))));
-  out.get("opacity").assign(select(s.get("opacity").greaterThan(0.1), float(1), float(0)));
+  out
+    .get("opacity")
+    .assign(select(s.get("opacity").greaterThan(0.1), float(1), float(0)));
   return out;
 };
 
@@ -63,7 +93,10 @@ function unpackDistance(pixels: ArrayLike<number>, i: number) {
     return Infinity;
   }
   const depth = (r * 256 + g + b / 255) / 65536;
-  return (2 * camera.near * camera.far) / (camera.far + camera.near - depth * (camera.far - camera.near));
+  return (
+    (2 * camera.near * camera.far) /
+    (camera.far + camera.near - depth * (camera.far - camera.near))
+  );
 }
 
 const depthMaterial = new MeshBasicNodeMaterial();
@@ -80,11 +113,25 @@ let cubeTarget: CubeRenderTarget | undefined;
 async function renderCube(depth: boolean) {
   splats.renderer.modifier = depth ? encodeDepth : undefined;
   splats.renderer.modifierSpace = "world";
-  Object.assign(splats.renderer.params, depth ? { falloff: 0, maxStdDev: 2 } : { falloff: 1, maxStdDev: Math.sqrt(8) });
-  duckMaterials.forEach((material, mesh) => (mesh.material = depth ? depthMaterial : material));
+  Object.assign(
+    splats.renderer.params,
+    depth
+      ? { falloff: 0, maxStdDev: 2 }
+      : { falloff: 1, maxStdDev: Math.sqrt(8) },
+  );
+  duckMaterials.forEach(
+    (material, mesh) => (mesh.material = depth ? depthMaterial : material),
+  );
 
   scene.updateMatrixWorld(true);
-  cubeTarget = await renderCubeMap({ renderer, scene, splatRenderer: splats.renderer, worldCenter: camera.position, size: 512, target: cubeTarget });
+  cubeTarget = await renderCubeMap({
+    renderer,
+    scene,
+    splatRenderer: splats.renderer,
+    worldCenter: camera.position,
+    size: 512,
+    target: cubeTarget,
+  });
   const faces = await readCubeTargets(renderer, cubeTarget);
   const size = `${cubeTarget.width}x${cubeTarget.height}`;
   if (!depth) {
@@ -93,13 +140,25 @@ async function renderCube(depth: boolean) {
     return;
   }
 
-  const distances = faces.map((pixels) => Float32Array.from({ length: pixels.length / 4 }, (_, i) => unpackDistance(pixels, i)));
+  const distances = faces.map((pixels) =>
+    Float32Array.from({ length: pixels.length / 4 }, (_, i) =>
+      unpackDistance(pixels, i),
+    ),
+  );
   console.log("faceDistances", distances);
-  const nearest = Math.min(...distances.map((face) => face.reduce((a, b) => Math.min(a, b), Infinity)));
-  page.status(`Read 6 cube faces of ${size}; nearest packed distance ${nearest.toFixed(3)} (console: faceDistances)`);
+  const nearest = Math.min(
+    ...distances.map((face) => face.reduce((a, b) => Math.min(a, b), Infinity)),
+  );
+  page.status(
+    `Read 6 cube faces of ${size}; nearest packed distance ${nearest.toFixed(3)} (console: faceDistances)`,
+  );
 }
 
-legend.querySelector("input")!.addEventListener("change", (event) => renderCube((event.target as HTMLInputElement).checked).catch(page.fail));
+legend
+  .querySelector("input")!
+  .addEventListener("change", (event) =>
+    renderCube((event.target as HTMLInputElement).checked).catch(page.fail),
+  );
 page.ready(renderer);
 
 let last: number | undefined;
@@ -109,6 +168,9 @@ renderer.setAnimationLoop((time) => {
   controls.update();
   duck.rotation.y += delta * 0.4;
   camera.updateMatrixWorld();
-  worldToClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  worldToClip.value.multiplyMatrices(
+    camera.projectionMatrix,
+    camera.matrixWorldInverse,
+  );
   renderer.render(scene, camera);
 });

@@ -3,10 +3,24 @@ import type { WebGPURenderer } from "three/webgpu";
 import { backendOf } from "./backend";
 import { TSL, type TslNode } from "./tsl";
 
-const { Fn, clamp, exp, float, max, mix, select, sRGBTransferEOTF, uniform, vec3 } = TSL;
+const {
+  Fn,
+  clamp,
+  exp,
+  float,
+  max,
+  mix,
+  select,
+  sRGBTransferEOTF,
+  uniform,
+  vec3,
+} = TSL;
 
 function displaySupportsHdr(): boolean {
-  return typeof window !== "undefined" && window.matchMedia?.("(dynamic-range: high)").matches === true;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(dynamic-range: high)").matches === true
+  );
 }
 
 interface HdrBackend {
@@ -18,12 +32,23 @@ interface HdrBackend {
 
 function canvasSupportsHdr(renderer: WebGPURenderer): boolean {
   const backend = backendOf(renderer) as unknown as HdrBackend;
-  if (!backend.isWebGPUBackend || backend.parameters.outputType !== THREE.HalfFloatType) {
+  if (
+    !backend.isWebGPUBackend ||
+    backend.parameters.outputType !== THREE.HalfFloatType
+  ) {
     return false;
   }
   // Browsers without canvas tone mapping drop this member
-  const configuration = (backend.context as unknown as { getConfiguration?(): GPUCanvasConfiguration | null } | undefined)?.getConfiguration?.();
-  return !configuration || (configuration as { toneMapping?: { mode?: string } }).toneMapping !== undefined;
+  const configuration = (
+    backend.context as unknown as
+      | { getConfiguration?(): GPUCanvasConfiguration | null }
+      | undefined
+  )?.getConfiguration?.();
+  return (
+    !configuration ||
+    (configuration as { toneMapping?: { mode?: string } }).toneMapping !==
+      undefined
+  );
 }
 
 function setHdrOutput(renderer: WebGPURenderer, extended: boolean): boolean {
@@ -74,30 +99,60 @@ export interface HdrToneMapping {
 
 const toneMappings = new WeakMap<WebGPURenderer, HdrToneMapping>();
 
-function useHdrToneMapping(renderer: WebGPURenderer, {
-  headroom,
-  knee,
-  whiten,
-  enabled = true,
-}: { headroom?: number; knee?: number; whiten?: number; enabled?: boolean } = {}): HdrToneMapping {
+function useHdrToneMapping(
+  renderer: WebGPURenderer,
+  {
+    headroom,
+    knee,
+    whiten,
+    enabled = true,
+  }: {
+    headroom?: number;
+    knee?: number;
+    whiten?: number;
+    enabled?: boolean;
+  } = {},
+): HdrToneMapping {
   let toneMapping = toneMappings.get(renderer);
   if (!toneMapping) {
-    const u = { headroom: uniform(1), knee: uniform(0.75), whiten: uniform(0.5) };
-    renderer.library.addToneMapping(Fn(([color, exposure]: [TslNode, TslNode]) => {
-      const c = sRGBTransferEOTF(max(color, vec3(0.0))).mul(exposure).toVar();
-      const peak = max(c.r, max(c.g, c.b)).toVar();
-      const limit = max(u.headroom, 1e-3).toVar();
-      const start = limit.mul(clamp(u.knee, 0.0, 0.99)).toVar();
-      const range = limit.sub(start).toVar();
-      // The frame target holds sRGB-encoded colors. Identity up to the knee, then
-      // an exponential shoulder, scaling all channels to keep the hue.
-      const mapped = select(peak.lessThanEqual(start), peak, start.add(range.mul(float(1).sub(exp(peak.sub(start).div(range).negate()))))).toVar();
-      const scaled = c.mul(mapped.div(max(peak, 1e-6)));
-      const past = max(peak.sub(limit), 0.0).div(limit);
-      return mix(scaled, vec3(mapped), float(1).sub(exp(past.mul(u.whiten).negate())));
-    }), THREE.CustomToneMapping);
+    const u = {
+      headroom: uniform(1),
+      knee: uniform(0.75),
+      whiten: uniform(0.5),
+    };
+    renderer.library.addToneMapping(
+      Fn(([color, exposure]: [TslNode, TslNode]) => {
+        const c = sRGBTransferEOTF(max(color, vec3(0.0)))
+          .mul(exposure)
+          .toVar();
+        const peak = max(c.r, max(c.g, c.b)).toVar();
+        const limit = max(u.headroom, 1e-3).toVar();
+        const start = limit.mul(clamp(u.knee, 0.0, 0.99)).toVar();
+        const range = limit.sub(start).toVar();
+        // The frame target holds sRGB-encoded colors. Identity up to the knee, then
+        // an exponential shoulder, scaling all channels to keep the hue.
+        const mapped = select(
+          peak.lessThanEqual(start),
+          peak,
+          start.add(
+            range.mul(float(1).sub(exp(peak.sub(start).div(range).negate()))),
+          ),
+        ).toVar();
+        const scaled = c.mul(mapped.div(max(peak, 1e-6)));
+        const past = max(peak.sub(limit), 0.0).div(limit);
+        return mix(
+          scaled,
+          vec3(mapped),
+          float(1).sub(exp(past.mul(u.whiten).negate())),
+        );
+      }),
+      THREE.CustomToneMapping,
+    );
 
-    const saved = { toneMapping: renderer.toneMapping, outputColorSpace: renderer.outputColorSpace };
+    const saved = {
+      toneMapping: renderer.toneMapping,
+      outputColorSpace: renderer.outputColorSpace,
+    };
     let on = false;
     toneMapping = {
       ...u,
@@ -145,7 +200,10 @@ function useHdrToneMapping(renderer: WebGPURenderer, {
 
 // Whether the tone mapping pass runs, so the frame target holds sRGB-encoded colors
 export function hdrToneMappingActive(renderer: WebGPURenderer): boolean {
-  return toneMappings.get(renderer)?.enabled === true && renderer.toneMapping === THREE.CustomToneMapping;
+  return (
+    toneMappings.get(renderer)?.enabled === true &&
+    renderer.toneMapping === THREE.CustomToneMapping
+  );
 }
 
 /** HDR canvas output and headroom tone mapping. */

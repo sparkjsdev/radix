@@ -26,8 +26,18 @@
 // Splat objects of SOG files, each splat's label picking its SH from the file's palette
 import * as THREE from "three";
 import {
-  GpuArrayReader, Sh, SplatGenerator, TSL, defineBundle,
-  type AnySplatObject, type GpuArrays, type ShCodecName, type ShDegree, type SplatLayout, type StoredSplats, type TslNode,
+  GpuArrayReader,
+  Sh,
+  SplatGenerator,
+  TSL,
+  defineBundle,
+  type AnySplatObject,
+  type GpuArrays,
+  type ShCodecName,
+  type ShDegree,
+  type SplatLayout,
+  type StoredSplats,
+  type TslNode,
 } from "@sparkjsdev/radix";
 
 const { If, Loop, uint, uniform } = TSL;
@@ -69,10 +79,16 @@ export interface SogData {
 
 const WHITE = new THREE.Color(1, 1, 1);
 
-function makeGenerator(layout: SplatLayout, sh: { codec: ShCodecName; degree: ShDegree } | undefined, remap: boolean): SplatGenerator<SogData> {
+function makeGenerator(
+  layout: SplatLayout,
+  sh: { codec: ShCodecName; degree: ShDegree } | undefined,
+  remap: boolean,
+): SplatGenerator<SogData> {
   const ranges = remap ? new GpuArrayReader(RANGES_BUNDLE) : undefined;
   const base = SplatGenerator.fromSplats({
-    layout, remap: ranges ? (i) => rangeLookup(ranges, i) : undefined, sh: sh && { ...sh, palette: true },
+    layout,
+    remap: ranges ? (i) => rangeLookup(ranges, i) : undefined,
+    sh: sh && { ...sh, palette: true },
   });
   const tint = uniform(new THREE.Color(1, 1, 1));
   const tinted = (splat: TslNode) => {
@@ -81,10 +97,15 @@ function makeGenerator(layout: SplatLayout, sh: { codec: ShCodecName; degree: Sh
     return out;
   };
   return {
-    generateSplat: (index, context) => tinted(base.generateSplat!(index, context)),
-    generateCovSplat: (index, context) => tinted(base.generateCovSplat!(index, context)),
+    generateSplat: (index, context) =>
+      tinted(base.generateSplat!(index, context)),
+    generateCovSplat: (index, context) =>
+      tinted(base.generateCovSplat!(index, context)),
     bind(data, context) {
-      const stored: StoredSplats = { splats: data.splats, shPalette: data.palette };
+      const stored: StoredSplats = {
+        splats: data.splats,
+        shPalette: data.palette,
+      };
       base.bind!(stored, context);
       ranges?.bind(data.ranges, "ranges");
       tint.value.copy(data.tint ?? WHITE);
@@ -95,7 +116,15 @@ function makeGenerator(layout: SplatLayout, sh: { codec: ShCodecName; degree: Sh
 const generators = new Map<string, SplatGenerator<SogData>>();
 
 // Shared by every object of the same layout, palette (none: base colors) and remap
-export function sogGenerator({ layout = "extSplats", sh, remap = false }: { layout?: SplatLayout; sh?: { codec: ShCodecName; degree: ShDegree }; remap?: boolean } = {}) {
+export function sogGenerator({
+  layout = "extSplats",
+  sh,
+  remap = false,
+}: {
+  layout?: SplatLayout;
+  sh?: { codec: ShCodecName; degree: ShDegree };
+  remap?: boolean;
+} = {}) {
   const key = `${layout}|${sh ? `${sh.codec}|${sh.degree}` : ""}|${remap}`;
   if (!generators.has(key)) {
     generators.set(key, makeGenerator(layout, sh, remap));
@@ -111,24 +140,50 @@ export interface SogArrays {
   layout: SplatLayout;
 }
 
-export function paletteOf(file: SogArrays): { codec: ShCodecName; degree: ShDegree } | undefined {
+export function paletteOf(
+  file: SogArrays,
+): { codec: ShCodecName; degree: ShDegree } | undefined {
   const meta = file.palette?.bundle("shPalette").meta;
-  return meta && { codec: Sh.codec(meta.codec as string).name, degree: meta.degree as ShDegree };
+  return (
+    meta && {
+      codec: Sh.codec(meta.codec as string).name,
+      degree: meta.degree as ShDegree,
+    }
+  );
 }
 
 // Draws through SH degree min(degree, the file's), set as a param so changing it compiles nothing
-export function sogObject(file: SogArrays, { degree = 3, matrixWorld, ranges, count, tint, release }: {
-  degree?: number;
-  matrixWorld?: THREE.Matrix4;
-  ranges?: GpuArrays;
-  count?: number;
-  tint?: THREE.Color;
-  release?: () => void;
-} = {}): AnySplatObject {
+export function sogObject(
+  file: SogArrays,
+  {
+    degree = 3,
+    matrixWorld,
+    ranges,
+    count,
+    tint,
+    release,
+  }: {
+    degree?: number;
+    matrixWorld?: THREE.Matrix4;
+    ranges?: GpuArrays;
+    count?: number;
+    tint?: THREE.Color;
+    release?: () => void;
+  } = {},
+): AnySplatObject {
   const sh = paletteOf(file);
-  const data: SogData = { splats: file.arrays, ranges, palette: file.palette, tint };
+  const data: SogData = {
+    splats: file.arrays,
+    ranges,
+    palette: file.palette,
+    tint,
+  };
   return {
-    generator: sogGenerator({ layout: file.layout, sh, remap: ranges !== undefined }),
+    generator: sogGenerator({
+      layout: file.layout,
+      sh,
+      remap: ranges !== undefined,
+    }),
     data,
     count: count ?? file.arrays.count,
     matrixWorld,

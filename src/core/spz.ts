@@ -6,7 +6,13 @@ import { SplatMath, type Quat } from "./math";
 import { SH_C0 } from "./ply";
 import { counter, span, type Progress } from "./progress";
 import { Sh, type ShDegree } from "./sh";
-import { Splats, type LoadedSplats, type SplatData, type SplatLayout, type SplatReadOptions } from "./splats";
+import {
+  Splats,
+  type LoadedSplats,
+  type SplatData,
+  type SplatLayout,
+  type SplatReadOptions,
+} from "./splats";
 import { Zstd } from "./zstd";
 
 export const SPZ_MAGIC = 0x5053474e; // "NGSP"
@@ -96,7 +102,12 @@ export interface SpzUnpacked {
   extensions: SpzExtension[];
 }
 
-const le32 = (bytes: Uint8Array, at: number) => (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
+const le32 = (bytes: Uint8Array, at: number) =>
+  (bytes[at] |
+    (bytes[at + 1] << 8) |
+    (bytes[at + 2] << 16) |
+    (bytes[at + 3] << 24)) >>>
+  0;
 
 // [u32 type][u32 byteLength][payload], to the end
 function parseRecords(bytes: Uint8Array<ArrayBuffer>): SpzExtension[] {
@@ -106,7 +117,9 @@ function parseRecords(bytes: Uint8Array<ArrayBuffer>): SpzExtension[] {
     const type = le32(bytes, at);
     const length = le32(bytes, at + 4);
     if (at + 8 + length > bytes.byteLength) {
-      throw new Error(`SPZ extension record 0x${type.toString(16)} runs past its end`);
+      throw new Error(
+        `SPZ extension record 0x${type.toString(16)} runs past its end`,
+      );
     }
     records.push({ type, data: bytes.subarray(at + 8, at + 8 + length) });
     at += 8 + length;
@@ -116,7 +129,9 @@ function parseRecords(bytes: Uint8Array<ArrayBuffer>): SpzExtension[] {
 
 function checkHeader(version: number, shDegree: number, latest: number) {
   if (version < 1 || version > latest || !(shDegree in SH_VECTORS)) {
-    throw new Error(`Unsupported SPZ version ${version} or SH degree ${shDegree}`);
+    throw new Error(
+      `Unsupported SPZ version ${version} or SH degree ${shDegree}`,
+    );
   }
 }
 
@@ -132,7 +147,12 @@ async function unpackGzip(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   checkHeader(version, shDegree, GZIP_LATEST);
   const shBytes = count * SH_VECTORS[shDegree] * 3;
   const out: SpzUnpacked = {
-    container: "gzip", version, count, shDegree, fractionalBits, flags,
+    container: "gzip",
+    version,
+    count,
+    shDegree,
+    fractionalBits,
+    flags,
     centers: await r.read(count * (version === 1 ? 6 : 9)),
     alphas: await r.read(count),
     colors: await r.read(count * 3),
@@ -157,7 +177,12 @@ async function unpackNgsp(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   const head = await r.read(32);
   const version = le32(head, 4);
   const count = le32(head, 8);
-  const [shDegree, fractionalBits, flags, numStreams] = [head[12], head[13], head[14], head[15]];
+  const [shDegree, fractionalBits, flags, numStreams] = [
+    head[12],
+    head[13],
+    head[14],
+    head[15],
+  ];
   const tocByteOffset = le32(head, 16);
   if (version !== NGSP_VERSION) {
     throw new Error(`Unsupported SPZ version ${version} in the NGSP container`);
@@ -171,16 +196,22 @@ async function unpackNgsp(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   }
   const records = await r.read(tocByteOffset - 32);
   // Bytes per splat of centers, alphas, colors, scales, rotations and SH
-  const sizes = [9, 1, 3, 3, 4, SH_VECTORS[shDegree] * 3].map((bytes) => count * bytes);
+  const sizes = [9, 1, 3, 3, 4, SH_VECTORS[shDegree] * 3].map(
+    (bytes) => count * bytes,
+  );
   const present = sizes.flatMap((size, i) => (size > 0 ? [i] : []));
   if (numStreams !== present.length) {
-    throw new Error(`SPZ 4 file with ${numStreams} streams, ${present.length} expected`);
+    throw new Error(
+      `SPZ 4 file with ${numStreams} streams, ${present.length} expected`,
+    );
   }
   const toc = await r.read(numStreams * 16);
   const compressed: number[] = [];
   let total = tocByteOffset + toc.byteLength;
   for (let k = 0; k < numStreams; k += 1) {
-    const [low, high, sizeLow, sizeHigh] = [0, 4, 8, 12].map((at) => le32(toc, k * 16 + at));
+    const [low, high, sizeLow, sizeHigh] = [0, 4, 8, 12].map((at) =>
+      le32(toc, k * 16 + at),
+    );
     if (high >= 1 << 21 || sizeHigh !== 0 || sizeLow !== sizes[present[k]]) {
       throw new Error(`SPZ 4 stream ${k} sizes don't match its header`);
     }
@@ -199,21 +230,36 @@ async function unpackNgsp(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
       complete = false;
       break;
     }
-    columns[present[k]] = await Zstd.decompress(await r.read(compressed[k]), sizes[present[k]]);
+    columns[present[k]] = await Zstd.decompress(
+      await r.read(compressed[k]),
+      sizes[present[k]],
+    );
   }
   if (complete && !(await r.atEnd())) {
     throw new Error("SPZ 4 file has bytes after its last stream");
   }
   return {
-    container: "ngsp", version, count, shDegree, fractionalBits, flags,
-    centers: columns[0], alphas: columns[1], colors: columns[2], scales: columns[3], rotations: columns[4],
+    container: "ngsp",
+    version,
+    count,
+    shDegree,
+    fractionalBits,
+    flags,
+    centers: columns[0],
+    alphas: columns[1],
+    colors: columns[2],
+    scales: columns[3],
+    rotations: columns[4],
     sh: sh && columns[5].byteLength > 0 ? columns[5] : undefined,
     extensions: flags & FLAG_EXTENSIONS ? parseRecords(records) : [],
   };
 }
 
 // Reads in order, so a stream decodes as it arrives
-async function unpackSpz(input: BytesInput, { sh = true }: { sh?: boolean } = {}): Promise<SpzUnpacked> {
+async function unpackSpz(
+  input: BytesInput,
+  { sh = true }: { sh?: boolean } = {},
+): Promise<SpzUnpacked> {
   const raw = new ByteReader(input, "SPZ file");
   const head = await raw.peek(4);
   if (head.byteLength === 4 && le32(head, 0) === SPZ_MAGIC) {
@@ -223,23 +269,43 @@ async function unpackSpz(input: BytesInput, { sh = true }: { sh?: boolean } = {}
     raw.cancel();
     throw new Error("Invalid SPZ file");
   }
-  return unpackGzip(new ByteReader(raw.stream().pipeThrough(new DecompressionStream("gzip")), "SPZ file"), sh);
+  return unpackGzip(
+    new ByteReader(
+      raw.stream().pipeThrough(new DecompressionStream("gzip")),
+      "SPZ file",
+    ),
+    sh,
+  );
 }
 
-async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
-  progress, sh: shTarget, coordinateSystem, ...target
-}: SplatReadOptions<L> = {}): Promise<LoadedSplats<L>> {
+async function readSpz<L extends SplatLayout = "extSplats">(
+  input: BytesInput,
+  {
+    progress,
+    sh: shTarget,
+    coordinateSystem,
+    ...target
+  }: SplatReadOptions<L> = {},
+): Promise<LoadedSplats<L>> {
   const u = await unpackSpz(input, { sh: shTarget !== false });
   const { version, count, shDegree } = u;
   const meta: Record<string, unknown> = {
-    format: "spz", version, container: u.container, flags: u.flags, antialiased: (u.flags & FLAG_ANTIALIASED) !== 0,
+    format: "spz",
+    version,
+    container: u.container,
+    flags: u.flags,
+    antialiased: (u.flags & FLAG_ANTIALIASED) !== 0,
   };
   let stored: CoordinateSystem = "RUB";
   const skipped: number[] = [];
   for (const { type, data: bytes } of u.extensions) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     if (type === RECORD_SAFE_ORBIT && bytes.byteLength >= 12) {
-      meta.safeOrbitCamera = { elevationMin: view.getFloat32(0, true), elevationMax: view.getFloat32(4, true), radiusMin: view.getFloat32(8, true) };
+      meta.safeOrbitCamera = {
+        elevationMin: view.getFloat32(0, true),
+        elevationMax: view.getFloat32(4, true),
+        radiusMin: view.getFloat32(8, true),
+      };
     } else if (type === RECORD_COORDINATE_SYSTEM && bytes.byteLength >= 4) {
       const code = view.getUint32(0, true);
       if (code > Axes.SYSTEMS.length) {
@@ -254,7 +320,10 @@ async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
     meta.skippedExtensions = skipped;
   }
   meta.coordinateSystem = coordinateSystem ?? stored;
-  const convert: AxesConverter | undefined = coordinateSystem && coordinateSystem !== stored ? Axes.converter(stored, coordinateSystem) : undefined;
+  const convert: AxesConverter | undefined =
+    coordinateSystem && coordinateSystem !== stored
+      ? Axes.converter(stored, coordinateSystem)
+      : undefined;
 
   const data = new ArrayData({ count, meta });
   const encode = Splats.encoder(Splats.add(data, target));
@@ -263,10 +332,20 @@ async function readSpz<L extends SplatLayout = "extSplats">(input: BytesInput, {
   const coeffs = new Float32Array(Sh.VALUES);
 
   const { centers, alphas, colors, scales, rotations, sh } = u;
-  const centerView = new DataView(centers.buffer, centers.byteOffset, centers.byteLength);
-  const rotationView = new DataView(rotations.buffer, rotations.byteOffset, rotations.byteLength);
+  const centerView = new DataView(
+    centers.buffer,
+    centers.byteOffset,
+    centers.byteLength,
+  );
+  const rotationView = new DataView(
+    rotations.buffer,
+    rotations.byteOffset,
+    rotations.byteLength,
+  );
   const fixed = 1 / (1 << u.fractionalBits);
-  const int24 = (at: number) => ((centers[at] | (centers[at + 1] << 8) | (centers[at + 2] << 16)) << 8) >> 8;
+  const int24 = (at: number) =>
+    ((centers[at] | (centers[at + 1] << 8) | (centers[at + 2] << 16)) << 8) >>
+    8;
   // Reused, so the loop allocates nothing
   const s = Splats.makeExtSplat();
   const color = (byte: number) => (byte / 255 - 0.5) * COLOR_SCALE + 0.5;
@@ -325,7 +404,9 @@ function record(type: number, payload: Uint8Array): Uint8Array {
 }
 
 const concat = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+  const out = new Uint8Array(
+    parts.reduce((sum, part) => sum + part.byteLength, 0),
+  );
   let at = 0;
   for (const part of parts) {
     out.set(part, at);
@@ -334,11 +415,22 @@ const concat = (parts: Uint8Array[]) => {
   return out;
 };
 
-async function writeSpz(data: ArrayData, {
-  version = 3, fractionalBits = 12, antialiased = true, sh = true, coordinateSystem, zstdLevel, progress,
-}: SpzWriteOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
+async function writeSpz(
+  data: ArrayData,
+  {
+    version = 3,
+    fractionalBits = 12,
+    antialiased = true,
+    sh = true,
+    coordinateSystem,
+    zstdLevel,
+    progress,
+  }: SpzWriteOptions = {},
+): Promise<Uint8Array<ArrayBuffer>> {
   if (version !== 2 && version !== 3 && version !== 4) {
-    throw new Error(`SPZ version ${String(version)} cannot be written (2, 3 or 4)`);
+    throw new Error(
+      `SPZ version ${String(version)} cannot be written (2, 3 or 4)`,
+    );
   }
   const decode = Splats.decoder(Splats.get(data).bundle);
   const found = sh ? Sh.find(data.bundles) : undefined;
@@ -357,7 +449,7 @@ async function writeSpz(data: ArrayData, {
   const size = shStart + count * shValues;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  const flags = (antialiased ? FLAG_ANTIALIASED : 0);
+  const flags = antialiased ? FLAG_ANTIALIASED : 0;
   view.setUint32(0, SPZ_MAGIC, true);
   view.setUint32(4, version, true);
   view.setUint32(8, count, true);
@@ -367,11 +459,16 @@ async function writeSpz(data: ArrayData, {
 
   const fixed = 1 << fractionalBits;
   const byte = (value: number) => Math.round(Math.max(0, Math.min(255, value)));
-  const colorByte = (value: number) => byte(((value - 0.5) / COLOR_SCALE + 0.5) * 255);
-  const scaleByte = (value: number) => byte((Math.log(Math.max(value, Number.MIN_VALUE)) + 10) * 16);
+  const colorByte = (value: number) =>
+    byte(((value - 0.5) / COLOR_SCALE + 0.5) * 255);
+  const scaleByte = (value: number) =>
+    byte((Math.log(Math.max(value, Number.MIN_VALUE)) + 10) * 16);
   // 24-bit signed fixed point, little-endian
   const putCenter = (at: number, value: number) => {
-    const code = Math.max(-0x7fffff, Math.min(0x7fffff, Math.round(value * fixed)));
+    const code = Math.max(
+      -0x7fffff,
+      Math.min(0x7fffff, Math.round(value * fixed)),
+    );
     bytes[at] = code & 0xff;
     bytes[at + 1] = (code >> 8) & 0xff;
     bytes[at + 2] = (code >> 16) & 0xff;
@@ -400,7 +497,11 @@ async function writeSpz(data: ArrayData, {
       bytes[rotations + i * 3 + 1] = byte((q.y * sign + 1) * 127.5);
       bytes[rotations + i * 3 + 2] = byte((q.z * sign + 1) * 127.5);
     } else {
-      view.setUint32(rotations + i * 4, encodeSmallestThree(s.quaternion), true);
+      view.setUint32(
+        rotations + i * 4,
+        encodeSmallestThree(s.quaternion),
+        true,
+      );
     }
     if (decodeSh) {
       decodeSh(i, coeffs);
@@ -418,24 +519,48 @@ async function writeSpz(data: ArrayData, {
   }
 
   const records: Uint8Array[] = [];
-  const orbit = data.meta.safeOrbitCamera as { elevationMin: number; elevationMax: number; radiusMin: number } | undefined;
+  const orbit = data.meta.safeOrbitCamera as
+    | { elevationMin: number; elevationMax: number; radiusMin: number }
+    | undefined;
   if (orbit) {
-    records.push(record(RECORD_SAFE_ORBIT, new Uint8Array(Float32Array.of(orbit.elevationMin, orbit.elevationMax, orbit.radiusMin).buffer)));
+    records.push(
+      record(
+        RECORD_SAFE_ORBIT,
+        new Uint8Array(
+          Float32Array.of(
+            orbit.elevationMin,
+            orbit.elevationMax,
+            orbit.radiusMin,
+          ).buffer,
+        ),
+      ),
+    );
   }
-  const system = coordinateSystem ?? (data.meta.coordinateSystem as CoordinateSystem | undefined);
+  const system =
+    coordinateSystem ??
+    (data.meta.coordinateSystem as CoordinateSystem | undefined);
   if (system && system !== "RUB") {
     const code = Axes.SYSTEMS.indexOf(system) + 1;
     if (code === 0) {
       throw new Error(`Unknown coordinate system ${system}`);
     }
-    records.push(record(RECORD_COORDINATE_SYSTEM, new Uint8Array(Uint32Array.of(code).buffer)));
+    records.push(
+      record(
+        RECORD_COORDINATE_SYSTEM,
+        new Uint8Array(Uint32Array.of(code).buffer),
+      ),
+    );
   }
   const streams: Uint8Array[] = [];
   const sizes: number[] = [];
   const bounds = [16, alphas, colors, scales, rotations, shStart, size];
   for (let k = 0; k < 6; k += 1) {
     if (bounds[k + 1] > bounds[k]) {
-      streams.push(await Zstd.compress(bytes.subarray(bounds[k], bounds[k + 1]), { level: zstdLevel }));
+      streams.push(
+        await Zstd.compress(bytes.subarray(bounds[k], bounds[k + 1]), {
+          level: zstdLevel,
+        }),
+      );
       sizes.push(bounds[k + 1] - bounds[k]);
     }
   }
@@ -454,7 +579,11 @@ async function writeSpz(data: ArrayData, {
   for (let k = 0; k < streams.length; k += 1) {
     const at = 32 + extensions.byteLength + k * 16;
     headView.setUint32(at, streams[k].byteLength % 2 ** 32, true);
-    headView.setUint32(at + 4, Math.floor(streams[k].byteLength / 2 ** 32), true);
+    headView.setUint32(
+      at + 4,
+      Math.floor(streams[k].byteLength / 2 ** 32),
+      true,
+    );
     headView.setUint32(at + 8, sizes[k], true);
   }
   progress?.(1, "compressing");
@@ -492,7 +621,10 @@ function encodeSmallestThree(quaternion: Quat) {
   for (let i = 0; i < 4; i += 1) {
     if (i !== largest) {
       const sign = (q[i] < 0 ? 1 : 0) ^ negate;
-      const magnitude = Math.max(0, Math.min(511, Math.round((511 * Math.abs(q[i])) / Math.SQRT1_2)));
+      const magnitude = Math.max(
+        0,
+        Math.min(511, Math.round((511 * Math.abs(q[i])) / Math.SQRT1_2)),
+      );
       packed = (packed << 10) | (sign << 9) | magnitude;
     }
   }
@@ -506,7 +638,8 @@ function decodeSmallestThree(packed: number, out: Quat) {
   let sum = 0;
   for (let i = 3; i >= 0; i -= 1) {
     if (i !== largest) {
-      const value = Math.SQRT1_2 * ((rest & 511) / 511) * ((rest >>> 9) & 1 ? -1 : 1);
+      const value =
+        Math.SQRT1_2 * ((rest & 511) / 511) * ((rest >>> 9) & 1 ? -1 : 1);
       rest >>>= 10;
       q[i] = value;
       sum += value * value;

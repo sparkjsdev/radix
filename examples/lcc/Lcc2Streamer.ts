@@ -20,17 +20,39 @@
 // holds them (../sogs/resident.ts).
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrays, SplatCollection, type AnySplatObject } from "@sparkjsdev/radix";
-import { closePrepared, prepareSogGpu, uploadSogGpu, type PreparedSog } from "../sogs/gpuDecode.js";
+import {
+  ArrayData,
+  GpuArrays,
+  SplatCollection,
+  type AnySplatObject,
+} from "@sparkjsdev/radix";
+import {
+  closePrepared,
+  prepareSogGpu,
+  uploadSogGpu,
+  type PreparedSog,
+} from "../sogs/gpuDecode.js";
 import { fovScale } from "../sogs/lod.js";
 import { Resident } from "../sogs/resident.js";
-import { MAX_RANGES, RANGES_BUNDLE, sogObject, type SogArrays } from "../sogs/sh.js";
+import {
+  MAX_RANGES,
+  RANGES_BUNDLE,
+  sogObject,
+  type SogArrays,
+} from "../sogs/sh.js";
 import { openSogInput } from "../sogs/sog.js";
 import type { Lcc2Scene } from "./Lcc2Scene.js";
 import { selectCut, type Lcc2Cut } from "./lcc2Select.js";
 import type { LccDecoders } from "./LccDecoders.js";
 import { lccGenerator, type LccBlockData } from "./lccSh.tsl.js";
-import { ENVIRONMENT_COLOR, LEVEL_COLORS, type LccBox, type LccStream, type LccStreamerSettings, type LccStreamStats } from "./LccStreamer.js";
+import {
+  ENVIRONMENT_COLOR,
+  LEVEL_COLORS,
+  type LccBox,
+  type LccStream,
+  type LccStreamerSettings,
+  type LccStreamStats,
+} from "./LccStreamer.js";
 
 const MAX_LOADS = 4;
 const MIN_SELECT_MS = 100;
@@ -75,7 +97,11 @@ export class Lcc2Streamer implements LccStream {
   readonly settings: LccStreamerSettings;
   onChange: (collection: SplatCollection) => void = () => {};
   onError: (message: string) => void = () => {};
-  readonly stats: LccStreamStats & { selected: number; nodes: number; waiting: number[] };
+  readonly stats: LccStreamStats & {
+    selected: number;
+    nodes: number;
+    waiting: number[];
+  };
   // The last cut, and the nodes drawn (checks)
   cut?: Lcc2Cut;
   readonly drawn = new Set<number>();
@@ -86,7 +112,11 @@ export class Lcc2Streamer implements LccStream {
   private readonly files: ChunkFile[];
   private readonly environment?: ChunkFile;
   private readonly base = new Set<number>();
-  private readonly ready: { file: ChunkFile; prepared?: PreparedSog; data?: ArrayData }[] = [];
+  private readonly ready: {
+    file: ChunkFile;
+    prepared?: PreparedSog;
+    data?: ArrayData;
+  }[] = [];
   private readonly pool: GpuArrays[] = [];
   private degree = 3;
   private loads = 0;
@@ -103,7 +133,13 @@ export class Lcc2Streamer implements LccStream {
   private camera?: THREE.Camera;
   private lastSettings = "";
 
-  constructor({ renderer, scene, decoders, matrixWorld, settings }: {
+  constructor({
+    renderer,
+    scene,
+    decoders,
+    matrixWorld,
+    settings,
+  }: {
     renderer: WebGPURenderer;
     scene: Lcc2Scene;
     decoders: LccDecoders;
@@ -116,10 +152,22 @@ export class Lcc2Streamer implements LccStream {
     this.matrixWorld = matrixWorld;
     this.settings = settings;
     const file = (index: number, level: number): ChunkFile => ({
-      index, name: scene.splatFiles[index], level, state: "idle", sh: false, splats: 0, bytes: 0, lastUsed: 0, tint: new THREE.Color(1, 1, 1), drawn: [],
+      index,
+      name: scene.splatFiles[index],
+      level,
+      state: "idle",
+      sh: false,
+      splats: 0,
+      bytes: 0,
+      lastUsed: 0,
+      tint: new THREE.Color(1, 1, 1),
+      drawn: [],
     });
     this.files = scene.splatFiles.map((_, i) => file(i, scene.fileLevel[i]));
-    this.environment = scene.envFile !== undefined && scene.envFile < scene.splatFiles.length ? file(scene.envFile, -1) : undefined;
+    this.environment =
+      scene.envFile !== undefined && scene.envFile < scene.splatFiles.length
+        ? file(scene.envFile, -1)
+        : undefined;
     for (let k = 0; k < scene.childCount[0]; k += 1) {
       const node = scene.children[scene.firstChild[0] + k];
       if (scene.file[node] >= 0) {
@@ -127,8 +175,16 @@ export class Lcc2Streamer implements LccStream {
       }
     }
     this.stats = {
-      drawn: 0, drawnPerLevel: new Array<number>(scene.levels).fill(0), environment: 0, resident: 0, residentBytes: 0, loading: 0, failed: 0,
-      selected: 0, nodes: 0, waiting: [0, 0, 0, 0],
+      drawn: 0,
+      drawnPerLevel: new Array<number>(scene.levels).fill(0),
+      environment: 0,
+      resident: 0,
+      residentBytes: 0,
+      loading: 0,
+      failed: 0,
+      selected: 0,
+      nodes: 0,
+      waiting: [0, 0, 0, 0],
     };
   }
 
@@ -163,28 +219,56 @@ export class Lcc2Streamer implements LccStream {
     }
     if (this.colorByLevel !== s.colorByLevel) {
       this.colorByLevel = s.colorByLevel;
-      for (const file of [...this.files, ...(this.environment ? [this.environment] : [])]) {
-        file.tint.set(!s.colorByLevel ? "#ffffff" : file.level < 0 ? ENVIRONMENT_COLOR : LEVEL_COLORS[file.level % LEVEL_COLORS.length]);
+      for (const file of [
+        ...this.files,
+        ...(this.environment ? [this.environment] : []),
+      ]) {
+        file.tint.set(
+          !s.colorByLevel
+            ? "#ffffff"
+            : file.level < 0
+              ? ENVIRONMENT_COLOR
+              : LEVEL_COLORS[file.level % LEVEL_COLORS.length],
+        );
       }
     }
 
     this.toObject.copy(this.matrixWorld).invert();
-    this.eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(this.toObject);
+    this.eye
+      .setFromMatrixPosition(camera.matrixWorld)
+      .applyMatrix4(this.toObject);
     camera.getWorldDirection(this.forward).transformDirection(this.toObject);
-    const moved = this.eye.distanceTo(this.lastEye) > UPDATE_DISTANCE * Math.max(s.lodDistance, 1e-3) || this.forward.angleTo(this.lastForward) > UPDATE_ANGLE;
-    if (!s.freeze && (moved || this.dirty || !this.cut) && now - this.selectedAt >= MIN_SELECT_MS) {
+    const moved =
+      this.eye.distanceTo(this.lastEye) >
+        UPDATE_DISTANCE * Math.max(s.lodDistance, 1e-3) ||
+      this.forward.angleTo(this.lastForward) > UPDATE_ANGLE;
+    if (
+      !s.freeze &&
+      (moved || this.dirty || !this.cut) &&
+      now - this.selectedAt >= MIN_SELECT_MS
+    ) {
       this.selectedAt = now;
       this.dirty = false;
       this.lastEye.copy(this.eye);
       this.lastForward.copy(this.forward);
       const perspective = camera as THREE.PerspectiveCamera;
-      const fov = perspective.isPerspectiveCamera ? fovScale(perspective.fov, perspective.aspect) : 1;
-      this.cut = selectCut(this.scene, this.eye, this.forward, s, fov, this.cut);
+      const fov = perspective.isPerspectiveCamera
+        ? fovScale(perspective.fov, perspective.aspect)
+        : 1;
+      this.cut = selectCut(
+        this.scene,
+        this.eye,
+        this.forward,
+        s,
+        fov,
+        this.cut,
+      );
       this.stats.selected = this.cut.splats;
       this.stats.nodes = this.cut.nodes.length;
       this.changed = true;
     }
-    const environmentShown = s.environment && this.environment?.state === "resident";
+    const environmentShown =
+      s.environment && this.environment?.state === "resident";
     if (environmentShown !== (this.environment?.object !== undefined)) {
       this.changed = true;
     }
@@ -264,7 +348,12 @@ export class Lcc2Streamer implements LccStream {
       const d = this.cut?.distance[node] ?? 0;
       const level = scene.level[node];
       const current = priority.get(f);
-      if (!current || tier > current[0] || (tier === current[0] && (level > current[1] || (level === current[1] && d < current[2])))) {
+      if (
+        !current ||
+        tier > current[0] ||
+        (tier === current[0] &&
+          (level > current[1] || (level === current[1] && d < current[2])))
+      ) {
         priority.set(f, [tier, level, d]);
       }
     };
@@ -300,10 +389,16 @@ export class Lcc2Streamer implements LccStream {
         file.controller?.abort();
       }
     }
-    if (this.settings.environment && this.environment?.state === "idle" && this.loads < MAX_LOADS) {
+    if (
+      this.settings.environment &&
+      this.environment?.state === "idle" &&
+      this.loads < MAX_LOADS
+    ) {
       void this.load(this.environment);
     }
-    const queue = [...priority].filter(([f]) => this.files[f].state === "idle").sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
+    const queue = [...priority]
+      .filter(([f]) => this.files[f].state === "idle")
+      .sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
     for (const [f] of queue) {
       if (this.loads >= MAX_LOADS) {
         break;
@@ -335,8 +430,14 @@ export class Lcc2Streamer implements LccStream {
           this.ready.push({ file, prepared });
         }
       } else {
-        const paths = scene.source.kind === "files" ? [scene.path(file.name), file.name.split("/").pop()!] : [file.name];
-        const data = await this.decoders.chunk(scene.source, paths, { sh: scene.sh, signal: controller.signal });
+        const paths =
+          scene.source.kind === "files"
+            ? [scene.path(file.name), file.name.split("/").pop()!]
+            : [file.name];
+        const data = await this.decoders.chunk(scene.source, paths, {
+          sh: scene.sh,
+          signal: controller.signal,
+        });
         if (this.disposed || controller.signal.aborted) {
           file.state = "idle";
         } else {
@@ -352,7 +453,9 @@ export class Lcc2Streamer implements LccStream {
       } else {
         file.state = "failed";
         this.stats.failed += 1;
-        this.onError(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
+        this.onError(
+          `${file.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     } finally {
       file.controller = undefined;
@@ -371,7 +474,8 @@ export class Lcc2Streamer implements LccStream {
       const sog = uploadSogGpu(this.renderer, job.prepared);
       file.sog = sog;
       file.splats = sog.arrays.count;
-      file.bytes = file.splats * 34 + (sog.palette ? sog.palette.count * 16 : 0);
+      file.bytes =
+        file.splats * 34 + (sog.palette ? sog.palette.count * 16 : 0);
       file.resident = new Resident(() => {
         sog.arrays.dispose();
         sog.palette?.dispose();
@@ -411,23 +515,37 @@ export class Lcc2Streamer implements LccStream {
         continue;
       }
       file.drawn.sort((a, b) => this.scene.start[a] - this.scene.start[b]);
-      objects.push(this.objectOf(file, `${this.degree}|${file.drawn.join(",")}`, file.drawn));
+      objects.push(
+        this.objectOf(
+          file,
+          `${this.degree}|${file.drawn.join(",")}`,
+          file.drawn,
+        ),
+      );
       drawn += file.object!.count;
     }
     this.stats.drawn = drawn;
-    return objects.length > 0 ? new SplatCollection(objects) : SplatCollection.EMPTY;
+    return objects.length > 0
+      ? new SplatCollection(objects)
+      : SplatCollection.EMPTY;
   }
 
   // The rows of `nodes` (sorted by start) as a RANGES_BUNDLE table, touching
   // ranges merged; undefined when they are the whole file
-  private rowsOf(file: ChunkFile, nodes: number[]): { table?: ArrayData; count: number } {
+  private rowsOf(
+    file: ChunkFile,
+    nodes: number[],
+  ): { table?: ArrayData; count: number } {
     const { scene } = this;
     const rows: number[] = [];
     let total = 0;
     let end = -1;
     for (const node of nodes) {
       const start = scene.start[node];
-      const count = Math.min(scene.count[node], Math.max(0, file.splats - start));
+      const count = Math.min(
+        scene.count[node],
+        Math.max(0, file.splats - start),
+      );
       if (start !== end) {
         rows.push(total, start);
       }
@@ -438,22 +556,38 @@ export class Lcc2Streamer implements LccStream {
       return { count: total };
     }
     if (rows.length / 2 > MAX_RANGES) {
-      throw new Error(`LCC2: ${rows.length / 2} ranges in ${file.name} (at most ${MAX_RANGES})`);
+      throw new Error(
+        `LCC2: ${rows.length / 2} ranges in ${file.name} (at most ${MAX_RANGES})`,
+      );
     }
-    const table = new ArrayData({ count: rows.length / 2 }).addBundle("ranges", RANGES_BUNDLE);
+    const table = new ArrayData({ count: rows.length / 2 }).addBundle(
+      "ranges",
+      RANGES_BUNDLE,
+    );
     table.bundles.ranges.channels.range.data.set(rows);
     return { table, count: total };
   }
 
-  private objectOf(file: ChunkFile, key: string, nodes: number[] | undefined): AnySplatObject {
+  private objectOf(
+    file: ChunkFile,
+    key: string,
+    nodes: number[] | undefined,
+  ): AnySplatObject {
     if (file.key === key && file.object) {
       return file.object;
     }
     const release = file.resident!.hold();
-    const { table, count } = nodes ? this.rowsOf(file, nodes) : { table: undefined, count: file.splats };
+    const { table, count } = nodes
+      ? this.rowsOf(file, nodes)
+      : { table: undefined, count: file.splats };
     let rows: GpuArrays | undefined;
     if (table) {
-      rows = this.pool.pop() ?? new GpuArrays({ renderer: this.renderer, bundles: { ranges: RANGES_BUNDLE } });
+      rows =
+        this.pool.pop() ??
+        new GpuArrays({
+          renderer: this.renderer,
+          bundles: { ranges: RANGES_BUNDLE },
+        });
       rows.upload(table);
     }
     const pooled = rows;
@@ -469,12 +603,27 @@ export class Lcc2Streamer implements LccStream {
     };
     file.key = key;
     if (file.sog) {
-      file.object = sogObject(file.sog, { degree: this.degree, matrixWorld: this.matrixWorld, ranges: rows, count, tint: file.tint, release: done });
+      file.object = sogObject(file.sog, {
+        degree: this.degree,
+        matrixWorld: this.matrixWorld,
+        ranges: rows,
+        count,
+        tint: file.tint,
+        release: done,
+      });
     } else {
-      const data: LccBlockData = { splats: file.arrays!, rows, tint: file.tint };
+      const data: LccBlockData = {
+        splats: file.arrays!,
+        rows,
+        tint: file.tint,
+      };
       file.object = SplatCollection.object({
-        generator: lccGenerator({ sh: file.sh, remap: rows !== undefined }), data, count, matrixWorld: this.matrixWorld,
-        params: { maxShDegree: this.degree }, release: done,
+        generator: lccGenerator({ sh: file.sh, remap: rows !== undefined }),
+        data,
+        count,
+        matrixWorld: this.matrixWorld,
+        params: { maxShDegree: this.degree },
+        release: done,
       });
     }
     return file.object;
@@ -483,10 +632,22 @@ export class Lcc2Streamer implements LccStream {
   // Past the GPU byte budget, drop files nothing draws or wants (never the
   // coarsest level's), least recently used first
   private evict(wanted: Set<number>) {
-    const all = [...this.files, ...(this.environment ? [this.environment] : [])];
-    let bytes = all.reduce((sum, file) => sum + (file.state === "resident" ? file.bytes : 0), 0);
+    const all = [
+      ...this.files,
+      ...(this.environment ? [this.environment] : []),
+    ];
+    let bytes = all.reduce(
+      (sum, file) => sum + (file.state === "resident" ? file.bytes : 0),
+      0,
+    );
     const candidates = this.files
-      .filter((file) => file.state === "resident" && !file.object && !wanted.has(file.index) && !this.base.has(file.index))
+      .filter(
+        (file) =>
+          file.state === "resident" &&
+          !file.object &&
+          !wanted.has(file.index) &&
+          !this.base.has(file.index),
+      )
       .sort((a, b) => a.lastUsed - b.lastUsed);
     for (const file of candidates) {
       if (bytes <= this.settings.cacheBytes) {
@@ -496,7 +657,9 @@ export class Lcc2Streamer implements LccStream {
       this.unload(file);
     }
     this.stats.residentBytes = bytes;
-    this.stats.resident = all.filter((file) => file.state === "resident").length;
+    this.stats.resident = all.filter(
+      (file) => file.state === "resident",
+    ).length;
     this.stats.loading = this.loads + this.ready.length;
   }
 
@@ -515,13 +678,21 @@ export class Lcc2Streamer implements LccStream {
     if (!this.settings.environment) {
       return "off";
     }
-    return env.state === "resident" ? `${env.splats} splats` : env.state === "idle" ? "loading" : env.state;
+    return env.state === "resident"
+      ? `${env.splats} splats`
+      : env.state === "idle"
+        ? "loading"
+        : env.state;
   }
 
   // The drawn nodes' boxes with their levels
   boxes(): LccBox[] {
     const { bounds, level } = this.scene;
-    return [...this.drawn].map((node) => ({ min: bounds.subarray(node * 6, node * 6 + 3), max: bounds.subarray(node * 6 + 3, node * 6 + 6), level: level[node] }));
+    return [...this.drawn].map((node) => ({
+      min: bounds.subarray(node * 6, node * 6 + 3),
+      max: bounds.subarray(node * 6 + 3, node * 6 + 6),
+      level: level[node],
+    }));
   }
 
   // The CPU copies of the drawn rows and the environment (read back from the
@@ -534,8 +705,15 @@ export class Lcc2Streamer implements LccStream {
         return;
       }
       if (file.data) {
-        const part = new ArrayData({ count }).addBundle("extSplats", file.data.bundles.extSplats.def);
-        part.copyFrom(file.data, { bundles: ["extSplats"], srcStart: start, count });
+        const part = new ArrayData({ count }).addBundle(
+          "extSplats",
+          file.data.bundles.extSplats.def,
+        );
+        part.copyFrom(file.data, {
+          bundles: ["extSplats"],
+          srcStart: start,
+          count,
+        });
         out.push(part);
       } else {
         out.push(await arrays.read({ bundles: ["extSplats"], start, count }));
@@ -550,7 +728,14 @@ export class Lcc2Streamer implements LccStream {
         continue;
       }
       for (const node of file.drawn) {
-        await read(file, this.scene.start[node], Math.min(this.scene.count[node], file.splats - this.scene.start[node]));
+        await read(
+          file,
+          this.scene.start[node],
+          Math.min(
+            this.scene.count[node],
+            file.splats - this.scene.start[node],
+          ),
+        );
       }
     }
     return out;
@@ -558,7 +743,10 @@ export class Lcc2Streamer implements LccStream {
 
   dispose() {
     this.disposed = true;
-    for (const file of [...this.files, ...(this.environment ? [this.environment] : [])]) {
+    for (const file of [
+      ...this.files,
+      ...(this.environment ? [this.environment] : []),
+    ]) {
       file.controller?.abort();
       if (file.state === "resident") {
         this.unload(file);

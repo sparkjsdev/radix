@@ -1,12 +1,30 @@
 import type { WebGPURenderer } from "three/webgpu";
 import { defineBundle } from "../core/bundles";
-import { Sh, ShPalette, type FoundSh, type ShCodecName, type ShDegree } from "../core/sh";
+import {
+  Sh,
+  ShPalette,
+  type FoundSh,
+  type ShCodecName,
+  type ShDegree,
+} from "../core/sh";
 import { GpuArrayReader } from "./GpuArrayReader";
 import { GpuArrays } from "./GpuArrays";
 import { GpuEncoding } from "./encoding.tsl";
 import { TSL, type TslNode } from "./tsl";
 
-const { If, exp2, float, int, max, min, normalize, select, uint, uniform, vec3 } = TSL;
+const {
+  If,
+  exp2,
+  float,
+  int,
+  max,
+  min,
+  normalize,
+  select,
+  uint,
+  uniform,
+  vec3,
+} = TSL;
 
 const COMPONENTS = ["x", "y", "z", "w"] as const;
 
@@ -23,13 +41,22 @@ export interface GpuShCodec {
 }
 
 // Word w of the entry (uint) and byte b (uint 0..255)
-const wordOf = (texel: (j: number) => TslNode, w: number) => texel(w >> 2)[COMPONENTS[w & 3]];
-const byteOf = (texel: (j: number) => TslNode, b: number) => wordOf(texel, b >> 2).shiftRight(uint((b & 3) * 8)).bitAnd(uint(0xff));
-const range = (band: ShDegree) => Array.from({ length: Sh.COEFFICIENTS[band] - Sh.COEFFICIENTS[band - 1] }, (_, i) => Sh.COEFFICIENTS[band - 1] + i);
+const wordOf = (texel: (j: number) => TslNode, w: number) =>
+  texel(w >> 2)[COMPONENTS[w & 3]];
+const byteOf = (texel: (j: number) => TslNode, b: number) =>
+  wordOf(texel, b >> 2)
+    .shiftRight(uint((b & 3) * 8))
+    .bitAnd(uint(0xff));
+const range = (band: ShDegree) =>
+  Array.from(
+    { length: Sh.COEFFICIENTS[band] - Sh.COEFFICIENTS[band - 1] },
+    (_, i) => Sh.COEFFICIENTS[band - 1] + i,
+  );
 
 const ext: GpuShCodec = {
   name: "ext",
-  decodeBand: (band, texel) => range(band).map((k) => GpuEncoding.decodeExtRgb(wordOf(texel, k))),
+  decodeBand: (band, texel) =>
+    range(band).map((k) => GpuEncoding.decodeExtRgb(wordOf(texel, k))),
 };
 
 const PACKED_BAND_START = [0, 0, 10, 26, 48];
@@ -40,8 +67,22 @@ const packed: GpuShCodec = {
     const code = byteOf(texel, start).toVar();
     // A byte at the top of a word, read as int, is its signed code times 2^24,
     // so the scale takes 2^-24, exactly
-    const scale = select(code.equal(uint(0)), float(0), exp2(float(code).sub(192).div(16))).div(127).mul(2 ** -24).toVar();
-    const signed = (b: number) => float(int(wordOf(texel, b >> 2).shiftLeft(uint(24 - (b & 3) * 8)).bitAnd(uint(0xff000000))));
+    const scale = select(
+      code.equal(uint(0)),
+      float(0),
+      exp2(float(code).sub(192).div(16)),
+    )
+      .div(127)
+      .mul(2 ** -24)
+      .toVar();
+    const signed = (b: number) =>
+      float(
+        int(
+          wordOf(texel, b >> 2)
+            .shiftLeft(uint(24 - (b & 3) * 8))
+            .bitAnd(uint(0xff000000)),
+        ),
+      );
     const first = Sh.COEFFICIENTS[band - 1];
     return range(band).map((k) => {
       const at = start + 1 + (k - first) * 3;
@@ -53,7 +94,11 @@ const packed: GpuShCodec = {
 const CODECS: Record<ShCodecName, GpuShCodec> = { ext, packed };
 
 // Bands 2 to 4 share the squares, made in band 2's scope, which nests the others
-function basis(band: ShDegree, d: TslNode, squares: { xx?: TslNode; yy?: TslNode; zz?: TslNode }): TslNode[] {
+function basis(
+  band: ShDegree,
+  d: TslNode,
+  squares: { xx?: TslNode; yy?: TslNode; zz?: TslNode },
+): TslNode[] {
   const { x, y, z } = d;
   if (band === 1) {
     return [y.mul(-0.4886025), z.mul(0.4886025), x.mul(-0.4886025)];
@@ -92,8 +137,14 @@ function basis(band: ShDegree, d: TslNode, squares: { xx?: TslNode; yy?: TslNode
     zz.mul(zz.mul(35).sub(30)).add(3).mul(0.1057855),
     x.mul(z).mul(zz7m3).mul(-0.6690465),
     xx.sub(yy).mul(zz7m1).mul(0.4730873),
-    x.mul(z).mul(xx.sub(yy.mul(3))).mul(-1.7701308),
-    xx.mul(xx.sub(yy.mul(3))).sub(yy.mul(xx.mul(3).sub(yy))).mul(0.6258357),
+    x
+      .mul(z)
+      .mul(xx.sub(yy.mul(3)))
+      .mul(-1.7701308),
+    xx
+      .mul(xx.sub(yy.mul(3)))
+      .sub(yy.mul(xx.mul(3).sub(yy)))
+      .mul(0.6258357),
   ];
 }
 
@@ -119,19 +170,33 @@ export class GpuSh {
    * @param [options.cap=true] Whether to branch on the degree cap.
    * @param [options.limit] A uint node that also caps the degree.
    */
-  static evaluate(dir: TslNode, degree: number, coefficients: (band: ShDegree) => TslNode[], { cap = true, limit }: { cap?: boolean; limit?: TslNode } = {}): TslNode {
+  static evaluate(
+    dir: TslNode,
+    degree: number,
+    coefficients: (band: ShDegree) => TslNode[],
+    { cap = true, limit }: { cap?: boolean; limit?: TslNode } = {},
+  ): TslNode {
     const d = dir.toVar();
     const sum = vec3(0, 0, 0).toVar();
-    const top = cap ? (limit ? min(GpuSh.maxDegree, limit) : GpuSh.maxDegree).toVar() : undefined;
+    const top = cap
+      ? (limit ? min(GpuSh.maxDegree, limit) : GpuSh.maxDegree).toVar()
+      : undefined;
     const squares = {};
     const add = (band: ShDegree) => {
       const values = coefficients(band);
-      sum.addAssign(basis(band, d, squares).reduce((total: TslNode, w: TslNode, k: number) => total.add(values[k].mul(w)), vec3(0, 0, 0)));
+      sum.addAssign(
+        basis(band, d, squares).reduce(
+          (total: TslNode, w: TslNode, k: number) =>
+            total.add(values[k].mul(w)),
+          vec3(0, 0, 0),
+        ),
+      );
       if (band < degree) {
         next((band + 1) as ShDegree);
       }
     };
-    const next = (band: ShDegree) => (top ? If(top.greaterThanEqual(uint(band)), () => add(band)) : add(band));
+    const next = (band: ShDegree) =>
+      top ? If(top.greaterThanEqual(uint(band)), () => add(band)) : add(band);
     if (degree >= 1) {
       next(1);
     }
@@ -158,13 +223,26 @@ export class GpuShReader {
    *
    * @param [options.palette=false] Whether to read labels and palette entries.
    */
-  constructor({ codec, degree, palette = false }: { codec: ShCodecName; degree: ShDegree; palette?: boolean }) {
+  constructor({
+    codec,
+    degree,
+    palette = false,
+  }: {
+    codec: ShCodecName;
+    degree: ShDegree;
+    palette?: boolean;
+  }) {
     this.codec = codec;
     this.degree = degree;
     this.palette = palette;
     this.gpuCodec = GpuSh.codec(codec);
-    const names = palette ? ["shEntries"] : Object.keys(Sh.bundle(this.codec, degree).channels);
-    this.channels = names.map((name) => ({ name, reader: new GpuArrayReader(defineBundle({ [name]: "uint32x4" })) }));
+    const names = palette
+      ? ["shEntries"]
+      : Object.keys(Sh.bundle(this.codec, degree).channels);
+    this.channels = names.map((name) => ({
+      name,
+      reader: new GpuArrayReader(defineBundle({ [name]: "uint32x4" })),
+    }));
     this.labels = palette ? new GpuArrayReader(Sh.LABEL) : undefined;
     this.stride = uniform(1, "uint");
     this.bound = uniform(0, "uint");
@@ -176,12 +254,19 @@ export class GpuShReader {
    * @param [options.degree=Sh.MAX_DEGREE] The highest band, 0 for no reader.
    * @return The reader, or undefined without SH.
    */
-  static for(arrays: GpuArrays, { palette, degree }: { palette?: GpuArrays; degree?: number } = {}): GpuShReader | undefined {
+  static for(
+    arrays: GpuArrays,
+    { palette, degree }: { palette?: GpuArrays; degree?: number } = {},
+  ): GpuShReader | undefined {
     const found = GpuShReader.find(arrays, palette);
     if (!found || degree === 0) {
       return undefined;
     }
-    return new GpuShReader({ codec: found.codec, degree: Math.min(degree ?? Sh.MAX_DEGREE, found.degree) as ShDegree, palette: found.palette });
+    return new GpuShReader({
+      codec: found.codec,
+      degree: Math.min(degree ?? Sh.MAX_DEGREE, found.degree) as ShDegree,
+      palette: found.palette,
+    });
   }
 
   /**
@@ -190,13 +275,22 @@ export class GpuShReader {
    * @return The codec, the degree and whether it is a palette, or undefined
    *   without SH.
    */
-  static find(arrays: GpuArrays, palette?: GpuArrays): (Pick<FoundSh, "codec" | "degree"> & { palette: boolean }) | undefined {
+  static find(
+    arrays: GpuArrays,
+    palette?: GpuArrays,
+  ): (Pick<FoundSh, "codec" | "degree"> & { palette: boolean }) | undefined {
     if (palette && arrays.bundles.shLabel) {
       const meta = palette.bundle("shPalette").meta;
-      return { codec: Sh.codec(meta.codec as string).name, degree: meta.degree as ShDegree, palette: true };
+      return {
+        codec: Sh.codec(meta.codec as string).name,
+        degree: meta.degree as ShDegree,
+        palette: true,
+      };
     }
     const found = Sh.find(arrays.bundles);
-    return found && { codec: found.codec, degree: found.degree, palette: false };
+    return (
+      found && { codec: found.codec, degree: found.degree, palette: false }
+    );
   }
 
   /**
@@ -211,7 +305,9 @@ export class GpuShReader {
       this.labels.bind(usable ? arrays : undefined, "shLabel");
       this.channels[0].reader.bind(usable ? palette : undefined, "shPalette");
       this.stride.value = (meta?.stride as number | undefined) ?? 1;
-      this.bound.value = usable ? Math.min(this.degree, meta!.degree as number) : 0;
+      this.bound.value = usable
+        ? Math.min(this.degree, meta!.degree as number)
+        : 0;
       return this;
     }
     const found = arrays && Sh.find(arrays.bundles);
@@ -231,10 +327,16 @@ export class GpuShReader {
     return (j) => {
       if (!loaded[j]) {
         if (this.labels) {
-          first ??= uint(this.labels.load("label", index)).mul(this.stride).toVar();
-          loaded[j] = this.channels[0].reader.load("shEntries", first.add(uint(j))).toVar();
+          first ??= uint(this.labels.load("label", index))
+            .mul(this.stride)
+            .toVar();
+          loaded[j] = this.channels[0].reader
+            .load("shEntries", first.add(uint(j)))
+            .toVar();
         } else {
-          loaded[j] = this.channels[j].reader.load(this.channels[j].name, index).toVar();
+          loaded[j] = this.channels[j].reader
+            .load(this.channels[j].name, index)
+            .toVar();
         }
       }
       return loaded[j];
@@ -263,7 +365,9 @@ export class GpuShReader {
    */
   coefficients(index: TslNode): TslNode[] {
     const texel = this.texels(index);
-    return ([1, 2, 3, 4] as const).filter((b) => b <= this.degree).flatMap((b) => this.decode(b, texel));
+    return ([1, 2, 3, 4] as const)
+      .filter((b) => b <= this.degree)
+      .flatMap((b) => this.decode(b, texel));
   }
 
   /**
@@ -275,7 +379,12 @@ export class GpuShReader {
    */
   color(index: TslNode, origin: TslNode, center: TslNode): TslNode {
     const texel = this.texels(index.toVar());
-    return GpuSh.evaluate(normalize(center.sub(origin)), this.degree, (band) => this.decode(band, texel), { limit: this.bound });
+    return GpuSh.evaluate(
+      normalize(center.sub(origin)),
+      this.degree,
+      (band) => this.decode(band, texel),
+      { limit: this.bound },
+    );
   }
 
   /**
@@ -288,7 +397,9 @@ export class GpuShReader {
   apply(splat: TslNode, index: TslNode, origin: TslNode): TslNode {
     const out = splat.toVar();
     const rgb = out.get("rgb");
-    rgb.assign(max(rgb.add(this.color(index, origin, out.get("center"))), vec3(0, 0, 0)));
+    rgb.assign(
+      max(rgb.add(this.color(index, origin, out.get("center"))), vec3(0, 0, 0)),
+    );
     return out;
   }
 }
@@ -306,15 +417,29 @@ export class GpuShPalette {
    * @param [options.stride=ShPalette.strideOf(codec, degree)] Texels per entry.
    * @param [options.storage=false] Whether compute can write it.
    */
-  static create<Storage extends boolean = false>(renderer: WebGPURenderer, { codec, degree, size, stride, storage }: {
-    codec: ShCodecName;
-    degree: ShDegree;
-    size: number;
-    stride?: number;
-    storage?: Storage;
-  }): GpuArrays<{ shPalette: typeof ShPalette.BUNDLE }, Storage> {
+  static create<Storage extends boolean = false>(
+    renderer: WebGPURenderer,
+    {
+      codec,
+      degree,
+      size,
+      stride,
+      storage,
+    }: {
+      codec: ShCodecName;
+      degree: ShDegree;
+      size: number;
+      stride?: number;
+      storage?: Storage;
+    },
+  ): GpuArrays<{ shPalette: typeof ShPalette.BUNDLE }, Storage> {
     const s = stride ?? ShPalette.strideOf(codec, degree);
-    const arrays = new GpuArrays({ renderer, bundles: { shPalette: ShPalette.BUNDLE }, capacity: size * s, storage });
+    const arrays = new GpuArrays({
+      renderer,
+      bundles: { shPalette: ShPalette.BUNDLE },
+      capacity: size * s,
+      storage,
+    });
     arrays.bundle("shPalette").meta = { codec, degree, size, stride: s };
     return arrays;
   }

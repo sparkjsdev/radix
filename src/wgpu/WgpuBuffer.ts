@@ -1,4 +1,8 @@
-import { IndirectStorageBufferAttribute, StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import {
+  IndirectStorageBufferAttribute,
+  StorageBufferAttribute,
+  type WebGPURenderer,
+} from "three/webgpu";
 import { ArrayFormats, type ArrayFormat, type ArrayOf } from "../core/formats";
 import { backendOf } from "../gpu/backend";
 import { gpuFormatInfo } from "../gpu/gpuFormats";
@@ -40,7 +44,15 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
    * @param [options.label=""] The GPU buffer's name in WebGPU errors and
    *   debuggers.
    */
-  constructor({ renderer, format, count, atomic = false, indirect = false, gpuOnly = false, label = "" }: {
+  constructor({
+    renderer,
+    format,
+    count,
+    atomic = false,
+    indirect = false,
+    gpuOnly = false,
+    label = "",
+  }: {
     renderer: WebGPURenderer;
     format: F;
     count: number;
@@ -50,8 +62,13 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     label?: string;
   }) {
     requireWebGPU(renderer, "WgpuBuffer");
-    if (ArrayFormats.info(format).scalarBytes !== 4 || !ArrayFormats.info(format).gpu) {
-      throw new Error(`WgpuBuffer needs a 32-bit format with 1, 2 or 4 components, not ${format}`);
+    if (
+      ArrayFormats.info(format).scalarBytes !== 4 ||
+      !ArrayFormats.info(format).gpu
+    ) {
+      throw new Error(
+        `WgpuBuffer needs a 32-bit format with 1, 2 or 4 components, not ${format}`,
+      );
     }
 
     this.renderer = renderer;
@@ -63,7 +80,11 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     this.capacity = Math.max(1, count);
     this.checkSize(this.capacity);
     this.attribute = this.makeAttribute(this.capacity, label);
-    this.node = storage(this.attribute, gpuFormatInfo(format).node, this.capacity);
+    this.node = storage(
+      this.attribute,
+      gpuFormatInfo(format).node,
+      this.capacity,
+    );
     if (atomic) {
       this.node = this.node.toAtomic();
     }
@@ -116,7 +137,13 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     this.node.value = this.attribute;
 
     if (keep && previousBuffer) {
-      this.copyBuffer(previousBuffer, 0, this.gpuBuffer(), 0, Math.min(previousBuffer.size, this.byteLength));
+      this.copyBuffer(
+        previousBuffer,
+        0,
+        this.gpuBuffer(),
+        0,
+        Math.min(previousBuffer.size, this.byteLength),
+      );
     }
     if (previousBuffer) {
       this.release(previous);
@@ -135,13 +162,23 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     if (count <= this.capacity) {
       return false;
     }
-    const limit = Math.floor(this.backend().device.limits.maxStorageBufferBindingSize / ArrayFormats.info(this.format).bytes);
-    return this.setCapacity(Math.max(count, Math.min(this.capacity * 2, limit)), options);
+    const limit = Math.floor(
+      this.backend().device.limits.maxStorageBufferBindingSize /
+        ArrayFormats.info(this.format).bytes,
+    );
+    return this.setCapacity(
+      Math.max(count, Math.min(this.capacity * 2, limit)),
+      options,
+    );
   }
 
   /** Trades GPU buffers and capacities with a buffer of the same format and kind. */
   swap(other: WgpuBuffer<F>) {
-    if (other.format !== this.format || other.atomic !== this.atomic || other.indirect !== this.indirect) {
+    if (
+      other.format !== this.format ||
+      other.atomic !== this.atomic ||
+      other.indirect !== this.indirect
+    ) {
       throw new Error("WgpuBuffer.swap: the buffers differ in format or kind");
     }
     [this.attribute, other.attribute] = [other.attribute, this.attribute];
@@ -157,7 +194,13 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
    */
   upload(data: ArrayOf<F>, offset = 0) {
     const bytes = ArrayFormats.info(this.format).bytes;
-    this.backend().device.queue.writeBuffer(this.gpuBuffer(), offset * bytes, data.buffer, data.byteOffset, data.byteLength);
+    this.backend().device.queue.writeBuffer(
+      this.gpuBuffer(),
+      offset * bytes,
+      data.buffer,
+      data.byteOffset,
+      data.byteLength,
+    );
   }
 
   /**
@@ -181,17 +224,36 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
    * @param [options.dstStart=0] The first element to write.
    * @param [options.count=src.capacity-srcStart] The elements to copy.
    */
-  copyFrom(src: WgpuBuffer<F>, { srcStart = 0, dstStart = 0, count = src.capacity - srcStart }: {
-    srcStart?: number;
-    dstStart?: number;
-    count?: number;
-  } = {}) {
-    if (src.format !== this.format || srcStart + count > src.capacity || dstStart + count > this.capacity) {
-      throw new Error("WgpuBuffer.copyFrom: formats differ or the range is out of bounds");
+  copyFrom(
+    src: WgpuBuffer<F>,
+    {
+      srcStart = 0,
+      dstStart = 0,
+      count = src.capacity - srcStart,
+    }: {
+      srcStart?: number;
+      dstStart?: number;
+      count?: number;
+    } = {},
+  ) {
+    if (
+      src.format !== this.format ||
+      srcStart + count > src.capacity ||
+      dstStart + count > this.capacity
+    ) {
+      throw new Error(
+        "WgpuBuffer.copyFrom: formats differ or the range is out of bounds",
+      );
     }
 
     const bytes = ArrayFormats.info(this.format).bytes;
-    this.copyBuffer(src.gpuBuffer(), srcStart * bytes, this.gpuBuffer(), dstStart * bytes, count * bytes);
+    this.copyBuffer(
+      src.gpuBuffer(),
+      srcStart * bytes,
+      this.gpuBuffer(),
+      dstStart * bytes,
+      count * bytes,
+    );
   }
 
   /**
@@ -203,7 +265,12 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
   async read(offset = 0, count = this.capacity - offset): Promise<ArrayOf<F>> {
     const { bytes, components, array } = ArrayFormats.info(this.format);
     this.gpuBuffer();
-    const buffer = await this.renderer.getArrayBufferAsync(this.attribute, null, offset * bytes, count * bytes);
+    const buffer = await this.renderer.getArrayBufferAsync(
+      this.attribute,
+      null,
+      offset * bytes,
+      count * bytes,
+    );
     return new array(buffer, 0, count * components) as ArrayOf<F>;
   }
 
@@ -225,7 +292,9 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     const bytes = capacity * ArrayFormats.info(this.format).bytes;
     const limit = this.backend().device.limits.maxStorageBufferBindingSize;
     if (bytes > limit) {
-      throw new Error(`WgpuBuffer: ${capacity.toLocaleString("en-US")} elements take ${bytes.toLocaleString("en-US")} bytes, past this device's maxStorageBufferBindingSize of ${limit.toLocaleString("en-US")}; createRenderer({ limits: { maxStorageBufferBindingSize: "adapter" } }) asks for all the adapter has`);
+      throw new Error(
+        `WgpuBuffer: ${capacity.toLocaleString("en-US")} elements take ${bytes.toLocaleString("en-US")} bytes, past this device's maxStorageBufferBindingSize of ${limit.toLocaleString("en-US")}; createRenderer({ limits: { maxStorageBufferBindingSize: "adapter" } }) asks for all the adapter has`,
+      );
     }
   }
 
@@ -233,24 +302,42 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
   private makeAttribute(capacity: number, name: string) {
     const { components, array } = ArrayFormats.info(this.format);
     const attribute = this.indirect
-      ? new IndirectStorageBufferAttribute(new Uint32Array(capacity * components), components)
-      : new StorageBufferAttribute(new array(capacity * components), components);
+      ? new IndirectStorageBufferAttribute(
+          new Uint32Array(capacity * components),
+          components,
+        )
+      : new StorageBufferAttribute(
+          new array(capacity * components),
+          components,
+        );
     attribute.name = name;
     if (this.gpuOnly) {
       // Until three supports GPU-only storage attributes (mrdoob/three.js#33280),
       // register an unmapped buffer with the same usage flags as its WebGPU backend.
       const backend = this.backend();
-      const kind = this.indirect ? GPUBufferUsage.INDIRECT : GPUBufferUsage.VERTEX;
+      const kind = this.indirect
+        ? GPUBufferUsage.INDIRECT
+        : GPUBufferUsage.VERTEX;
       backend.get(attribute).buffer = backend.device.createBuffer({
         label: name,
         size: attribute.array.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST | kind,
+        usage:
+          GPUBufferUsage.STORAGE |
+          GPUBufferUsage.COPY_SRC |
+          GPUBufferUsage.COPY_DST |
+          kind,
       });
     }
     return attribute;
   }
 
-  private copyBuffer(src: GPUBuffer, srcOffset: number, dst: GPUBuffer, dstOffset: number, size: number) {
+  private copyBuffer(
+    src: GPUBuffer,
+    srcOffset: number,
+    dst: GPUBuffer,
+    dstOffset: number,
+    size: number,
+  ) {
     const device = this.backend().device;
     const encoder = device.createCommandEncoder({ label: "radix_copyBuffer" });
     encoder.copyBufferToBuffer(src, srcOffset, dst, dstOffset, size);

@@ -18,7 +18,10 @@ const CORE = "dist/radix-core.module.js";
 
 // The core bundle must stay loadable without an import map
 async function checkCore() {
-  const imports = (await readFile(CORE, "utf8")).match(/^\s*(import|export)\b[^;]*?\bfrom\s*["'][^"']+["']/gm) ?? [];
+  const imports =
+    (await readFile(CORE, "utf8")).match(
+      /^\s*(import|export)\b[^;]*?\bfrom\s*["'][^"']+["']/gm,
+    ) ?? [];
   if (imports.length > 0) {
     throw new Error(`${CORE} imports other modules: ${imports.join(", ")}`);
   }
@@ -44,11 +47,22 @@ async function copyNotices() {
 }
 
 function buildTypes() {
-  execFileSync(process.execPath, [path.join(root, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.lib.json"], { stdio: "inherit" });
+  execFileSync(
+    process.execPath,
+    [
+      path.join(root, "node_modules/typescript/bin/tsc"),
+      "-p",
+      "tsconfig.lib.json",
+    ],
+    { stdio: "inherit" },
+  );
 }
 
 const options = {
-  entryPoints: { "radix.module": "src/index.ts", "radix-core.module": "src/core/index.ts" },
+  entryPoints: {
+    "radix.module": "src/index.ts",
+    "radix-core.module": "src/core/index.ts",
+  },
   bundle: true,
   format: "esm",
   outdir: "dist",
@@ -59,7 +73,10 @@ const options = {
   plugins: [inlineWorkerPlugin({ minify: true })],
 };
 
-const buildDocs = () => execFileSync(process.execPath, ["scripts/build-docs.mjs"], { stdio: "inherit" });
+const buildDocs = () =>
+  execFileSync(process.execPath, ["scripts/build-docs.mjs"], {
+    stdio: "inherit",
+  });
 
 const libOnly = process.argv.includes("--lib-only");
 
@@ -85,7 +102,9 @@ if (process.argv.includes("--watch")) {
   await checkCore();
   await checkPaths();
   buildTypes();
-  console.log("Built dist/radix.module.js, dist/radix-core.module.js and dist/types/");
+  console.log(
+    "Built dist/radix.module.js, dist/radix-core.module.js and dist/types/",
+  );
   if (!libOnly) {
     const { buildExamples } = await import("./build-examples.mjs");
     const { buildTest } = await import("./build-test.mjs");

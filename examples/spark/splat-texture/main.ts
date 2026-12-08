@@ -5,27 +5,63 @@
 // extends ewa with a quad that never shrinks and a fragment stage of its own.
 import GUI from "lil-gui";
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatProjection, SplatRenderer, TSL } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatProjection,
+  SplatRenderer,
+  TSL,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
 
-const { clamp, dot, exp, float, log2, max, mix, select, texture3D, uniform, vec3 } = TSL;
+const {
+  clamp,
+  dot,
+  exp,
+  float,
+  log2,
+  max,
+  mix,
+  select,
+  texture3D,
+  uniform,
+  vec3,
+} = TSL;
 
-const page = examplePage("splat-texture", { note: "Spark 2.1's example, as a projection" });
+const page = examplePage("splat-texture", {
+  note: "Spark 2.1's example, as a projection",
+});
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 100);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.01,
+  100,
+);
 
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
 async function imageRgba(name: string) {
-  const image = (await new THREE.TextureLoader().loadAsync(asset(name))).image as HTMLImageElement;
-  const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+  const image = (await new THREE.TextureLoader().loadAsync(asset(name)))
+    .image as HTMLImageElement;
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: image.width,
+    height: image.height,
+  });
   const context = canvas.getContext("2d")!;
   context.drawImage(image, 0, 0);
-  return { rgba: context.getImageData(0, 0, image.width, image.height).data, width: image.width, height: image.height };
+  return {
+    rgba: context.getImageData(0, 0, image.width, image.height).data,
+    width: image.width,
+    height: image.height,
+  };
 }
 
 const star = await imageRgba("star.png");
@@ -35,7 +71,10 @@ const heart = await imageRgba("heart.png");
 // second from the heart through a disc at the focal plane to the star.
 const LAYERS = 32;
 const { width, height } = star;
-const [starData, heartData] = [new Uint8Array(4 * width * height * LAYERS), new Uint8Array(4 * width * height * LAYERS)];
+const [starData, heartData] = [
+  new Uint8Array(4 * width * height * LAYERS),
+  new Uint8Array(4 * width * height * LAYERS),
+];
 for (let z = 0; z < LAYERS; z += 1) {
   const t = z / (LAYERS - 1);
   const starOpacity = Math.max((t - 0.5) / 0.5, 0);
@@ -45,19 +84,37 @@ for (let z = 0; z < LAYERS; z += 1) {
     for (let x = 0; x < width; x += 1) {
       const from = (y * width + x) * 4;
       const to = ((z * height + y) * width + x) * 4;
-      const disc = Math.hypot(x / width - 0.5, y / height - 0.5) / 0.5 < 1 ? 255 : 0;
+      const disc =
+        Math.hypot(x / width - 0.5, y / height - 0.5) / 0.5 < 1 ? 255 : 0;
       for (let c = 0; c < 4; c += 1) {
         starData[to + c] = Math.round(t * star.rgba[from + c] + (1 - t) * disc);
-        heartData[to + c] = Math.min(255, Math.round(starOpacity * star.rgba[from + c] + heartOpacity * heart.rgba[from + c] + disc * discOpacity));
+        heartData[to + c] = Math.min(
+          255,
+          Math.round(
+            starOpacity * star.rgba[from + c] +
+              heartOpacity * heart.rgba[from + c] +
+              disc * discOpacity,
+          ),
+        );
       }
     }
   }
 }
-const textures = Object.fromEntries([["texture", starData], ["texture2", heartData]].map(([name, data]) => {
-  const map = new THREE.Data3DTexture(data as Uint8Array, width, height, LAYERS);
-  map.needsUpdate = true;
-  return [name, map];
-})) as Record<string, THREE.Data3DTexture>;
+const textures = Object.fromEntries(
+  [
+    ["texture", starData],
+    ["texture2", heartData],
+  ].map(([name, data]) => {
+    const map = new THREE.Data3DTexture(
+      data as Uint8Array,
+      width,
+      height,
+      LAYERS,
+    );
+    map.needsUpdate = true;
+    return [name, map];
+  }),
+) as Record<string, THREE.Data3DTexture>;
 
 // The depths the texture's layers span, on Spark's log scale about the focal plane
 const range = { near: uniform(1), mid: uniform(5), far: uniform(15) };
@@ -78,17 +135,33 @@ SplatProjection.define("splatTexture", {
   fragment({ varyings: v, params }) {
     const far = max(range.far, range.near);
     const depth = log2(clamp(v.viewDepth, range.near, far).add(1.0)).toVar();
-    const [near, mid, end] = [log2(range.near.add(1.0)), log2(clamp(range.mid, range.near, far).add(1.0)), log2(far.add(1.0))];
-    const layer = select(depth.lessThanEqual(mid), depth.sub(near).div(mid.sub(near)).mul(0.5), depth.sub(mid).div(end.sub(mid)).mul(0.5).add(0.5));
+    const [near, mid, end] = [
+      log2(range.near.add(1.0)),
+      log2(clamp(range.mid, range.near, far).add(1.0)),
+      log2(far.add(1.0)),
+    ];
+    const layer = select(
+      depth.lessThanEqual(mid),
+      depth.sub(near).div(mid.sub(near)).mul(0.5),
+      depth.sub(mid).div(end.sub(mid)).mul(0.5).add(0.5),
+    );
 
     // The quad spans maxStdDev either way, as Spark's default multiply and add
-    const texel = map.sample(vec3(v.uv.div(params.maxStdDev).mul(0.5).add(0.5), float(1.0).sub(layer)));
-    const alpha = v.opacity.mul(texel.a).mul(mix(1.0, exp(dot(v.uv, v.uv).mul(-0.5)), params.falloff));
+    const texel = map.sample(
+      vec3(v.uv.div(params.maxStdDev).mul(0.5).add(0.5), float(1.0).sub(layer)),
+    );
+    const alpha = v.opacity
+      .mul(texel.a)
+      .mul(mix(1.0, exp(dot(v.uv, v.uv).mul(-0.5)), params.falloff));
     return SplatProjection.output(v.rgb.mul(texel.rgb), alpha);
   },
 });
 
-const splats = new SplatRenderer({ renderer, method: "splatTexture", params: { maxStdDev: 1 } });
+const splats = new SplatRenderer({
+  renderer,
+  method: "splatTexture",
+  params: { maxStdDev: 1 },
+});
 scene.add(splats);
 
 const settings = { selection: "texture", focalDistance: 4, apertureSize: 0.1 };
@@ -99,27 +172,41 @@ function updateAperture() {
   range.far.value = focalDistance * 5;
   splats.objectParams.focalDistance = focalDistance;
   // The tangent of half Spark's apertureAngle
-  splats.objectParams.apertureTan = focalDistance > 0 ? (0.5 * apertureSize) / focalDistance : 0;
+  splats.objectParams.apertureTan =
+    focalDistance > 0 ? (0.5 * apertureSize) / focalDistance : 0;
 }
 updateAperture();
 
 const gui = new GUI({ title: "DoF settings" });
-gui.add(settings, "selection", ["none", "texture", "texture2"]).name("Splat texture").onChange((selection: string) => {
-  splats.method = selection === "none" ? "ewa" : "splatTexture";
-  map.value = textures[selection] ?? map.value;
-});
+gui
+  .add(settings, "selection", ["none", "texture", "texture2"])
+  .name("Splat texture")
+  .onChange((selection: string) => {
+    splats.method = selection === "none" ? "ewa" : "splatTexture";
+    map.value = textures[selection] ?? map.value;
+  });
 gui.add(splats.params, "maxStdDev", 0.1, 3, 0.1);
 gui.add(splats.params, "falloff", 0, 1, 0.01).name("Gaussian falloff");
-gui.add(settings, "focalDistance", 0, 15, 0.01).name("Focal plane dist").onChange(updateAperture);
-gui.add(settings, "apertureSize", 0, 1, 0.01).name("Aperture size").onChange(updateAperture);
+gui
+  .add(settings, "focalDistance", 0, 15, 0.01)
+  .name("Focal plane dist")
+  .onChange(updateAperture);
+gui
+  .add(settings, "apertureSize", 0, 1, 0.01)
+  .name("Aperture size")
+  .onChange(updateAperture);
 
 const valley = new THREE.Object3D();
 valley.rotation.x = Math.PI;
 valley.scale.setScalar(0.5);
 scene.add(valley);
 
-const file = await loadSplatFile(renderer, asset("valley.spz"), { onProgress: page.progress("valley") });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: valley.matrixWorld })]);
+const file = await loadSplatFile(renderer, asset("valley.spz"), {
+  onProgress: page.progress("valley"),
+});
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: valley.matrixWorld }),
+]);
 page.ready(renderer);
 
 renderer.setAnimationLoop(() => {

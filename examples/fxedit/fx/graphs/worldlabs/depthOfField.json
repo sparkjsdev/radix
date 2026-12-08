@@ -5,7 +5,11 @@
   "nodes": {
     "center": { "type": "input.center" },
     "camera": { "type": "input.camera" },
-    "focus": { "type": "wl.focusBlur", "inputs": {"focus": 4, "diameter": 10}, "note": "blur radius in pixels, as a world size" },
+    "focus": {
+      "type": "wl.focusBlur",
+      "inputs": { "focus": 4, "diameter": 10 },
+      "note": "blur radius in pixels, as a world size"
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

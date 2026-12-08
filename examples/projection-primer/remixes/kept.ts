@@ -1,6 +1,40 @@
 // The remixes kept from the votes
-import { ADD, MID, OWN_HERE, QUAD, any, ball, bloom, curl, moved, put, ring, round, tangle, upright, urn, vary, type Remix } from "../remixes.js";
-import { brushed, bursts, cloud, heap, hsl, knot, pond, shell, sphere, spines, standing, strewn, torus, vase, wound } from "../subjects.js";
+import {
+  ADD,
+  MID,
+  OWN_HERE,
+  QUAD,
+  any,
+  ball,
+  bloom,
+  curl,
+  moved,
+  put,
+  ring,
+  round,
+  tangle,
+  upright,
+  urn,
+  vary,
+  type Remix,
+} from "../remixes.js";
+import {
+  brushed,
+  bursts,
+  cloud,
+  heap,
+  hsl,
+  knot,
+  pond,
+  shell,
+  sphere,
+  spines,
+  standing,
+  strewn,
+  torus,
+  vase,
+  wound,
+} from "../subjects.js";
 
 // A number of the splat's own, 0 to 1, from its color
 const OWN = "const own = fract(dot(v.rgb, vec3(91, 57, 23)));";
@@ -16,14 +50,39 @@ const DEPTH = `  varyings: { depth: "float" },
   },`;
 
 // Balls in a cloud, each of a size from a least one up and a hue of a few
-const balls = (count: number, least: number, more: number, hues: number[], saturation: number, lightness: number) => () =>
-  cloud(count, 1, () => ({ size: least + more * Math.random(), color: hsl(any(hues) + vary(12), saturation, lightness + vary(0.06)), opacity: 1 }));
+const balls =
+  (
+    count: number,
+    least: number,
+    more: number,
+    hues: number[],
+    saturation: number,
+    lightness: number,
+  ) =>
+  () =>
+    cloud(count, 1, () => ({
+      size: least + more * Math.random(),
+      color: hsl(any(hues) + vary(12), saturation, lightness + vary(0.06)),
+      opacity: 1,
+    }));
 
 export const KEPT: Remix[] = [
   {
     name: "pearls",
     note: "Shades each quad as a sphere, from the sphere's height at each pixel.",
-    subject: () => round(shell(760, (u) => ({ size: 0.0105 * (0.6 + 0.6 * u), color: hsl(335 + u * 50 + vary(30), 0.32, 0.8 + vary(0.12)), opacity: 1 }), 9, true)),
+    subject: () =>
+      round(
+        shell(
+          760,
+          (u) => ({
+            size: 0.0105 * (0.6 + 0.6 * u),
+            color: hsl(335 + u * 50 + vary(30), 0.32, 0.8 + vary(0.12)),
+            opacity: 1,
+          }),
+          9,
+          true,
+        ),
+      ),
     scale: 1.8,
     hue: 330,
     source: `{
@@ -45,7 +104,12 @@ export const KEPT: Remix[] = [
   {
     name: "bubbles",
     note: "A soap bubble: transparent in the middle and bright at the rim, with additive blending.",
-    subject: () => cloud(300, 1.05, () => ({ size: 0.014 + 0.032 * Math.random() ** 2, color: hsl(Math.random() * 360, 0.75, 0.7), opacity: 0.9 })),
+    subject: () =>
+      cloud(300, 1.05, () => ({
+        size: 0.014 + 0.032 * Math.random() ** 2,
+        color: hsl(Math.random() * 360, 0.75, 0.7),
+        opacity: 0.9,
+      })),
     hue: 200,
     view: { spin: 0.25 },
     source: `{
@@ -156,7 +220,12 @@ ${ADD}
   {
     name: "fireflies",
     note: "Each splat blinks on its own clock, seeded by a number derived from its color.",
-    subject: () => cloud(1500, 1.1, () => ({ size: 0.008 + 0.016 * Math.random() ** 3, color: hsl(56 + vary(50), 0.95, 0.55 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      cloud(1500, 1.1, () => ({
+        size: 0.008 + 0.016 * Math.random() ** 3,
+        color: hsl(56 + vary(50), 0.95, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 130,
     view: { spin: 0.2 },
     source: `{
@@ -177,7 +246,16 @@ ${ADD}
   {
     name: "mosaic",
     note: "Draws each quad as a square tile that darkens toward its edge, with grout between tiles.",
-    subject: () => sphere(400, 0.85, () => ({ size: 0.0255, color: hsl(Math.random() < 0.5 ? 195 + vary(50) : 25 + vary(40), 0.85, 0.5 + vary(0.25)), opacity: 1 })),
+    subject: () =>
+      sphere(400, 0.85, () => ({
+        size: 0.0255,
+        color: hsl(
+          Math.random() < 0.5 ? 195 + vary(50) : 25 + vary(40),
+          0.85,
+          0.5 + vary(0.25),
+        ),
+        opacity: 1,
+      })),
     hue: 205,
     source: `{
   extends: "ewa",
@@ -196,7 +274,20 @@ ${ADD}
   {
     name: "honeycomb",
     note: "A hexagon: the largest of three distances along slanted axes is below 1.",
-    subject: () => torus(560, 0.64, 0.28, false, () => ({ size: 0.0215, color: hsl(40 + vary(14), 0.95, 0.52 + vary(0.16)), opacity: 1 }), 3, true),
+    subject: () =>
+      torus(
+        560,
+        0.64,
+        0.28,
+        false,
+        () => ({
+          size: 0.0215,
+          color: hsl(40 + vary(14), 0.95, 0.52 + vary(0.16)),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
     hue: 35,
     view: { pitch: 0.55 },
     source: `{
@@ -217,7 +308,24 @@ ${ADD}
   {
     name: "blossoms",
     note: "Five petals: the edge radius varies with the angle around the quad.",
-    subject: () => torus(330, 0.72, 0.2, true, () => ({ size: 0.036, color: hsl(338 + vary(26), 0.85, Math.random() < 0.25 ? 0.95 : 0.78 + vary(0.14)), opacity: 1 }), 3, true),
+    subject: () =>
+      torus(
+        330,
+        0.72,
+        0.2,
+        true,
+        () => ({
+          size: 0.036,
+          color: hsl(
+            338 + vary(26),
+            0.85,
+            Math.random() < 0.25 ? 0.95 : 0.78 + vary(0.14),
+          ),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
     hue: 120,
     view: { spin: 0.1, pitch: 0.1 },
     source: `{
@@ -241,7 +349,12 @@ ${ADD}
   {
     name: "glints",
     note: "Bright along the quad's two axes, so each splat is a blinking four-pointed star.",
-    subject: () => cloud(620, 1.05, () => ({ size: 0.018 + 0.03 * Math.random() ** 3, color: hsl(205 + vary(70), 0.6, 0.78 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      cloud(620, 1.05, () => ({
+        size: 0.018 + 0.03 * Math.random() ** 3,
+        color: hsl(205 + vary(70), 0.6, 0.78 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 235,
     view: { spin: 0.18 },
     source: `{
@@ -264,7 +377,12 @@ ${ADD}
   {
     name: "raindrops",
     note: "A ring expands from each splat's center to its edge and fades, on repeat.",
-    subject: () => pond(300, 2.7, () => ({ size: 0.045 + 0.05 * Math.random(), color: hsl(198 + vary(34), 0.75, 0.62 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      pond(300, 2.7, () => ({
+        size: 0.045 + 0.05 * Math.random(),
+        color: hsl(198 + vary(34), 0.75, 0.62 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 215,
     view: { spin: 0.06, pitch: 0.5, zoom: 1.1 },
     source: `{
@@ -286,7 +404,12 @@ ${ADD}
   {
     name: "bokeh",
     note: "An out-of-focus light: a flat disc with a slightly brighter rim, with additive blending.",
-    subject: () => cloud(150, 1.15, () => ({ size: 0.03 + 0.05 * Math.random() ** 2, color: hsl(any([28, 42, 330, 190]) + vary(16), 0.9, 0.6), opacity: 1 })),
+    subject: () =>
+      cloud(150, 1.15, () => ({
+        size: 0.03 + 0.05 * Math.random() ** 2,
+        color: hsl(any([28, 42, 330, 190]) + vary(16), 0.9, 0.6),
+        opacity: 1,
+      })),
     hue: 265,
     view: { spin: 0.12 },
     source: `{
@@ -333,7 +456,9 @@ ${ADD}
   {
     name: "slice",
     note: "A varying carries each splat's depth. Splats nearer than a moving plane are not drawn.",
-    subject: tangle((u) => hsl(345 + 40 * Math.sin(u * 2 * Math.PI), 0.75, 0.55)),
+    subject: tangle((u) =>
+      hsl(345 + 40 * Math.sin(u * 2 * Math.PI), 0.75, 0.55),
+    ),
     look: "clay",
     hue: 20,
     source: `{
@@ -363,12 +488,17 @@ ${ADD}
   {
     name: "brush",
     note: "Long splats along a swirl, each drawn as a brush stroke with bristle streaks.",
-    subject: (detail) => brushed(Math.round(2600 * detail), 0.86, (u, v) => {
-      const wave = Math.sin(u * 2 * Math.PI * 3 + (1 - 2 * v) * 4);
-      const night = hsl(218 + vary(50), 0.75, 0.34 + vary(0.3));
-      const star = hsl(44 + vary(24), 0.95, 0.6 + vary(0.2));
-      return { long: 0.06 / Math.sqrt(detail), short: 0.019 / Math.sqrt(detail), color: wave + vary(0.5) > 0.72 ? star : night };
-    }),
+    subject: (detail) =>
+      brushed(Math.round(2600 * detail), 0.86, (u, v) => {
+        const wave = Math.sin(u * 2 * Math.PI * 3 + (1 - 2 * v) * 4);
+        const night = hsl(218 + vary(50), 0.75, 0.34 + vary(0.3));
+        const star = hsl(44 + vary(24), 0.95, 0.6 + vary(0.2));
+        return {
+          long: 0.06 / Math.sqrt(detail),
+          short: 0.019 / Math.sqrt(detail),
+          color: wave + vary(0.5) > 0.72 ? star : night,
+        };
+      }),
     hue: 225,
     source: `{
   extends: "ewa",
@@ -390,7 +520,13 @@ ${ADD}
   {
     name: "yarn",
     note: "Long splats laid end to end around a ball, each shaded as a round, twisted thread.",
-    subject: (detail) => wound(Math.round(54 * detail), 84, 0.82, (circle) => ({ long: 0.0165, short: 0.0085 / Math.sqrt(detail), color: hsl(352 + vary(10), 0.75, 0.42 + 0.1 * Math.sin(circle * 2.4)), opacity: 1 })),
+    subject: (detail) =>
+      wound(Math.round(54 * detail), 84, 0.82, (circle) => ({
+        long: 0.0165,
+        short: 0.0085 / Math.sqrt(detail),
+        color: hsl(352 + vary(10), 0.75, 0.42 + 0.1 * Math.sin(circle * 2.4)),
+        opacity: 1,
+      })),
     hue: 350,
     source: `{
   extends: "ewa",
@@ -411,7 +547,12 @@ ${ADD}
   {
     name: "sequins",
     note: "Each splat's width oscillates like a spinning coin, and it flashes when it faces you.",
-    subject: () => sphere(900, 0.84, () => ({ size: 0.0185, color: hsl(any([325, 290, 45]) + vary(20), 0.85, 0.55 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      sphere(900, 0.84, () => ({
+        size: 0.0185,
+        color: hsl(any([325, 290, 45]) + vary(20), 0.85, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 300,
     source: `{
   extends: "ewa",
@@ -434,7 +575,17 @@ ${ADD}
   {
     name: "peacock",
     note: "The eye of a peacock feather: concentric rings of color, lit by the splat's brightness.",
-    subject: () => shell(560, (u) => ({ size: 0.014 * (0.6 + 0.6 * u), color: hsl(150, 0.5, 0.5 + vary(0.3)), opacity: 1 }), 9, true),
+    subject: () =>
+      shell(
+        560,
+        (u) => ({
+          size: 0.014 * (0.6 + 0.6 * u),
+          color: hsl(150, 0.5, 0.5 + vary(0.3)),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
     scale: 1.8,
     hue: 165,
     source: `{
@@ -458,7 +609,12 @@ ${ADD}
   {
     name: "eyes",
     note: "An eye: white, an iris in the splat's color, a pupil and a highlight.",
-    subject: () => sphere(170, 0.84, () => ({ size: 0.042, color: hsl(any([205, 95, 28, 265]) + vary(20), 0.8, 0.5 + vary(0.1)), opacity: 1 })),
+    subject: () =>
+      sphere(170, 0.84, () => ({
+        size: 0.042,
+        color: hsl(any([205, 95, 28, 265]) + vary(20), 0.8, 0.5 + vary(0.1)),
+        opacity: 1,
+      })),
     hue: 265,
     source: `{
   extends: "ewa",
@@ -502,7 +658,17 @@ ${ADD}
   {
     name: "blueprint",
     note: "Draws each splat's outline at one standard deviation, with a cross at its center.",
-    subject: () => shell(150, (u) => ({ size: 0.046 * (0.6 + 0.6 * u), color: hsl(0, 0, 1), opacity: 1 }), 9, true),
+    subject: () =>
+      shell(
+        150,
+        (u) => ({
+          size: 0.046 * (0.6 + 0.6 * u),
+          color: hsl(0, 0, 1),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
     scale: 1.8,
     backdrop: [214, 0.72, 0.3],
     source: `{
@@ -525,7 +691,12 @@ ${ADD}
   {
     name: "spines",
     note: "Long splats pointing out of a ball, each drawn as a spine that tapers at both ends.",
-    subject: (detail) => spines(Math.round(900 * detail), 0.2, 1, () => ({ short: 0.0065, color: hsl(275 + vary(40), 0.7, 0.55 + vary(0.2)), opacity: 1 })),
+    subject: (detail) =>
+      spines(Math.round(900 * detail), 0.2, 1, () => ({
+        short: 0.0065,
+        color: hsl(275 + vary(40), 0.7, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 255,
     source: `{
   extends: "ewa",
@@ -548,10 +719,27 @@ ${ADD}
   {
     name: "aurora",
     note: "Each tall splat is a ray of light: bright at the base, fading to violet at the top, and shimmering.",
-    subject: (detail) => standing(Math.round(1700 * detail), (u, v) => {
-      const half = 0.3 + 0.3 * v;
-      return [(u - 0.5) * 2.5, -0.65 + 0.08 * Math.sin(u * 14) + half, 0.3 * Math.sin(u * 9) + 0.12 * Math.sin(u * 23 + 1)];
-    }, (u, v) => ({ long: (0.3 + 0.3 * v) / Math.sqrt(8), short: 0.016 / Math.sqrt(detail), color: hsl(140 + 30 * Math.sin(u * 8) + vary(20), 0.9, 0.5 + vary(0.1)) })),
+    subject: (detail) =>
+      standing(
+        Math.round(1700 * detail),
+        (u, v) => {
+          const half = 0.3 + 0.3 * v;
+          return [
+            (u - 0.5) * 2.5,
+            -0.65 + 0.08 * Math.sin(u * 14) + half,
+            0.3 * Math.sin(u * 9) + 0.12 * Math.sin(u * 23 + 1),
+          ];
+        },
+        (u, v) => ({
+          long: (0.3 + 0.3 * v) / Math.sqrt(8),
+          short: 0.016 / Math.sqrt(detail),
+          color: hsl(
+            140 + 30 * Math.sin(u * 8) + vary(20),
+            0.9,
+            0.5 + vary(0.1),
+          ),
+        }),
+      ),
     hue: 225,
     view: { spin: 0.06, pitch: 0.02 },
     source: `{
@@ -578,7 +766,12 @@ ${ADD}
   {
     name: "hearts",
     note: "Bends a circle's y by |x| to make a heart. The quad's axes are first rotated to the screen's, so every heart is upright.",
-    subject: () => cloud(130, 1.08, () => ({ size: 0.03 + 0.028 * Math.random(), color: hsl(345 + vary(34), 0.85, 0.56 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      cloud(130, 1.08, () => ({
+        size: 0.03 + 0.028 * Math.random(),
+        color: hsl(345 + vary(34), 0.85, 0.56 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 335,
     view: { spin: 0.2 },
     source: `{
@@ -634,7 +827,20 @@ ${ADD}
   {
     name: "gems",
     note: "Eight facets around a flat top, each with its own flickering light.",
-    subject: () => torus(150, 0.66, 0.26, false, () => ({ size: 0.043, color: hsl(any([350, 140, 215, 275, 45]) + vary(12), 0.85, 0.5), opacity: 1 }), 3, true),
+    subject: () =>
+      torus(
+        150,
+        0.66,
+        0.26,
+        false,
+        () => ({
+          size: 0.043,
+          color: hsl(any([350, 140, 215, 275, 45]) + vary(12), 0.85, 0.5),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
     hue: 270,
     view: { pitch: 0.55 },
     source: `{
@@ -683,7 +889,12 @@ ${ADD}
   {
     name: "lollipops",
     note: "Stripes that rotate with the radius form a spiral, which turns over time.",
-    subject: () => cloud(80, 0.98, () => ({ size: 0.04 + 0.03 * Math.random(), color: hsl(any([350, 25, 200, 130, 285]) + vary(14), 0.85, 0.58), opacity: 1 })),
+    subject: () =>
+      cloud(80, 0.98, () => ({
+        size: 0.04 + 0.03 * Math.random(),
+        color: hsl(any([350, 25, 200, 130, 285]) + vary(14), 0.85, 0.58),
+        opacity: 1,
+      })),
     backdrop: [335, 0.75, 0.87],
     view: { spin: 0.15 },
     source: `{
@@ -708,7 +919,13 @@ ${ADD}
   {
     name: "neon",
     note: "A neon tube: a white core, the splat's color around it, and a glow that fades to the quad's edge.",
-    subject: () => wound(7, 60, 0.95, (circle) => ({ long: 0.0334, short: 0.016, thick: 0.016, color: hsl([330, 190, 50, 280, 150, 15, 215][circle % 7], 1, 0.55) })),
+    subject: () =>
+      wound(7, 60, 0.95, (circle) => ({
+        long: 0.0334,
+        short: 0.016,
+        thick: 0.016,
+        color: hsl([330, 190, 50, 280, 150, 15, 215][circle % 7], 1, 0.55),
+      })),
     hue: 275,
     source: `{
   extends: "ewa",
@@ -731,7 +948,12 @@ ${ADD}
   {
     name: "stars",
     note: "Folds the angle around the quad into one of five points, each with straight edges.",
-    subject: () => sphere(150, 0.84, () => ({ size: 0.047, color: hsl(46 + vary(14), 0.95, 0.58 + vary(0.14)), opacity: 1 })),
+    subject: () =>
+      sphere(150, 0.84, () => ({
+        size: 0.047,
+        color: hsl(46 + vary(14), 0.95, 0.58 + vary(0.14)),
+        opacity: 1,
+      })),
     hue: 232,
     source: `{
   extends: "ewa",
@@ -779,7 +1001,12 @@ ${ADD}
   {
     name: "clouds",
     note: "Each soft splat is white on top and its own color underneath, from the pixel's height in the quad.",
-    subject: () => heap(220, (high) => ({ size: 0.05 + 0.06 * Math.random() * (1 - high * 0.5), color: hsl(275 + vary(50), 0.45, 0.5 + vary(0.1)), opacity: 1 })),
+    subject: () =>
+      heap(220, (high) => ({
+        size: 0.05 + 0.06 * Math.random() * (1 - high * 0.5),
+        color: hsl(275 + vary(50), 0.45, 0.5 + vary(0.1)),
+        opacity: 1,
+      })),
     scale: 1.4,
     backdrop: [16, 0.85, 0.76],
     view: { spin: 0.08, pitch: 0.05 },
@@ -804,11 +1031,17 @@ ${ADD}
   {
     name: "fireworks",
     note: "Uses each splat's opacity as its distance from the burst's center. A burst expands, and each spark lights up as it passes, then fades.",
-    subject: () => bursts([
-      { at: [-0.35, 0.35, 0], radius: 0.8, color: hsl(45, 1, 0.6) },
-      { at: [0.55, 0, 0.2], radius: 0.62, color: hsl(330, 1, 0.62) },
-      { at: [-0.1, -0.45, -0.3], radius: 0.5, color: hsl(190, 1, 0.6) },
-    ], 110, 16, 0.009),
+    subject: () =>
+      bursts(
+        [
+          { at: [-0.35, 0.35, 0], radius: 0.8, color: hsl(45, 1, 0.6) },
+          { at: [0.55, 0, 0.2], radius: 0.62, color: hsl(330, 1, 0.62) },
+          { at: [-0.1, -0.45, -0.3], radius: 0.5, color: hsl(190, 1, 0.6) },
+        ],
+        110,
+        16,
+        0.009,
+      ),
     hue: 240,
     view: { spin: 0.1 },
     source: `{
@@ -857,7 +1090,12 @@ ${ADD}
   {
     name: "butterflies",
     note: "Two wings per side, a large one above a small one, that fold as the quad's x scale oscillates.",
-    subject: () => cloud(150, 1.1, () => ({ size: 0.032 + 0.028 * Math.random(), color: hsl(any([28, 205, 50, 310]) + vary(16), 0.9, 0.55 + vary(0.1)), opacity: 1 })),
+    subject: () =>
+      cloud(150, 1.1, () => ({
+        size: 0.032 + 0.028 * Math.random(),
+        color: hsl(any([28, 205, 50, 310]) + vary(16), 0.9, 0.55 + vary(0.1)),
+        opacity: 1,
+      })),
     backdrop: [200, 0.7, 0.8],
     view: { spin: 0.15 },
     source: `{
@@ -886,10 +1124,23 @@ ${ADD}
   {
     name: "downpour",
     note: "A drop with a tail runs down each long splat, on repeat.",
-    subject: (detail) => standing(Math.round(1100 * detail), (u, v) => {
-      const [far, around] = [Math.sqrt(u) * 1.05, v * 2 * Math.PI];
-      return [Math.cos(around) * far, Math.random() * 1.7 - 0.85, Math.sin(around) * far];
-    }, () => ({ long: 0.05 + 0.05 * Math.random(), short: 0.004, color: hsl(205 + vary(40), 0.6, 0.72 + vary(0.2)) })),
+    subject: (detail) =>
+      standing(
+        Math.round(1100 * detail),
+        (u, v) => {
+          const [far, around] = [Math.sqrt(u) * 1.05, v * 2 * Math.PI];
+          return [
+            Math.cos(around) * far,
+            Math.random() * 1.7 - 0.85,
+            Math.sin(around) * far,
+          ];
+        },
+        () => ({
+          long: 0.05 + 0.05 * Math.random(),
+          short: 0.004,
+          color: hsl(205 + vary(40), 0.6, 0.72 + vary(0.2)),
+        }),
+      ),
     hue: 215,
     view: { spin: 0.1, pitch: 0.05 },
     source: `{
@@ -915,7 +1166,16 @@ ${ADD}
   {
     name: "watercolor",
     note: "A paint wash: pale inside, with a wavy darker rim where the pigment collects.",
-    subject: () => sphere(80, 0.84, () => ({ size: 0.085, color: hsl(any([340, 20, 200, 265, 150]) + vary(24), 0.7, 0.5 + vary(0.16)), opacity: 1 })),
+    subject: () =>
+      sphere(80, 0.84, () => ({
+        size: 0.085,
+        color: hsl(
+          any([340, 20, 200, 265, 150]) + vary(24),
+          0.7,
+          0.5 + vary(0.16),
+        ),
+        opacity: 1,
+      })),
     backdrop: [42, 0.45, 0.93],
     source: `{
   extends: "ewa",
@@ -970,7 +1230,12 @@ ${ADD}
   {
     name: "saturns",
     note: "A sphere with a tilted ring. The far half of the ring is hidden behind the sphere.",
-    subject: () => cloud(60, 0.98, () => ({ size: 0.055 + 0.04 * Math.random(), color: hsl(any([30, 45, 190, 280, 340]) + vary(16), 0.55, 0.64), opacity: 1 })),
+    subject: () =>
+      cloud(60, 0.98, () => ({
+        size: 0.055 + 0.04 * Math.random(),
+        color: hsl(any([30, 45, 190, 280, 340]) + vary(16), 0.55, 0.64),
+        opacity: 1,
+      })),
     hue: 250,
     view: { spin: 0.12 },
     source: `{
@@ -1026,7 +1291,12 @@ ${ADD}
   {
     name: "clocks",
     note: "A clock face with two hands that turn at a rate set per splat.",
-    subject: () => sphere(110, 0.84, () => ({ size: 0.052, color: hsl(any([8, 40, 170, 215, 280]) + vary(10), 0.7, 0.55), opacity: 1 })),
+    subject: () =>
+      sphere(110, 0.84, () => ({
+        size: 0.052,
+        color: hsl(any([8, 40, 170, 215, 280]) + vary(10), 0.7, 0.55),
+        opacity: 1,
+      })),
     hue: 30,
     source: `{
   extends: "ewa",
@@ -1058,7 +1328,12 @@ ${ADD}
   {
     name: "delft",
     note: "A white tile painted in blue: a flower with eight petals, a ring around it and a dot in each corner.",
-    subject: () => vase(230, () => ({ size: 0.034, color: hsl(210, 0.2, 0.9 + vary(0.12)), opacity: 1 })),
+    subject: () =>
+      vase(230, () => ({
+        size: 0.034,
+        color: hsl(210, 0.2, 0.9 + vary(0.12)),
+        opacity: 1,
+      })),
     hue: 215,
     source: `{
   extends: "ewa",
@@ -1085,7 +1360,20 @@ ${ADD}
   {
     name: "swell",
     note: "Each dot's size follows a wave that moves across the screen.",
-    subject: () => torus(1500, 0.64, 0.28, false, (u) => ({ size: 0.0125, color: hsl(235 + 65 * Math.sin(u * 2 * Math.PI), 0.9, 0.62), opacity: 1 }), 3, true),
+    subject: () =>
+      torus(
+        1500,
+        0.64,
+        0.28,
+        false,
+        (u) => ({
+          size: 0.0125,
+          color: hsl(235 + 65 * Math.sin(u * 2 * Math.PI), 0.9, 0.62),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
     hue: 250,
     view: { pitch: 0.55 },
     source: `{
@@ -1105,7 +1393,12 @@ ${ADD}
   {
     name: "jellyfish",
     note: "A bell that pulses, with swaying tentacles that fade out below it, with additive blending.",
-    subject: () => cloud(45, 1, () => ({ size: 0.07 + 0.04 * Math.random(), color: hsl(any([190, 280, 320, 160]) + vary(20), 0.85, 0.6), opacity: 1 })),
+    subject: () =>
+      cloud(45, 1, () => ({
+        size: 0.07 + 0.04 * Math.random(),
+        color: hsl(any([190, 280, 320, 160]) + vary(20), 0.85, 0.6),
+        opacity: 1,
+      })),
     hue: 215,
     view: { spin: 0.12 },
     source: `{
@@ -1136,7 +1429,12 @@ ${ADD}
   {
     name: "citrus",
     note: "A citrus slice: ten segments with pale walls, a pale core, pith and a rind.",
-    subject: () => sphere(110, 0.84, () => ({ size: 0.055, color: hsl(any([28, 50, 82, 8, 350]) + vary(6), 0.95, 0.55), opacity: 1 })),
+    subject: () =>
+      sphere(110, 0.84, () => ({
+        size: 0.055,
+        color: hsl(any([28, 50, 82, 8, 350]) + vary(6), 0.95, 0.55),
+        opacity: 1,
+      })),
     hue: 150,
     source: `{
   extends: "ewa",
@@ -1164,7 +1462,16 @@ ${ADD}
   {
     name: "donuts",
     note: "A ring of dough under icing with a wavy edge, and sprinkles placed on a grid.",
-    subject: () => cloud(55, 1, () => ({ size: 0.06 + 0.025 * Math.random(), color: hsl(any([335, 25, 300, 165, 45]) + vary(10), 0.75, any([0.75, 0.35])), opacity: 1 })),
+    subject: () =>
+      cloud(55, 1, () => ({
+        size: 0.06 + 0.025 * Math.random(),
+        color: hsl(
+          any([335, 25, 300, 165, 45]) + vary(10),
+          0.75,
+          any([0.75, 0.35]),
+        ),
+        opacity: 1,
+      })),
     backdrop: [185, 0.55, 0.84],
     view: { spin: 0.14 },
     source: `{
@@ -1199,7 +1506,11 @@ ${ADD}
   {
     name: "tesla",
     note: "Each long splat is an electric arc that strays from its axis, least at the ends, and changes many times a second.",
-    subject: () => spines(70, 0.1, 0.95, () => ({ short: 0.05, color: hsl(270 + vary(60), 0.9, 0.6 + vary(0.1)) })),
+    subject: () =>
+      spines(70, 0.1, 0.95, () => ({
+        short: 0.05,
+        color: hsl(270 + vary(60), 0.9, 0.6 + vary(0.1)),
+      })),
     hue: 265,
     source: `{
   extends: "ewa",
@@ -1230,7 +1541,12 @@ ${ADD}
   {
     name: "balloons",
     note: "An egg shape lit from the upper left, with a knot below it and a swaying string.",
-    subject: () => cloud(70, 1, () => ({ size: 0.05 + 0.03 * Math.random(), color: hsl(any([355, 30, 50, 140, 205, 280]) + vary(10), 0.9, 0.55), opacity: 1 })),
+    subject: () =>
+      cloud(70, 1, () => ({
+        size: 0.05 + 0.03 * Math.random(),
+        color: hsl(any([355, 30, 50, 140, 205, 280]) + vary(10), 0.9, 0.55),
+        opacity: 1,
+      })),
     backdrop: [275, 0.5, 0.86],
     view: { spin: 0.12 },
     source: `{
@@ -1263,7 +1579,12 @@ ${upright("balloons")}
   {
     name: "invaders",
     note: "A sprite of 8 by 7 cells, mirrored left to right, with random cells on. The bottom rows change so that it walks.",
-    subject: () => cloud(40, 1, () => ({ size: 0.05 + 0.025 * Math.random(), color: hsl(any([120, 180, 300, 55, 15]) + vary(16), 1, 0.6), opacity: 1 })),
+    subject: () =>
+      cloud(40, 1, () => ({
+        size: 0.05 + 0.025 * Math.random(),
+        color: hsl(any([120, 180, 300, 55, 15]) + vary(16), 1, 0.6),
+        opacity: 1,
+      })),
     hue: 250,
     view: { spin: 0.12 },
     source: `{
@@ -1293,7 +1614,12 @@ ${upright("sprites")}
   {
     name: "dice",
     note: "A rounded square with the pips of a die face, 1 to 6, which changes over time.",
-    subject: () => cloud(50, 1, () => ({ size: 0.05 + 0.02 * Math.random(), color: hsl(any([355, 210, 140, 280, 30]) + vary(10), 0.8, 0.5), opacity: 1 })),
+    subject: () =>
+      cloud(50, 1, () => ({
+        size: 0.05 + 0.02 * Math.random(),
+        color: hsl(any([355, 210, 140, 280, 30]) + vary(10), 0.8, 0.5),
+        opacity: 1,
+      })),
     hue: 150,
     view: { spin: 0.12 },
     source: `{
@@ -1326,7 +1652,12 @@ ${upright("sprites")}
   {
     name: "smiles",
     note: "A face with two eyes that blink, and a smile made from the lower part of a ring.",
-    subject: () => cloud(70, 1, () => ({ size: 0.045 + 0.03 * Math.random(), color: hsl(48 + vary(14), 1, 0.55 + vary(0.06)), opacity: 1 })),
+    subject: () =>
+      cloud(70, 1, () => ({
+        size: 0.045 + 0.03 * Math.random(),
+        color: hsl(48 + vary(14), 1, 0.55 + vary(0.06)),
+        opacity: 1,
+      })),
     hue: 265,
     view: { spin: 0.12 },
     source: `{
@@ -1355,7 +1686,12 @@ ${upright("faces")}
   {
     name: "atoms",
     note: "Three elliptical orbits, each rotated 60 degrees from the last, with an electron on each and a nucleus in the middle.",
-    subject: () => cloud(28, 1, () => ({ size: 0.075 + 0.035 * Math.random(), color: hsl(any([190, 320, 50, 130]) + vary(20), 1, 0.6), opacity: 1 })),
+    subject: () =>
+      cloud(28, 1, () => ({
+        size: 0.075 + 0.035 * Math.random(),
+        color: hsl(any([190, 320, 50, 130]) + vary(20), 1, 0.6),
+        opacity: 1,
+      })),
     hue: 235,
     view: { spin: 0.12 },
     source: `{
@@ -1389,7 +1725,12 @@ ${ADD}
   {
     name: "ghosts",
     note: "A round head, straight sides, a wavy hem and two eyes.",
-    subject: () => cloud(60, 1, () => ({ size: 0.05 + 0.035 * Math.random(), color: hsl(any([200, 280, 330, 150]) + vary(20), 0.5, 0.88), opacity: 1 })),
+    subject: () =>
+      cloud(60, 1, () => ({
+        size: 0.05 + 0.035 * Math.random(),
+        color: hsl(any([200, 280, 330, 150]) + vary(20), 0.5, 0.88),
+        opacity: 1,
+      })),
     hue: 275,
     view: { spin: 0.12 },
     source: `{
@@ -1416,7 +1757,12 @@ ${upright("ghosts")}
   {
     name: "flames",
     note: "A flame: narrow at the base and tip, leaning as it flickers, white in the middle, with additive blending.",
-    subject: () => cloud(120, 1.05, () => ({ size: 0.03 + 0.03 * Math.random(), color: hsl(22 + vary(24), 1, 0.5), opacity: 1 })),
+    subject: () =>
+      cloud(120, 1.05, () => ({
+        size: 0.03 + 0.03 * Math.random(),
+        color: hsl(22 + vary(24), 1, 0.5),
+        opacity: 1,
+      })),
     hue: 15,
     view: { spin: 0.12 },
     source: `{
@@ -1576,7 +1922,12 @@ ${ADD}
   {
     name: "hotdogs",
     note: "On a long splat: a bun with round ends, a sausage that sticks out, and a wavy line of mustard.",
-    subject: () => strewn(60, 1, () => ({ long: 0.085, short: 0.03, color: hsl(8 + vary(12), 0.7, 0.42 + vary(0.06)) })),
+    subject: () =>
+      strewn(60, 1, () => ({
+        long: 0.085,
+        short: 0.03,
+        color: hsl(8 + vary(12), 0.7, 0.42 + vary(0.06)),
+      })),
     backdrop: [195, 0.5, 0.85],
     view: { spin: 0.12 },
     source: `{
@@ -1696,7 +2047,12 @@ ${MID}
   {
     name: "warp",
     note: "Each star's quad is a streak that points away from the center of the view, longer toward the edges, with additive blending.",
-    subject: (detail) => cloud(Math.round(900 * detail), 1.15, () => ({ size: 0.01, color: hsl(any([210, 45, 0]) + vary(30), 0.7, 0.75), opacity: 1 })),
+    subject: (detail) =>
+      cloud(Math.round(900 * detail), 1.15, () => ({
+        size: 0.01,
+        color: hsl(any([210, 45, 0]) + vary(30), 0.7, 0.75),
+        opacity: 1,
+      })),
     hue: 235,
     source: `{
   extends: "ewa",
@@ -1729,7 +2085,12 @@ ${ADD}
   {
     name: "voxels",
     note: "Snaps each splat to the center of its cell in a 3D grid in object space, and makes its quad a square that covers the cell.",
-    subject: (detail) => knot(Math.round(9000 * detail), 0.95, 0.17, (u) => ({ size: 0.03, color: hsl(140 + 60 * Math.sin(u * 2 * Math.PI), 0.7, 0.5), opacity: 1 })),
+    subject: (detail) =>
+      knot(Math.round(9000 * detail), 0.95, 0.17, (u) => ({
+        size: 0.03,
+        color: hsl(140 + 60 * Math.sin(u * 2 * Math.PI), 0.7, 0.5),
+        opacity: 1,
+      })),
     look: "clay",
     hue: 150,
     source: `{
@@ -1761,7 +2122,12 @@ ${put("by")}
   {
     name: "fur",
     note: "Each splat's quad is a tuft of two hairs that points away from the subject's center and sways in a wind that crosses the screen.",
-    subject: (detail) => sphere(Math.round(6000 * detail), 0.62, () => ({ size: 0.01, color: hsl(28 + vary(14), 0.75, 0.5 + vary(0.25)), opacity: 1 })),
+    subject: (detail) =>
+      sphere(Math.round(6000 * detail), 0.62, () => ({
+        size: 0.01,
+        color: hsl(28 + vary(14), 0.75, 0.5 + vary(0.25)),
+        opacity: 1,
+      })),
     look: "clay",
     hue: 30,
     source: `{
@@ -1830,7 +2196,17 @@ ${ADD}
   {
     name: "xray",
     note: "A lens moves over the subject, and a varying holds each pixel's distance from it. Under the lens, each splat is drawn as an outline.",
-    subject: (detail) => shell(Math.round(2600 * detail), (u) => ({ size: (0.011 * (0.6 + 0.6 * u)) / Math.sqrt(detail), color: hsl(20 + 30 * u, 0.6, 0.6), opacity: 1 }), 9, true),
+    subject: (detail) =>
+      shell(
+        Math.round(2600 * detail),
+        (u) => ({
+          size: (0.011 * (0.6 + 0.6 * u)) / Math.sqrt(detail),
+          color: hsl(20 + 30 * u, 0.6, 0.6),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
     scale: 1.8,
     look: "clay",
     hue: 195,
@@ -1887,7 +2263,12 @@ ${DEPTH}
   {
     name: "moire",
     note: "Each disc is a set of rings drawn with an inverting blend, so a third pattern appears where two sets overlap.",
-    subject: () => cloud(5, 0.6, () => ({ size: 0.24 + 0.08 * Math.random(), color: hsl(any([190, 320, 50]) + vary(20), 0.9, 0.6), opacity: 1 })),
+    subject: () =>
+      cloud(5, 0.6, () => ({
+        size: 0.24 + 0.08 * Math.random(),
+        color: hsl(any([190, 320, 50]) + vary(20), 0.9, 0.6),
+        opacity: 1,
+      })),
     hue: 260,
     view: { spin: 0.25 },
     source: `{
@@ -1911,7 +2292,12 @@ ${DEPTH}
   {
     name: "cells",
     note: "The blend keeps the brighter of the splat's dome and what is behind it, so overlapping domes meet in creases, like cells.",
-    subject: () => sphere(320, 0.84, () => ({ size: 0.05, color: hsl(165 + vary(50), 0.8, 0.5 + vary(0.2)), opacity: 1 })),
+    subject: () =>
+      sphere(320, 0.84, () => ({
+        size: 0.05,
+        color: hsl(165 + vary(50), 0.8, 0.5 + vary(0.2)),
+        opacity: 1,
+      })),
     hue: 170,
     source: `{
   extends: "ewa",

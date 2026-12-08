@@ -3,9 +3,19 @@ import { Compression, type BytesInput } from "./compress";
 import { Encoding } from "./encoding";
 import { counter, type Progress } from "./progress";
 import { Sh, ShPalette, type ShDegree } from "./sh";
-import { Splats, type ExtSplat, type LoadedSplats, type SplatLayout, type SplatReadOptions } from "./splats";
+import {
+  Splats,
+  type ExtSplat,
+  type LoadedSplats,
+  type SplatLayout,
+  type SplatReadOptions,
+} from "./splats";
 
-const SH_BANDS = [["sh1", 9], ["sh2", 15], ["sh3", 21]] as const;
+const SH_BANDS = [
+  ["sh1", 9],
+  ["sh2", 15],
+  ["sh3", 21],
+] as const;
 
 export const RAD_MAGIC = 0x30444152; // "RAD0"
 export const RAD_CHUNK_MAGIC = 0x43444152; // "RADC"
@@ -39,25 +49,35 @@ interface RadClusters {
   read: boolean;
 }
 
-async function readRad<L extends SplatLayout = "extSplats">(input: BytesInput, { progress, sh, ...target }: SplatReadOptions<L> = {}): Promise<LoadedSplats<L>> {
+async function readRad<L extends SplatLayout = "extSplats">(
+  input: BytesInput,
+  { progress, sh, ...target }: SplatReadOptions<L> = {},
+): Promise<LoadedSplats<L>> {
   const bytes = await Compression.readBytes(input);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const json = (at: number, length: number) => JSON.parse(new TextDecoder().decode(bytes.subarray(at, at + length))) as Record<string, unknown>;
+  const json = (at: number, length: number) =>
+    JSON.parse(
+      new TextDecoder().decode(bytes.subarray(at, at + length)),
+    ) as Record<string, unknown>;
 
   const magic = view.getUint32(0, true);
   const meta = json(8, view.getUint32(4, true));
   let chunks: { at: number; standalone: boolean }[];
   if (magic === RAD_MAGIC) {
     if (meta.version !== 1 || meta.type !== "gsplat") {
-      throw new Error(`Unsupported RAD version ${String(meta.version)} or type ${String(meta.type)}`);
+      throw new Error(
+        `Unsupported RAD version ${String(meta.version)} or type ${String(meta.type)}`,
+      );
     }
     const start = 8 + pad8(view.getUint32(4, true));
-    chunks = (meta.chunks as { offset: number; filename?: string }[]).map((range) => {
-      if (range.filename) {
-        throw new Error("RAD external chunk files are not supported");
-      }
-      return { at: start + range.offset, standalone: false };
-    });
+    chunks = (meta.chunks as { offset: number; filename?: string }[]).map(
+      (range) => {
+        if (range.filename) {
+          throw new Error("RAD external chunk files are not supported");
+        }
+        return { at: start + range.offset, standalone: false };
+      },
+    );
   } else if (magic === RAD_CHUNK_MAGIC) {
     chunks = [{ at: 0, standalone: true }];
   } else {
@@ -74,11 +94,22 @@ async function readRad<L extends SplatLayout = "extSplats">(input: BytesInput, {
   let encodeSh: ((i: number, coeffs: ArrayLike<number>) => void) | undefined;
   if (codeCount > 0 && sh !== false && maxSh >= 1 && maxSh <= 3) {
     data.meta.ignoredShDegree = 0;
-    clusters = { palette: ShPalette.create({ codec: sh ?? "ext", degree: maxSh as ShDegree, size: codeCount }), labels: new Uint32Array(count), read: false };
+    clusters = {
+      palette: ShPalette.create({
+        codec: sh ?? "ext",
+        degree: maxSh as ShDegree,
+        size: codeCount,
+      }),
+      labels: new Uint32Array(count),
+      read: false,
+    };
   } else {
     encodeSh = Sh.prepare(data, maxSh, sh);
   }
-  const nodes = lod ? data.addBundle("lodTree", Splats.LOD_TREE).bundles.lodTree.channels.node.data : undefined;
+  const nodes = lod
+    ? data.addBundle("lodTree", Splats.LOD_TREE).bundles.lodTree.channels.node
+        .data
+    : undefined;
 
   for (const [index, { at, standalone }] of chunks.entries()) {
     progress?.(index / chunks.length, "decoding");
@@ -95,7 +126,14 @@ async function readRad<L extends SplatLayout = "extSplats">(input: BytesInput, {
       properties: raw.properties as RadProperty[],
     };
     const payloadAt = at + 8 + pad8(length) + 8;
-    await decodeChunk(chunk, bytes.subarray(payloadAt, payloadAt + chunk.payloadBytes), encode, nodes, encodeSh && { encode: encodeSh, degree: maxSh }, clusters);
+    await decodeChunk(
+      chunk,
+      bytes.subarray(payloadAt, payloadAt + chunk.payloadBytes),
+      encode,
+      nodes,
+      encodeSh && { encode: encodeSh, degree: maxSh },
+      clusters,
+    );
   }
   progress?.(1, "decoding");
   if (!clusters) {
@@ -107,26 +145,43 @@ async function readRad<L extends SplatLayout = "extSplats">(input: BytesInput, {
   }
   for (let i = 0; i < count; i += 1) {
     if (labels[i] >= palette.size) {
-      throw new Error(`RAD sh_label ${labels[i]} past shCodeCount ${palette.size}`);
+      throw new Error(
+        `RAD sh_label ${labels[i]} past shCodeCount ${palette.size}`,
+      );
     }
   }
   if (palette.size > 65536) {
     palette.expand(data, labels);
     return { splats: data as unknown as LoadedSplats<L>["splats"] };
   }
-  data.addBundle("shLabel", Sh.LABEL).bundles.shLabel.channels.label.data.set(labels);
-  return { splats: data as unknown as LoadedSplats<L>["splats"], shPalette: palette };
+  data
+    .addBundle("shLabel", Sh.LABEL)
+    .bundles.shLabel.channels.label.data.set(labels);
+  return {
+    splats: data as unknown as LoadedSplats<L>["splats"],
+    shPalette: palette,
+  };
 }
 
 async function decodeChunk(
-  chunk: RadChunkMeta, payload: Uint8Array, encode: (i: number, s: ExtSplat) => void, nodes?: Uint32Array,
-  sh?: { encode: (i: number, coeffs: ArrayLike<number>) => void; degree: number }, clusters?: RadClusters,
+  chunk: RadChunkMeta,
+  payload: Uint8Array,
+  encode: (i: number, s: ExtSplat) => void,
+  nodes?: Uint32Array,
+  sh?: {
+    encode: (i: number, coeffs: ArrayLike<number>) => void;
+    degree: number;
+  },
+  clusters?: RadClusters,
 ) {
   const n = chunk.count;
   const columns: Record<string, Float32Array | Uint32Array> = {};
   const codes: Record<string, Float32Array> = {};
   for (const property of chunk.properties) {
-    let bytes = payload.subarray(property.offset, property.offset + property.bytes);
+    let bytes = payload.subarray(
+      property.offset,
+      property.offset + property.bytes,
+    );
     if (property.compression) {
       bytes = await decompress(bytes);
     }
@@ -135,7 +190,12 @@ async function decodeChunk(
       case "alpha":
       case "rgb":
       case "scales":
-        columns[property.property] = decodeNumbers(property, bytes, property.property === "alpha" ? 1 : 3, n);
+        columns[property.property] = decodeNumbers(
+          property,
+          bytes,
+          property.property === "alpha" ? 1 : 3,
+          n,
+        );
         break;
       case "orientation":
         columns.orientation = decodeOrientation(property, bytes, n);
@@ -148,7 +208,12 @@ async function decodeChunk(
       case "sh2":
       case "sh3":
         if (sh) {
-          columns[property.property] = decodeNumbers(property, bytes, SH_BANDS.find(([name]) => name === property.property)![1], n);
+          columns[property.property] = decodeNumbers(
+            property,
+            bytes,
+            SH_BANDS.find(([name]) => name === property.property)![1],
+            n,
+          );
         }
         break;
       case "sh1_code":
@@ -156,7 +221,12 @@ async function decodeChunk(
       case "sh3_code":
         if (clusters) {
           const band = property.property.slice(0, 3);
-          codes[band] = decodeNumbers(property, bytes, SH_BANDS.find(([name]) => name === band)![1], clusters.palette.size);
+          codes[band] = decodeNumbers(
+            property,
+            bytes,
+            SH_BANDS.find(([name]) => name === band)![1],
+            clusters.palette.size,
+          );
         }
         break;
       case "sh_label":
@@ -172,7 +242,15 @@ async function decodeChunk(
     }
   }
 
-  const { center, alpha, rgb, scales, orientation, child_count: childCounts, child_start: childStarts } = columns;
+  const {
+    center,
+    alpha,
+    rgb,
+    scales,
+    orientation,
+    child_count: childCounts,
+    child_start: childStarts,
+  } = columns;
   const s = Splats.makeExtSplat();
   // Reused, so the loop allocates nothing
   for (let i = 0; i < n; i += 1) {
@@ -193,11 +271,15 @@ async function decodeChunk(
     encode(chunk.base + i, s);
   }
   if (sh) {
-    gatherSh(n, sh.degree, columns, (i, coeffs) => sh.encode(chunk.base + i, coeffs));
+    gatherSh(n, sh.degree, columns, (i, coeffs) =>
+      sh.encode(chunk.base + i, coeffs),
+    );
   }
   if (clusters && codes.sh1) {
     const { palette } = clusters;
-    gatherSh(palette.size, palette.degree, codes, (e, coeffs) => palette.set(e, coeffs));
+    gatherSh(palette.size, palette.degree, codes, (e, coeffs) =>
+      palette.set(e, coeffs),
+    );
     clusters.read = true;
   }
   if (nodes && chunk.lodTree) {
@@ -212,9 +294,17 @@ async function decodeChunk(
 }
 
 // Band columns sh1 to sh3 as coefficient-major RGB, missing bands zero
-function gatherSh(n: number, degree: number, columns: Record<string, ArrayLike<number> | undefined>, put: (i: number, coeffs: Float32Array) => void) {
+function gatherSh(
+  n: number,
+  degree: number,
+  columns: Record<string, ArrayLike<number> | undefined>,
+  put: (i: number, coeffs: Float32Array) => void,
+) {
   const coeffs = new Float32Array(Sh.VALUES);
-  const bands = SH_BANDS.slice(0, degree).map(([name, values]) => ({ values, column: columns[name] }));
+  const bands = SH_BANDS.slice(0, degree).map(([name, values]) => ({
+    values,
+    column: columns[name],
+  }));
   for (let i = 0; i < n; i += 1) {
     let at = 0;
     for (let b = 0; b < bands.length; b += 1) {
@@ -236,7 +326,12 @@ const floatOfBits = (bits: number) => {
 };
 
 // Dimension-planar values to interleaved float32
-function decodeNumbers(property: RadProperty, bytes: Uint8Array, dims: number, n: number): Float32Array {
+function decodeNumbers(
+  property: RadProperty,
+  bytes: Uint8Array,
+  dims: number,
+  n: number,
+): Float32Array {
   const out = new Float32Array(dims * n);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const stride = dims * n;
@@ -249,17 +344,51 @@ function decodeNumbers(property: RadProperty, bytes: Uint8Array, dims: number, n
       const k = d * n + i;
       let value: number;
       switch (property.encoding) {
-        case "f32": value = view.getFloat32(k * 4, true); break;
-        case "f16": value = fromHalf(view.getUint16(k * 2, true)); break;
-        case "f32_lebytes": value = floatOfBits((bytes[k] | (bytes[k + stride] << 8) | (bytes[k + stride * 2] << 16) | (bytes[k + stride * 3] << 24)) >>> 0); break;
-        case "f16_lebytes": value = fromHalf(bytes[k] | (bytes[k + stride] << 8)); break;
-        case "r8": value = (bytes[k] / 255) * (max - min) + min; break;
-        case "r8_delta": last = (last + bytes[k]) & 0xff; value = (last / 255) * (max - min) + min; break;
-        case "s8": value = signed(bytes[k]); break;
-        case "s8_delta": last = (last + bytes[k]) & 0xff; value = signed(last); break;
-        case "ln_0r8": value = bytes[k] === 0 ? 0 : Math.exp(min + (bytes[k] - 1) * ((max - min) / 254)); break;
-        case "ln_f16": value = Math.exp(fromHalf(view.getUint16(k * 2, true))); break;
-        default: throw new Error(`Unsupported RAD ${property.property} encoding ${property.encoding}`);
+        case "f32":
+          value = view.getFloat32(k * 4, true);
+          break;
+        case "f16":
+          value = fromHalf(view.getUint16(k * 2, true));
+          break;
+        case "f32_lebytes":
+          value = floatOfBits(
+            (bytes[k] |
+              (bytes[k + stride] << 8) |
+              (bytes[k + stride * 2] << 16) |
+              (bytes[k + stride * 3] << 24)) >>>
+              0,
+          );
+          break;
+        case "f16_lebytes":
+          value = fromHalf(bytes[k] | (bytes[k + stride] << 8));
+          break;
+        case "r8":
+          value = (bytes[k] / 255) * (max - min) + min;
+          break;
+        case "r8_delta":
+          last = (last + bytes[k]) & 0xff;
+          value = (last / 255) * (max - min) + min;
+          break;
+        case "s8":
+          value = signed(bytes[k]);
+          break;
+        case "s8_delta":
+          last = (last + bytes[k]) & 0xff;
+          value = signed(last);
+          break;
+        case "ln_0r8":
+          value =
+            bytes[k] === 0
+              ? 0
+              : Math.exp(min + (bytes[k] - 1) * ((max - min) / 254));
+          break;
+        case "ln_f16":
+          value = Math.exp(fromHalf(view.getUint16(k * 2, true)));
+          break;
+        default:
+          throw new Error(
+            `Unsupported RAD ${property.property} encoding ${property.encoding}`,
+          );
       }
       out[i * dims + d] = value;
     }
@@ -268,7 +397,11 @@ function decodeNumbers(property: RadProperty, bytes: Uint8Array, dims: number, n
 }
 
 // From oct88r8, or xyz with w >= 0
-function decodeOrientation(property: RadProperty, bytes: Uint8Array, n: number): Float32Array {
+function decodeOrientation(
+  property: RadProperty,
+  bytes: Uint8Array,
+  n: number,
+): Float32Array {
   const out = new Float32Array(n * 4);
   if (property.encoding === "oct88r8") {
     const axis = { x: 0, y: 0, z: 0 };
@@ -302,14 +435,23 @@ function decodeOrientation(property: RadProperty, bytes: Uint8Array, n: number):
   return out;
 }
 
-function decodeUints(property: RadProperty, bytes: Uint8Array, n: number): Uint32Array {
+function decodeUints(
+  property: RadProperty,
+  bytes: Uint8Array,
+  n: number,
+): Uint32Array {
   if (property.encoding !== "u16" && property.encoding !== "u32") {
-    throw new Error(`Unsupported RAD ${property.property} encoding ${property.encoding}`);
+    throw new Error(
+      `Unsupported RAD ${property.property} encoding ${property.encoding}`,
+    );
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out = new Uint32Array(n);
   for (let i = 0; i < n; i += 1) {
-    out[i] = property.encoding === "u16" ? view.getUint16(i * 2, true) : view.getUint32(i * 4, true);
+    out[i] =
+      property.encoding === "u16"
+        ? view.getUint16(i * 2, true)
+        : view.getUint32(i * 4, true);
   }
   return out;
 }
@@ -318,7 +460,9 @@ function decodeUints(property: RadProperty, bytes: Uint8Array, n: number): Uint3
 async function decompress(bytes: Uint8Array): Promise<Uint8Array> {
   for (const format of ["deflate", "deflate-raw", "gzip"] as const) {
     try {
-      const stream = new Blob([bytes.slice()]).stream().pipeThrough(new DecompressionStream(format));
+      const stream = new Blob([bytes.slice()])
+        .stream()
+        .pipeThrough(new DecompressionStream(format));
       return new Uint8Array(await new Response(stream).arrayBuffer());
     } catch {
       // Try the next format
@@ -348,20 +492,40 @@ export class RadFile {
   static readonly write = writeRad;
 }
 
-type RadColumn = [string, string, Uint8Array<ArrayBuffer>, { min?: number; max?: number }?];
+type RadColumn = [
+  string,
+  string,
+  Uint8Array<ArrayBuffer>,
+  { min?: number; max?: number }?,
+];
 
-const bytesOf = (values: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>) => new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+const bytesOf = (
+  values:
+    | Float32Array<ArrayBuffer>
+    | Uint32Array<ArrayBuffer>
+    | Uint16Array<ArrayBuffer>,
+) => new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
 
-async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "s8", shPalette, progress }: {
-  chunkSize?: number;
-  sh?: boolean;
-  radSh?: "s8" | "f16" | "f32";
-  shPalette?: ShPalette;
-  progress?: Progress;
-} = {}): Promise<Uint8Array<ArrayBuffer>> {
+async function writeRad(
+  data: ArrayData,
+  {
+    chunkSize = RAD_CHUNK_SIZE,
+    sh = true,
+    radSh = "s8",
+    shPalette,
+    progress,
+  }: {
+    chunkSize?: number;
+    sh?: boolean;
+    radSh?: "s8" | "f16" | "f32";
+    shPalette?: ShPalette;
+    progress?: Progress;
+  } = {},
+): Promise<Uint8Array<ArrayBuffer>> {
   const decode = Splats.decoder(Splats.get(data).bundle);
   const tree = Splats.findLodTree(data);
-  const labels = sh && shPalette ? data.bundles.shLabel?.channels.label?.data : undefined;
+  const labels =
+    sh && shPalette ? data.bundles.shLabel?.channels.label?.data : undefined;
   const found = sh && !labels ? Sh.find(data.bundles) : undefined;
   const decodeSh = found && Sh.decoder(data, found);
   // RAD stops at sh3
@@ -370,10 +534,16 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
   const encoder = new TextEncoder();
   const s = Splats.makeExtSplat();
 
-  const shColumns = (n: number, suffix: string, get: (i: number, coeffs: Float32Array) => void) => {
+  const shColumns = (
+    n: number,
+    suffix: string,
+    get: (i: number, coeffs: Float32Array) => void,
+  ) => {
     // Dimension-planar
     const coeffs = new Float32Array(Sh.VALUES);
-    const bands = SH_BANDS.slice(0, maxSh).map(([, values]) => new Float32Array(values * n));
+    const bands = SH_BANDS.slice(0, maxSh).map(
+      ([, values]) => new Float32Array(values * n),
+    );
     for (let i = 0; i < n; i += 1) {
       get(i, coeffs);
       let at = 0;
@@ -406,7 +576,9 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
       bandMax[b] = Math.max(bandMax[b], max);
       const codes = new Uint8Array(band.length);
       for (let k = 0; k < band.length; k += 1) {
-        codes[k] = Math.max(-127, Math.min(127, Math.round((band[k] / max) * 127))) & 0xff;
+        codes[k] =
+          Math.max(-127, Math.min(127, Math.round((band[k] / max) * 127))) &
+          0xff;
       }
       return [name, "s8", codes, { min: -max, max }];
     });
@@ -445,17 +617,30 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
     }
 
     const columns: RadColumn[] = [
-      ["center", "f32", bytesOf(center)], ["alpha", "f32", bytesOf(alpha)], ["rgb", "f32", bytesOf(rgb)], ["scales", "f32", bytesOf(scales)],
+      ["center", "f32", bytesOf(center)],
+      ["alpha", "f32", bytesOf(alpha)],
+      ["rgb", "f32", bytesOf(rgb)],
+      ["scales", "f32", bytesOf(scales)],
       ["orientation", "f32", bytesOf(orientation)],
     ];
     if (decodeSh) {
-      columns.push(...shColumns(n, "", (i, coeffs) => decodeSh(base + i, coeffs)));
+      columns.push(
+        ...shColumns(n, "", (i, coeffs) => decodeSh(base + i, coeffs)),
+      );
     }
     if (labels) {
       if (base === 0) {
-        columns.push(...shColumns(shPalette!.size, "_code", (e, coeffs) => shPalette!.get(e, coeffs)));
+        columns.push(
+          ...shColumns(shPalette!.size, "_code", (e, coeffs) =>
+            shPalette!.get(e, coeffs),
+          ),
+        );
       }
-      columns.push(["sh_label", "u16", bytesOf(Uint16Array.from(labels.subarray(base, base + n)))]);
+      columns.push([
+        "sh_label",
+        "u16",
+        bytesOf(Uint16Array.from(labels.subarray(base, base + n))),
+      ]);
     }
     if (tree) {
       const nodes = tree.channels.node.data;
@@ -465,18 +650,40 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
         counts[i] = nodes[(base + i) * 2];
         starts[i] = nodes[(base + i) * 2 + 1];
       }
-      columns.push(["child_count", "u32", bytesOf(counts)], ["child_start", "u32", bytesOf(starts)]);
+      columns.push(
+        ["child_count", "u32", bytesOf(counts)],
+        ["child_start", "u32", bytesOf(starts)],
+      );
     }
 
-    const payloads = await Promise.all(columns.map(([, , bytes]) => Compression.gzip(bytes)));
+    const payloads = await Promise.all(
+      columns.map(([, , bytes]) => Compression.gzip(bytes)),
+    );
     const properties: RadProperty[] = [];
     let payloadBytes = 0;
     columns.forEach(([property, encoding, , range], c) => {
-      properties.push({ offset: payloadBytes, bytes: payloads[c].byteLength, property, encoding, compression: "gz", ...range });
+      properties.push({
+        offset: payloadBytes,
+        bytes: payloads[c].byteLength,
+        property,
+        encoding,
+        compression: "gz",
+        ...range,
+      });
       payloadBytes += pad8(payloads[c].byteLength);
     });
 
-    const meta = encoder.encode(JSON.stringify({ version: 1, base, count: n, payloadBytes, maxSh, lodTree: tree !== undefined, properties }));
+    const meta = encoder.encode(
+      JSON.stringify({
+        version: 1,
+        base,
+        count: n,
+        payloadBytes,
+        maxSh,
+        lodTree: tree !== undefined,
+        properties,
+      }),
+    );
     const chunk = new Uint8Array(8 + pad8(meta.byteLength) + 8 + payloadBytes);
     const view = new DataView(chunk.buffer);
     view.setUint32(0, RAD_CHUNK_MAGIC, true);
@@ -484,7 +691,9 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
     chunk.set(meta, 8);
     const payloadAt = 8 + pad8(meta.byteLength);
     view.setUint32(payloadAt, payloadBytes, true);
-    properties.forEach((property, c) => chunk.set(payloads[c], payloadAt + 8 + property.offset));
+    properties.forEach((property, c) =>
+      chunk.set(payloads[c], payloadAt + 8 + property.offset),
+    );
 
     chunks.push(chunk);
     ranges.push({ offset, bytes: chunk.byteLength });
@@ -492,11 +701,27 @@ async function writeRad(data: ArrayData, { chunkSize = RAD_CHUNK_SIZE, sh = true
   }
 
   // Spark sizes its packed SH from splatEncoding's sh*Max
-  const splatEncoding = maxSh > 0 && radSh === "s8" ? { sh1Max: bandMax[0] || 1, sh2Max: bandMax[1] || 1, sh3Max: bandMax[2] || 1 } : undefined;
-  const header = encoder.encode(JSON.stringify({
-    version: 1, type: "gsplat", count: data.count, maxSh, lodTree: tree !== undefined, chunkSize, chunks: ranges, splatEncoding,
-    shCodeCount: labels ? shPalette!.size : undefined,
-  }));
+  const splatEncoding =
+    maxSh > 0 && radSh === "s8"
+      ? {
+          sh1Max: bandMax[0] || 1,
+          sh2Max: bandMax[1] || 1,
+          sh3Max: bandMax[2] || 1,
+        }
+      : undefined;
+  const header = encoder.encode(
+    JSON.stringify({
+      version: 1,
+      type: "gsplat",
+      count: data.count,
+      maxSh,
+      lodTree: tree !== undefined,
+      chunkSize,
+      chunks: ranges,
+      splatEncoding,
+      shCodeCount: labels ? shPalette!.size : undefined,
+    }),
+  );
   const file = new Uint8Array(8 + pad8(header.byteLength) + offset);
   const view = new DataView(file.buffer);
   view.setUint32(0, RAD_MAGIC, true);

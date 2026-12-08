@@ -2,7 +2,14 @@
 // lighting the splats it touches. The hands have a renderer of their own so the
 // edits skip them, where Spark sets editable = false.
 import * as THREE from "three";
-import { CameraControls, GpuSplats, SplatCollection, SplatRenderer, TSL, type SplatGenerator } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  GpuSplats,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  type SplatGenerator,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { SdfBlend, SdfEdit, SdfSphere, sdfModifier } from "../js/sdf.js";
@@ -15,29 +22,59 @@ const page = examplePage("webxr");
 
 // The controls move the camera, and in XR its parent, the local frame
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 const localFrame = new THREE.Group();
 localFrame.add(camera);
 scene.add(localFrame);
 
-const renderer = await windowRenderer(camera, { xr: true, backend: xrBackend() });
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera });
+const renderer = await windowRenderer(camera, {
+  xr: true,
+  backend: xrBackend(),
+});
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
-const edit = new SdfEdit({ rgbaBlendMode: SdfBlend.ADD_RGBA, sdfSmooth: 0.02, softEdge: 0.02, maxSdfs: 10 });
+const edit = new SdfEdit({
+  rgbaBlendMode: SdfBlend.ADD_RGBA,
+  sdfSmooth: 0.02,
+  softEdge: 0.02,
+  maxSdfs: 10,
+});
 localFrame.add(edit);
 
 // The edits and the hands move splats by uniforms the CPU sort cannot see
-const splats = new SplatRenderer({ renderer, params: { maxStdDev: Math.sqrt(5) }, modifier: sdfModifier([edit]), modifierSpace: "world" });
-const handSplats = new SplatRenderer({ renderer, params: { maxStdDev: Math.sqrt(5) } });
+const splats = new SplatRenderer({
+  renderer,
+  params: { maxStdDev: Math.sqrt(5) },
+  modifier: sdfModifier([edit]),
+  modifierSpace: "world",
+});
+const handSplats = new SplatRenderer({
+  renderer,
+  params: { maxStdDev: Math.sqrt(5) },
+});
 scene.add(splats, handSplats);
-setupXr(renderer, [splats, handSplats], controls, { optionalFeatures: ["hand-tracking"] });
+setupXr(renderer, [splats, handSplats], controls, {
+  optionalFeatures: ["hand-tracking"],
+});
 
 const valley = new THREE.Object3D();
 valley.quaternion.set(1, 0, 0, 0);
 valley.scale.setScalar(0.5);
 scene.add(valley);
-const file = await loadSplatFile(renderer, asset("valley.spz"), { onProgress: page.progress("valley") });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: valley.matrixWorld })]);
+const file = await loadSplatFile(renderer, asset("valley.spz"), {
+  onProgress: page.progress("valley"),
+});
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: valley.matrixWorld }),
+]);
 
 // Both hands' 25 joints: position and radius (0: not tracked), in the
 // reference space the local frame places
@@ -48,19 +85,46 @@ const handGenerator: SplatGenerator = {
   generateSplat(index) {
     const joint = uJoints.element(index).toVar();
     const radius = joint.w.mul(0.6);
-    return GpuSplats.Splat(joint.xyz, vec3(radius), vec4(0, 0, 0, 1), vec3(0.9, 0.85, 0.8), select(joint.w.greaterThan(0), float(0.9), float(0)), uint(index));
+    return GpuSplats.Splat(
+      joint.xyz,
+      vec3(radius),
+      vec4(0, 0, 0, 1),
+      vec3(0.9, 0.85, 0.8),
+      select(joint.w.greaterThan(0), float(0.9), float(0)),
+      uint(index),
+    );
   },
 };
 const hands = new THREE.Object3D();
 localFrame.add(hands);
-handSplats.collection = new SplatCollection([{ generator: handGenerator, count: JOINTS * 2, matrixWorld: hands.matrixWorld }]);
+handSplats.collection = new SplatCollection([
+  {
+    generator: handGenerator,
+    count: JOINTS * 2,
+    matrixWorld: hands.matrixWorld,
+  },
+]);
 
 // A sphere per fingertip, colored by finger as in Spark's example
-const TIPS = ["thumb-tip", "index-finger-tip", "middle-finger-tip", "ring-finger-tip", "pinky-finger-tip"];
+const TIPS = [
+  "thumb-tip",
+  "index-finger-tip",
+  "middle-finger-tip",
+  "ring-finger-tip",
+  "pinky-finger-tip",
+];
 const tips = new Map<string, { sdf: SdfSphere; finger: number }>();
 for (const hand of ["left", "right"]) {
   TIPS.forEach((tip, finger) => {
-    const sdf = new SdfSphere({ radius: 0.03, color: new THREE.Color(finger < 3 ? 1 : 0, finger % 2, finger > 1 ? 1 : 0), opacity: 0 });
+    const sdf = new SdfSphere({
+      radius: 0.03,
+      color: new THREE.Color(
+        finger < 3 ? 1 : 0,
+        finger % 2,
+        finger > 1 ? 1 : 0,
+      ),
+      opacity: 0,
+    });
     sdf.visible = false;
     edit.add(sdf);
     tips.set(`${hand}-${tip}`, { sdf, finger });
@@ -83,7 +147,10 @@ renderer.setAnimationLoop((time, xrFrame) => {
   const referenceSpace = renderer.xr.getReferenceSpace();
   if (xrFrame && referenceSpace) {
     for (const source of xrFrame.session.inputSources) {
-      if (!source.hand || (source.handedness !== "left" && source.handedness !== "right")) {
+      if (
+        !source.hand ||
+        (source.handedness !== "left" && source.handedness !== "right")
+      ) {
         continue;
       }
       const base = source.handedness === "left" ? 0 : JOINTS;
@@ -98,7 +165,11 @@ renderer.setAnimationLoop((time, xrFrame) => {
         if (tip) {
           const { sdf, finger } = tip;
           sdf.position.set(x, y, z);
-          sdf.displace.set(0.01 * Math.sin(time * 0.007 + finger), 0.01 * Math.sin(time * 0.002 + finger * 2), 0.01 * Math.sin(time * 0.009 + finger * 3));
+          sdf.displace.set(
+            0.01 * Math.sin(time * 0.007 + finger),
+            0.01 * Math.sin(time * 0.002 + finger * 2),
+            0.01 * Math.sin(time * 0.009 + finger * 3),
+          );
           sdf.visible = true;
         }
       });

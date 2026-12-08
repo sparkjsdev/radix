@@ -4,7 +4,14 @@ const floatViews = new WeakMap<Uint32Array, Float32Array<ArrayBuffer>>();
 
 const f32 = new Float32Array(1);
 const u32 = new Uint32Array(f32.buffer);
-const Float16 = (globalThis as { Float16Array?: new (length: number) => { [index: number]: number; buffer: ArrayBuffer } }).Float16Array;
+const Float16 = (
+  globalThis as {
+    Float16Array?: new (length: number) => {
+      [index: number]: number;
+      buffer: ArrayBuffer;
+    };
+  }
+).Float16Array;
 const f16 = Float16 ? new Float16(1) : undefined;
 const u16 = f16 ? new Uint16Array(f16.buffer) : undefined;
 
@@ -39,7 +46,10 @@ function makeOctCodec(bits: number): OctCodec {
         px = (1 - Math.abs(py)) * (px >= 0 ? 1 : -1);
         py = (1 - ax) * (py >= 0 ? 1 : -1);
       }
-      const code = (Math.round((px * 0.5 + 0.5) * max) | (Math.round((py * 0.5 + 0.5) * max) << bits)) >>> 0;
+      const code =
+        (Math.round((px * 0.5 + 0.5) * max) |
+          (Math.round((py * 0.5 + 0.5) * max) << bits)) >>>
+        0;
       return code === 0 ? allOnes : code;
     },
 
@@ -70,7 +80,9 @@ function makeOctCodec(bits: number): OctCodec {
 function makeQuatCodec(axisBits: number, angleBits: number): QuatCodec {
   const axisCodeBits = 2 * axisBits;
   if (axisCodeBits + angleBits > 32) {
-    throw new Error(`Quaternion codes hold at most 32 bits, not ${axisCodeBits + angleBits}`);
+    throw new Error(
+      `Quaternion codes hold at most 32 bits, not ${axisCodeBits + angleBits}`,
+    );
   }
   const oct = makeOctCodec(axisBits);
   const axisMask = 2 ** axisCodeBits - 1;
@@ -173,7 +185,7 @@ export class Encoding {
       const m = Math.abs(f32[0]) * 2 ** 24;
       let rounded = Math.floor(m);
       const fraction = m - rounded;
-      if (fraction > 0.5 || (fraction === 0.5 && (rounded & 1))) {
+      if (fraction > 0.5 || (fraction === 0.5 && rounded & 1)) {
         rounded += 1;
       }
       return sign | rounded;
@@ -181,7 +193,7 @@ export class Encoding {
 
     const half = sign | (e << 10) | (mantissa >> 13);
     const rest = mantissa & 0x1fff;
-    return rest > 0x1000 || (rest === 0x1000 && (half & 1)) ? half + 1 : half;
+    return rest > 0x1000 || (rest === 0x1000 && half & 1) ? half + 1 : half;
   }
 
   /** Decodes a half float. */
@@ -219,7 +231,10 @@ export class Encoding {
    */
   static encodeExtRgb({ r, g, b }: Rgb): number {
     const maxAbs = Math.max(Math.abs(r), Math.abs(g), Math.abs(b));
-    const base = Math.max(0, Math.min(31, (maxAbs > 0 ? Math.ceil(Math.log2(maxAbs)) : 0) + 15));
+    const base = Math.max(
+      0,
+      Math.min(31, (maxAbs > 0 ? Math.ceil(Math.log2(maxAbs)) : 0) + 15),
+    );
     // |v| * (255 * 2^-e) is exact, so halfway values round up as on the GPU
     const scale = 255 * 2 ** (15 - base);
     const mr = Math.min(255, Math.round(Math.abs(r) * scale));
@@ -278,7 +293,12 @@ export class Encoding {
    * @param angleBits Bits of the angle, at most 32 - 2 * axisBits.
    * @return out.
    */
-  static decodeQuatOct(code: number, axisBits: number, angleBits: number, out: Quat): Quat {
+  static decodeQuatOct(
+    code: number,
+    axisBits: number,
+    angleBits: number,
+    out: Quat,
+  ): Quat {
     return quatCodec(axisBits, angleBits).decode(code, out);
   }
 
@@ -297,7 +317,8 @@ export class Encoding {
    *
    * @return out.
    */
-  static readonly decodeQuatOct32: (code: number, out: Quat) => Quat = quatOct32.decode;
+  static readonly decodeQuatOct32: (code: number, out: Quat) => Quat =
+    quatOct32.decode;
   /** Encodes a quaternion as an 8 + 8 bit axis and an 8-bit angle. */
   static readonly encodeQuatOct24: (q: Quat) => number = quatOct24.encode;
   /**
@@ -305,5 +326,6 @@ export class Encoding {
    *
    * @return out.
    */
-  static readonly decodeQuatOct24: (code: number, out: Quat) => Quat = quatOct24.decode;
+  static readonly decodeQuatOct24: (code: number, out: Quat) => Quat =
+    quatOct24.decode;
 }

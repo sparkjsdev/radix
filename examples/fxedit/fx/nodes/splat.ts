@@ -4,13 +4,19 @@ import type { NodeDef, PortType } from "../types.js";
 
 const { float, max, select, sqrt } = TSL;
 
-const optional = (type: PortType, value: number | number[] | boolean, min?: number, max?: number) => ({ type, default: value, optional: true, min, max });
+const optional = (
+  type: PortType,
+  value: number | number[] | boolean,
+  min?: number,
+  max?: number,
+) => ({ type, default: value, optional: true, min, max });
 
 export const splatNodes: NodeDef[] = [
   {
     id: "splat.write",
     label: "Splat output",
-    description: "Writes the splat: move it, recolor it, fade, resize or remove it",
+    description:
+      "Writes the splat: move it, recolor it, fade, resize or remove it",
     category: "splat",
     inputs: {
       center: optional("vec3", [0, 0, 0], -1, 1),
@@ -26,7 +32,10 @@ export const splatNodes: NodeDef[] = [
     },
     outputs: {},
     output: true,
-    build: ({ center, offset, scale, size, sizeMix, blur, rgb, alpha, opacity, keep }, { splat }) => {
+    build: (
+      { center, offset, scale, size, sizeMix, blur, rgb, alpha, opacity, keep },
+      { splat },
+    ) => {
       if (center) {
         splat.get("center").assign(center);
       }
@@ -52,7 +61,12 @@ export const splatNodes: NodeDef[] = [
         const b2 = max(blur, 0.0).pow(2).toVar();
         const variance = splat.get("scales").mul(splat.get("scales")).toVar();
         const ratio = variance.div(variance.add(b2).max(1e-12)).toVar();
-        fade = sqrt(ratio.x.mul(ratio.y).mul(ratio.z).div(ratio.x.min(ratio.y).min(ratio.z).max(1e-8))).toVar();
+        fade = sqrt(
+          ratio.x
+            .mul(ratio.y)
+            .mul(ratio.z)
+            .div(ratio.x.min(ratio.y).min(ratio.z).max(1e-8)),
+        ).toVar();
         splat.get("scales").assign(sqrt(variance.add(b2)));
       }
       if (rgb) {
@@ -68,7 +82,9 @@ export const splatNodes: NodeDef[] = [
         splat.get("opacity").mulAssign(fade);
       }
       if (keep) {
-        splat.get("opacity").assign(select(keep, splat.get("opacity"), float(0)));
+        splat
+          .get("opacity")
+          .assign(select(keep, splat.get("opacity"), float(0)));
       }
       return {};
     },

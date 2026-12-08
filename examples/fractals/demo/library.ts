@@ -20,7 +20,12 @@ import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { GpuArrays, type ArrayData } from "@sparkjsdev/radix";
 import type { BakeUniforms, Kind } from "../kind.js";
-import { TRANSITIONS, TableSorter, type Ordered, type Pairing } from "../morph.js";
+import {
+  TRANSITIONS,
+  TableSorter,
+  type Ordered,
+  type Pairing,
+} from "../morph.js";
 import { PRESETS, type Preset } from "../presets.js";
 import { SAMPLES } from "../sample.js";
 import { LOOK_DEFAULTS, STYLES, type Look } from "../shade.js";
@@ -47,7 +52,11 @@ interface Resident {
 const lightDirection = (azimuth: number, elevation: number) => {
   const az = THREE.MathUtils.degToRad(azimuth);
   const el = THREE.MathUtils.degToRad(elevation);
-  return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  return new THREE.Vector3(
+    Math.cos(el) * Math.sin(az),
+    Math.sin(el),
+    Math.cos(el) * Math.cos(az),
+  );
 };
 
 export class Library {
@@ -76,7 +85,16 @@ export class Library {
   private readonly stashing: boolean;
   private disposed = false;
 
-  constructor(renderer: WebGPURenderer, kinds: Kind[], bakeU: BakeUniforms, cues: Cue[], times: { starts: number[]; ends: number[] }, count: number, maxTables: number, { stash = false } = {}) {
+  constructor(
+    renderer: WebGPURenderer,
+    kinds: Kind[],
+    bakeU: BakeUniforms,
+    cues: Cue[],
+    times: { starts: number[]; ends: number[] },
+    count: number,
+    maxTables: number,
+    { stash = false } = {},
+  ) {
     this.stashing = stash;
     this.renderer = renderer;
     this.cues = cues;
@@ -93,11 +111,24 @@ export class Library {
         throw new Error(`no preset ${name}`);
       }
       const kind = kindById.get(preset.kind)!;
-      this.fractals.set(name, { preset, kind, look: { ...LOOK_DEFAULTS, ...kind.look, ...STYLES[preset.style], ...preset.look } });
+      this.fractals.set(name, {
+        preset,
+        kind,
+        look: {
+          ...LOOK_DEFAULTS,
+          ...kind.look,
+          ...STYLES[preset.style],
+          ...preset.look,
+        },
+      });
       // A fixed seed per preset, so every bake gives the same samples
       this.seeds.set(name, 101 + n * 7);
     });
-    this.sorter = new TableSorter(renderer, count, Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
+    this.sorter = new TableSorter(
+      renderer,
+      count,
+      Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
+    );
   }
 
   get presets() {
@@ -150,7 +181,11 @@ export class Library {
 
   // Whether every moment of [from, to] can be drawn
   canShowThrough(from: number, to: number) {
-    for (let i = this.cueAt(from); i < this.cues.length && this.starts[i] <= to; i += 1) {
+    for (
+      let i = this.cueAt(from);
+      i < this.cues.length && this.starts[i] <= to;
+      i += 1
+    ) {
       if (!this.ready(i, this.ends[i] > from)) {
         return false;
       }
@@ -164,7 +199,10 @@ export class Library {
     for (let i = this.cueAt(t); i < this.cues.length; i += 1) {
       const name = this.cues[i].preset;
       if (!this.baked(name)) {
-        return (this.count - (this.residents.get(name)?.done ?? 0)) / Math.max(this.starts[i] - t - 1, 0.25);
+        return (
+          (this.count - (this.residents.get(name)?.done ?? 0)) /
+          Math.max(this.starts[i] - t - 1, 0.25)
+        );
       }
     }
     return 0;
@@ -218,13 +256,22 @@ export class Library {
     }
     if (this.tables < this.maxTables) {
       this.tables += 1;
-      return new GpuArrays({ renderer: this.renderer, bundles: { samples: SAMPLES }, capacity: this.count });
+      return new GpuArrays({
+        renderer: this.renderer,
+        bundles: { samples: SAMPLES },
+        capacity: this.count,
+      });
     }
     let victim: Resident | undefined;
     let latest = needAt;
     for (const r of this.residents.values()) {
       const next = this.nextUse(r.preset, t);
-      if (r.users === 0 && r.sorting.size === 0 && r.done >= this.count && next > latest) {
+      if (
+        r.users === 0 &&
+        r.sorting.size === 0 &&
+        r.done >= this.count &&
+        next > latest
+      ) {
         victim = r;
         latest = next;
       }
@@ -241,12 +288,21 @@ export class Library {
   private evict(r: Resident, t: number) {
     this.residents.delete(r.preset);
     r.orders.forEach((ordered) => ordered.order.dispose());
-    if (this.stashing && !this.stash.has(r.preset) && this.nextUse(r.preset, t) < Infinity) {
-      void r.arrays.read({ start: 0, count: this.count }).then((data) => {
-        if (!this.disposed) {
-          this.stash.set(r.preset, data);
-        }
-      }).finally(() => (this.disposed ? r.arrays.dispose() : this.free.push(r.arrays)));
+    if (
+      this.stashing &&
+      !this.stash.has(r.preset) &&
+      this.nextUse(r.preset, t) < Infinity
+    ) {
+      void r.arrays
+        .read({ start: 0, count: this.count })
+        .then((data) => {
+          if (!this.disposed) {
+            this.stash.set(r.preset, data);
+          }
+        })
+        .finally(() =>
+          this.disposed ? r.arrays.dispose() : this.free.push(r.arrays),
+        );
       return;
     }
     this.free.push(r.arrays);
@@ -272,7 +328,14 @@ export class Library {
       }
       const arrays = this.claim(this.starts[i], t);
       if (arrays) {
-        const resident: Resident = { preset: name, arrays, done: 0, orders: new Map(), sorting: new Set(), users: 0 };
+        const resident: Resident = {
+          preset: name,
+          arrays,
+          done: 0,
+          orders: new Map(),
+          sorting: new Set(),
+          users: 0,
+        };
         this.residents.set(name, resident);
         if (!stashed) {
           return resident;
@@ -285,7 +348,18 @@ export class Library {
         return undefined;
       }
       if (this.spare?.preset !== name) {
-        this.spare ??= { preset: name, arrays: new GpuArrays({ renderer: this.renderer, bundles: { samples: SAMPLES }, capacity: this.count }), done: 0, orders: new Map(), sorting: new Set(), users: 0 };
+        this.spare ??= {
+          preset: name,
+          arrays: new GpuArrays({
+            renderer: this.renderer,
+            bundles: { samples: SAMPLES },
+            capacity: this.count,
+          }),
+          done: 0,
+          orders: new Map(),
+          sorting: new Set(),
+          users: 0,
+        };
         this.spare.preset = name;
         this.spare.done = 0;
       }
@@ -297,7 +371,9 @@ export class Library {
   // Every preset baked or on the CPU (what a phone waits for before it
   // starts)
   stocked() {
-    return this.presets.every((name) => this.baked(name) || this.stash.has(name));
+    return this.presets.every(
+      (name) => this.baked(name) || this.stash.has(name),
+    );
   }
 
   // The start: the spare table goes (once its readback is done)
@@ -314,8 +390,18 @@ export class Library {
   // Baked or stashed rows over all presets, 0..1
   stockProgress() {
     const names = this.presets;
-    const rows = (name: string) => (this.stash.has(name) ? this.count : Math.min(this.count, this.residents.get(name)?.done ?? (this.spare?.preset === name ? this.spare.done : 0)));
-    return names.reduce((sum, name) => sum + rows(name), 0) / (names.length * this.count);
+    const rows = (name: string) =>
+      this.stash.has(name)
+        ? this.count
+        : Math.min(
+            this.count,
+            this.residents.get(name)?.done ??
+              (this.spare?.preset === name ? this.spare.done : 0),
+          );
+    return (
+      names.reduce((sum, name) => sum + rows(name), 0) /
+      (names.length * this.count)
+    );
   }
 
   // Whether a bake is waiting for a table or anything is left to bake
@@ -337,7 +423,12 @@ export class Library {
     }
     const f = this.fractals.get(r.preset)!;
     const { kind, preset } = f;
-    const values = { ...Object.fromEntries(Object.entries(kind.params).map(([key, param]) => [key, param.value])), ...preset.params };
+    const values = {
+      ...Object.fromEntries(
+        Object.entries(kind.params).map(([key, param]) => [key, param.value]),
+      ),
+      ...preset.params,
+    };
     for (const [key, uniform] of Object.entries(kind.uniforms)) {
       uniform.value = values[key];
     }
@@ -347,7 +438,12 @@ export class Library {
     u.count.value = this.count;
     u.coverage.value = 1;
     u.fromCamera.value = 0;
-    u.lightDir.value.copy(lightDirection(preset.light?.azimuth ?? 35, preset.light?.elevation ?? 45));
+    u.lightDir.value.copy(
+      lightDirection(
+        preset.light?.azimuth ?? 35,
+        preset.light?.elevation ?? 45,
+      ),
+    );
     const n = Math.min(Math.floor(rows), this.count - r.done);
     r.arrays.write(kind.writer(), { at: r.done, count: n, first: r.done });
     r.done += n;
@@ -355,29 +451,38 @@ export class Library {
       // Done: to the CPU, then the spare takes the next
       this.spareReading = true;
       const name = r.preset;
-      void r.arrays.read({ start: 0, count: this.count }).then((data) => {
-        if (!this.disposed) {
-          this.stash.set(name, data);
-        }
-      }).finally(() => {
-        this.spareReading = false;
-        r.preset = "";
-        this.spareDispose?.dispose();
-        this.spareDispose = undefined;
-      });
+      void r.arrays
+        .read({ start: 0, count: this.count })
+        .then((data) => {
+          if (!this.disposed) {
+            this.stash.set(name, data);
+          }
+        })
+        .finally(() => {
+          this.spareReading = false;
+          r.preset = "";
+          this.spareDispose?.dispose();
+          this.spareDispose = undefined;
+        });
     }
     return n;
   }
 
   // The kinds the cues use, in the order they are first needed
   kinds() {
-    return [...new Set(this.cues.map((cue) => this.fractals.get(cue.preset)!.kind))];
+    return [
+      ...new Set(this.cues.map((cue) => this.fractals.get(cue.preset)!.kind)),
+    ];
   }
 
   // Compiles a kind's bake program (a few rows into a scratch table), so no
   // bake during playback stalls a frame on a compile
   warmKind(kind: Kind) {
-    this.scratch ??= new GpuArrays({ renderer: this.renderer, bundles: { samples: SAMPLES }, capacity: 4096 });
+    this.scratch ??= new GpuArrays({
+      renderer: this.renderer,
+      bundles: { samples: SAMPLES },
+      capacity: 4096,
+    });
     this.scratch.write(kind.writer(), { at: 0, count: 4 });
   }
 
@@ -404,7 +509,10 @@ export class Library {
       seen.add(name);
       total += this.count;
       done += Math.min(this.count, this.residents.get(name)?.done ?? 0);
-      need = Math.max(need, total - rate * Math.max(0, this.starts[i] - margin - 0.3 * seen.size));
+      need = Math.max(
+        need,
+        total - rate * Math.max(0, this.starts[i] - margin - 0.3 * seen.size),
+      );
     }
     return Math.min(1, done / need);
   }
@@ -412,9 +520,15 @@ export class Library {
   // Starts the sorts the cues from t on need (both sides of every
   // transition), a few at a time
   sort(t: number) {
-    for (let i = this.cueAt(t); i < this.cues.length && this.sorter.busy < 6; i += 1) {
+    for (
+      let i = this.cueAt(t);
+      i < this.cues.length && this.sorter.busy < 6;
+      i += 1
+    ) {
       const p = this.pairing(i);
-      for (const name of i > 0 ? [this.cues[i - 1].preset, this.cues[i].preset] : [this.cues[i].preset]) {
+      for (const name of i > 0
+        ? [this.cues[i - 1].preset, this.cues[i].preset]
+        : [this.cues[i].preset]) {
         const r = this.baked(name);
         if (r && !r.orders.has(p) && !r.sorting.has(p)) {
           r.sorting.add(p);
@@ -458,7 +572,14 @@ export class Library {
   // Baked rows over all presets, 0..1
   progress() {
     const names = this.presets;
-    return names.reduce((sum, name) => sum + Math.min(this.count, this.residents.get(name)?.done ?? 0), 0) / (names.length * this.count);
+    return (
+      names.reduce(
+        (sum, name) =>
+          sum + Math.min(this.count, this.residents.get(name)?.done ?? 0),
+        0,
+      ) /
+      (names.length * this.count)
+    );
   }
 
   // Every preset baked and every order sorted

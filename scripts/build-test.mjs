@@ -13,7 +13,12 @@ const PAGES = ["gpu", "bench"];
 
 export async function buildTest() {
   await esbuild.build({
-    entryPoints: Object.fromEntries(PAGES.map((page) => [`${page}/main`, path.join(root, `test/${page}/main.ts`)])),
+    entryPoints: Object.fromEntries(
+      PAGES.map((page) => [
+        `${page}/main`,
+        path.join(root, `test/${page}/main.ts`),
+      ]),
+    ),
     bundle: true,
     format: "esm",
     outdir: path.join(root, "build/test"),
@@ -25,11 +30,17 @@ export async function buildTest() {
   });
   for (const page of PAGES) {
     await mkdir(path.join(root, `build/test/${page}`), { recursive: true });
-    await copyFile(path.join(root, `test/${page}/index.html`), path.join(root, `build/test/${page}/index.html`));
+    await copyFile(
+      path.join(root, `test/${page}/index.html`),
+      path.join(root, `build/test/${page}/index.html`),
+    );
   }
   console.log("Built build/test/gpu/ and build/test/bench/");
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   await buildTest();
 }

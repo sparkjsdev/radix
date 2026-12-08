@@ -2,7 +2,13 @@
 // depth. A Radix renderer has one modifier where Spark sets one per mesh, so
 // each butterfly has a renderer of its own, which blends as they don't overlap.
 import * as THREE from "three";
-import { GpuSplats, SplatCollection, SplatRenderer, TSL, type SplatNode } from "@sparkjsdev/radix";
+import {
+  GpuSplats,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  type SplatNode,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, loadSplatFile } from "../js/files.js";
@@ -12,7 +18,12 @@ const { clamp, dot, float, log2, select, uniform, vec3 } = TSL;
 const page = examplePage("debug-color");
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
 const renderer = await windowRenderer(camera);
 
@@ -21,8 +32,13 @@ const cameraPosition = uniform(new THREE.Vector3());
 const normalColor = (s: SplatNode) => {
   const out = s.toVar();
   const normal = GpuSplats.normalOf(s).toVar();
-  const away = dot(s.get("center").sub(cameraPosition), normal).greaterThanEqual(0);
-  out.get("rgb").assign(select(away, normal.negate(), normal).mul(0.5).add(0.5));
+  const away = dot(
+    s.get("center").sub(cameraPosition),
+    normal,
+  ).greaterThanEqual(0);
+  out
+    .get("rgb")
+    .assign(select(away, normal.negate(), normal).mul(0.5).add(0.5));
   return out;
 };
 
@@ -32,7 +48,9 @@ const far = 2;
 const depthColor = (s: SplatNode) => {
   const out = s.toVar();
   const z = clamp(s.get("center").z.negate(), near, far);
-  const depth = log2(z.add(1)).sub(Math.log2(near + 1)).div(Math.log2(far + 1) - Math.log2(near + 1));
+  const depth = log2(z.add(1))
+    .sub(Math.log2(near + 1))
+    .div(Math.log2(far + 1) - Math.log2(near + 1));
   // Near is white
   out.get("rgb").assign(vec3(float(1).sub(depth)));
   return out;
@@ -50,16 +68,32 @@ butterfly2.position.set(0.5, 0, -1.5);
 scene.add(butterfly2);
 
 const [file, file2] = await Promise.all([
-  loadSplatFile(renderer, asset("butterfly.spz"), { onProgress: page.progress("butterfly") }),
-  loadSplatFile(renderer, asset("butterfly-ai.spz"), { onProgress: page.progress("butterfly-ai") }),
+  loadSplatFile(renderer, asset("butterfly.spz"), {
+    onProgress: page.progress("butterfly"),
+  }),
+  loadSplatFile(renderer, asset("butterfly-ai.spz"), {
+    onProgress: page.progress("butterfly-ai"),
+  }),
 ]);
 
-const normals = new SplatRenderer({ renderer, modifier: normalColor, modifierSpace: "world" });
-normals.collection = new SplatCollection([fileObject(file, { matrixWorld: butterfly.matrixWorld })]);
+const normals = new SplatRenderer({
+  renderer,
+  modifier: normalColor,
+  modifierSpace: "world",
+});
+normals.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: butterfly.matrixWorld }),
+]);
 scene.add(normals);
 
-const depths = new SplatRenderer({ renderer, modifier: depthColor, modifierSpace: "view" });
-depths.collection = new SplatCollection([fileObject(file2, { matrixWorld: butterfly2.matrixWorld })]);
+const depths = new SplatRenderer({
+  renderer,
+  modifier: depthColor,
+  modifierSpace: "view",
+});
+depths.collection = new SplatCollection([
+  fileObject(file2, { matrixWorld: butterfly2.matrixWorld }),
+]);
 scene.add(depths);
 page.ready(renderer);
 

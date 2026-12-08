@@ -59,13 +59,25 @@ export class SplatMath {
    * @return out.
    */
   static covFromScaleQuat(scales: Vec3, q: Quat, out: Cov): Cov {
-    const { x, y, z, w } = SplatMath.normalizeQuat(q, { x: 0, y: 0, z: 0, w: 1 });
+    const { x, y, z, w } = SplatMath.normalizeQuat(q, {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 1,
+    });
     const m = [
-      scales.x * (1 - 2 * (y * y + z * z)), scales.x * 2 * (x * y + w * z), scales.x * 2 * (x * z - w * y),
-      scales.y * 2 * (x * y - w * z), scales.y * (1 - 2 * (x * x + z * z)), scales.y * 2 * (y * z + w * x),
-      scales.z * 2 * (x * z + w * y), scales.z * 2 * (y * z - w * x), scales.z * (1 - 2 * (x * x + y * y)),
+      scales.x * (1 - 2 * (y * y + z * z)),
+      scales.x * 2 * (x * y + w * z),
+      scales.x * 2 * (x * z - w * y),
+      scales.y * 2 * (x * y - w * z),
+      scales.y * (1 - 2 * (x * x + z * z)),
+      scales.y * 2 * (y * z + w * x),
+      scales.z * 2 * (x * z + w * y),
+      scales.z * 2 * (y * z - w * x),
+      scales.z * (1 - 2 * (x * x + y * y)),
     ];
-    const dot = (i: number, j: number) => m[i] * m[j] + m[i + 3] * m[j + 3] + m[i + 6] * m[j + 6];
+    const dot = (i: number, j: number) =>
+      m[i] * m[j] + m[i + 3] * m[j + 3] + m[i + 6] * m[j + 6];
 
     out.xx = dot(0, 0);
     out.yy = dot(1, 1);
@@ -134,19 +146,28 @@ export class SplatMath {
 
     const pairs = [0, 1, 2].map((j) => {
       const vector = [v[at(0, j)], v[at(1, j)], v[at(2, j)]];
-      const length = Math.max(Math.hypot(vector[0], vector[1], vector[2]), 1e-30);
+      const length = Math.max(
+        Math.hypot(vector[0], vector[1], vector[2]),
+        1e-30,
+      );
       return { value: a[at(j, j)], vector: vector.map((x) => x / length) };
     });
     pairs.sort((x, y) => y.value - x.value);
 
     const [v0, v1, v2] = pairs.map((pair) => pair.vector);
-    const det = v0[0] * (v1[1] * v2[2] - v1[2] * v2[1]) - v1[0] * (v0[1] * v2[2] - v0[2] * v2[1]) + v2[0] * (v0[1] * v1[2] - v0[2] * v1[1]);
+    const det =
+      v0[0] * (v1[1] * v2[2] - v1[2] * v2[1]) -
+      v1[0] * (v0[1] * v2[2] - v0[2] * v2[1]) +
+      v2[0] * (v0[1] * v1[2] - v0[2] * v1[1]);
     if (det < 0) {
       v2[0] = -v2[0];
       v2[1] = -v2[1];
       v2[2] = -v2[2];
     }
-    return { values: { x: pairs[0].value, y: pairs[1].value, z: pairs[2].value }, basis: [...v0, ...v1, ...v2] };
+    return {
+      values: { x: pairs[0].value, y: pairs[1].value, z: pairs[2].value },
+      basis: [...v0, ...v1, ...v2],
+    };
   }
 
   // After glam's Quat::from_rotation_axes
@@ -168,11 +189,21 @@ export class SplatMath {
       if (dif10 <= 0) {
         const four = omm22 - dif10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [four * inv, (m01 + m10) * inv, (m02 + m20) * inv, (m12 - m21) * inv];
+        [x, y, z, w] = [
+          four * inv,
+          (m01 + m10) * inv,
+          (m02 + m20) * inv,
+          (m12 - m21) * inv,
+        ];
       } else {
         const four = omm22 + dif10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m01 + m10) * inv, four * inv, (m12 + m21) * inv, (m20 - m02) * inv];
+        [x, y, z, w] = [
+          (m01 + m10) * inv,
+          four * inv,
+          (m12 + m21) * inv,
+          (m20 - m02) * inv,
+        ];
       }
     } else {
       const sum10 = m11 + m00;
@@ -180,15 +211,28 @@ export class SplatMath {
       if (sum10 <= 0) {
         const four = opm22 - sum10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m02 + m20) * inv, (m12 + m21) * inv, four * inv, (m01 - m10) * inv];
+        [x, y, z, w] = [
+          (m02 + m20) * inv,
+          (m12 + m21) * inv,
+          four * inv,
+          (m01 - m10) * inv,
+        ];
       } else {
         const four = opm22 + sum10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m12 - m21) * inv, (m20 - m02) * inv, (m01 - m10) * inv, four * inv];
+        [x, y, z, w] = [
+          (m12 - m21) * inv,
+          (m20 - m02) * inv,
+          (m01 - m10) * inv,
+          four * inv,
+        ];
       }
     }
 
     const s = w < 0 ? -1 : 1;
-    return SplatMath.normalizeQuat({ x: x * s, y: y * s, z: z * s, w: w * s }, out);
+    return SplatMath.normalizeQuat(
+      { x: x * s, y: y * s, z: z * s, w: w * s },
+      out,
+    );
   }
 }

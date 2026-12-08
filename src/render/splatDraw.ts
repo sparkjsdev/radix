@@ -1,24 +1,39 @@
 import * as THREE from "three/webgpu";
-import { NodeMaterial, OutputStructNode, type NodeBuilder, type WebGPURenderer } from "three/webgpu";
+import {
+  NodeMaterial,
+  OutputStructNode,
+  type NodeBuilder,
+  type WebGPURenderer,
+} from "three/webgpu";
 import type { GpuArrayReader } from "../gpu/GpuArrayReader";
 import { hdrToneMappingActive } from "../gpu/hdr";
 import { TSL, type TslNode } from "../gpu/tsl";
 import { SplatCamera } from "./splatCamera";
 import { SplatParams } from "./splatParams";
-import type { FragmentOutputs, SplatProjectionProgram } from "./SplatProjectionProgram";
+import type {
+  FragmentOutputs,
+  SplatProjectionProgram,
+} from "./SplatProjectionProgram";
 import { splatViewIndex } from "./viewIndex";
 
-const { Fn, If, instanceIndex, select, struct, uint, vec2, vec4, vertexIndex } = TSL;
+const { Fn, If, instanceIndex, select, struct, uint, vec2, vec4, vertexIndex } =
+  TSL;
 
 // x and y in {-1, 1} from bits 0 and 1. An indexed draw passes the index value
 // as vertexIndex, so the 2 shared corners shade once.
-export const quadCorner = (v: TslNode) => vec2(v.bitAnd(uint(1)), v.shiftRight(uint(1)).bitAnd(uint(1))).mul(2.0).sub(1.0);
+export const quadCorner = (v: TslNode) =>
+  vec2(v.bitAnd(uint(1)), v.shiftRight(uint(1)).bitAnd(uint(1)))
+    .mul(2.0)
+    .sub(1.0);
 
 // One instance draws every quad, since GPUs run an instance's vertices together
 export function quadIndices(quads: number) {
   const indices = new Uint16Array(quads * 6);
   for (let q = 0; q < quads; q += 1) {
-    indices.set([0, 1, 2, 2, 1, 3].map((corner) => q * 4 + corner), q * 6);
+    indices.set(
+      [0, 1, 2, 2, 1, 3].map((corner) => q * 4 + corner),
+      q * 6,
+    );
   }
   return indices;
 }
@@ -46,7 +61,7 @@ let fresh: NodeMaterial | undefined;
 // Every projection starts from this state, which its material callback may
 // change. The copy takes back whatever the last projection's callback set.
 function setDrawState(material: NodeMaterial) {
-  material.copy(fresh ??= new NodeMaterial());
+  material.copy((fresh ??= new NodeMaterial()));
   material.name = "radix_splatDraw";
 
   material.transparent = true;
@@ -80,7 +95,10 @@ let nextDrawKey = 0;
 let warnedNoOutput = false;
 
 interface OutputBuilder {
-  renderer: { getRenderTarget(): { textures: { name: string }[] } | null; getMRT(): object | null };
+  renderer: {
+    getRenderTarget(): { textures: { name: string }[] } | null;
+    getMRT(): object | null;
+  };
   addStack(): TslNode;
   removeStack(): TslNode;
   getNodeProperties(node: object): Record<string, TslNode>;
@@ -116,23 +134,41 @@ class SplatOutputNode extends OutputStructNode {
     }
 
     const target = b.renderer.getRenderTarget();
-    const names = target !== null && b.renderer.getMRT() !== null ? target.textures.map((texture) => texture.name) : ["output"];
+    const names =
+      target !== null && b.renderer.getMRT() !== null
+        ? target.textures.map((texture) => texture.name)
+        : ["output"];
     if (!names.includes("output") && !warnedNoOutput) {
       warnedNoOutput = true;
-      console.warn(`SplatRenderer: the pass has no target named "output" (${names.join(", ")}), so the splats' color is not drawn`);
+      console.warn(
+        `SplatRenderer: the pass has no target named "output" (${names.join(", ")}), so the splats' color is not drawn`,
+      );
     }
-    this.members = names.map((name, i) => TSL.nodeObject(name === "output" ? outputs.output : outputs.named[name] ?? vec4(0.0)).convert(b.getOutputType(i)));
+    this.members = names.map((name, i) =>
+      TSL.nodeObject(
+        name === "output" ? outputs.output : (outputs.named[name] ?? vec4(0.0)),
+      ).convert(b.getOutputType(i)),
+    );
     b.getNodeProperties(this).fragmentStack = stack;
     return super.setup(builder);
   }
 
   generate(builder: NodeBuilder) {
-    (builder as unknown as OutputBuilder).getNodeProperties(this).fragmentStack.build(builder, "void");
+    (builder as unknown as OutputBuilder)
+      .getNodeProperties(this)
+      .fragmentStack.build(builder, "void");
     return (super.generate as (builder: NodeBuilder) => string)(builder);
   }
 }
 
-function drawNodes({ projection, eyes, projected, order, count, quads }: DrawOptions) {
+function drawNodes({
+  projection,
+  eyes,
+  projected,
+  order,
+  count,
+  quads,
+}: DrawOptions) {
   const params = SplatParams.nodes;
   const v = eyes === 1 ? uint(0) : splatViewIndex;
 
@@ -144,18 +180,43 @@ function drawNodes({ projection, eyes, projected, order, count, quads }: DrawOpt
     const out = Vertex().toVar();
     // A splat that is not drawn keeps this position, which is clipped
     for (const [name, type] of Object.entries(fields)) {
-      out.get(name).assign(name === "position" ? vec4(0.0, 0.0, 2.0, 1.0) : (TSL as Record<string, TslNode>)[type](0));
+      out
+        .get(name)
+        .assign(
+          name === "position"
+            ? vec4(0.0, 0.0, 2.0, 1.0)
+            : (TSL as Record<string, TslNode>)[type](0),
+        );
     }
 
-    const i = instanceIndex.mul(uint(quads)).add(vertexIndex.shiftRight(uint(2))).toVar();
+    const i = instanceIndex
+      .mul(uint(quads))
+      .add(vertexIndex.shiftRight(uint(2)))
+      .toVar();
     const index = select(i.lessThan(count), order(i), projected.count).toVar();
     If(index.lessThan(projected.count), () => {
       // In stereo the view index picks the eye's words
       const words = projection.loadWords(projected, eyes, index);
       const head = words.slice(0, projection.headWords);
-      const eye = words.slice(head.length, head.length + projection.eyeWords).map((word, k) =>
-        eyes === 1 ? word : select(v.equal(uint(0)), word, words[head.length + projection.eyeWords + k]).toVar());
-      projection.vertexStage({ head, eye, view: SplatCamera.eye(v), corner: quadCorner(vertexIndex), params, out });
+      const eye = words
+        .slice(head.length, head.length + projection.eyeWords)
+        .map((word, k) =>
+          eyes === 1
+            ? word
+            : select(
+                v.equal(uint(0)),
+                word,
+                words[head.length + projection.eyeWords + k],
+              ).toVar(),
+        );
+      projection.vertexStage({
+        head,
+        eye,
+        view: SplatCamera.eye(v),
+        corner: quadCorner(vertexIndex),
+        params,
+        out,
+      });
     });
 
     for (const name of Object.keys(varyings)) {
@@ -164,7 +225,9 @@ function drawNodes({ projection, eyes, projected, order, count, quads }: DrawOpt
     return out.get("position");
   });
 
-  const fragment = new SplatOutputNode(() => projection.fragmentStage({ varyings, params, view: SplatCamera.eye(v) }));
+  const fragment = new SplatOutputNode(() =>
+    projection.fragmentStage({ varyings, params, view: SplatCamera.eye(v) }),
+  );
   return { vertexNode: vertex(), fragmentNode: TSL.nodeObject(fragment) };
 }
 
@@ -174,17 +237,37 @@ function drawNodes({ projection, eyes, projected, order, count, quads }: DrawOpt
 export function outputIsLinear(renderer: WebGPURenderer) {
   const target = renderer.getRenderTarget();
   if (target === null) {
-    if (renderer.xr.isPresenting && (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) {
-      const binding = (renderer.xr as unknown as { getWebGPUBinding?: () => { getPreferredColorFormat(): string } | null }).getWebGPUBinding?.();
+    if (
+      renderer.xr.isPresenting &&
+      (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
+    ) {
+      const binding = (
+        renderer.xr as unknown as {
+          getWebGPUBinding?: () => { getPreferredColorFormat(): string } | null;
+        }
+      ).getWebGPUBinding?.();
       return binding?.getPreferredColorFormat().endsWith("-srgb") === true;
     }
-    return (renderer as unknown as { needsFrameBufferTarget?: boolean }).needsFrameBufferTarget === true && !hdrToneMappingActive(renderer);
+    return (
+      (renderer as unknown as { needsFrameBufferTarget?: boolean })
+        .needsFrameBufferTarget === true && !hdrToneMappingActive(renderer)
+    );
   }
   // Inside a render, three's framebuffer target is the current one
-  if ((target as { isPostProcessingRenderTarget?: boolean }).isPostProcessingRenderTarget && hdrToneMappingActive(renderer)) {
+  if (
+    (target as { isPostProcessingRenderTarget?: boolean })
+      .isPostProcessingRenderTarget &&
+    hdrToneMappingActive(renderer)
+  ) {
     return false;
   }
   // In a multiple-render-target pass the color goes to the texture named output
-  const texture = (renderer.getMRT() !== null && target.textures.find(({ name }) => name === "output")) || target.texture;
-  return texture.colorSpace === THREE.SRGBColorSpace || texture.type !== THREE.UnsignedByteType;
+  const texture =
+    (renderer.getMRT() !== null &&
+      target.textures.find(({ name }) => name === "output")) ||
+    target.texture;
+  return (
+    texture.colorSpace === THREE.SRGBColorSpace ||
+    texture.type !== THREE.UnsignedByteType
+  );
 }

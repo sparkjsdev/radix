@@ -19,7 +19,10 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
   // log2 and mask of the bound layout's height
   private yBits: TslNode;
   private yMask: TslNode;
-  private channels: Record<string, { format: ArrayFormat; texelFormat: ArrayFormat; node: TslNode }> = {};
+  private channels: Record<
+    string,
+    { format: ArrayFormat; texelFormat: ArrayFormat; node: TslNode }
+  > = {};
 
   /** Builds the store's shader code from a bundle definition. */
   constructor(def: D) {
@@ -31,9 +34,15 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
       const { scalar, components } = ArrayFormats.info(format);
       const texelFormat = ArrayFormats.make(scalar, components * def.packing);
       if (!gpuFormatInfo(texelFormat).storable) {
-        throw new Error(`Channel ${label}: ${texelFormat} cannot be a storage texture`);
+        throw new Error(
+          `Channel ${label}: ${texelFormat} cannot be a storage texture`,
+        );
       }
-      this.channels[label] = { format, texelFormat, node: storageTexture(placeholder(texelFormat)) };
+      this.channels[label] = {
+        format,
+        texelFormat,
+        node: storageTexture(placeholder(texelFormat)),
+      };
     }
   }
 
@@ -46,15 +55,21 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
   bind(arrays: GpuArrays<Schema, true>, name: string): this {
     const target = arrays.bundle(name);
     if (target.def.packing !== this.def.packing) {
-      throw new Error(`Bundle ${name} has packing ${target.def.packing}, the store ${this.def.packing}`);
+      throw new Error(
+        `Bundle ${name} has packing ${target.def.packing}, the store ${this.def.packing}`,
+      );
     }
     for (const [label, channel] of Object.entries(this.channels)) {
       const texture = target.channels[label];
       if (texture?.format !== channel.format) {
-        throw new Error(`Channel ${name}.${label} missing or not ${channel.format}`);
+        throw new Error(
+          `Channel ${name}.${label} missing or not ${channel.format}`,
+        );
       }
       if (!texture.storage) {
-        throw new Error(`Channel ${name}.${label} is not a storage texture (GpuArrays with storage: true)`);
+        throw new Error(
+          `Channel ${name}.${label} is not a storage texture (GpuArrays with storage: true)`,
+        );
       }
       channel.node.value = texture.texture;
     }
@@ -71,7 +86,9 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
    */
   store(channel: keyof D["channels"] & string, index: TslNode, value: TslNode) {
     if (this.def.packing !== 1) {
-      throw new Error("store() writes unpacked bundles; use storeTexel() for whole packed texels");
+      throw new Error(
+        "store() writes unpacked bundles; use storeTexel() for whole packed texels",
+      );
     }
     this.storeTexel(channel, index, value);
   }
@@ -83,14 +100,22 @@ export class WgpuArrayStore<D extends BundleDef = BundleDef> {
    * @param value A value of the texel format, so packing 2 of "uint32x2" takes
    *   a uvec4.
    */
-  storeTexel(channel: keyof D["channels"] & string, texel: TslNode, value: TslNode) {
+  storeTexel(
+    channel: keyof D["channels"] & string,
+    texel: TslNode,
+    value: TslNode,
+  ) {
     const entry = this.channels[channel];
     if (!entry) {
       throw new Error(`Channel ${channel} not in the store's bundle`);
     }
 
     const { x, y, layer } = texelCoord(uint(texel), this.yBits, this.yMask);
-    textureStore(entry.node.depth(int(layer)), uvec2(x, y), widen(entry.texelFormat, value));
+    textureStore(
+      entry.node.depth(int(layer)),
+      uvec2(x, y),
+      widen(entry.texelFormat, value),
+    );
   }
 }
 
@@ -100,7 +125,12 @@ const placeholders = new Map<string, THREE.Texture>();
 function placeholder(texelFormat: ArrayFormat) {
   let texture = placeholders.get(texelFormat);
   if (!texture) {
-    texture = makeArrayTexture(`radix_storePlaceholder_${texelFormat}`, texelFormat, TextureLayout.for(1), { storage: true });
+    texture = makeArrayTexture(
+      `radix_storePlaceholder_${texelFormat}`,
+      texelFormat,
+      TextureLayout.for(1),
+      { storage: true },
+    );
     placeholders.set(texelFormat, texture);
   }
   return texture;

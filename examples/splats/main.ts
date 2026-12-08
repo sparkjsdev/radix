@@ -19,10 +19,32 @@
 import * as THREE from "three";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import {
-  CameraControls, GpuArrays, GpuProfiler, GpuShPalette, Sh, SplatCollection, SplatRenderer, Splats, createRenderer, getGpuCaps, loadSplatFile, writeSplats,
-  type ArrayData, type ProjectionMethod, type ShPalette, type ShTarget, type SortKeyBits, type SplatSource,
+  CameraControls,
+  GpuArrays,
+  GpuProfiler,
+  GpuShPalette,
+  Sh,
+  SplatCollection,
+  SplatRenderer,
+  Splats,
+  createRenderer,
+  getGpuCaps,
+  loadSplatFile,
+  writeSplats,
+  type ArrayData,
+  type ProjectionMethod,
+  type ShPalette,
+  type ShTarget,
+  type SortKeyBits,
+  type SplatSource,
 } from "@sparkjsdev/radix";
-import { SCANS, creditHtml, scanRotation, skyTexture, type Scan } from "./catalog.js";
+import {
+  SCANS,
+  creditHtml,
+  scanRotation,
+  skyTexture,
+  type Scan,
+} from "./catalog.js";
 import { makeGui } from "./gui.js";
 import { formatCount, makeQuickBar } from "./quickBar.js";
 
@@ -35,10 +57,15 @@ const picker = document.getElementById("picker") as HTMLInputElement;
 
 const gpu = params.get("gpu");
 const hdr = params.get("hdr");
-const renderer = await createRenderer({ backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto", profile: true, hdr: hdr === "1" ? true : hdr === "0" ? false : "auto" });
+const renderer = await createRenderer({
+  backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+  profile: true,
+  hdr: hdr === "1" ? true : hdr === "0" ? false : "auto",
+});
 const caps = getGpuCaps(renderer);
 const webgpu = caps.backend === "webgpu";
-const profiler = renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
+const profiler =
+  renderer.inspector instanceof GpuProfiler ? renderer.inspector : undefined;
 if (profiler) {
   profiler.active = params.get("profile") === "1";
 }
@@ -46,7 +73,9 @@ document.body.prepend(renderer.domElement);
 
 // What the bar and the panel set beyond the splat renderer's own settings
 export const state = {
-  layout: (params.get("layout") === "packed" ? "packedSplats" : "extSplats") as "extSplats" | "packedSplats",
+  layout: (params.get("layout") === "packed" ? "packedSplats" : "extSplats") as
+    | "extSplats"
+    | "packedSplats",
   stereo: params.get("stereo") === "1",
   devicePixels: params.get("dpr") !== "0",
   gizmo: "off" as "off" | "translate" | "rotate" | "scale",
@@ -54,7 +83,11 @@ export const state = {
   background: { r: 0, g: 0, b: 0 },
   exportFormat: "rdx" as "rdx" | "ply" | "compressed-ply" | "spz",
   // The SH codec files load into (false: skipped)
-  sh: (params.get("sh") === "0" ? false : params.get("sh") === "packed" ? "packed" : "ext") as ShTarget,
+  sh: (params.get("sh") === "0"
+    ? false
+    : params.get("sh") === "packed"
+      ? "packed"
+      : "ext") as ShTarget,
 };
 export type ViewerState = typeof state;
 
@@ -64,9 +97,18 @@ renderer.setSize(innerWidth, innerHeight);
 
 const scene = new THREE.Scene();
 const background = new THREE.Color();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.01,
+  1000,
+);
 camera.position.set(0, 0, 3);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, settings: { mode: "orbit" } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit" },
+});
 controls.lookAt(new THREE.Vector3());
 
 let data: ArrayData | undefined;
@@ -96,26 +138,40 @@ splats.renderOrder = -1;
 scene.add(splats);
 
 // A file's name without its folder or extension
-const baseName = (name: string) => name.replace(/[?#].*$/, "").split("/").pop()!.replace(/\.\w+$/, "") || name;
+const baseName = (name: string) =>
+  name
+    .replace(/[?#].*$/, "")
+    .split("/")
+    .pop()!
+    .replace(/\.\w+$/, "") || name;
 
 const tasks = new Map<object, string>();
 function startTask(label: string) {
   const key = {};
   tasks.set(key, `${label}...`);
   return {
-    progress: (fraction: number, stage: string) => tasks.set(key, `${label}: ${stage} ${Math.round(fraction * 100)}%`),
+    progress: (fraction: number, stage: string) =>
+      tasks.set(key, `${label}: ${stage} ${Math.round(fraction * 100)}%`),
     done: () => tasks.delete(key),
   };
 }
 
 function showError(message: string) {
-  const item = Object.assign(document.createElement("div"), { className: "toast-item", textContent: message });
-  const close = Object.assign(document.createElement("button"), { textContent: "×", title: "Dismiss", onclick: () => item.remove() });
+  const item = Object.assign(document.createElement("div"), {
+    className: "toast-item",
+    textContent: message,
+  });
+  const close = Object.assign(document.createElement("button"), {
+    textContent: "×",
+    title: "Dismiss",
+    onclick: () => item.remove(),
+  });
   item.append(close);
   toast.append(item);
   setTimeout(() => item.remove(), 12000);
 }
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 const flipFiles = params.get("flip") !== "0";
 let loadRequest = 0;
@@ -124,7 +180,13 @@ async function open(name: string, source: SplatSource, scan?: Scan) {
   const request = ++loadRequest;
   const task = startTask(baseName(name));
   try {
-    const loaded = await loadSplatFile(source, { name, worker: true, layout: state.layout, sh: state.sh, onProgress: task.progress });
+    const loaded = await loadSplatFile(source, {
+      name,
+      worker: true,
+      layout: state.layout,
+      sh: state.sh,
+      onProgress: task.progress,
+    });
     if (request !== loadRequest) {
       return;
     }
@@ -138,12 +200,20 @@ async function open(name: string, source: SplatSource, scan?: Scan) {
       fileArrays.dispose();
       paletteArrays?.dispose();
     };
-    splats.collection = new SplatCollection([SplatCollection.arrays(fileArrays, { matrixWorld: model.matrixWorld, shPalette: paletteArrays, release })]);
+    splats.collection = new SplatCollection([
+      SplatCollection.arrays(fileArrays, {
+        matrixWorld: model.matrixWorld,
+        shPalette: paletteArrays,
+        release,
+      }),
+    ]);
     const reloaded = current?.source === source;
     current = { name, source, scan };
     credit.innerHTML = scan?.credit ? creditHtml(scan.credit) : "";
     if (Splats.findLodTree(loaded.splats)) {
-      showError(`${baseName(name)} has a LoD tree: every node is drawn (no LoD rendering yet)`);
+      showError(
+        `${baseName(name)} has a LoD tree: every node is drawn (no LoD rendering yet)`,
+      );
     }
     if (!reloaded) {
       place(scan);
@@ -173,7 +243,8 @@ picker.addEventListener("change", () => {
   picker.value = "";
 });
 
-const dragsFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") === true;
+const dragsFiles = (event: DragEvent) =>
+  event.dataTransfer?.types.includes("Files") === true;
 addEventListener("dragover", (event) => {
   if (dragsFiles(event)) {
     event.preventDefault();
@@ -197,7 +268,13 @@ addEventListener("drop", (event) => {
 function place(scan?: Scan) {
   model.position.set(0, 0, 0);
   model.scale.setScalar(1);
-  model.quaternion.copy(scan ? scanRotation(scan) : flipFiles ? new THREE.Quaternion(1, 0, 0, 0) : new THREE.Quaternion());
+  model.quaternion.copy(
+    scan
+      ? scanRotation(scan)
+      : flipFiles
+        ? new THREE.Quaternion(1, 0, 0, 0)
+        : new THREE.Quaternion(),
+  );
   splats.objectParams.blurAmount = scan?.preBlur ? 0 : 0.3;
   splats.objectParams.preBlurAmount = scan?.preBlur ? 0.3 : 0;
   state.sky = scan?.sky ?? false;
@@ -229,7 +306,11 @@ function frame() {
   }
   const { bundle } = Splats.get(data);
   const samples = Math.min(data.count, 65536);
-  const axes = [new Float32Array(samples), new Float32Array(samples), new Float32Array(samples)];
+  const axes = [
+    new Float32Array(samples),
+    new Float32Array(samples),
+    new Float32Array(samples),
+  ];
   const center = { x: 0, y: 0, z: 0 };
   for (let s = 0; s < samples; s += 1) {
     Splats.loadCenter(bundle, Math.floor((s * data.count) / samples), center);
@@ -241,7 +322,10 @@ function frame() {
   axes.forEach((values, axis) => {
     values.sort();
     lo.setComponent(axis, values[Math.floor(samples * 0.02)]);
-    hi.setComponent(axis, values[Math.min(samples - 1, Math.floor(samples * 0.98))]);
+    hi.setComponent(
+      axis,
+      values[Math.min(samples - 1, Math.floor(samples * 0.98))],
+    );
   });
   model.updateMatrixWorld();
   const box = new THREE.Box3(lo, hi).applyMatrix4(model.matrixWorld);
@@ -251,7 +335,9 @@ function frame() {
   camera.near = size / 1000;
   camera.far = size * 50;
   camera.updateProjectionMatrix();
-  camera.position.copy(middle).add(new THREE.Vector3(0, size * 0.2, size * 1.25));
+  camera.position
+    .copy(middle)
+    .add(new THREE.Vector3(0, size * 0.2, size * 1.25));
   controls.lookAt(middle);
 }
 
@@ -269,9 +355,16 @@ async function exportFile() {
   const task = startTask(name);
   exporting = true;
   try {
-    const bytes = await writeSplats(data, state.exportFormat, { worker: true, shPalette, onProgress: task.progress });
+    const bytes = await writeSplats(data, state.exportFormat, {
+      worker: true,
+      shPalette,
+      onProgress: task.progress,
+    });
     const url = URL.createObjectURL(new Blob([bytes]));
-    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    Object.assign(document.createElement("a"), {
+      href: url,
+      download: name,
+    }).click();
     URL.revokeObjectURL(url);
   } catch (error) {
     showError(`Export: ${errorText(error)}`);
@@ -282,9 +375,17 @@ async function exportFile() {
 }
 
 const gui = makeGui({
-  state, webgpu, hdr: caps.hdr, renderer, profiler, splats, model, controls,
+  state,
+  webgpu,
+  hdr: caps.hdr,
+  renderer,
+  profiler,
+  splats,
+  model,
+  controls,
   actions: {
-    reload: () => current && void open(current.name, current.source, current.scan),
+    reload: () =>
+      current && void open(current.name, current.source, current.scan),
     flip,
     frame,
     resetView,
@@ -292,23 +393,41 @@ const gui = makeGui({
   },
 });
 const bar = makeQuickBar(document.getElementById("bar")!, {
-  state, webgpu, splats, controls,
+  state,
+  webgpu,
+  splats,
+  controls,
   sample: () => current?.scan,
   shDegree: () => shDegree,
   actions: { pickFile: () => picker.click(), openUrl, openSample },
 });
 
 const gizmo = new TransformControls(camera, renderer.domElement);
-gizmo.addEventListener("dragging-changed", (event) => (controls.enabled = !event.value));
+gizmo.addEventListener(
+  "dragging-changed",
+  (event) => (controls.enabled = !event.value),
+);
 gizmo.addEventListener("objectChange", () => gui.refresh());
 scene.add(gizmo.getHelper());
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement | null;
-  if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || event.metaKey || event.ctrlKey) {
+  if (
+    target?.tagName === "INPUT" ||
+    target?.tagName === "TEXTAREA" ||
+    event.metaKey ||
+    event.ctrlKey
+  ) {
     return;
   }
-  const mode = ({ Digit1: "translate", Digit2: "rotate", Digit3: "scale", Escape: "off" } as Record<string, ViewerState["gizmo"]>)[event.code];
+  const mode = (
+    {
+      Digit1: "translate",
+      Digit2: "rotate",
+      Digit3: "scale",
+      Escape: "off",
+    } as Record<string, ViewerState["gizmo"]>
+  )[event.code];
   if (mode) {
     state.gizmo = mode;
     gui.refresh();
@@ -316,7 +435,11 @@ addEventListener("keydown", (event) => {
 });
 
 // Two eyes 64 mm apart, side by side
-const eyes = [0, 1].map(() => Object.assign(new THREE.PerspectiveCamera(), { viewport: new THREE.Vector4() }));
+const eyes = [0, 1].map(() =>
+  Object.assign(new THREE.PerspectiveCamera(), {
+    viewport: new THREE.Vector4(),
+  }),
+);
 const stereoCamera = new THREE.ArrayCamera(eyes);
 stereoCamera.add(...eyes);
 
@@ -345,9 +468,19 @@ function report(shown: THREE.Camera) {
   const total = arrays?.count ?? 0;
   bar.monitor((frames * 1000) / (now - lastReport), total);
   const sh = data && Sh.find(data.bundles);
-  const shText = sh ? `, SH ${sh.degree} ${sh.codec}` : shPalette ? `, SH ${shPalette.degree} ${shPalette.codec} palette` : "";
-  const file = current ? `${baseName(current.name)} (${state.layout === "extSplats" ? "ext" : "packed"}${shText})` : "none";
-  const show = (drawn: number) => gui.monitor({ file, drawn: `${formatCount(drawn)} of ${formatCount(total)}` });
+  const shText = sh
+    ? `, SH ${sh.degree} ${sh.codec}`
+    : shPalette
+      ? `, SH ${shPalette.degree} ${shPalette.codec} palette`
+      : "";
+  const file = current
+    ? `${baseName(current.name)} (${state.layout === "extSplats" ? "ext" : "packed"}${shText})`
+    : "none";
+  const show = (drawn: number) =>
+    gui.monitor({
+      file,
+      drawn: `${formatCount(drawn)} of ${formatCount(total)}`,
+    });
   if (splats.sortMode === "gpu") {
     void splats.readSortedCount().then(show);
   } else {
@@ -368,7 +501,14 @@ renderer.setAnimationLoop(() => {
   controls.update();
   bar.refresh();
 
-  scene.background = state.sky ? skyTexture() : background.setRGB(state.background.r, state.background.g, state.background.b, THREE.SRGBColorSpace);
+  scene.background = state.sky
+    ? skyTexture()
+    : background.setRGB(
+        state.background.r,
+        state.background.g,
+        state.background.b,
+        THREE.SRGBColorSpace,
+      );
   gizmo.enabled = state.gizmo !== "off";
   if (state.gizmo === "off") {
     gizmo.detach();
@@ -389,7 +529,12 @@ renderer.setAnimationLoop(() => {
   if (performance.now() - lastReport > 500) {
     report(shown);
   }
-  status.textContent = tasks.size > 0 ? [...tasks.values()].join("\n") : arrays ? "" : "Drop a .ply, .spz, .rad or .rdx file anywhere, or Open...";
+  status.textContent =
+    tasks.size > 0
+      ? [...tasks.values()].join("\n")
+      : arrays
+        ? ""
+        : "Drop a .ply, .spz, .rad or .rdx file anywhere, or Open...";
   gui.frameEnd();
 });
 
@@ -408,5 +553,25 @@ if (url && !SCANS[scan]) {
 }
 
 Object.assign(window, {
-  radixSplats: { renderer, scene, camera, controls, splats, model, gizmo, state, gui, bar, open, openUrl, openSample, frame, resetView, flip, exportFile, data: () => data, arrays: () => arrays },
+  radixSplats: {
+    renderer,
+    scene,
+    camera,
+    controls,
+    splats,
+    model,
+    gizmo,
+    state,
+    gui,
+    bar,
+    open,
+    openUrl,
+    openSample,
+    frame,
+    resetView,
+    flip,
+    exportFile,
+    data: () => data,
+    arrays: () => arrays,
+  },
 });
