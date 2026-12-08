@@ -1,7 +1,7 @@
 // Runs the GPU test page (test/gpu/) in headless Chrome and prints its failures and totals
 //
-//   npm run build:test && npm run serve
-//   npm run check:test [-- options]
+//   npm run build:test && npm start
+//   npm run test:browser [-- options]
 //   --base <url>   the server (default http://localhost:8000)
 //   --gpu <name>   webgpu | webgpu-gl (default both)
 import { chromium } from "playwright-core";

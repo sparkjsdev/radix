@@ -1,6 +1,6 @@
 // Checks src/core in Node
 //
-//   npm run check:core
+//   npm test
 import {
   ArrayData,
   Axes,

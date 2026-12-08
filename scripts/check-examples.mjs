@@ -1,7 +1,7 @@
 // Checks in headless Chrome that each built example page and Spark port draws
 //
-//   npm run build && npm run serve
-//   npm run check:examples [-- options]
+//   npm run build && npm start
+//   npm run test:e2e [-- options]
 //   --base <url>      the server (default http://localhost:8000, the site's http://localhost:8002)
 //   --gpu <name>      webgpu | webgpu-gl (default both)
 //   --only <names>    comma-separated pages, such as hello-world,splats (default all)

@@ -141,7 +141,7 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 
 ## In a browser
 
-`npm run build` (or `npm run docs` alone) writes these pages as HTML to `ref/`, and the docs site links to them. Start at [index.html](index.html). Run `npm run serve` and open `http://localhost:8000/docs/`: the pages also open from disk in Chrome, but some editor previews do not follow links between `file://` pages. The site has these pages of its own:
+`npm run build` (or `npm run docs` alone) writes these pages as HTML to `ref/`, and the docs site links to them. Start at [index.html](index.html). Run `npm start` and open `http://localhost:8000/docs/`: the pages also open from disk in Chrome, but some editor previews do not follow links between `file://` pages. The site has these pages of its own:
 
 - [index.html](index.html): the front page, with a summary of Radix and a map of its layers
 - [why.html](why.html): a comparison with SparkJS

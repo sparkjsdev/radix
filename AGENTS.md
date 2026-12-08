@@ -19,8 +19,8 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 
 From a clean checkout: `npm install` (its `prepare` builds `dist/`),
 `npm run build` (`dist/`, `build/examples/`, `build/test/` and `docs/ref/`;
-`npm run build:watch` rebuilds the library, the examples and `docs/ref/`),
-`npm run serve`, then open `http://localhost:8000/build/examples/index.html`
+`npm run watch` rebuilds the library, the examples and `docs/ref/`),
+`npm start`, then open `http://localhost:8000/build/examples/index.html`
 (the examples and Spark ports), `http://localhost:8000/docs/index.html` (the
 docs) and `http://localhost:8000/build/test/gpu/index.html` (the GPU checks).
 After `npm run build:site`, `http://localhost:8000/build/site/` is the landing
@@ -54,7 +54,7 @@ Docs live in `docs/`, in two forms:
   whose two index pages load the bar with `data-section="examples"`),
   Source (GitHub, or the static site's source pages) and Reference (`ref/`).
   Sections end in "See also" links into `ref/`. To browse it, run
-  `npm run serve` and open `http://localhost:8000/docs/`
+  `npm start` and open `http://localhost:8000/docs/`
   (`file://` works in Chrome, but some editor previews do not follow links).
 
 The docs call the module Radix (imports say `@sparkjsdev/radix`). Write them
@@ -64,18 +64,18 @@ labels ("Summary:", "Result:").
 
 `npm run docs` (`scripts/build-docs.mjs`, also run by
 `build`) writes `docs/ref/*.html` from the Markdown (generated
-and gitignored: do not edit `ref/`); `npm run check:docs` writes
+and gitignored: do not edit `ref/`); `npm run test:docs` writes
 them and fails on a broken relative link or anchor in any `.md` or `.html`
 page, or an export on no `.md` page. Update the docs with the code, then run
 the check.
 
 ## Checks
 
-`npm run check` runs every check that needs only Node: `npm run typecheck`,
+The checks that need only Node: `npm run typecheck`,
 `npm run lint` (oxlint, which also enforces the layer imports below),
-`npm run format:check`, `npm run check:core` and `npm run check:docs`. With
-`npm run build` and `npm run serve` running: `npm run check:test` (the GPU
-test page on both backends) and `npm run check:examples` (every example page
+`npm run format:check`, `npm test` and `npm run test:docs`. With
+`npm run build` and `npm start` running: `npm run test:browser` (the GPU
+test page on both backends) and `npm run test:e2e` (every example page
 and Spark port on both backends; `-- --only splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
@@ -131,7 +131,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
 
 - `core/` (`@sparkjsdev/radix/core`): no three.js, no DOM, so it runs in the
   browser, in workers and in Node (typechecked by `tsconfig.core.json`,
-  checked by `npm run check:core`). `ArrayFormats`, `TextureLayout`,
+  checked by `npm test`). `ArrayFormats`, `TextureLayout`,
   `defineBundle`, `ArrayData` (with `transferables`, and `INDICES`: the one
   index-list bundle, for draw orders and subsets), `Compression`,
   progress, `RdxFile`, the CPU splat codecs and access (`Splats`,
@@ -223,7 +223,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
 - Pages: the GPU test page `test/gpu/` (bundled with three and the
   library's sources by `scripts/build-test.mjs` into
   `build/test/gpu/index.html`, since the tests deep-import internals;
-  `?gpu=webgpu | webgpu-gl`, `?run=0`; `npm run check:test` runs both
+  `?gpu=webgpu | webgpu-gl`, `?run=0`; `npm run test:browser` runs both
   headless; `sceneTests.ts` checks collections, renderers and views, modifiers,
   the program cache, CPU orders, release, requestSort and onInvalidate;
   `projectionTests.ts` checks projections an app defines, the sort
@@ -255,12 +255,12 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   `npm run convert:ply` streams PLY files past 2 GiB into RDX.
 - `examples/`: TypeScript sources of static pages on the
   `dist/radix.module.js` bundle. `npm run build`
-  (`npm run build:watch` too) builds the bundle and runs
+  (`npm run watch` too) builds the bundle and runs
   `scripts/build-examples.mjs`, which strips each `.ts` file's types
   (Node's `module.stripTypeScriptTypes`: lines and columns stay put, no
   source maps) and copies everything else into `build/examples/`
   (HTML with page-relative import maps; links name `index.html`, never a
-  folder, since a bucket serves no folder index), served by `npm run serve` at
+  folder, since a bucket serves no folder index), served by `npm start` at
   `http://localhost:8000/build/examples/` (`index.html` lists the
   pages, each with a WebGL2 link). `tsconfig.examples.json` checks
   them (part of `npm run typecheck`) with `erasableSyntaxOnly`: no enums,
@@ -293,7 +293,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   data in a subfolder (`rdx/`,
   `rdx-sh/`, `spz/`, `sogs/`, `lcc/`, `lcc2/`, `doom/`, `quake/`). Files in a
   dated folder are never replaced, so the pages' addresses (the catalogs,
-  `DATA_ROOT`) stay valid. `npm run check:examples` loads them with the Spark
+  `DATA_ROOT`) stay valid. `npm run test:e2e` loads them with the Spark
   ports. `sogs/` holds mirrors of third-party files (`examples/sogs/catalog.ts`
   lists their sources) and Sutro converted with PlayCanvas's splat-transform
   (`npx @playcanvas/splat-transform`, 3.10 for the decimation):
@@ -322,7 +322,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   and `splat-texture` ports define projections (Spark's custom splat
   shaders); `splat-texture` follows Spark 2.1's example, gone from 2.3.1.
   They import only the bundle and three, never
-  the library's sources; `npm run check:examples` loads every page
+  the library's sources; `npm run test:e2e` loads every page
   on both backends.
 - Larger demos, each self-contained in its folder (it copies what it needs):
   - `examples/mpm/` (`radixMpm`: `ready`, `stats()`, `benchmark()`,
@@ -490,7 +490,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   voted up to `kept.ts`.
 - Static site: `npm run build:site` (`scripts/build-site.mjs`)
   builds `build/site/` (gitignored), one folder to preview
-  (`npm run serve:site`, :8002, `scripts/site.types` serves
+  (`npm run preview`, :8002, `scripts/site.types` serves
   sources as text) and copy to any static host: the bundle and built examples,
   the docs, every `src/` and `examples/` `.ts` and each repo file the docs
   link to (raw and as a highlighted `<file>.html` page with a file tree,
@@ -506,7 +506,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
-  `RADIX_DATA_URL`. `npm run check:examples -- --base http://localhost:8002`
+  `RADIX_DATA_URL`. `npm run test:e2e -- --base http://localhost:8002`
   checks the site's pages. `npm run build:single` (`scripts/build-single.mjs`,
   run by the site build) writes each example page but the Spark ports
   as one HTML file, `build/examples/<name>/<name>.html` (linked as
@@ -518,7 +518,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   license comments, and each page ends with both `THIRD_PARTY_NOTICES.txt`
   files, the root's and `examples/`'s, as a comment. The files need http(s):
   Chrome starts no module workers from a page opened from disk.
-  `npm run check:examples -- --single` checks them.
+  `npm run test:e2e -- --single` checks them.
 
 ## Rendering
 

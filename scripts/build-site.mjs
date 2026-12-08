@@ -557,7 +557,7 @@ ${ICON}
 cd radix
 npm install
 npm run build   # dist/, the example pages and the test pages
-npm run serve   # http://localhost:8000</code></pre>
+npm start       # http://localhost:8000</code></pre>
 <p>Then open:</p>
 <ul>
   <li>Examples and Spark ports: <code>http://localhost:8000/build/examples/</code></li>
@@ -565,7 +565,7 @@ npm run serve   # http://localhost:8000</code></pre>
 </ul>
 <p>To build and preview this site:</p>
 <pre class="lang-sh"><code>npm run build:site   # into build/site/
-npm run serve:site   # http://localhost:8002/</code></pre>
+npm run preview      # http://localhost:8002/</code></pre>
 
 <h2>On this site</h2>
 <div class="next-cards">
@@ -635,4 +635,4 @@ if (broken.length) {
   process.exit(1);
 }
 console.log(`Data:    ${DATA_URL}
-Preview: npm run serve:site, then http://localhost:8002/`);
+Preview: npm run preview, then http://localhost:8002/`);
