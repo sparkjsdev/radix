@@ -101,7 +101,11 @@ urlInput.form?.addEventListener("submit", (event) => {
   load(urlInput.value).catch(page.fail);
 });
 
-save.addEventListener("click", async () => {
+save.addEventListener("click", () => {
+  saveSpz().catch(page.fail);
+});
+
+async function saveSpz() {
   if (!shown) {
     return;
   }
@@ -115,7 +119,7 @@ save.addEventListener("click", async () => {
   });
   link.click();
   URL.revokeObjectURL(link.href);
-});
+}
 
 const url = new URLSearchParams(location.search).get("url");
 if (url) {

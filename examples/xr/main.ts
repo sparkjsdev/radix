@@ -283,7 +283,7 @@ function offerSession(b: Build) {
     .catch((error) => console.error("offerSession", error));
 }
 
-enterButton.addEventListener("click", async () => {
+async function enterVr() {
   enterButton.disabled = true;
   try {
     await startSession(
@@ -293,7 +293,8 @@ enterButton.addEventListener("click", async () => {
     console.error("requestSession", error);
     enterButton.disabled = false;
   }
-});
+}
+enterButton.addEventListener("click", () => void enterVr());
 
 // Turns re-sort too, since the guard band follows the view direction
 const sortedAt = new THREE.Vector3(Infinity, 0, 0);
