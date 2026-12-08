@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { splatViewIndex } from "./viewIndex";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { splatViewIndex } from "./viewIndex.js";
 
 const { uint, uniform, uniformArray } = TSL;
 

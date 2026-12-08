@@ -1,15 +1,15 @@
-import type { BundleDef } from "../core/bundles";
-import { Splats, type BundleLike, type SplatLayout } from "../core/splats";
-import { GpuArrayReader } from "./GpuArrayReader";
-import type { GpuArrays } from "./GpuArrays";
-import { GpuEncoding } from "./encoding.tsl";
+import type { BundleDef } from "../core/bundles.js";
+import { Splats, type BundleLike, type SplatLayout } from "../core/splats.js";
+import { GpuArrayReader } from "./GpuArrayReader.js";
+import type { GpuArrays } from "./GpuArrays.js";
+import { GpuEncoding } from "./encoding.tsl.js";
 import {
   GpuSplats,
   type CovSplatNode,
   type PbrNode,
   type SplatNode,
-} from "./splats.tsl";
-import { TSL, type TslNode } from "./tsl";
+} from "./splats.tsl.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const { float, uint, uintBitsToFloat, uniform, vec3, vec4 } = TSL;
 

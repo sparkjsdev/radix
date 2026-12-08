@@ -1,16 +1,16 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { defineBundle } from "../core/bundles";
+import { defineBundle } from "../core/bundles.js";
 import {
   Sh,
   ShPalette,
   type FoundSh,
   type ShCodecName,
   type ShDegree,
-} from "../core/sh";
-import { GpuArrayReader } from "./GpuArrayReader";
-import { GpuArrays } from "./GpuArrays";
-import { GpuEncoding } from "./encoding.tsl";
-import { TSL, type TslNode } from "./tsl";
+} from "../core/sh.js";
+import { GpuArrayReader } from "./GpuArrayReader.js";
+import { GpuArrays } from "./GpuArrays.js";
+import { GpuEncoding } from "./encoding.tsl.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   If,

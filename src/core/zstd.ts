@@ -1,5 +1,5 @@
 import { decompress as fzstdDecompress } from "fzstd";
-import { pipe } from "./compress";
+import { pipe } from "./compress.js";
 
 interface ZlibZstd {
   zstdCompressSync(

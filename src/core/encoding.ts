@@ -1,4 +1,4 @@
-import type { Quat, Rgb, Vec3 } from "./math";
+import type { Quat, Rgb, Vec3 } from "./math.js";
 
 const floatViews = new WeakMap<Uint32Array, Float32Array<ArrayBuffer>>();
 

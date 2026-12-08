@@ -1,14 +1,14 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { WgpuBuffer } from "./WgpuBuffer";
-import { WgpuCompute, WgpuComputeBatch, requireWebGPU } from "./WgpuCompute";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { WgpuBuffer } from "./WgpuBuffer.js";
+import { WgpuCompute, WgpuComputeBatch, requireWebGPU } from "./WgpuCompute.js";
 import {
   SCAN_WORKGROUP,
   scanTier,
   threadRank,
   workgroupExclusiveScan,
   type ScanTier,
-} from "./workgroupScan";
+} from "./workgroupScan.js";
 
 const { If, Loop, select, uint, uniform, workgroupArray } = TSL;
 

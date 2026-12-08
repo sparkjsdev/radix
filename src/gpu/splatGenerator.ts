@@ -1,14 +1,14 @@
 import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData } from "../core/ArrayData";
-import type { ShCodecName, ShDegree } from "../core/sh";
-import { Splats, type BundleLike, type SplatLayout } from "../core/splats";
-import { GpuArrayReader } from "./GpuArrayReader";
-import { GpuArrays } from "./GpuArrays";
-import { GpuShReader } from "./sh.tsl";
-import { GpuSplatReader } from "./splatAccess";
-import type { CovSplatNode, SplatNode } from "./splats.tsl";
-import { TSL, type TslNode } from "./tsl";
+import { ArrayData } from "../core/ArrayData.js";
+import type { ShCodecName, ShDegree } from "../core/sh.js";
+import { Splats, type BundleLike, type SplatLayout } from "../core/splats.js";
+import { GpuArrayReader } from "./GpuArrayReader.js";
+import { GpuArrays } from "./GpuArrays.js";
+import { GpuShReader } from "./sh.tsl.js";
+import { GpuSplatReader } from "./splatAccess.js";
+import type { CovSplatNode, SplatNode } from "./splats.tsl.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const { uniform } = TSL;
 

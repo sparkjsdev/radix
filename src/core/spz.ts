@@ -1,19 +1,19 @@
-import { ArrayData } from "./ArrayData";
-import { Axes, type AxesConverter, type CoordinateSystem } from "./axes";
-import { ByteReader, Compression, type BytesInput } from "./compress";
-import { Encoding } from "./encoding";
-import { SplatMath, type Quat } from "./math";
-import { SH_C0 } from "./ply";
-import { counter, span, type Progress } from "./progress";
-import { Sh, type ShDegree } from "./sh";
+import { ArrayData } from "./ArrayData.js";
+import { Axes, type AxesConverter, type CoordinateSystem } from "./axes.js";
+import { ByteReader, Compression, type BytesInput } from "./compress.js";
+import { Encoding } from "./encoding.js";
+import { SplatMath, type Quat } from "./math.js";
+import { SH_C0 } from "./ply.js";
+import { counter, span, type Progress } from "./progress.js";
+import { Sh, type ShDegree } from "./sh.js";
 import {
   Splats,
   type LoadedSplats,
   type SplatData,
   type SplatLayout,
   type SplatReadOptions,
-} from "./splats";
-import { Zstd } from "./zstd";
+} from "./splats.js";
+import { Zstd } from "./zstd.js";
 
 export const SPZ_MAGIC = 0x5053474e; // "NGSP"
 const GZIP_LATEST = 4;

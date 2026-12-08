@@ -1,4 +1,4 @@
-import { ArrayFormats, type ArrayFormat } from "./formats";
+import { ArrayFormats, type ArrayFormat } from "./formats.js";
 
 /** Channel formats, by channel name. */
 export type BundleChannels = Record<string, ArrayFormat>;

@@ -1,14 +1,14 @@
 import * as THREE from "three/webgpu";
-import { GpuSplatMath } from "../gpu/math.tsl";
-import { SplatGenerator } from "../gpu/splatGenerator";
+import { GpuSplatMath } from "../gpu/math.tsl.js";
+import { SplatGenerator } from "../gpu/splatGenerator.js";
 import {
   GpuSplats,
   type CovSplatNode,
   type SplatNode,
-} from "../gpu/splats.tsl";
-import { TSL, type TslNode } from "../gpu/tsl";
-import type { SplatForm } from "./projection.tsl";
-import { SplatCamera } from "./splatCamera";
+} from "../gpu/splats.tsl.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import type { SplatForm } from "./projection.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
 
 const {
   If,

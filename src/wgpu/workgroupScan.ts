@@ -1,6 +1,6 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { getGpuCaps } from "../gpu/createRenderer";
-import { TSL, type TslNode } from "../gpu/tsl";
+import { getGpuCaps } from "../gpu/createRenderer.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 
 const {
   If,

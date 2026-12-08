@@ -1,4 +1,4 @@
-import { TSL, type TslNode } from "./tsl";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   Break,

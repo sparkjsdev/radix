@@ -1,8 +1,8 @@
-import { ArrayData, type ArrayBundle } from "./ArrayData";
-import { defineBundle, type BundleDef } from "./bundles";
-import { Encoding } from "./encoding";
-import type { TypedArray } from "./formats";
-import type { BundleLike } from "./splats";
+import { ArrayData, type ArrayBundle } from "./ArrayData.js";
+import { defineBundle, type BundleDef } from "./bundles.js";
+import { Encoding } from "./encoding.js";
+import type { TypedArray } from "./formats.js";
+import type { BundleLike } from "./splats.js";
 
 /** The highest SH band an entry holds. */
 export type ShDegree = 1 | 2 | 3 | 4;

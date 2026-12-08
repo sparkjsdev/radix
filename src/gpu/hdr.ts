@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
-import { backendOf } from "./backend";
-import { TSL, type TslNode } from "./tsl";
+import { backendOf } from "./backend.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   Fn,

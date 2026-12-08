@@ -1,4 +1,4 @@
-import type { TypedArray } from "./formats";
+import type { TypedArray } from "./formats.js";
 
 /** A file's bytes, whole or as a stream. */
 export type BytesInput =

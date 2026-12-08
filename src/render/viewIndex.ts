@@ -1,5 +1,5 @@
 import { Node, type NodeBuilder } from "three/webgpu";
-import { TSL, type TslNode } from "../gpu/tsl";
+import { TSL, type TslNode } from "../gpu/tsl.js";
 
 // With multiview both eyes run one draw, told apart by gl_ViewID_OVR on WebGL2
 // or view_index on WebGPU, which three's WebGPU XR does not use yet. Otherwise

@@ -1,10 +1,10 @@
-import { ArrayData } from "./ArrayData";
-import { defineBundle, type BundleDef } from "./bundles";
-import { Compression } from "./compress";
-import { ArrayFormats } from "./formats";
-import { TextureLayout } from "./layout";
-import type { Progress } from "./progress";
-import { fileName } from "./url";
+import { ArrayData } from "./ArrayData.js";
+import { defineBundle, type BundleDef } from "./bundles.js";
+import { Compression } from "./compress.js";
+import { ArrayFormats } from "./formats.js";
+import { TextureLayout } from "./layout.js";
+import type { Progress } from "./progress.js";
+import { fileName } from "./url.js";
 
 const RDX_VERSION = 1;
 const RDX_CHUNK_SIZE = 65536;

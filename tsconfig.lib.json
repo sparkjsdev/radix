@@ -9,7 +9,9 @@
     "rootDir": "./src",
     "outDir": "./dist/types",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["@webgpu/types", "webxr"]
+    "types": ["@webgpu/types", "webxr"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
   },
   "include": ["src/**/*.ts"]
 }

@@ -2,23 +2,23 @@ import type {
   IndirectStorageBufferAttribute,
   WebGPURenderer,
 } from "three/webgpu";
-import type { SortKeyBits } from "../core/sort";
-import { getGpuCaps } from "../gpu/createRenderer";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { WgpuBuffer } from "./WgpuBuffer";
+import type { SortKeyBits } from "../core/sort.js";
+import { getGpuCaps } from "../gpu/createRenderer.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { WgpuBuffer } from "./WgpuBuffer.js";
 import {
   WgpuCompute,
   WgpuComputeBatch,
   requireWebGPU,
   type DispatchSize,
-} from "./WgpuCompute";
+} from "./WgpuCompute.js";
 import {
   SCAN_WORKGROUP,
   scanTier,
   threadRank,
   workgroupExclusiveScan,
   type ScanTier,
-} from "./workgroupScan";
+} from "./workgroupScan.js";
 
 const {
   If,

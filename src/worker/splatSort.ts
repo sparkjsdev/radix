@@ -1,6 +1,6 @@
-import { TextureLayout } from "../core/layout";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { workerTarget, type WorkerChoice } from "./splatFiles";
+import { TextureLayout } from "../core/layout.js";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { workerTarget, type WorkerChoice } from "./splatFiles.js";
 
 /** The result of sortSplatKeys. */
 export interface SortedSplats {

@@ -1,5 +1,5 @@
-import { defineBundle } from "./bundles";
-import { TextureLayout } from "./layout";
+import { defineBundle } from "./bundles.js";
+import { TextureLayout } from "./layout.js";
 
 /** The width of a sort key, in bits. */
 export type SortKeyBits = 16 | 24 | 32;

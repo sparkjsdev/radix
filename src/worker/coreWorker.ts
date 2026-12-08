@@ -1,15 +1,15 @@
-import { ArrayData, type TransferableArrayData } from "../core/ArrayData";
-import type { CoordinateSystem } from "../core/axes";
+import { ArrayData, type TransferableArrayData } from "../core/ArrayData.js";
+import type { CoordinateSystem } from "../core/axes.js";
 import {
   SplatFiles,
   type SplatFormat,
   type SplatRequestInit,
   type SplatWriteOptions,
-} from "../core/files";
-import type { Progress, ProgressStage } from "../core/progress";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { ShPalette, type ShTarget } from "../core/sh";
-import type { SplatTarget } from "../core/splats";
+} from "../core/files.js";
+import type { Progress, ProgressStage } from "../core/progress.js";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { ShPalette, type ShTarget } from "../core/sh.js";
+import type { SplatTarget } from "../core/splats.js";
 
 interface Context {
   // Throws once the call is cancelled

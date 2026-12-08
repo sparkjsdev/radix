@@ -1,7 +1,7 @@
-import { ArrayData } from "../core/ArrayData";
-import type { Progress, ProgressStage } from "../core/progress";
+import { ArrayData } from "../core/ArrayData.js";
+import type { Progress, ProgressStage } from "../core/progress.js";
 import coreModule from "./coreModule?module&inline";
-import type { WorkerHandlers } from "./coreWorker";
+import type { WorkerHandlers } from "./coreWorker.js";
 
 let coreUrl: string | undefined;
 let shimUrl: string | undefined;

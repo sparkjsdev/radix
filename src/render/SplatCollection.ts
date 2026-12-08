@@ -1,12 +1,12 @@
 import * as THREE from "three/webgpu";
-import { Splats, type BundleLike } from "../core/splats";
-import type { GpuArrays } from "../gpu/GpuArrays";
+import { Splats, type BundleLike } from "../core/splats.js";
+import type { GpuArrays } from "../gpu/GpuArrays.js";
 import {
   SplatGenerator,
   type AnySplatGenerator,
   type StoredSplats,
-} from "../gpu/splatGenerator";
-import type { SplatObjectParams } from "./splatParams";
+} from "../gpu/splatGenerator.js";
+import type { SplatObjectParams } from "./splatParams.js";
 
 /** Splats of a generator placed in the world, one entry of a collection. */
 export interface SplatObject<Data = unknown> {

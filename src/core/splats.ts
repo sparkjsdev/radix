@@ -1,11 +1,11 @@
-import { ArrayData, type ArrayBundle } from "./ArrayData";
-import type { CoordinateSystem } from "./axes";
-import { defineBundle, type BundleDef } from "./bundles";
-import { Encoding } from "./encoding";
-import type { TypedArray } from "./formats";
-import { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math";
-import type { Progress } from "./progress";
-import type { ShPalette, ShTarget } from "./sh";
+import { ArrayData, type ArrayBundle } from "./ArrayData.js";
+import type { CoordinateSystem } from "./axes.js";
+import { defineBundle, type BundleDef } from "./bundles.js";
+import { Encoding } from "./encoding.js";
+import type { TypedArray } from "./formats.js";
+import { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math.js";
+import type { Progress } from "./progress.js";
+import type { ShPalette, ShTarget } from "./sh.js";
 
 /** The 3DGS fields that every layout stores. */
 export interface Splat {

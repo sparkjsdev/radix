@@ -1,5 +1,5 @@
 import * as TSLStrict from "three/tsl";
-import { TextureLayout } from "../core/layout";
+import { TextureLayout } from "../core/layout.js";
 
 const TEXTURE_WIDTH = TextureLayout.WIDTH;
 

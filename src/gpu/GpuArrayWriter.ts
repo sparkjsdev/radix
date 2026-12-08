@@ -6,13 +6,13 @@ import {
   type NodeBuilder,
   type StackNode,
 } from "three/webgpu";
-import type { Schema } from "../core/bundles";
-import { ArrayFormats, type ArrayFormat } from "../core/formats";
-import { TextureLayout } from "../core/layout";
-import { isWebGPUBackend } from "./backend";
-import type { GpuArrays } from "./GpuArrays";
-import { gpuFormatInfo } from "./gpuFormats";
-import { TSL, type TslNode } from "./tsl";
+import type { Schema } from "../core/bundles.js";
+import { ArrayFormats, type ArrayFormat } from "../core/formats.js";
+import { TextureLayout } from "../core/layout.js";
+import { isWebGPUBackend } from "./backend.js";
+import type { GpuArrays } from "./GpuArrays.js";
+import { gpuFormatInfo } from "./gpuFormats.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const {
   Discard,

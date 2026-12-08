@@ -5,16 +5,16 @@ import {
   type NodeBuilder,
   type WebGPURenderer,
 } from "three/webgpu";
-import type { GpuArrayReader } from "../gpu/GpuArrayReader";
-import { hdrToneMappingActive } from "../gpu/hdr";
-import { TSL, type TslNode } from "../gpu/tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatParams } from "./splatParams";
+import type { GpuArrayReader } from "../gpu/GpuArrayReader.js";
+import { hdrToneMappingActive } from "../gpu/hdr.js";
+import { TSL, type TslNode } from "../gpu/tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatParams } from "./splatParams.js";
 import type {
   FragmentOutputs,
   SplatProjectionProgram,
-} from "./SplatProjectionProgram";
-import { splatViewIndex } from "./viewIndex";
+} from "./SplatProjectionProgram.js";
+import { splatViewIndex } from "./viewIndex.js";
 
 const { Fn, If, instanceIndex, select, uint, vec2, vec4, vertexIndex } = TSL;
 

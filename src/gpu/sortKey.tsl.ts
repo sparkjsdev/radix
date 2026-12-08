@@ -1,5 +1,5 @@
-import { SortKeys } from "../core/sort";
-import { TSL, type TslNode } from "./tsl";
+import { SortKeys } from "../core/sort.js";
+import { TSL, type TslNode } from "./tsl.js";
 
 const { clamp, floatBitsToUint, floor, max, min, select, uint, uvec4, vec4 } =
   TSL;
