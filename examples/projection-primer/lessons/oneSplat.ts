@@ -105,7 +105,7 @@ const STAGES: { id: string; label: string; takes?: Group; gives?: Group; runs: s
       cutoff: "`cutoff`: how many standard deviations the quad covers.",
     },
     caption: "Each splat is drawn as a quad. `vertex` runs once per corner: it reads the words, positions the corner so the quad covers the ellipse, and sets varyings. The GPU interpolates varyings across the quad, so each pixel gets its own values.",
-    code: "vertex: { decode, quadSize, placeCorner },  // lesson 3",
+    code: "vertex: { decode, quadSize, placeCorner,  // lesson 3\n  center },",
   },
   {
     id: "fragment", label: "fragment", takes: { data: VARYINGS.slice(1), badge: "IN", head: "the varyings, interpolated for one pixel" }, gives: { data: PIXEL, badge: "OUT", head: "the pixel, blended over what is behind it" },
