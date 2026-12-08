@@ -165,10 +165,9 @@ async function unpackGzip(r: ByteReader, sh: boolean): Promise<SpzUnpacked> {
   } else {
     await r.skip(shBytes);
   }
+  const rest = await r.rest();
   if (flags & FLAG_EXTENSIONS) {
-    out.extensions = parseRecords(await r.rest());
-  } else {
-    r.cancel();
+    out.extensions = parseRecords(rest);
   }
   return out;
 }
