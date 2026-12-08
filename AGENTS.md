@@ -71,12 +71,13 @@ the check.
 
 ## Checks
 
-`npm run lint` (`npm run typecheck`, then ESLint, which also enforces the
-layer imports below), `npm run check:core` (Node), `npm run check:docs`,
-and with `npm run build` and `npm run serve` running: `npm run check:test`
-(the GPU test page on both backends) and `npm run check:examples` (every
-example page and Spark port on both backends; `-- --only splats,hello-world`
-for some). `docs/checks.md` lists what each covers.
+`npm run check` runs every check that needs only Node: `npm run typecheck`,
+`npm run lint` (ESLint, which also enforces the layer imports below),
+`npm run format:check`, `npm run check:core` and `npm run check:docs`. With
+`npm run build` and `npm run serve` running: `npm run check:test` (the GPU
+test page on both backends) and `npm run check:examples` (every example page
+and Spark port on both backends; `-- --only splats,hello-world` for some).
+`docs/checks.md` lists what each covers.
 
 ## Naming and exports
 
@@ -262,7 +263,7 @@ for some). `docs/checks.md` lists what each covers.
   folder, since a bucket serves no folder index), served by `npm run serve` at
   `http://localhost:8000/build/examples/` (`index.html` lists the
   pages, each with a WebGL2 link). `tsconfig.examples.json` checks
-  them (part of `npm run lint`) with `erasableSyntaxOnly`: no enums,
+  them (part of `npm run typecheck`) with `erasableSyntaxOnly`: no enums,
   namespaces or constructor parameter properties. Relative imports name the
   built file (`./objects.js` for `objects.ts`; the build rejects others).
   `three` types are three's WebGL build: WebGPU-only classes come from
@@ -729,6 +730,10 @@ Simple and direct, short files with one purpose, a blank line between
 stanzas (groups of related lines), few comments (constraints the code cannot
 show), plain types (generics only to type `data.bundles.x.channels.y.data`,
 storage arrays and splat forms).
+
+oxfmt sets the layout of TypeScript, JavaScript, JSON and CSS (80
+columns, `.oxfmtrc.json`): run `npm run format` after editing them.
+Markdown and HTML keep the layout they are written with.
 
 ## Doc comments
 
