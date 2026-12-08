@@ -10,7 +10,6 @@
 //   --single          the single-file builds (npm run build:single) instead, without Spark ports
 //   --lcc <url>       the LCC pages' samples folder, LCC2 ones from its lcc2/ sibling (default the hosted one)
 //   --spz <url>       the SPZ page's samples folder (default the hosted one)
-/* global document, window, Image, requestAnimationFrame -- functions run in the page */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";

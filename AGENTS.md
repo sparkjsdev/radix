@@ -72,7 +72,7 @@ the check.
 ## Checks
 
 `npm run check` runs every check that needs only Node: `npm run typecheck`,
-`npm run lint` (ESLint, which also enforces the layer imports below),
+`npm run lint` (oxlint, which also enforces the layer imports below),
 `npm run format:check`, `npm run check:core` and `npm run check:docs`. With
 `npm run build` and `npm run serve` running: `npm run check:test` (the GPU
 test page on both backends) and `npm run check:examples` (every example page

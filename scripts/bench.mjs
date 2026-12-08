@@ -18,7 +18,6 @@
 //     --gpu <name>      webgpu (default) | webgpu-gl
 //     --frames <n>      frames per variant (default 60)
 //     --rounds <n>      passes over all variants (default 3)
-/* global window, createImageBitmap, OffscreenCanvas -- functions run in the page */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";

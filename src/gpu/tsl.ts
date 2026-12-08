@@ -4,7 +4,7 @@ import { TextureLayout } from "../core/layout";
 const TEXTURE_WIDTH = TextureLayout.WIDTH;
 
 /** A TSL node, typed any since @types/three's per-type nodes would need casts everywhere. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type TslNode = any;
 
 /** three/tsl with node types loosened to TslNode. */

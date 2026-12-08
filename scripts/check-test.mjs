@@ -4,7 +4,6 @@
 //   npm run check:test [-- options]
 //   --base <url>   the server (default http://localhost:8000)
 //   --gpu <name>   webgpu | webgpu-gl (default both)
-/* global document -- functions run in the page */
 import { chromium } from "playwright-core";
 
 const args = process.argv.slice(2);
