@@ -1,5 +1,6 @@
 // Spark v2.3.1's examples and their ports, read by index.html and scripts/check-examples.mjs
 //   listed     shown on sparkjs.dev
+//   gone       ported from an earlier Spark: v2.3.1 has no source to link
 //   xr         needs an XR session to show everything
 //   smoke      the query string the smoke check loads its pages with
 //   smokeWait  ms the smoke check waits before its screenshot, default 1500
@@ -9,6 +10,7 @@ export interface Example {
   title: string;
   status: "ported" | "partial" | "blocked" | "removed";
   listed?: boolean;
+  gone?: boolean;
   pages?: string[];
   uses?: string;
   gaps?: string;
@@ -40,7 +42,7 @@ export const EXAMPLES: Example[] = [
   { name: "glsl", title: "GLSL Shaders", status: "ported", listed: true, uses: "an object modifier (fromSplats modifiers) plus a world modifier (the renderer's)" },
   { name: "debug-color", title: "Debug Coloring", status: "ported", listed: true, uses: "GpuSplats.normalOf and view-space depth in per-object modifiers" },
   { name: "depth-of-field", title: "Depth of Field", status: "ported", listed: true, uses: "the focalDistance and apertureTan params" },
-  { name: "splat-texture", title: "Splat Texture", status: "removed", listed: true, gaps: "listed on sparkjs.dev but no longer in Spark's examples" },
+  { name: "splat-texture", title: "Splat Texture", status: "ported", listed: true, gone: true, uses: "a projection that extends ewa (SplatProjection.define): a quad that never shrinks and a fragment stage sampling a 3D texture by splat uv and view depth", gaps: "no longer in Spark's examples: ported from Spark 2.1's, which drew with OldSparkRenderer.splatTexture" },
   { name: "editor", title: "Editor", status: "partial", listed: true, smoke: "?url=https://sparkjs.dev/assets/splats/butterfly.spz", uses: "several files, per-file transforms and opacity, text and grid splats, bounds, normal color and clip box, render params, layouts, the four methods", gaps: "no LoD (build, traverse, foveation), no .splat / .ksplat / .zip / .sog" },
   { name: "viewer", title: "Viewer", status: "ported", listed: true, smoke: "?url=https://sparkjs.dev/assets/splats/butterfly.spz", uses: "drag and drop, URLs, PLY / SPZ / RAD / RDX, SPZ export (writeSplats)", gaps: "no .splat / .ksplat / .zip / .sog" },
   { name: "basic-xr", title: "Basic XR", status: "ported", listed: true, xr: true, uses: "WebXR on either backend with CameraControls' XR rig; the LoD file's leaves through an index list", gaps: "draws every leaf where Spark draws a LoD budget (no LoD selection)" },
@@ -59,7 +61,7 @@ export const EXAMPLES: Example[] = [
   { name: "splat-flow", title: "Splat Flow", status: "ported", uses: "a world modifier over three objects keyed on splat index, CPU bounds, a GLB environment" },
   { name: "splat-portal", title: "Splat Portal", status: "ported", uses: "two scenes with their own SplatRenderers rendered into targets shown through portal meshes", gaps: "Sutro (SOGS zip) swapped for another scan" },
   { name: "lod", title: "LoD", status: "blocked", gaps: "Radix neither builds LoD trees nor selects LoD subsets (foveation)" },
-  { name: "portal", title: "Portal", status: "blocked", gaps: "needs a custom splat fragment shader (disk clip) and SplatSkinning" },
+  { name: "portal", title: "Portal", status: "partial", smokeWait: 4000, uses: "Spark's disk clip as the alpha part of a projection that extends ewa, one SplatRenderer drawn from two cameras a frame with the disk's uniforms set before each, the teleport", gaps: "no SplatSkinning (the characters stand still), no fade-in, LoD files draw their leaves" },
   { name: "newportal", title: "Multi-Portal", status: "blocked", gaps: "needs SparkPortals (linked portal passes) and paged loading" },
 ];
 

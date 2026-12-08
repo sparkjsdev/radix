@@ -5,10 +5,10 @@ import {
   type ExtSplat, type ProjectionMethod, type SplatLayout, type SplatRendererOptions, type SplatView,
 } from "@sparkjsdev/radix";
 import { SplatCamera } from "../../src/render/splatCamera";
-import { SplatProjection } from "../../src/render/SplatProjection";
+import { SplatProjectionProgram } from "../../src/render/SplatProjectionProgram";
 import { projectCollection, readSortKeys } from "../../src/render/SplatProjector";
 
-export { SplatCamera, SplatProjection, readSortKeys };
+export { SplatCamera, SplatProjectionProgram, readSortKeys };
 
 export type Check = (name: string, fn: () => Promise<string | undefined | "skip">) => Promise<void>;
 
@@ -83,14 +83,14 @@ export const makeSplats = (renderer: WebGPURenderer, options: Partial<SplatRende
 
 // For the camera set last by setCamera
 export function project(renderer: WebGPURenderer, splats: SplatRenderer, collection: SplatCollection, { cullKeys = false, view }: { cullKeys?: boolean; view?: SplatView } = {}) {
-  const arrays = new GpuArrays({ renderer, bundles: SplatProjection.get(splats.method).outputs(SplatCamera.eyes), storage: webgpuOf(renderer) });
+  const arrays = new GpuArrays({ renderer, bundles: SplatProjectionProgram.of(splats.method).outputs(SplatCamera.eyes), storage: webgpuOf(renderer) });
   projectCollection({ renderer, settings: splats.settingsOf(view), collection, arrays, pass: "full", cullKeys });
   return arrays;
 }
 
 export async function readProjection(arrays: GpuArrays, method: ProjectionMethod, eyes: number) {
   const data = await arrays.read();
-  const n = SplatProjection.get(method).words(eyes);
+  const n = SplatProjectionProgram.of(method).words(eyes);
   const channels = Object.keys(data.bundles.projected.channels).sort().map((name) => data.bundles.projected.channels[name].data as Uint32Array);
   const words = (i: number) => {
     const out: number[] = [];
@@ -105,10 +105,11 @@ export async function readProjection(arrays: GpuArrays, method: ProjectionMethod
 }
 
 // Each eye's words follow the head words
-const HEAD_WORDS: Record<ProjectionMethod, number> = { ewa: 0, "3dgut": 6, htgs: 6, raygs: 4 };
-const EYE_WORDS: Record<ProjectionMethod, number> = { ewa: 4, "3dgut": 2, htgs: 2, raygs: 3 };
-export const eyeWords = (method: ProjectionMethod, words: number[], v: number) => words.slice(HEAD_WORDS[method] + v * EYE_WORDS[method], HEAD_WORDS[method] + (v + 1) * EYE_WORDS[method]);
-export const headWords = (method: ProjectionMethod, words: number[]) => words.slice(0, HEAD_WORDS[method]);
+export function eyeWords(method: ProjectionMethod, words: number[], v: number) {
+  const { headWords: head, eyeWords: eye } = SplatProjectionProgram.of(method);
+  return words.slice(head + v * eye, head + (v + 1) * eye);
+}
+export const headWords = (method: ProjectionMethod, words: number[]) => words.slice(0, SplatProjectionProgram.of(method).headWords);
 export const eyeCulled = (method: ProjectionMethod, eye: number[]) => (method === "ewa" ? (eye[3] & 0xff) === 0 : eye[1] === 0);
 
 // The bound decodes of render/projection.tsl.ts, on the CPU

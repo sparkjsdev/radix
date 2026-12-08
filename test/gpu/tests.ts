@@ -7,6 +7,7 @@ import {
   type Pbr, type ScalarType, type Splat, type TslNode, type TypedArray,
 } from "@sparkjsdev/radix";
 import { runControlsTests } from "./controlsTests";
+import { runProjectionTests } from "./projectionTests";
 import { runRenderTests } from "./renderTests";
 import { runSceneTests } from "./sceneTests";
 import { runShTests } from "./shTests";
@@ -245,6 +246,7 @@ export async function runTests(renderer: WebGPURenderer, log: (result: TestResul
   await runWgpuTests(renderer, check);
   await runRenderTests(renderer, check);
   await runSceneTests(renderer, check);
+  await runProjectionTests(renderer, check);
   await runControlsTests(check);
   return results;
 }

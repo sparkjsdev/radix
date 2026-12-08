@@ -4,6 +4,7 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 
 | Name | Kind | Layer | What it is |
 |---|---|---|---|
+| `AlphaContext` | type | render | what a projection's `alpha` part gets ([projection.md](projection.md#the-fragment-stage)) |
 | `AnyGpuSplatReader` | type | gpu | any of the three splat readers ([splats.md](splats.md#gpusplatreader-the-shader-side)) |
 | `AnySplatGenerator` | type | gpu | a generator of any data ([generators.md](generators.md#splatgenerator)) |
 | `AnySplatObject` | type | render | a splat object of any data ([rendering.md](rendering.md#splatobject)) |
@@ -18,6 +19,9 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `AutoSort` | type | render | `{ distance, angle }`: when `autoSort` re-sorts ([views.md](views.md#autosort)) |
 | `Axes` | class | core | coordinate systems: `SYSTEMS`, `matrix`, `converter`, `convert` ([files.md](files.md#coordinate-systems)) |
 | `AxesConverter` | type | core | converts values from one system to another in place: `vec`, `quat`, `scales`, `cov`, `splat`, `sh` |
+| `Bound` | type | render | a 2D bound of a projection: `ndc`, `angle`, and `scales` in pixels ([projection.md](projection.md#helpers)) |
+| `BuiltinProjection` | type | render | `"ewa" \| "3dgut" \| "htgs" \| "raygs"` ([projection.md](projection.md#methods)) |
+| `BuiltinSplatProjection` | type | render | a built-in method's resolved definition, whose stages are parts |
 | `BundleChannels` | type | core | channel names to formats |
 | `BundleDef` | type | core | a bundle definition: `channels`, `packing`, `serialize` ([arraydata.md](arraydata.md#bundles)) |
 | `BundleLike` | type | core | anything with named channels of formats |
@@ -47,9 +51,13 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `Encoding` | class | core | the scalar and vector codecs of the splat layouts ([encoding.md](encoding.md)) |
 | `ExtSplat` | type | core | a splat record with PBR fields |
 | `ExtSplats` | type | core | a typed `extSplats` bundle |
+| `EyeNodes` | type | render | an eye's uniforms: `fromHead`, `fromHeadQuat`, `projection`, `isOrtho`, `renderSize`, `ndcZMin` ([projection.md](projection.md#the-vertex-stage)) |
 | `FormatInfo` | type | core | what `ArrayFormats.info` returns |
 | `FoundSh` | type | core | what `Sh.find` returns: `{ name, codec, degree }` ([sh.md](sh.md#sh)) |
 | `FoundSplats` | type | core | `{ name, layout, bundle }` from `Splats.find` / `get` |
+| `FragmentContext` | type | render | what a projection's fragment stage gets: `varyings`, `params`, `view` ([projection.md](projection.md#the-fragment-stage)) |
+| `FragmentParts` | type | render | the fragment stage as parts: `distanceSquared`, `alpha`, `color`, `outputs` |
+| `FragmentResult` | type | render | what a whole fragment stage returns: the premultiplied color, alone or as `output` beside named values |
 | `getGpuCaps` | function | gpu | the renderer's backend and limits ([renderer.md](renderer.md#getgpucaps)) |
 | `GpuArrayReader` | class | gpu | TSL reads of one bundle ([gpu-arrays.md](gpu-arrays.md#gpuarrayreader)) |
 | `GpuArrays` | class | gpu | a table in textures ([gpu-arrays.md](gpu-arrays.md#gpuarrays)) |
@@ -86,26 +94,37 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `PackedSplats` | type | core | a typed `packedSplats` bundle |
 | `Pbr` | type | core | normal, roughness, and metallic |
 | `PbrNode` | type | gpu | the PBR struct in TSL |
+| `PlaceCornerContext` | type | render | what a projection's `placeCorner` part gets ([projection.md](projection.md#the-vertex-stage)) |
 | `PlyFile` | class | core | PLY `read` (standard or compressed) and `write` ([files.md](files.md)) |
+| `PreparedSplat` | type | render | the head-space splat a projection's `project` gets ([projection.md](projection.md#project-one-splats-words)) |
 | `Progress` | type | core | `(fraction, stage) => void` |
 | `ProgressStage` | type | core | `"downloading" \| "decoding" \| "encoding" \| "compressing"` |
-| `ProjectionMethod` | type | render | `"ewa" \| "3dgut" \| "htgs" \| "raygs"` ([projection.md](projection.md#methods)) |
+| `ProjectContext` | type | render | what a projection's `project` gets: `splat`, `head`, `eyes`, `params` |
+| `ProjectedWords` | type | render | what `project` returns: `{ head, eyes, visible }` |
+| `ProjectionMethod` | type | render | a built-in method's name, or a name registered with `SplatProjection.define` ([projection.md](projection.md#methods)) |
+| `QuadSize` | type | render | what a projection's `quadSize` part returns: `{ opacity, boundStdDev, cutoffStdDev }` |
+| `QuadSizeContext` | type | render | what the `quadSize` part gets: `{ opacity, params }` |
 | `Quat` | type | core | `{ x, y, z, w }` |
 | `RadFile` | class | core | RAD `read` and `write`, clustered SH included |
 | `RadixKeysPerThread` | type | wgpu | 8 or 16 |
 | `RdxFile` | class | core | RDX files: whole, chunked, over HTTP range requests ([rdx.md](rdx.md)) |
 | `RdxHeader` | type | core | an RDX header |
 | `RdxReader` | type | core | `header` and `readChunk(chunk, into)` |
+| `ResolvedFragmentParts` | type | render | fragment parts with their defaults set |
+| `ResolvedSplatProjection` | type | render | a registered projection: its definition after `extends`, with every default set ([projection.md](projection.md#names-define-get-names-remove)) |
+| `ResolvedVertexParts` | type | render | vertex parts with their defaults set |
 | `Rgb` | type | core | `{ r, g, b }` |
 | `ScalarType` | type | core | the scalar part of a format |
 | `ScanTier` | type | wgpu | `"portable" \| "subgroup"` |
 | `Schema` | type | core | bundle names to definitions |
 | `Sh` | class | core | spherical harmonics on the CPU: codecs, bundles, `find`, encoders, `convert`, `evaluate` ([sh.md](sh.md#sh)) |
+| `ShadeContext` | type | render | what a projection's `color` and `outputs` parts get |
 | `ShCodec` | type | core | a built-in SH codec (`Sh.codec(name)`): `name`, `words`, `channels`, `encode`, `decode` ([sh.md](sh.md#sh)) |
 | `ShCodecName` | type | core | the SH codecs: `"ext" \| "packed"` ([sh.md](sh.md#codecs)) |
 | `ShDegree` | type | core | `1 \| 2 \| 3 \| 4`: the highest SH band ([sh.md](sh.md)) |
 | `ShPalette` | class | core | a table of SH entries that splats pick by label ([sh.md](sh.md#palettes)) |
 | `ShTarget` | type | core | what file readers do with SH: `"ext"`, `"packed"`, or `false` ([sh.md](sh.md#loading-and-writing)) |
+| `SortDistanceContext` | type | render | what a projection's `sortDistance` gets: `head`, `params`, `sortRadial`, `sortDepthBias` ([projection.md](projection.md#sortdistance-sortradial-and-sortdepthbias)) |
 | `SortedSplats` | type | worker | `{ ordering, visible, keys }` from `sortSplatKeys` |
 | `SortKeyBits` | type | core | `16 \| 24 \| 32` |
 | `SortKeys` | class | core | sort keys: `compute`, `invalid`, `sort`, `KEYS` ([sorting.md](sorting.md#sortkeys)) |
@@ -117,17 +136,23 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `SplatCollection` | class | render | an immutable, ordered list of splat objects ([rendering.md](rendering.md#splatcollection)) |
 | `SplatData` | type | core | a table with a layout's splat bundle |
 | `SplatFiles` | class | core | splat files on the current thread ([files.md](files.md#splatfiles-and-the-per-format-classes)) |
+| `SplatForm` | type | render | `"splat" \| "cov"`: the splat form a projection reads |
 | `SplatFormat` | type | core | `"ply" \| "compressed-ply" \| "spz" \| "rad" \| "rdx"` |
 | `SplatGenerator` | value and type | gpu | makes splat `i` in TSL; `fromSplats`, `forArrays`, `indices`, `context` ([generators.md](generators.md)) |
 | `SplatGeneratorContext` | type | gpu | what a generator or modifier knows of the object and the view: `viewOrigin`, ... ([generators.md](generators.md#the-generator-context)) |
+| `SplatInView` | type | render | a splat's center in a frame: `frame`, `center`, `clip`, `ndc`, `blur` |
 | `SplatLayout` | type | core | `"extSplats" \| "covSplats" \| "packedSplats"` |
 | `SplatLoadOptions` | type | core | `SplatFiles.decode`'s options |
+| `SplatLook` | type | render | what a projection's `decode` part returns: `{ visible, rgb, opacity }` |
 | `SplatMath` | class | core | quaternion and covariance math ([encoding.md](encoding.md#splatmath-quaternions-and-covariances)) |
 | `SplatModifier` | type | gpu | a TSL function of a splat ([generators.md](generators.md#modifiers)) |
 | `SplatNode` | type | gpu | the splat struct in TSL ([shaders.md](shaders.md#splat-structs)) |
-| `SplatObject` | type | render | one thing to draw: generator, data, count, matrixWorld, params, release ([rendering.md](rendering.md#splatobject)) |
+| `SplatObject` | type | render | one thing to draw: generator, data, count, matrixWorld, params, projectionData, release ([rendering.md](rendering.md#splatobject)) |
 | `SplatObjectParams` | type | render | the params each object projects with ([params.md](params.md)) |
 | `SplatOrder` | type | render | one CPU sort's result ([views.md](views.md#orders)) |
+| `SplatParamNodes` | type | render | the param uniforms a projection's stages read ([params.md](params.md)) |
+| `SplatProjection` | class | render | the projections a method can name: `define`, `get`, `names`, `remove`, and the parts and helpers they are built from ([projection.md](projection.md#writing-a-projection)) |
+| `SplatProjectionDef` | type | render | what `SplatProjection.define` takes ([projection.md](projection.md#the-definitions-members)) |
 | `SplatProjector` | class | render | the program cache: `programs`, `dispose(generator)` ([generators.md](generators.md#the-program-cache)) |
 | `SplatReadOptions` | type | core | a target layout plus `progress`, `sh`, and `coordinateSystem` |
 | `SplatRenderer` | class | render | the mesh that draws a collection ([rendering.md](rendering.md#splatrenderer)) |
@@ -137,6 +162,8 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `SplatShOptions` | type | gpu | `{ codec, degree, palette? }`: the SH a `fromSplats` generator adds ([generators.md](generators.md#stored-splats-fromsplats)) |
 | `SplatSource` | type | worker | a URL, a `Blob` or `File`, or bytes |
 | `SplatTarget` | type | core | `{ layout?, encoding? }` |
+| `SplatVaryings` | type | render | a projection's varying nodes by name, with `rgb`, `opacity`, and `cutoff` |
+| `SplatVaryingType` | type | render | a varying's type: float types interpolate, integer types are flat |
 | `SplatView` | class | render | one viewpoint of a renderer ([views.md](views.md)) |
 | `SplatViewOptions` | type | render | what `viewFor` sets |
 | `SplatViewParams` | type | render | the params every splat of a render shares ([params.md](params.md)) |
@@ -155,6 +182,9 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `TypedArray` | type | core | any typed array a channel can hold |
 | `TypedArrayConstructor` | type | core | its constructor |
 | `Vec3` | type | core | `{ x, y, z }` |
+| `VertexContext` | type | render | what a projection's vertex stage gets for one quad corner ([projection.md](projection.md#the-vertex-stage)) |
+| `VertexParts` | type | render | the vertex stage as parts: `decode`, `quadSize`, `placeCorner`, and the optional `center` |
+| `ViewFrame` | type | render | a head or eye frame: its matrix from head space and its lens |
 | `WgpuArrayStore` | class | wgpu | writes elements at any index from compute ([wgpu.md](wgpu.md#wgpuarraystore)) |
 | `WgpuArrayWriter` | class | wgpu | the compute writer ([wgpu.md](wgpu.md#wgpuarraywriter)) |
 | `WgpuBuffer` | class | wgpu | a typed storage buffer ([wgpu.md](wgpu.md#wgpubuffer)) |
@@ -178,4 +208,4 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `XrInput` | type | controls | the part of `renderer.xr` the controls read |
 | `Zstd` | class | core | zstd `compress` and `decompress` ([files.md](files.md#spz)) |
 
-Internal (not exported; the tests import them by path): `SplatCamera`, `SplatParams`, `SplatProjection`, `projectCollection`, `programOf`, `readSortKeys`, and the transforms in `splatTransform.tsl.ts` ([projection.md](projection.md)).
+Internal (not exported; the tests import them by path): `SplatCamera`, `SplatParams`, `SplatProjectionProgram`, `projectCollection`, `programOf`, `readSortKeys`, and the transforms in `splatTransform.tsl.ts` ([projection.md](projection.md)).

@@ -46,7 +46,11 @@ const ASSETS: Record<string, string> = {
 
   "greyscale-bedroom.spz": `${FORGE}/marble-scenes/greyscale-room.spz`,
   "painted-bedroom.spz": `${FORGE}/painted_bedroom.spz`,
+  "butterfly-ai-lod.rad": `${FORGE}/asundqui/rad/260217/butterfly-ai-lod.rad`,
   "cozy-cottage-lod.rad": `${FORGE}/asundqui/rad/260217/cozy_cottage-lod.rad`,
+  "snowbot-lod.rad": `${FORGE}/asundqui/hobbitverse/snowbot-lod.rad`,
+  "toad-lod.rad": `${FORGE}/asundqui/rad/260217/toad-lod.rad`,
+  "turkey-lod.rad": `${FORGE}/asundqui/hobbitverse/turkey-lod.rad`,
 };
 
 const localBase = new URLSearchParams(location.search).get("assets");

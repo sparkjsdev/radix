@@ -1,11 +1,13 @@
-// After Spark's sparkProjections
+// The projection definition and the four built-in methods, after Spark's sparkProjections
+import type { NodeMaterial } from "three/webgpu";
+import type { SplatBindContext } from "../gpu/splatGenerator";
 import type { EyeNodes } from "./splatCamera";
 import type { SplatParamNodes } from "./splatParams";
 import {
   boundFromCov, clipBoundToScreen, cullClipXY, cullDepth, cullInvisible, decodeAngle12, decodeBound, decodeCenter, decodeDepth20,
   decodeLogScale, decodeNdc, decodeOpacity, eigenvector2, encodeAngle12, encodeBound, encodeCenter, encodeDepth20, encodeLogScale,
   encodeNdc, encodeOpacity, eyeFrame, frameQuat, mahalanobis2, makeBound, mipInflate, rayDensity, rayVertex, boundCorner, screenBound, splatInView,
-  storedOpacity, viewBasis, viewCov, type Bound, type PreparedSplat, type SplatForm, type SplatInView, type SplatVaryings,
+  storedOpacity, unproject, viewBasis, viewCov, type Bound, type PreparedSplat, type SplatForm, type SplatInView, type SplatVaryings,
 } from "./projection.tsl";
 import { GpuEncoding } from "../gpu/encoding.tsl";
 import { GpuSplatMath } from "../gpu/math.tsl";
@@ -19,10 +21,13 @@ const {
   transpose, uint, uintBitsToFloat, vec2, vec3, vec4,
 } = TSL;
 
-/** How a renderer projects splats: "ewa" splatting, or ray evaluation in the others. */
-export type ProjectionMethod = "ewa" | "3dgut" | "htgs" | "raygs";
+/** The projection methods Radix defines. */
+export type BuiltinProjection = "ewa" | "3dgut" | "htgs" | "raygs";
 
-// The splat form each method reads
+/** How a renderer projects splats: a built-in method, or a name registered with SplatProjection.define. */
+export type ProjectionMethod = BuiltinProjection | (string & Record<never, never>);
+
+// The splat form each built-in method reads
 export interface ProjectionInputs {
   ewa: "cov";
   "3dgut": "splat";
@@ -30,31 +35,222 @@ export interface ProjectionInputs {
   raygs: "splat";
 }
 
-export interface ProjectContext<F extends SplatForm> {
+/** The type of a varying. Float types interpolate, and integer types are flat. */
+export type SplatVaryingType = "float" | "vec2" | "vec3" | "vec4" | "uint" | "uvec2" | "uvec3" | "uvec4" | "int" | "ivec2" | "ivec3" | "ivec4";
+
+/** What a projection's project gets: one splat, in the program that projects every splat. */
+export interface ProjectContext<F extends SplatForm = SplatForm> {
+  /** The splat in head space, in the projection's input form. */
   splat: PreparedSplat<F>;
-  // With the first eye's lens
+  /** The splat in the head's view, with the first eye's lens. */
   head: SplatInView;
+  /** The number of eyes, 1 or 2, known when the program is built. */
   eyes: number;
   params: SplatParamNodes;
 }
 
+/** What a projection's project returns: the uint words the draw reads. */
+export interface ProjectedWords {
+  /** The words every eye shares, headWords of them. */
+  head: TslNode[];
+  /** Each eye's words, eyeWords of them per eye. */
+  eyes: TslNode[][];
+  /** A bool node, true when any eye shows the splat. */
+  visible: TslNode;
+}
+
+/** What a projection's sortDistance gets. */
+export interface SortDistanceContext {
+  /** The splat in the head's view. */
+  head: SplatInView;
+  params: SplatParamNodes;
+  /** A bool node: the renderer's or view's sortRadial. */
+  sortRadial: TslNode;
+  /** A float node: the renderer's or view's sortDepthBias. */
+  sortDepthBias: TslNode;
+}
+
+/** What the decode part returns for one eye of a splat. */
 export interface SplatLook {
+  /** A bool node: whether this eye draws the splat. */
   visible: TslNode;
   rgb: TslNode;
+  /** The stored opacity, where a value above 1 is a LoD stretch. */
   opacity: TslNode;
 }
 
-export interface ProjectionDef<F extends SplatForm = SplatForm> {
-  input: F;
-  headWords: number;
-  eyeWords: number;
-  // What vertex() fills and density() reads
-  varyings: readonly (keyof SplatVaryings)[];
-  project(ctx: ProjectContext<F>): { words: TslNode[]; visible: TslNode };
-  look(head: TslNode[], eye: TslNode[]): SplatLook;
-  // Fills the DrawVertex var out for a corner in [-1, 1]^2
-  vertex(head: TslNode[], eye: TslNode[], view: EyeNodes, corner: TslNode, boundStdDev: TslNode, cutoffStdDev: TslNode, out: TslNode): void;
-  density(varyings: SplatVaryings): TslNode;
+/** What the quadSize part gets. */
+export interface QuadSizeContext {
+  /** The opacity decode returned. */
+  opacity: TslNode;
+  params: SplatParamNodes;
+}
+
+/** What the quadSize part returns. */
+export interface QuadSize {
+  /** The opacity to draw with. */
+  opacity: TslNode;
+  /** The standard deviations the projected bound covers. */
+  boundStdDev: TslNode;
+  /** The standard deviations the quad should cover, at most boundStdDev. */
+  cutoffStdDev: TslNode;
+}
+
+/** What the vertex stage gets for one corner of a splat's quad. */
+export interface VertexContext {
+  /** The splat's head words. */
+  head: TslNode[];
+  /** The splat's words of the eye being drawn. */
+  eye: TslNode[];
+  /** The eye being drawn. */
+  view: EyeNodes;
+  /** The corner, a vec2 in [-1, 1]^2. */
+  corner: TslNode;
+  params: SplatParamNodes;
+  /** The vertex struct var: position in clip space, then the varyings. */
+  out: TslNode;
+}
+
+/** What the placeCorner part gets. */
+export interface PlaceCornerContext extends VertexContext {
+  boundStdDev: TslNode;
+  cutoffStdDev: TslNode;
+}
+
+/** The vertex stage in parts, run in this order. */
+export interface VertexParts {
+  /** Reads whether an eye draws the splat, and its color and opacity, from its words. */
+  decode(ctx: { head: TslNode[]; eye: TslNode[] }): SplatLook;
+  /**
+   * Gives the opacity to draw with and how much of the bound the quad covers.
+   *
+   * @default SplatProjection.gaussianQuadSize
+   */
+  quadSize?(ctx: QuadSizeContext): QuadSize;
+  /**
+   * The splat's center in the eye's view space, as a vec3. The stage does not call it: it is for
+   * a placeCorner that moves the quad or makes its own. The built-in methods have it.
+   */
+  center?(ctx: Pick<VertexContext, "head" | "eye" | "view">): TslNode;
+  /** Assigns the corner's position and the declared varyings on out. */
+  placeCorner(ctx: PlaceCornerContext): void;
+}
+
+/** What the fragment stage gets. */
+export interface FragmentContext {
+  /** The declared varyings, and rgb, opacity and cutoff. */
+  varyings: SplatVaryings;
+  params: SplatParamNodes;
+  /** The eye being drawn. */
+  view: EyeNodes;
+}
+
+/** What the alpha part gets. */
+export interface AlphaContext extends FragmentContext {
+  /** What the distanceSquared part returned, when it is set. */
+  distanceSquared?: TslNode;
+}
+
+/** What the color and outputs parts get. */
+export interface ShadeContext extends FragmentContext {
+  rgb: TslNode;
+  alpha: TslNode;
+}
+
+/** The fragment stage in parts, run in this order. */
+export interface FragmentParts {
+  /** The fragment's squared Mahalanobis distance from the splat's center, which the default alpha needs. */
+  distanceSquared?(ctx: FragmentContext): TslNode;
+  /**
+   * The fragment's alpha. It may discard.
+   *
+   * @default SplatProjection.gaussianAlpha
+   */
+  alpha?(ctx: AlphaContext): TslNode;
+  /**
+   * The fragment's final color and alpha.
+   *
+   * @default the splat's rgb and the alpha, unchanged
+   */
+  color?(ctx: ShadeContext): { rgb: TslNode; alpha: TslNode };
+  /**
+   * Named values for the targets of a multiple-render-target pass, each a vec4.
+   *
+   * @default none
+   */
+  outputs?(ctx: ShadeContext): Record<string, TslNode>;
+}
+
+/** What a whole fragment stage returns: the premultiplied color, alone or as output beside named values. */
+export type FragmentResult = TslNode | ({ output: TslNode } & Record<string, TslNode>);
+
+/**
+ * A projection: how splats become uint words, and how the draw places and
+ * shades a quad from them. Unset members come from the projection it extends.
+ *
+ * - project runs once per splat, in the program that also writes its sort key.
+ * - vertex and fragment run in the draw. Each is a function, the whole stage, or
+ *   an object of parts, where an unset part keeps the base's or its default.
+ */
+export interface SplatProjectionDef<F extends SplatForm = SplatForm> {
+  /** The registered projection that unset members come from. Its varyings and parts merge with this one's. */
+  extends?: string;
+  /** The splat form project gets: "splat" has scales and a rotation, "cov" a covariance. */
+  input?: F;
+  /** The uint32 words per splat that every eye shares. */
+  headWords?: number;
+  /** The uint32 words per splat for each eye. */
+  eyeWords?: number;
+  /** What the vertex stage writes and the fragment stage reads, beside rgb, opacity and cutoff. */
+  varyings?: Record<string, SplatVaryingType>;
+  /** Makes one splat's words. */
+  project?(ctx: ProjectContext<F>): ProjectedWords;
+  /**
+   * The value of 0 or more that the sort key is made from, where larger draws first.
+   *
+   * @default SplatProjection.sortDistance
+   */
+  sortDistance?(ctx: SortDistanceContext): TslNode;
+  /**
+   * Called before each object's dispatch, to set the uniforms project reads.
+   *
+   * @param data The object's projectionData.
+   * @param context The object and viewpoint, as a generator's bind gets.
+   */
+  bind?(data: unknown, context: SplatBindContext): void;
+  /** The vertex stage: a function for one quad corner, or parts. */
+  vertex?: Partial<VertexParts> | ((ctx: VertexContext) => void);
+  /** The fragment stage: a function returning the premultiplied color, or parts. */
+  fragment?: FragmentParts | ((ctx: FragmentContext) => FragmentResult);
+  /** Called with the draw's material after Radix has set its state, each time its nodes are built. */
+  material?(material: NodeMaterial): void;
+}
+
+/** A registered projection: its definition after extends, with every default set. */
+export interface ResolvedSplatProjection<F extends SplatForm = SplatForm> {
+  readonly name: string;
+  readonly input: F;
+  readonly headWords: number;
+  readonly eyeWords: number;
+  readonly varyings: Readonly<Record<string, SplatVaryingType>>;
+  project(ctx: ProjectContext<F>): ProjectedWords;
+  sortDistance(ctx: SortDistanceContext): TslNode;
+  readonly bind?: (data: unknown, context: SplatBindContext) => void;
+  readonly vertex: Readonly<ResolvedVertexParts> | ((ctx: VertexContext) => void);
+  readonly fragment: Readonly<ResolvedFragmentParts> | ((ctx: FragmentContext) => FragmentResult);
+  readonly material?: (material: NodeMaterial) => void;
+}
+
+/** Vertex parts with their defaults set. Only center may be unset. */
+export type ResolvedVertexParts = Required<Omit<VertexParts, "center">> & Pick<VertexParts, "center">;
+
+/** Fragment parts with their defaults set. Only distanceSquared may be unset. */
+export type ResolvedFragmentParts = Required<Omit<FragmentParts, "distanceSquared">> & Pick<FragmentParts, "distanceSquared">;
+
+/** A built-in projection, whose stages are parts. */
+export interface BuiltinSplatProjection<F extends SplatForm = SplatForm> extends ResolvedSplatProjection<F> {
+  readonly vertex: Readonly<Required<VertexParts>>;
+  readonly fragment: Readonly<Required<FragmentParts>>;
 }
 
 const zeroWords = (n: number) => Array.from({ length: n }, () => uint(0).toVar());
@@ -63,14 +259,14 @@ function assignWords(words: TslNode[], values: TslNode[]) {
   values.forEach((value, i) => words[i].assign(value));
 }
 
-const ewa: ProjectionDef<"cov"> = {
+const ewa: SplatProjectionDef<"cov"> = {
   input: "cov",
   headWords: 0,
   eyeWords: 4,
-  varyings: ["uv"],
+  varyings: { uv: "vec2" },
 
   project({ splat: s, eyes, params }) {
-    const words: TslNode[] = [];
+    const words: TslNode[][] = [];
     const visible = bool(false).toVar();
 
     for (let v = 0; v < eyes; v += 1) {
@@ -119,30 +315,39 @@ const ewa: ProjectionDef<"cov"> = {
         });
       });
 
-      words.push(...out);
+      words.push(out);
     }
-    return { words, visible };
+    return { head: [], eyes: words, visible };
   },
 
-  look: (_head, eye) => {
-    const byte = eye[3].bitAnd(uint(0xff));
-    return { visible: byte.notEqual(uint(0)), rgb: decodeExtRgb(eye[2]), opacity: decodeOpacity(byte) };
+  vertex: {
+    decode: ({ eye }) => {
+      const byte = eye[3].bitAnd(uint(0xff));
+      return { visible: byte.notEqual(uint(0)), rgb: decodeExtRgb(eye[2]), opacity: decodeOpacity(byte) };
+    },
+
+    // The bound's center is the splat's
+    center: ({ eye, view }) => unproject(decodeNdc(eye[0]), decodeDepth20(eye[1].bitAnd(uint(0xfffff))), view.projection),
+
+    placeCorner({ eye, view, corner, boundStdDev, cutoffStdDev, out }) {
+      const bound: Bound = {
+        ndc: decodeNdc(eye[0]),
+        angle: decodeAngle12(eye[1].shiftRight(uint(20))),
+        scales: vec2(decodeLogScale(eye[3].shiftRight(uint(8)).bitAnd(uint(0xfff)), 12), decodeLogScale(eye[3].shiftRight(uint(20)), 12)),
+      };
+
+      // The bound is centered on the splat, so shrink the quad to the cutoff
+      boundCorner(bound, vec3(0.0, 0.0, decodeDepth20(eye[1].bitAnd(uint(0xfffff)))), corner.mul(cutoffStdDev.div(boundStdDev)), view.projection, view.renderSize, out);
+      out.get("uv").assign(corner.mul(cutoffStdDev));
+    },
   },
 
-  vertex(_head, eye, view, corner, boundStdDev, cutoffStdDev, out) {
-    const bound: Bound = {
-      ndc: decodeNdc(eye[0]),
-      angle: decodeAngle12(eye[1].shiftRight(uint(20))),
-      scales: vec2(decodeLogScale(eye[3].shiftRight(uint(8)).bitAnd(uint(0xfff)), 12), decodeLogScale(eye[3].shiftRight(uint(20)), 12)),
-    };
-
-    // The bound is centered on the splat, so shrink the quad to the cutoff
-    boundCorner(bound, vec3(0.0, 0.0, decodeDepth20(eye[1].bitAnd(uint(0xfffff)))), corner.mul(cutoffStdDev.div(boundStdDev)), view.projection, view.renderSize, out);
-    out.get("uv").assign(corner.mul(cutoffStdDev));
-  },
-
-  density: (v) => dot(v.uv, v.uv),
+  fragment: { distanceSquared: ({ varyings: v }) => dot(v.uv, v.uv) },
 };
+
+// An encodeCenter center in an eye's view space. last is the word that holds the direction's low bits.
+const eyeCenter = (view: EyeNodes, dir: TslNode, distance: TslNode, last: TslNode): TslNode =>
+  view.fromHead.mul(vec4(decodeCenter(dir, distance, last), 1.0)).xyz;
 
 // MIP-inflated once, in head space
 function headBasis({ splat: s, head, params }: ProjectContext<"splat">) {
@@ -239,18 +444,19 @@ function htgsBound(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: Tsl
 type BoundOf = typeof gutBound;
 
 // 3dgut and htgs: a 2D bound per eye, then max-response ray evaluation
-function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): ProjectionDef<"splat"> {
+function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): SplatProjectionDef<"splat"> {
   return {
     input: "splat",
     headWords: 6,
     eyeWords: 2,
-    varyings: ["localDir", "localCross"],
+    // The ray in the splat's whitened frame, and its origin crossed with it
+    varyings: { localDir: "vec3", localCross: "vec3" },
 
     project(ctx) {
       const { splat: s, eyes, params } = ctx;
       const { ok, opacity, quat, scales } = headBasis(ctx);
       const head = zeroWords(6);
-      const words: TslNode[] = [];
+      const words: TslNode[][] = [];
       const visible = bool(false).toVar();
 
       for (let v = 0; v < eyes; v += 1) {
@@ -266,7 +472,7 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): ProjectionDef
           });
         });
 
-        words.push(...out);
+        words.push(out);
       }
 
       If(ok, () => {
@@ -280,28 +486,31 @@ function rayProjection(boundOf: BoundOf, shrinkToCutoff: boolean): ProjectionDef
           encodeHalf(log(scales.z)).bitOr(encodeOpacity(storedOpacity(opacity)).shiftLeft(uint(16))).bitOr(low),
         ]);
       });
-      return { words: [...head, ...words], visible };
+      return { head, eyes: words, visible };
     },
 
-    look: (head, eye) => ({
-      visible: eye[1].notEqual(uint(0)),
-      rgb: decodeExtRgb(head[2]),
-      opacity: decodeOpacity(head[5].shiftRight(uint(16)).bitAnd(uint(0xff))),
-    }),
+    vertex: {
+      decode: ({ head, eye }) => ({
+        visible: eye[1].notEqual(uint(0)),
+        rgb: decodeExtRgb(head[2]),
+        opacity: decodeOpacity(head[5].shiftRight(uint(16)).bitAnd(uint(0xff))),
+      }),
 
-    vertex(head, eye, view, corner, boundStdDev, cutoffStdDev, out) {
-      const center = view.fromHead.mul(vec4(decodeCenter(head[0], head[1], head[5]), 1.0)).xyz.toVar();
-      const quat = quatMul(view.fromHeadQuat, decodeQuatOct32(head[3])).toVar();
-      const scales = exp(vec3(decodeHalf2(head[4]), decodeHalf(head[5]))).toVar();
+      center: ({ head, view }) => eyeCenter(view, head[0], head[1], head[5]),
 
-      // The 3dgut bound is centered on the splat, so it shrinks to the cutoff.
-      // The htgs outline's center drifts with the std dev under perspective.
-      const shrink = shrinkToCutoff ? cutoffStdDev.div(boundStdDev) : float(1.0);
-      rayVertex(decodeBound(eye[0], eye[1]), center, quat, scales, corner, shrink, view.projection, view.isOrtho, view.renderSize, out);
-      out.get("uv").assign(corner.mul(boundStdDev));
+      placeCorner({ head, eye, view, corner, boundStdDev, cutoffStdDev, out }) {
+        const center = eyeCenter(view, head[0], head[1], head[5]).toVar();
+        const quat = quatMul(view.fromHeadQuat, decodeQuatOct32(head[3])).toVar();
+        const scales = exp(vec3(decodeHalf2(head[4]), decodeHalf(head[5]))).toVar();
+
+        // The 3dgut bound is centered on the splat, so it shrinks to the cutoff.
+        // The htgs outline's center drifts with the std dev under perspective.
+        const shrink = shrinkToCutoff ? cutoffStdDev.div(boundStdDev) : float(1.0);
+        rayVertex(decodeBound(eye[0], eye[1]), center, quat, scales, corner, shrink, view.projection, view.isOrtho, view.renderSize, out);
+      },
     },
 
-    density: rayDensity,
+    fragment: { distanceSquared: ({ varyings }) => rayDensity(varyings) },
   };
 }
 
@@ -369,17 +578,17 @@ function raygsFrame(eye: SplatInView, quat: TslNode, scales: TslNode, stdDev: Ts
 }
 
 // A tilted 3D quad with interpolated ray evaluation
-const raygs: ProjectionDef<"splat"> = {
+const raygs: SplatProjectionDef<"splat"> = {
   input: "splat",
   headWords: 4,
   eyeWords: 3,
-  varyings: ["uv", "c2"],
+  varyings: { uv: "vec2", c2: "float" },
 
   project(ctx) {
     const { splat: s, eyes, params } = ctx;
     const { ok, opacity, scales } = headBasis(ctx);
     const head = zeroWords(4);
-    const words: TslNode[] = [];
+    const words: TslNode[][] = [];
     const visible = bool(false).toVar();
 
     for (let v = 0; v < eyes; v += 1) {
@@ -395,51 +604,57 @@ const raygs: ProjectionDef<"splat"> = {
         });
       });
 
-      words.push(...out);
+      words.push(out);
     }
 
     If(ok, () => {
       const [dir, distance, low] = encodeCenter(ctx.head.center);
       assignWords(head, [dir, distance, encodeExtRgb(s.splat.get("rgb")), encodeOpacity(storedOpacity(opacity)).bitOr(low)]);
     });
-    return { words: [...head, ...words], visible };
+    return { head, eyes: words, visible };
   },
 
-  look: (head, eye) => ({
-    visible: eye[1].notEqual(uint(0)),
-    rgb: decodeExtRgb(head[2]),
-    opacity: decodeOpacity(head[3].bitAnd(uint(0xff))),
-  }),
+  vertex: {
+    decode: ({ head, eye }) => ({
+      visible: eye[1].notEqual(uint(0)),
+      rgb: decodeExtRgb(head[2]),
+      opacity: decodeOpacity(head[3].bitAnd(uint(0xff))),
+    }),
 
-  // z = (sqrt(kappa) / b) * corner with b = sqrt(1 - kappa / c^2). The quad is
-  // built around the center, so the tighter cutoff applies directly.
-  vertex(head, eye, view, corner, _boundStdDev, cutoffStdDev, out) {
-    const center = view.fromHead.mul(vec4(decodeCenter(head[0], head[1], head[3]), 1.0)).xyz.toVar();
-    const quat = decodeQuatOct32(eye[0]).toVar();
-    const c2 = uintBitsToFloat(eye[1]).toVar();
-    const lengths = exp(decodeHalf2(eye[2])).toVar();
+    center: ({ head, view }) => eyeCenter(view, head[0], head[1], head[3]),
 
-    const kappa = cutoffStdDev.mul(cutoffStdDev);
-    const z = corner.mul(cutoffStdDev.mul(inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4)))).toVar();
-    const offset = quatRotate(quat, vec3(lengths.x.mul(z.x), lengths.y.mul(z.y), 0.0));
+    // z = (sqrt(kappa) / b) * corner with b = sqrt(1 - kappa / c^2). The quad is
+    // built around the center, so the tighter cutoff applies directly.
+    placeCorner({ head, eye, view, corner, cutoffStdDev, out }) {
+      const center = eyeCenter(view, head[0], head[1], head[3]).toVar();
+      const quat = decodeQuatOct32(eye[0]).toVar();
+      const c2 = uintBitsToFloat(eye[1]).toVar();
+      const lengths = exp(decodeHalf2(eye[2])).toVar();
 
-    // The center's NDC depth with the corner's true w keeps interpolation
-    // perspective-correct while avoiding near-plane clipping
-    const centerClip = view.projection.mul(vec4(center, 1.0)).toVar();
-    const clip = centerClip.add(view.projection.mul(vec4(offset, 0.0))).toVar();
-    out.get("position").assign(vec4(clip.xy, centerClip.z.div(centerClip.w).mul(clip.w), clip.w));
-    out.get("uv").assign(z);
-    out.get("c2").assign(c2);
+      const kappa = cutoffStdDev.mul(cutoffStdDev);
+      const z = corner.mul(cutoffStdDev.mul(inverseSqrt(max(float(1.0).sub(kappa.div(c2)), 1e-4)))).toVar();
+      const offset = quatRotate(quat, vec3(lengths.x.mul(z.x), lengths.y.mul(z.y), 0.0));
+
+      // The center's NDC depth with the corner's true w keeps interpolation
+      // perspective-correct while avoiding near-plane clipping
+      const centerClip = view.projection.mul(vec4(center, 1.0)).toVar();
+      const clip = centerClip.add(view.projection.mul(vec4(offset, 0.0))).toVar();
+      out.get("position").assign(vec4(clip.xy, centerClip.z.div(centerClip.w).mul(clip.w), clip.w));
+      out.get("uv").assign(z);
+      out.get("c2").assign(c2);
+    },
   },
 
-  // D = 1 / (1/c^2 + 1/|z|^2)
-  density(v) {
-    const zz = dot(v.uv, v.uv).toVar();
-    return zz.mul(v.c2).div(v.c2.add(zz));
+  fragment: {
+    // D = 1 / (1/c^2 + 1/|z|^2)
+    distanceSquared({ varyings: v }) {
+      const zz = dot(v.uv, v.uv).toVar();
+      return zz.mul(v.c2).div(v.c2.add(zz));
+    },
   },
 };
 
-export const PROJECTIONS: { [M in ProjectionMethod]: ProjectionDef<ProjectionInputs[M]> } = {
+export const BUILTIN_PROJECTIONS: { [M in BuiltinProjection]: SplatProjectionDef<ProjectionInputs[M]> } = {
   ewa,
   "3dgut": rayProjection(gutBound, true),
   htgs: rayProjection(htgsBound, false),

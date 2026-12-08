@@ -114,6 +114,7 @@ const nodes = {
   maxShDegree: GpuSh.maxDegree,
 };
 
+/** The view and object params as uniform nodes, each under its param's name. */
 export type SplatParamNodes = typeof nodes;
 
 export class SplatParams {

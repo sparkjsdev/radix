@@ -57,4 +57,6 @@ The renderer's `params` and `objectParams` are complete objects, changed in plac
 
 - View params cannot differ per object: one draw reads them for every splat. Put objects that need different `maxStdDev`, `minAlpha`, or `falloff` in different renderers.
 - Each render projects again, so a changed param takes effect at the next render on both sort paths. The exception is `sortGuard`: it shapes the CPU sort's keys, so it takes effect with the next order.
+- The sort's own settings are not params: `sortBits`, `sortRadial`, and `sortDepthBias` are set on the renderer or a view ([sorting.md](sorting.md#radial-and-depth-sorting)).
+- A projection an app defines reads the same params, as uniform nodes (`SplatParamNodes`), in every stage ([projection.md](projection.md#writing-a-projection)).
 - `SplatRenderer` copies the options' `params` and `objectParams` over the defaults when it is made. After that, change the renderer's `params` and `objectParams` objects in place.

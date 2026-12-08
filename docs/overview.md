@@ -75,6 +75,7 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 | draw from several cameras, or support WebGL2 | [views.md](views.md), [sorting.md](sorting.md), [lifetimes.md](lifetimes.md) |
 | render in VR | [xr.md](xr.md) |
 | write an effect for every splat | [generators.md](generators.md#modifiers), [shaders.md](shaders.md) |
+| change how splats are drawn: their shape, per-pixel color, blending, or a G-buffer | [projection.md](projection.md#writing-a-projection), [recipes.md](recipes.md#a-splat-shader-of-your-own) |
 | load, save, or convert files | [files.md](files.md), [rdx.md](rdx.md), [workers.md](workers.md) |
 | draw view-dependent color (spherical harmonics) | [sh.md](sh.md) |
 | keep data of your own on the GPU, or run compute | [arraydata.md](arraydata.md), [gpu-arrays.md](gpu-arrays.md), [wgpu.md](wgpu.md) |
@@ -105,7 +106,7 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 - [params.md](params.md): the projection and draw params, their defaults, and where to set them
 - [generators.md](generators.md): `SplatGenerator`, `fromSplats`, index lists, modifiers and their spaces, transforms, and the program cache
 - [views.md](views.md): `SplatView`: per-viewpoint settings, view keys, and the CPU sort's orders
-- [sorting.md](sorting.md): sort keys, the GPU sort, the CPU sort, and `sortGuard`
+- [sorting.md](sorting.md): sort keys, radial and depth sorting, the GPU sort, the CPU sort, and `sortGuard`
 - [lifetimes.md](lifetimes.md): on-demand rendering, object releases, and disposal
 - [xr.md](xr.md): stereo projection and WebXR on both backends
 - [controls.md](controls.md): `CameraControls`: orbit and fly for pointer, touch, keys, gamepads, and XR
@@ -129,7 +130,7 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 
 ### Internals and design
 
-- [projection.md](projection.md): how a renderer projects splats: the four methods, the camera, the projected words, and the draw
+- [projection.md](projection.md): how a renderer projects splats: the four methods, `SplatProjection` and writing a projection of your own (parts, whole stages, named outputs), the camera, the projected words, and the draw
 - [multi-splat.md](multi-splat.md): why the render model has collections, views, versioned orders, and releases
 - [performance.md](performance.md): where the time goes, and the settings that change it
 

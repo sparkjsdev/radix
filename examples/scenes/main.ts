@@ -1,6 +1,6 @@
-// Short uses of collections, renderers, views and modifiers, one scene at a
-// time, each a recipe in docs/recipes.md
-//   ?scene=      multi (default) | views | modifiers | subset | offline
+// Short uses of collections, renderers, views, modifiers and projections, one
+// scene at a time, each a recipe in docs/recipes.md
+//   ?scene=      multi (default) | views | modifiers | subset | offline | projection | gbuffer
 //   ?sort=cpu    the worker sort on WebGPU too (default gpu on WebGPU)
 //   ?gpu=        webgpu | webgpu-gl (default WebGPU when available)
 //   ?url=        a splat file (default the butterfly)
@@ -10,8 +10,10 @@ import * as THREE from "three";
 import {
   CameraControls, GpuArrays, SplatProjector, SplatRenderer, Splats, TSL, createRenderer, getGpuCaps, loadSplats, type ArrayData, type SplatRendererOptions,
 } from "@sparkjsdev/radix";
-import { SCENES } from "./scenes.js";
+import { PROJECTION_SCENES } from "./projections.js";
+import { SCENES as BASE_SCENES } from "./scenes.js";
 
+const SCENES = { ...BASE_SCENES, ...PROJECTION_SCENES };
 const params = new URLSearchParams(location.search);
 const name = SCENES[params.get("scene") ?? ""] ? params.get("scene")! : "multi";
 const status = document.getElementById("status")!;

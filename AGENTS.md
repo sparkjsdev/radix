@@ -86,8 +86,8 @@ for some). `docs/checks.md` lists what each covers.
   TSL twins live in `gpu/`, prefixed `Gpu`, with the same method names
   (`GpuSplats`, `GpuEncoding`, `GpuSortKeys`, `GpuSplatMath`). `Wgpu*` is
   WebGPU compute. `render/` classes are `Splat*`, their TSL helpers on the
-  class that uses them (`SplatProjection`, `SplatCamera.viewIndex`, both
-  internal). No cross-layer `tsl` namespace. `SplatGenerator`
+  class that uses them (`SplatProjection`'s statics, public; the internal
+  `SplatCamera.viewIndex`). No cross-layer `tsl` namespace. `SplatGenerator`
   (`gpu/splatGenerator.ts`) is a type with a helper object of the same name:
   the template `SplatGenerator.fromSplats({ layout, remap, modifiers })`
   (readers only read; this wraps one) and `SplatGenerator.indices`;
@@ -104,11 +104,12 @@ for some). `docs/checks.md` lists what each covers.
 - Each layer's `index.ts` lists its exports by name: only what an app would
   use. Helpers other layers need stay exported from their files but out of
   the index (`backend.ts`, `gpuFormats.ts`, `textureIo.ts`, writer internals,
-  `requireWebGPU`, `workerTarget`, the projection helpers in
-  `projection.tsl.ts`, and in `render/` everything but `SplatCollection`,
-  `SplatRenderer`, `SplatView` and `SplatProjector.programs` / `dispose`:
-  `SplatCamera`, `SplatParams`, `SplatProjection`, `projectCollection`,
-  `programOf`, `readSortKeys`, the transforms; the `@internal` members of
+  `requireWebGPU`, `workerTarget`, and in `render/` everything but
+  `SplatCollection`, `SplatRenderer`, `SplatView`, `SplatProjection` (with
+  the types of a projection's definition and contexts) and
+  `SplatProjector.programs` / `dispose`: `SplatCamera`, `SplatParams`,
+  `SplatProjectionProgram`, `projectCollection`, `programOf`,
+  `readSortKeys`, the transforms; the `@internal` members of
   `SplatRenderer` and `SplatView` are for each other); tests deep-import
   them.
 - GPU objects Radix creates are labeled `radix` and camelCase parts
@@ -121,7 +122,7 @@ for some). `docs/checks.md` lists what each covers.
 - Types rule out error states: `GpuArrays<S, Storage>` (compute writers and
   stores take `GpuArrays<S, true>`; `hasStorage()` narrows), `SplatNode` /
   `CovSplatNode` / `PbrNode` (struct nodes with typed `get()`),
-  `SplatProjection<F>` (the splat form it reads), `SplatObject<Data>` (data
+  `SplatProjectionDef<F>` (the splat form it reads), `SplatObject<Data>` (data
   checked against the generator's with `SplatCollection.object`), bundle-typed
   splat access, `ProgressStage`.
 
@@ -185,23 +186,30 @@ for some). `docs/checks.md` lists what each covers.
 - `render/`: splat projection and drawing, on `core/`, `gpu/`, `wgpu/` and
   `worker/` (the CPU sort). Nothing imports it. Public: `SplatCollection`
   (immutable objects in order: generator, data and count locked on the
-  object, live matrixWorld, params and release), `SplatRenderer` (the draw mesh
-  and the settings every viewpoint shares: collection, method, params, modifier
-  in a space, sort; its views; object releases; its own projected arrays
-  and sorter; CPU sorts on the static `SplatRenderer.sortPool`, shared by
-  every renderer and view, `SplatRenderer.sortWorkers` (4) workers), `SplatView` (one viewpoint of a renderer, by
-  key: settings over the renderer's and the CPU sort's versioned orders,
-  autoSort) and `SplatProjector` (the program cache's `programs` and
-  `dispose`). Internal, TSL for both backends: the camera as static
-  uniforms (`SplatCamera`, `splatCamera.ts`, `viewIndex.ts`), the params
+  object, live matrixWorld, params, projectionData and release),
+  `SplatRenderer` (the draw mesh and the settings every viewpoint shares:
+  collection, method, params, modifier in a space, sort; its views; object
+  releases; its own projected arrays and sorter; CPU sorts on the static
+  `SplatRenderer.sortPool`, shared by every renderer and view,
+  `SplatRenderer.sortWorkers` (4) workers; the static `blendOutputs` for an
+  MRT pass), `SplatView` (one viewpoint of a renderer, by key: settings
+  over the renderer's and the CPU sort's versioned orders, autoSort),
+  `SplatProjection` (a static class: the registry of projections by name,
+  `define` / `get` / `names` / `remove`, the default parts and the helpers
+  of `projection.tsl.ts` as statics; `docs/projection.md`) and
+  `SplatProjector` (the program cache's `programs` and `dispose`).
+  Internal, TSL for both backends: the camera as static uniforms
+  (`SplatCamera`, `splatCamera.ts`, `viewIndex.ts`), the params
   (`SplatParams`: plain values on renderers, views and objects, static
   uniform `nodes`), the per-object transforms and transforms of either
-  splat form (`splatTransform.tsl.ts`), the four methods
-  (`projection.tsl.ts` shared, `projections.tsl.ts`) behind
-  `SplatProjection` (one object per method: words, outputs,
-  `project(splatNode, eyes)`, `write(splat, eyes)`, `writeKeys`, the draw's
-  decoding), the dispatch (`projectCollection` in `SplatProjector.ts`, given
-  resolved `ProjectSettings`) and the draw material (`splatDraw.ts`).
+  splat form (`splatTransform.tsl.ts`), the definition types and the four
+  built-in methods (`projections.tsl.ts`; `projection.tsl.ts` holds what
+  they share and the default parts), `SplatProjectionProgram` (one object
+  per registered projection: the resolved definition, `extends` and its
+  checks, program ids, words, outputs, `project(splatNode, eyes)`,
+  `write(splat, eyes)`, `writeKeys`, the draw's stages), the dispatch
+  (`projectCollection` in `SplatProjector.ts`, given resolved
+  `ProjectSettings`) and the draw material (`splatDraw.ts`).
 - `controls/`: `CameraControls` (`docs/controls.md`), orbit and fly camera
   controls for pointer, touch, keys, gamepad and WebXR controllers, after
   Spark's SparkControls, plus a double-press slide.
@@ -217,14 +225,20 @@ for some). `docs/checks.md` lists what each covers.
   `?gpu=webgpu | webgpu-gl`, `?run=0`; `npm run check:test` runs both
   headless; `sceneTests.ts` checks collections, renderers and views, modifiers,
   the program cache, CPU orders, release, requestSort and onInvalidate;
+  `projectionTests.ts` checks projections an app defines, the sort
+  settings and multiple render targets;
   `controlsTests.ts` drives `CameraControls` with synthetic events), the
   usage examples `examples/scenes/` (`/build/examples/scenes/index.html?scene=multi
-  | views | modifiers | subset | offline`: several placed objects and a
-  generator in one sort, one renderer from two cameras (the second
-  camera's view with its own collection and modifier), modifiers in each space
-  with thumbnails through views of the app's keys, remapped LoD-style
-  subsets with a pool, an offline still; the bar switches the sort live and
-  the backend by a reload), the viewer `examples/splats/` (`/build/examples/splats/index.html`: one
+  | views | modifiers | subset | offline | projection | gbuffer`: several
+  placed objects and a generator in one sort, one renderer from two cameras
+  (the second camera's view with its own collection and modifier),
+  modifiers in each space with thumbnails through views of the app's keys,
+  remapped LoD-style subsets with a pool, an offline still, and in
+  `projections.ts` projections the page defines (a color part, a splat
+  texture, additive blending) and a G-buffer (view depth and velocity
+  written by splats and a mesh in one `pass()`, read by a motion blur and
+  a depth of field of the page's own); the bar
+  switches the sort live and the backend by a reload), the viewer `examples/splats/` (`/build/examples/splats/index.html`: one
   file at a time from Open, a drop, a URL or the samples in its `catalog.ts`;
   a quick bar (`quickBar.ts`) and a Tweakpane panel (`gui.ts`: monitors,
   renderer and quality params, depth of field, transform and gizmo, HDR,
@@ -303,7 +317,10 @@ for some). `docs/checks.md` lists what each covers.
   `dist/radix.module.js` bundle; the index
   page and `js/examples.ts` record each example's status and Radix's gaps:
   LoD selection and building, paged RAD, SOG, per-object opacity / tint,
-  raycasts; SH comes from Radix, `js/files.ts`). They import only the bundle and three, never
+  raycasts, skinning; SH comes from Radix, `js/files.ts`). The `portal`
+  and `splat-texture` ports define projections (Spark's custom splat
+  shaders); `splat-texture` follows Spark 2.1's example, gone from 2.3.1.
+  They import only the bundle and three, never
   the library's sources; `npm run check:examples` loads every page
   on both backends.
 - Larger demos, each self-contained in its folder (it copies what it needs):
@@ -450,6 +467,26 @@ for some). `docs/checks.md` lists what each covers.
   synthesizer this uses (`score.ts`, `gpuAudio.ts`: `WgpuCompute` kernels;
   `audioStream.ts` and `scoreSink.ts`: an `AudioWorklet` fed ahead of
   playback; `timeline.ts`, `text.ts`), not a page.
+- `examples/projection-primer/` (`radixProjectionPrimer`: `ready`, `go(n)`,
+  `stats()`, `look(name)`, `remix(n | name)`, `base(name)`; both backends,
+  no data files): a primer on writing projections (`docs/projection.md`) in
+  a title, eight lessons and a recap, where everything drawn is splats, the
+  text included. Query parameters and keys are in its `main.ts` header.
+  `projections.ts` defines the page's projections (`primer-ink` draws the
+  text and chips, the others are the lessons', and `fixed` is a third base
+  for the remixes beside ewa and raygs), `lessons/` has a file per lesson
+  (`lesson.ts`: the `Lesson` type and what lessons share) and `post.ts`
+  lesson 8's G-buffer pass. `stage.ts` holds three renderers (the stage, a
+  glow behind it, the flat layer of text and chips), each over a `Pool`
+  (`morph.ts`) that flies splats from one layout to the next. `ui.ts` lays
+  out a screen and keeps a hidden copy of its text and controls for screen
+  readers and keyboards, and `looks.ts` holds the subjects' materials. The
+  recap steps through the remixes (`remixes.ts`, `remixes/kept.ts`): each
+  is a definition as a source string of lines up to 60 characters, which
+  `defineRemix` evaluates, so the page shows the code it runs. `?review=1`
+  shows those under a vote (`remixes/fresh.ts`): for another round, put new
+  ones there and raise `ROUND` in `lessons/remix.ts`, then move the ones
+  voted up to `kept.ts`.
 - Static site: `npm run build:site` (`scripts/build-site.mjs`)
   builds `build/site/` (gitignored), one folder to preview
   (`npm run serve:site`, :8002, `scripts/site.types` serves
@@ -488,7 +525,9 @@ for some). `docs/checks.md` lists what each covers.
   dispatch) placed as splat objects (`SplatObject`: generator, data,
   count, world transform `matrixWorld`) in an immutable `SplatCollection`; a
   `SplatRenderer` in the scene with the settings every viewpoint shares
-  (collection, method, sort key bits, `params` shared with the draw,
+  (collection, method (a built-in one or a name registered with
+  `SplatProjection.define`; an unregistered name throws when set), sort key
+  bits, `sortRadial` and `sortDepthBias`, `params` shared with the draw,
   `objectParams` per object, a modifier in a space, `sortMode`, `autoSort`,
   `onInvalidate`); `SplatView`s made by `viewFor(key)` (a camera or any
   value) set some of them over the renderer's (not `method` or
@@ -512,23 +551,51 @@ for some). `docs/checks.md` lists what each covers.
   (WebGPU's default), else ("cpu": WebGL2, or chosen on WebGPU) the view's
   applied CPU order, drawing the collection it was sorted for. Views belong to one renderer; it refuses another's.
 - Uniforms are static and shared by every program and draw (`SplatCamera`,
-  `SplatParams.nodes`, the key uniforms in `SplatProjection.ts`): three
+  `SplatParams.nodes`, the key and sort uniforms in
+  `SplatProjectionProgram.ts`, `outputLinear` in `projection.tsl.ts`): three
   gives each compute node and render object its own buffer, written when it
   dispatches or is encoded, and submits each dispatch at once. A frame's
   draws run after its compute, so renderers drawn in one render each keep
   their own projected splats and sorter.
 - The program cache (`SplatProjector`) keys on generator, modifier, cov
-  modifier, method, eye count, pass and backend. Matrices, the modifier
-  space, data and params are uniforms or bindings: changing them compiles
-  nothing. GC does not free GPU pipelines: `SplatProjector.dispose(generator)`
-  does, called by the app once a generator's objects are released.
+  modifier, the projection's program id, eye count, pass and backend. A
+  program id is the projection's `project` and `sortDistance` functions,
+  input form and word counts (the keys pass: its `sortDistance` alone), so
+  projections that differ only in the draw share programs. Matrices, the
+  modifier space, data, params and the sort settings are uniforms or
+  bindings: changing them compiles nothing. GC does not free GPU pipelines:
+  `SplatProjector.dispose(generator)` does, called by the app once a
+  generator's objects are released, and redefining or removing a projection
+  frees the programs of ids no registered projection uses any more.
+- A projection (`docs/projection.md`): `project` (words, once per splat),
+  `sortDistance`, `bind(projectionData, context)` per object, and the
+  draw's `vertex` and `fragment` stages, each a function or parts
+  (`decode`, `quadSize`, `center`, `placeCorner`; `distanceSquared`,
+  `alpha`, `color`, `outputs`) with defaults in `projection.tsl.ts`. `extends`
+  merges varyings and parts with a registered base's. `define` runs
+  `project` and the fragment stage once on placeholder nodes (a stack made
+  with `TSL.stack`), so wrong word counts and reserved output names throw
+  there. The four built-in methods are registered the same way, unchecked.
+- The draw's `fragmentNode` is an `OutputStructNode` subclass
+  (`SplatOutputNode` in `splatDraw.ts`): three checks `isOutputStructNode`
+  on the material's node before any setup, and a draw with fewer outputs
+  than its pass has targets is rejected on both backends. Its `setup` runs
+  the fragment stage on a stack of its own (`builder.addStack`, generated
+  before the members) and sets its members: the color alone, or with an MRT
+  one per texture of the target by name (`output`, the projection's named
+  outputs, else zero). three clears targets after the first to opaque
+  black, blends only `output` by default (`SplatRenderer.blendOutputs`),
+  takes an MRT output named `depth` as the fragment depth, and draws a
+  `pass()` once per frame of its own.
 - The CPU sort's policy is the view's: `sort(camera)` (keys on the GPU, a
   readback, a worker sort on `SplatRenderer.sortPool` or the renderer's
   `sortWorker`; never this thread),
   `apply(order)` (cpu mode only; an order can be applied until one of a
   later sort lands or is applied, so at most one landed order waits),
-  `autoSort` (default on) for the loop, re-sorting on moves, matrix and
-  collection changes, with a `sortGuard` on turns and lens changes, and on
+  `autoSort` (default on) for the loop, re-sorting on moves, matrix,
+  collection and sort setting changes, on turns and lens changes with a
+  `sortGuard`, a depth sort (`sortRadial: false`) or a projection's own
+  sort distance, and on
   `requestSort()` (changes it can't see, such as a generator's uniforms;
   also with autoSort off; a request during a sort runs after it;
   `splatRenderer.requestSort()` asks every view). Switching to gpu drops
@@ -548,10 +615,14 @@ for some). `docs/checks.md` lists what each covers.
   program (`build` in `SplatProjector.ts`): each step gets the form it takes
   without converting where the generator allows; non-uniform matrices go
   through the covariance (a uniform flag, so no recompiles); methods take a
-  splat struct node of their input form (`SplatProjection.input`: ewa
-  `"cov"`, the others `"splat"`) and never fetch.
-- One material per renderer, rebuilt in one place when the method, the eye
-  count or the order source changes. It is built against real projected
+  splat struct node of their input form (a definition's `input`: ewa
+  `"cov"`, the others `"splat"`) and never fetch. The keys pass takes
+  whichever form is cheapest, so a `sortDistance` gets the splat in the
+  head's view and no struct.
+- One material per renderer, rebuilt in one place when the method, its
+  definition, the eye count or the order source changes. Each rebuild sets
+  the material back to a new one's state and Radix's blend and depth state,
+  then calls the projection's `material` callback. It is built against real projected
   arrays from the start (the constructor makes empty ones): a draw compiled
   while its projected reader held the placeholder keeps reading it, and the
   ray methods then draw garbage (`renderTests.ts` checks a renderer that
@@ -561,15 +632,18 @@ for some). `docs/checks.md` lists what each covers.
   to WebGPU's, the inverse to WebGL's).
 - Projected words: head words, then each eye's, in `uint32x4` channels (a
   `uint32x2` last one for 1 or 2 words); keys in bundle `sortKeys` as RGBA8
-  bytes. Changing a layout means changing the method's `project`, `look` and
-  `vertex` together, and `docs/projection.md`.
+  bytes, at most 12 words for the eye count in use. Changing a built-in
+  layout means changing the method's `project`, `decode`, `center` and
+  `placeCorner` together, and `docs/projection.md`; apps that extend a method append
+  their words after its own.
 - TSL `select` with a vector condition does not select per component: select
   each component.
 - The draw: one call, instances of 1024 quads (`quadIndices`,
   `WgpuSplatSorter.QUADS_PER_INSTANCE`); varyings are `varyingProperty`s
-  written in the vertex stage (each method lists the ones its density reads
-  in `ProjectionDef.varyings`), so the fragment stage never re-runs vertex
-  code. `vertexStage(struct.get(...))` on a struct var pulls the var's code
+  written in the vertex stage (each projection declares the ones its
+  fragment stage reads in `varyings`, beside `rgb`, `opacity` and
+  `cutoff`; integer types are flat), so the fragment stage never re-runs
+  vertex code. `vertexStage(struct.get(...))` on a struct var pulls the var's code
   into the fragment stage.
 
 ## Performance

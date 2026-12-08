@@ -48,7 +48,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 ## /build/test/gpu/index.html: GPU checks in the browser
 
-`/build/test/gpu/index.html?gpu=webgpu` and `?gpu=webgpu-gl` run the checks in `test/gpu/`: `tests.ts`, then `splatTests.ts`, `shTests.ts`, `wgpuTests.ts`, `renderTests.ts`, `sceneTests.ts`, and `controlsTests.ts`, with helpers in `renderUtils.ts`. `?run=0` loads the page without running them. The checks:
+`/build/test/gpu/index.html?gpu=webgpu` and `?gpu=webgpu-gl` run the checks in `test/gpu/`: `tests.ts`, then `splatTests.ts`, `shTests.ts`, `wgpuTests.ts`, `renderTests.ts`, `sceneTests.ts`, `projectionTests.ts`, and `controlsTests.ts`, with helpers in `renderUtils.ts`. `?run=0` loads the page without running them. The checks:
 
 - Upload and readback for every GPU format, packed and unpacked.
 - Ranges that start in the middle of a row, GPU copies, and capacity growth.
@@ -107,6 +107,20 @@ Collections, renderers, and views (`sceneTests.ts`):
 - `SplatRenderer` refuses a view that belongs to another renderer. A render that does not follow its `prepare` projects again (WebGPU).
 - A camera in the other clip-space convention projects like one in the renderer's convention, and is left unchanged.
 - `autoSort` re-sorts on a lens change when a `sortGuard` is set, and does not without one. `requestSort()` makes it sort again; a request made while a sort is in flight starts one more sort after it finishes. With `autoSort: false`, a view sorts only when asked. `onInvalidate` is called for a request, for an applied order, and once for every view on the renderer's `requestSort()`.
+
+Projections an app defines, the sort settings, and multiple render targets (`projectionTests.ts`):
+
+- A projection that extends ewa unchanged draws ewa's exact image on ewa's programs, and `SplatProjection.get` returns the frozen definition with its default parts.
+- Parts: a `color` part tints, an `alpha` part replaces the falloff, and `fixedQuadSize` keeps the quad that a faint splat would shrink.
+- A projection from scratch (its own words, whole vertex and fragment stages, and a flat `uint` varying) draws discs in mono and through a two-eye `ArrayCamera`. In stereo, the fragment stage's `view` is the eye being drawn.
+- `extends`: words appended after ewa's and after 3dgut's and a merged varying reach the fragment stage, and `bind` gets each object's `projectionData` and context.
+- The `center` part of every built-in method gives the splat's center in the eye's view space, in mono and for each eye in stereo, and `extends` hands it on.
+- Sorting: a projection's `sortDistance` orders the draw. `sortRadial: false` gives every built-in method depth-plus-bias keys, also behind the head's plane, with no new program, and the draw follows. `autoSort` re-sorts on a turn for a depth sort and for a projection's own sort distance, never for the radial sort, and when the sort settings or the method's sort distance change. A covariance generator under a ray method with its own sort distance is not diagonalized for the CPU sort's keys.
+- A `material` callback changes the draw's state, and the next method starts from Radix's state again, also for state Radix does not set itself.
+- The vertex stage: `placeCorner` may assign `rgb` and `opacity` itself, and a whole stage's negative color is clamped at 0. A fragment alpha above 1 is drawn as 1, in the color and in what the `outputs` part gets, for parts and for a whole fragment stage.
+- Names: a projection defined again is drawn at the next render and its programs are freed unless another projection shares them; `remove` frees them; a removed or unknown method throws. `define` and `remove` throw for each wrong definition, and a stereo render where a projection's words pass 12.
+- Multiple render targets: every built-in method draws inside an MRT as into one target and leaves blending targets it does not name. A weighted view depth equals the mix of depths the color shows, for any order of the targets, and one renderer drawn into MRTs and single targets in turn shows ewa's image. An output without a blend mode is overwritten under the splats, and `blendOutputs` keeps modes already set. The color goes to the target named `output` wherever it is, encoded for that texture, and a pass without one is warned about once. Multisampled targets match the single-sample image. Through `pass()` and `RenderPipeline`, the canvas shows ewa's image and the pass's targets hold the weighted depth.
+- A G-buffer velocity projection: each splat's NDC step since the last frame, zero at rest, for a moved object and a moved camera, equal to three's `velocity` for a mesh moved with it. Through three's `motionBlur`, an NDC step times (0.5, -0.5) is the step in a pass's texture coordinates.
 
 `snorm8` is skipped on WebGL2, where it cannot be read back. `npm run check:test` runs the page headless on both backends and prints the failures and totals (it needs `npm run build:test` and `npm run serve`).
 

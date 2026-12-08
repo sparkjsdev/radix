@@ -1,6 +1,6 @@
 # Recipes
 
-Short solutions to common tasks. Most come from `/build/examples/scenes/index.html` (`examples/scenes/scenes.ts`), where each one runs on both backends. They assume a `renderer`, `scene`, and `camera` as in [quickstart.md](quickstart.md).
+Short solutions to common tasks. Most come from `/build/examples/scenes/index.html` (`examples/scenes/scenes.ts` and `projections.ts`), where each one runs on both backends. They assume a `renderer`, `scene`, and `camera` as in [quickstart.md](quickstart.md).
 
 ## Several files in one sort
 
@@ -301,6 +301,124 @@ const rim: SplatGenerator<StoredSplats> = {
 ```
 
 The same `context.viewOrigin` drives stored spherical harmonics: a `GpuShReader` adds them in a generator of your own ([sh.md](sh.md#in-your-own-generator)).
+
+## A splat shader of your own
+
+A modifier changes splats before they are projected. To change how a projected splat is drawn (its shape, its color per pixel, its blending), define a projection that extends a built-in method and set only the parts that differ ([projection.md](projection.md#writing-a-projection)):
+
+```ts
+const { texture, uniform } = TSL;
+const tint = uniform(new THREE.Color(1, 0.6, 0.3));
+const image = texture(map);
+
+// One part: every fragment's color
+SplatProjection.define("tinted", {
+  extends: "ewa",
+  fragment: { color: ({ rgb, alpha }) => ({ rgb: rgb.mul(tint), alpha }) },
+});
+
+// An image on every splat: a quad that never shrinks, and a whole fragment stage
+SplatProjection.define("textured", {
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const texel = image.sample(v.uv.div(v.cutoff).mul(0.5).add(0.5));
+    return SplatProjection.output(v.rgb.mul(texel.rgb), v.opacity.mul(texel.a));
+  },
+});
+
+splatRenderer.method = "textured";
+```
+
+Projections that differ only in the draw share ewa's projection programs, so switching among them compiles only the draw. The scene `?scene=projection` (`examples/scenes/projections.ts`) also has additive blending (the `material` callback).
+
+## Depth of field and motion blur from a G-buffer
+
+Inside a three `pass()` with several targets, a projection's named outputs go to the targets of those names, so splats and meshes fill one G-buffer in one pass. Here splats write their view depth and their velocity, the NDC step since the last frame that three's `velocity` gives for meshes, and three's `dof` and `motionBlur` read both:
+
+```ts
+import { dof } from "three/addons/tsl/display/DepthOfFieldNode.js";
+import { motionBlur } from "three/addons/tsl/display/MotionBlur.js";
+
+const ewa = SplatProjection.get("ewa");
+// Last frame's clip position of this frame's head-space point, for the object being dispatched
+const previousClipFromHead = uniform(new THREE.Matrix4());
+const previousProjection = camera.projectionMatrix.clone();
+
+// Each object's projectionData: its matrix to head space this frame and last
+interface Motion { now: THREE.Matrix4; before: THREE.Matrix4; drawn: boolean }
+
+SplatProjection.define("gbuffer", {
+  extends: "ewa",
+  headWords: ewa.headWords + 1,
+  varyings: { viewDepth: "float", motion: "vec2" },
+  bind(data: Motion | undefined, context) {
+    const before = data?.drawn ? data.before : context.objectToHead;
+    previousClipFromHead.value.copy(previousProjection).multiply(before).multiply(context.headToObject);
+    data?.now.copy(context.objectToHead);
+  },
+  project(ctx) {
+    const base = ewa.project(ctx);
+    const before = previousClipFromHead.mul(vec4(ctx.head.center, 1)).toVar();
+    const step = select(before.w.greaterThan(0), ctx.head.ndc.sub(before.xy.div(before.w)), vec2(0));
+    return { ...base, head: [...base.head, GpuEncoding.encodeHalf2(step)] };
+  },
+  vertex: {
+    placeCorner(ctx) {
+      ewa.vertex.placeCorner(ctx);
+      ctx.out.get("viewDepth").assign(ctx.out.get("position").w);
+      ctx.out.get("motion").assign(GpuEncoding.decodeHalf2(ctx.head[ewa.headWords]));
+    },
+  },
+  fragment: {
+    outputs: ({ varyings: v, alpha }) => ({
+      viewDepth: SplatProjection.weighted(v.viewDepth, alpha),
+      velocity: SplatProjection.weighted(v.motion, alpha),
+    }),
+  },
+});
+
+// What meshes write to each target, every target blending as its material
+// does, and the two weighted ones cleared to no coverage
+const scenePass = pass(scene, camera);
+scenePass.setMRT(
+  SplatRenderer.blendOutputs(mrt({ output, viewDepth: vec4(positionView.z.negate(), 0, 0, 1), velocity: vec4(velocity, 0, 1) }))
+    .setClearColor("viewDepth", 0x000000, 0)
+    .setClearColor("velocity", 0x000000, 0),
+);
+const depth = scenePass.getTextureNode("viewDepth");
+const moved = scenePass.getTextureNode("velocity");
+
+// Weighted sums over their coverage: far and still where nothing is drawn
+const viewZ = select(depth.a.greaterThan(1e-3), depth.r.div(max(depth.a, 1e-3)), float(100)).negate();
+// An NDC step as a step in the pass's texture coordinates, whose v runs down
+const step = moved.xy.div(max(moved.a, 1e-3)).mul(vec2(0.5, -0.5));
+
+const pipeline = new RenderPipeline(renderer);
+const focused = dof(scenePass.getTextureNode("output"), viewZ, focusDistance, 1.2, 4);
+pipeline.outputNode = motionBlur(convertToTexture(focused), step.mul(1.5));
+// The splats draw into the pass's linear target, so the pipeline encodes sRGB
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+function frame() {
+  pipeline.render();
+  // This frame's matrices are the next frame's last
+  for (const motion of motions) {
+    motion.before.copy(motion.now);
+    motion.drawn = true;
+  }
+  previousProjection.copy(camera.projectionMatrix);
+}
+```
+
+- Each object in the collection carries a `Motion` as its `projectionData`. The velocity covers the camera's motion and each object's `matrixWorld`. Splats that a generator or a modifier moves have no last position unless the projection computes one.
+- The targets hold blended values. At a soft edge the depth is the mean of what shows through, so both effects are approximate there, as for any transparent surface.
+- This is for one eye. In stereo, keep the last frame's matrices per eye.
+- three's `dof` blurs the far field without weighting a sample by its own blur, so an object in focus leaks into the blurred background around it and shows a rim there. A depth of field that counts a sample only where its blur reaches the pixel has no rim.
+- A step is the motion of one frame, so a blur along it is short and its length follows the frame time. Divide the step by the frame's seconds for a speed, and multiply by a shutter time for a blur of a fixed length.
+- `motionBlur` blurs a pixel along its own step and counts every sample on the way alike. A pixel beside a moving object has no step, so the object's edge stays hard, and a pixel that has one takes in the still things along its line. A blur that follows the longest step near a pixel, and counts a sample only where it moves far enough to pass over the pixel or lies behind a pixel that moves off it, has neither fault.
+
+The scene `?scene=gbuffer` (`examples/scenes/projections.ts`) runs it with moving copies of a scan and a mesh, and shows each target. In place of three's effects it has two of its own, each one pass over the targets: a motion blur with a shutter of 0.12 s (`longestBlurs`, `motionSmear`), and after it a depth of field that shows no rim (`depthOfField`).
 
 ## Stream a large file
 

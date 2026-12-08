@@ -169,7 +169,7 @@ label.ctl output { font: 12px var(--mono); color: var(--text); min-width: 90px; 
   <div class="inner">
     <h1>The pipeline</h1>
     <p class="lead">How splats get from a file to the screen. Each splat is projected into a few words with a sort key from its distance, sorted on the GPU in the same frame or on a worker, and drawn as a quad whose corners come from the vertex index.</p>
-    <p class="small">This page covers the four projection methods, stereo, sort keys, radix sort, compaction, the WebGL2 path, and the draw. Radix uses three.js WebGPURenderer with TSL only, on WebGPU or the WebGL2 backend.</p>
+    <p class="small">This page covers the four projection methods and how an app adds its own, stereo, sort keys, radix sort, compaction, the WebGL2 path, and the draw. Radix uses three.js WebGPURenderer with TSL only, on WebGPU or the WebGL2 backend.</p>
     <div class="scroll">sections below ↓</div>
   </div>
 </header>
@@ -215,7 +215,8 @@ label.ctl output { font: 12px var(--mono); color: var(--text); min-width: 90px; 
     </div>
   </div>
   <p class="takeaway reveal"><b>Ray methods:</b> 3dgut, htgs, and raygs use their outline only to place the quad. Each pixel then finds where its ray passes closest to the splat's center in 3D, so the shading stays exact even when the outline is approximate.</p>
-  <p class="deeper">See also: <a href="ref/projection.html#methods">The four methods</a> <a href="ref/generators.html">Generators</a></p>
+  <p class="takeaway reveal"><b>Your own method:</b> the four methods are registered projections, and an app registers its own with <code>SplatProjection.define</code>. A projection can change one part of a built-in method, such as a pixel's color, its alpha, or the size of the quad, or it can replace whole stages and pack words of its own. It can also set the sort distance and the draw's blending, and write named outputs to the targets of a multiple-render-target pass.</p>
+  <p class="deeper">See also: <a href="ref/projection.html#methods">The four methods</a> <a href="ref/projection.html#writing-a-projection">Writing a projection</a> <a href="ref/generators.html">Generators</a></p>
 </section>
 
 <!-- 3 -->
