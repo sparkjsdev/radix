@@ -731,7 +731,7 @@ stanzas (groups of related lines), few comments (constraints the code cannot
 show), plain types (generics only to type `data.bundles.x.channels.y.data`,
 storage arrays and splat forms).
 
-oxfmt sets the layout of TypeScript, JavaScript, JSON and CSS (80
+oxfmt sets the layout of TypeScript, JavaScript, JSON, CSS and YAML (80
 columns, `.oxfmtrc.json`): run `npm run format` after editing them.
 Markdown and HTML keep the layout they are written with.
 

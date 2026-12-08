@@ -1,6 +1,6 @@
 # Checks
 
-Radix has three sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, and a check of these docs. Performance is measured separately, by the benchmarks at the end.
+Radix has three sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`).
 
 | What | Command | Needs |
 |---|---|---|
@@ -145,7 +145,7 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 | `npm run serve` | http-server on the repo root, port 8000 |
 | `npm run serve:lan` | `npm run serve` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
 | `npm run lint:fix` | ESLint's fixes |
-| `npm run format` | lay out TypeScript, JavaScript, JSON and CSS with oxfmt |
+| `npm run format` | lay out TypeScript, JavaScript, JSON, CSS and YAML with oxfmt |
 | `npm run convert:ply -- <in.ply> <out.rdx>` | convert a PLY past Node's 2 GiB read limit into one RDX file |
 
 ## Benchmarks
