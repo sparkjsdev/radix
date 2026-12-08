@@ -163,6 +163,9 @@ export const parts = {
   size: uniform(1),
   // placeCorner: how far a corner is pushed, in the screen's shorter side
   push: uniform(0),
+  // center: how far a quad moves from the view's middle, as a share of its splat's distance from it
+  apart: uniform(0),
+  spread: uniform(0),
 };
 
 SplatProjection.define("primer-parts", {
@@ -178,13 +181,16 @@ SplatProjection.define("primer-parts", {
       const size = SplatProjection.gaussianQuadSize(ctx);
       return { ...size, cutoffStdDev: size.cutoffStdDev.mul(mix(1, parts.size, parts.quad)) };
     },
-    // Each corner is pushed sideways along a wave that runs up the screen
+    // Each corner is pushed sideways along a wave that runs up the screen, and each quad
+    // moves whole, away from the view's middle, by where the center part says its splat is
     placeCorner(ctx) {
       ewa.vertex.placeCorner(ctx);
       const at = ctx.out.get("position");
       const size = ctx.view.renderSize;
       const push = sin(at.y.div(at.w).mul(14).add(time.mul(3))).mul(parts.push).mul(parts.wave).mul(min(size.x, size.y)).mul(2).div(size.x);
-      at.assign(vec4(at.x.add(push.mul(at.w)), at.yzw));
+      const mid = ewa.vertex.center(ctx);
+      const by = vec4(mid.xy.mul(parts.spread).mul(parts.apart), 0, 0);
+      at.assign(vec4(at.x.add(push.mul(at.w)), at.yzw).add(ctx.view.projection.mul(by)));
     },
   },
   fragment: {

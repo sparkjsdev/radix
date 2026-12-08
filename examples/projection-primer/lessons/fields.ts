@@ -12,6 +12,8 @@ export interface Field {
   slider?: string;
   // Seconds of the slider's own motion, back and forth
   period?: number;
+  // How close the camera is while the field shows, under 1 for a field that makes the subject larger (default 1)
+  zoom?: number;
 }
 
 // A lesson over one subject (the coarse rose unless it names another) and one projection. apply sets
@@ -31,7 +33,13 @@ export function fieldsLesson<Name extends string>(spec: {
   const dial = per((name) => new Dial(spec.fields[name].period ?? 5));
   let shown = names[0];
 
+  const zoomOf = (name: Name) => spec.fields[name].zoom ?? 1;
+
   function show(name: Name, ctx: Context) {
+    // The reader's own zoom stays unless the field asks for another
+    if (zoomOf(name) !== zoomOf(shown)) {
+      ctx.stage.zoom.target = zoomOf(name);
+    }
     shown = name;
     dial[shown].restart();
     ctx.stage.pool.ripple(0, 0, 0, 0.8);
@@ -48,7 +56,7 @@ export function fieldsLesson<Name extends string>(spec: {
       stage.splats.method = spec.method;
       const { key, rows } = spec.subject ?? { key: "rose", rows: coarseRose };
       stage.pool.morphTo([{ key, rows: rows(stage), breath: 0.002 }], FLIGHT);
-      view(stage);
+      view(stage, { zoom: zoomOf(shown) });
     },
     // Its projection's uniforms go back to rest, since another lesson may draw with it
     leave() {
