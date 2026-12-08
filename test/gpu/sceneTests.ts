@@ -144,7 +144,7 @@ function differ(
       far(0) ||
       far(1)
     ) {
-      return `splat ${i}: ndc ${xa.ndc.map((x) => x.toFixed(4))} / ${xb.ndc.map((x) => x.toFixed(4))}, extents ${xa.half.map((x) => x.toFixed(2))} / ${xb.half.map((x) => x.toFixed(2))}`;
+      return `splat ${i}: ndc ${xa.ndc.map((x) => x.toFixed(4)).join(",")} / ${xb.ndc.map((x) => x.toFixed(4)).join(",")}, extents ${xa.half.map((x) => x.toFixed(2)).join(",")} / ${xb.half.map((x) => x.toFixed(2)).join(",")}`;
     }
   }
   return flips > a.count * 0.01
@@ -369,7 +369,7 @@ export async function runSceneTests(renderer: WebGPURenderer, check: Check) {
           blue[0] > 30 ||
           blue.some((c, k) => Math.abs(c - blueAlone[k]) > 2)
         ) {
-          return `left ${red}, right ${blue} (alone ${blueAlone})`;
+          return `left ${red.join(",")}, right ${blue.join(",")} (alone ${blueAlone.join(",")})`;
         }
         return undefined;
       } finally {
@@ -492,7 +492,7 @@ export async function runSceneTests(renderer: WebGPURenderer, check: Check) {
         await center({ method: "3dgut", modifier, covModifier }),
       ];
       if (ewa[1] < 200 || ewa[0] > 20 || gut[0] < 200 || gut[1] > 20) {
-        return `ewa ${ewa}, 3dgut ${gut}`;
+        return `ewa ${ewa.join(",")}, 3dgut ${gut.join(",")}`;
       }
       const depth = await center({
         method: "htgs",
@@ -817,7 +817,7 @@ export async function runSceneTests(renderer: WebGPURenderer, check: Check) {
           c[1] < 150 ||
           splats.views.size !== views
         ) {
-          return `drew ${a} | ${b} | ${c}, ${splats.views.size} views`;
+          return `drew ${a.join(",")} | ${b.join(",")} | ${c.join(",")}, ${splats.views.size} views`;
         }
         return undefined;
       } finally {

@@ -286,7 +286,7 @@ function rdxMatches(source: ArrayData, decoded: ArrayData) {
     "derived" in decoded.bundles ||
     decoded.meta.name !== source.meta.name
   ) {
-    return `count ${decoded.count}, bundles ${Object.keys(decoded.bundles)}`;
+    return `count ${decoded.count}, bundles ${Object.keys(decoded.bundles).join(",")}`;
   }
   if (
     decoded.bundles.order.def.packing !== 4 ||
@@ -426,7 +426,7 @@ await check(
     const realFetch = globalThis.fetch;
     try {
       globalThis.fetch = async (url) => {
-        const file = files[String(url)];
+        const file = files[url instanceof Request ? url.url : String(url)];
         return file
           ? new Response(file.slice(), { status: 200 })
           : new Response(null, { status: 404 });
@@ -489,7 +489,7 @@ await check("errors show a URL's file name only", async () => {
   const realFetch = globalThis.fetch;
   try {
     globalThis.fetch = async (url) =>
-      String(url).includes("missing")
+      (url instanceof Request ? url.url : String(url)).includes("missing")
         ? new Response(null, { status: 403 })
         : new Response("not a splat file", { status: 200 });
     for (const [load, expected] of loads) {
@@ -2793,7 +2793,7 @@ await check("SH evaluate: the 3DGS basis (band 1 along the axes)", () => {
     Math.abs(gz[1] - 2 * k) < 1e-9 &&
     Math.abs(bx[2] + 3 * k) < 1e-9
     ? undefined
-    : `${ry} ${gz} ${bx}`;
+    : `${ry.join(",")} ${gz.join(",")} ${bx.join(",")}`;
 });
 
 // Real SH Y_l^m from associated Legendre polynomials (Condon-Shortley

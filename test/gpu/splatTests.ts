@@ -345,7 +345,7 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
             !near(n[3], cpu.roughness, 1e-6) ||
             !near(m[0], cpu.metallic, 1e-6)
           ) {
-            return `pbr ${i}: ${n} ${m[0]}`;
+            return `pbr ${i}: ${n.join(",")} ${m[0]}`;
           }
           const s = splatOf(splats, i);
           if (
@@ -397,12 +397,12 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
           ];
           const actual = [b[0], b[1], b[2], c[0], c[1], c[2]];
           if (actual.some((v, k) => !near(v, expected[k], scale * 1e-5))) {
-            return `cov ${i}: ${actual} vs ${expected}`;
+            return `cov ${i}: ${actual.join(",")} vs ${expected.join(",")}`;
           }
           // Diagonalized in f32, so within 1e-4
           const gpuCov = covOf(splatOf(splats, i));
           if (gpuCov.some((v, k) => !near(v, expected[k], scale * 1e-4))) {
-            return `diagonalized ${i}: ${gpuCov} vs ${expected}`;
+            return `diagonalized ${i}: ${gpuCov.join(",")} vs ${expected.join(",")}`;
           }
         }
         return undefined;
@@ -835,7 +835,7 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
             z !== cpu.center.z ||
             !near(opacity, cpu.opacity, 1e-6)
           ) {
-            return `splat ${i}: ${out.a(i)} vs ${JSON.stringify(cpu.center)} ${cpu.opacity}`;
+            return `splat ${i}: ${out.a(i).join(",")} vs ${JSON.stringify(cpu.center)} ${cpu.opacity}`;
           }
         }
         return undefined;
@@ -1071,7 +1071,7 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
       ]);
       return out.a(10)[1] === 41 * 2 && b.count === 100
         ? undefined
-        : `read ${out.a(10)}`;
+        : `read ${out.a(10).join(",")}`;
     } finally {
       a.dispose();
       b.dispose();
@@ -1187,7 +1187,7 @@ export async function runSplatTests(renderer: WebGPURenderer, check: Check) {
             Math.abs(distance / w - 1) > 1e-6 ||
             Math.abs(Math.hypot(x, y, z) / w - 1) > 1e-6
           ) {
-            return `direction ${[dx, dy, dz].map((c) => c.toFixed(5))} at ${w}: turned ${turn.toExponential(2)} degrees, distance ${distance}`;
+            return `direction ${[dx, dy, dz].map((c) => c.toFixed(5)).join(",")} at ${w}: turned ${turn.toExponential(2)} degrees, distance ${distance}`;
           }
         }
         return undefined;

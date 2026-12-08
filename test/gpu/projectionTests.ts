@@ -135,7 +135,7 @@ export async function runProjectionTests(
         meanAbsDiff(image, base) !== 0 ||
         pixelAt(image, W / 2, H / 2)[3] < 100
       ) {
-        return `the images differ by ${meanAbsDiff(image, base)}, center ${pixelAt(image, W / 2, H / 2)}`;
+        return `the images differ by ${meanAbsDiff(image, base)}, center ${pixelAt(image, W / 2, H / 2).join(",")}`;
       }
       if (SplatProjector.programs !== programs) {
         return `${SplatProjector.programs - programs} programs built for a projection with ewa's project`;
@@ -196,7 +196,7 @@ export async function runProjectionTests(
       const white = [splat([0, 0, -4], 0.25, [1, 1, 1], 1)];
       const tinted = pixelAt(await draw(white, "t_tint"), W / 2, H / 2);
       if (tinted[0] < 240 || tinted[1] !== 0 || tinted[2] !== 0) {
-        return `tint: center ${tinted}`;
+        return `tint: center ${tinted.join(",")}`;
       }
       const [gauss, disc] = [
         await draw(white, "ewa"),
@@ -327,7 +327,7 @@ export async function runProjectionTests(
         pixelAt(image, right, H / 2),
       ];
       if (red[0] < 250 || red[1] !== 0 || green[1] < 250 || green[0] !== 0) {
-        return `centers ${red} (index 0, red) and ${green} (index 1, green)`;
+        return `centers ${red.join(",")} (index 0, red) and ${green.join(",")} (index 1, green)`;
       }
       const [edge, corner] = [
         pixelAt(image, left + 3, H / 2)[3],
@@ -414,7 +414,7 @@ export async function runProjectionTests(
       ];
       return left[0] > 200 && left[1] === 0 && right[1] > 200 && right[0] === 0
         ? undefined
-        : `left eye ${left}, right eye ${right}`;
+        : `left eye ${left.join(",")}, right eye ${right.join(",")}`;
     },
   );
 
@@ -480,7 +480,7 @@ export async function runProjectionTests(
           row(stereo, W + W / 2 + 7, 2 * W),
         ];
         if (!on(mono) || !on(left) || !on(right)) {
-          return `${base}: alpha beside, at and beside the center: ${mono} in mono, ${left} in the left eye, ${right} in the right`;
+          return `${base}: alpha beside, at and beside the center: ${mono.join(",")} in mono, ${left.join(",")} in the left eye, ${right.join(",")} in the right`;
         }
       }
       return undefined;
@@ -540,7 +540,7 @@ export async function runProjectionTests(
             Object.keys(layered.varyings).join() !==
             [...Object.keys(base.varyings), "layer"].join()
           ) {
-            return `${baseName}: varyings ${Object.keys(layered.varyings)}`;
+            return `${baseName}: varyings ${Object.keys(layered.varyings).join(",")}`;
           }
 
           // Layer 1 on the left, none in the middle, and layer 2 moved to the right by its matrix
@@ -606,7 +606,7 @@ export async function runProjectionTests(
       ];
       return front[2] > 200 && front[0] < 40 && back[0] > 200 && back[2] < 40
         ? undefined
-        : `center ${front} by default, ${back} reversed`;
+        : `center ${front.join(",")} by default, ${back.join(",")} reversed`;
     },
   );
 
@@ -686,7 +686,7 @@ export async function runProjectionTests(
       ];
       return radial[0] > radial[2] + 20 && depth[2] > depth[0] + 20
         ? undefined
-        : `between the splats: ${radial} sorted radially, ${depth} by depth`;
+        : `between the splats: ${radial.join(",")} sorted radially, ${depth.join(",")} by depth`;
     },
   );
 
@@ -733,7 +733,7 @@ export async function runProjectionTests(
         const want = [1, 1, 1, 2, 3, 4, 4, 5, 6, 7, 8];
         return versions.join() === want.join()
           ? undefined
-          : `order versions ${versions}, expected ${want}`;
+          : `order versions ${versions.join(",")}, expected ${want.join(",")}`;
       } finally {
         splats.dispose();
       }
@@ -773,7 +773,7 @@ export async function runProjectionTests(
         // Back to front by twice the distance: the splat at depth 6 first
         return calls === 0 && visible === 2 && ordering[0] === 0
           ? undefined
-          : `${calls} fromCov calls, ${visible} visible, order ${ordering.slice(0, 2)}`;
+          : `${calls} fromCov calls, ${visible} visible, order ${ordering.slice(0, 2).join(",")}`;
       } finally {
         (GpuSplats as { fromCov: typeof fromCov }).fromCov = fromCov;
         splats.dispose();
@@ -835,7 +835,7 @@ export async function runProjectionTests(
           over[0] < 40 &&
           over[2] > 200
           ? undefined
-          : `additive ${additive} center ${added}; restored ${restored} center ${over}`;
+          : `additive ${additive} center ${added.join(",")}; restored ${restored} center ${over.join(",")}`;
       } finally {
         splats.dispose();
         stacked.dispose();
@@ -903,7 +903,7 @@ export async function runProjectionTests(
           second[0] !== 0 ||
           old.freed !== true
         ) {
-          return `red then green: ${first} then ${second}; the replaced program freed: ${old.freed}`;
+          return `red then green: ${first.join(",")} then ${second.join(",")}; the replaced program freed: ${old.freed}`;
         }
 
         // t_child differs only in the draw, so it shares t_again's program
@@ -939,7 +939,7 @@ export async function runProjectionTests(
           !gone?.includes("t_again") ||
           SplatProjection.names().includes("t_child")
         ) {
-          return `shared program kept ${kept}, then freed ${shared.freed}; the child drew ${third}; a removed method: ${gone}`;
+          return `shared program kept ${kept}, then freed ${shared.freed}; the child drew ${third.join(",")}; a removed method: ${gone}`;
         }
 
         const unknown = [
@@ -1336,7 +1336,7 @@ export async function runProjectionTests(
           const color = at(shot.textures.output);
           const diff = maxDiff(shot.textures.output, ewa);
           if (shot.problems.length > 0 || !(diff < 2e-3)) {
-            return `targets ${names}: color differs from ewa's by ${diff.toFixed(4)}; ${shot.problems.join(" | ") || "no errors"}`;
+            return `targets ${names.join(",")}: color differs from ewa's by ${diff.toFixed(4)}; ${shot.problems.join(" | ") || "no errors"}`;
           }
           if (names.includes("viewDepth")) {
             const depth = at(shot.textures.viewDepth);
@@ -1346,11 +1346,11 @@ export async function runProjectionTests(
               Math.abs(depth[3] - 1) > 0.01 ||
               !close(at(shot.textures.viewDepth, 2, 2), [PLANE_DEPTH, 0, 0, 1])
             ) {
-              return `targets ${names}: viewDepth ${fmt(depth)} at the center, expected ${want.toFixed(3)}; ${fmt(at(shot.textures.viewDepth, 2, 2))} in the corner`;
+              return `targets ${names.join(",")}: viewDepth ${fmt(depth)} at the center, expected ${want.toFixed(3)}; ${fmt(at(shot.textures.viewDepth, 2, 2))} in the corner`;
             }
           }
           if (names.includes("aux") && !close(at(shot.textures.aux), AUX)) {
-            return `targets ${names}: aux ${fmt(at(shot.textures.aux))} under the splats`;
+            return `targets ${names.join(",")}: aux ${fmt(at(shot.textures.aux))} under the splats`;
           }
         }
         return undefined;
@@ -1395,7 +1395,9 @@ export async function runProjectionTests(
           modes.viewDepth.blending === THREE.MaterialBlending &&
           modes.output.blending === THREE.MaterialBlending
           ? undefined
-          : `blend modes ${Object.entries(modes).map(([name, mode]) => `${name} ${mode.blending}`)}`;
+          : `blend modes ${Object.entries(modes)
+              .map(([name, mode]) => `${name} ${mode.blending}`)
+              .join(",")}`;
       } finally {
         s.dispose();
       }
