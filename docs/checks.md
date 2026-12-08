@@ -11,7 +11,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 | example pages, both backends | `npm run check:examples` (`scripts/check-examples.mjs`) | `npm run build`, `npm run serve` and Chrome |
 | docs | `npm run check:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
-| lint | `npm run lint` (oxlint, `.oxlintrc.json`) | Node |
+| lint | `npm run lint` (oxlint, `.oxlintrc.json`, with six rules that read types through oxlint-tsgolint) | Node |
 | layout | `npm run format:check` (`.oxfmtrc.json`) | Node |
 
 ## check:core: core checks in Node

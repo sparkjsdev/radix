@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript"],
+  "options": {
+    "typeAware": true
+  },
   "categories": {
     "correctness": "off"
   },
@@ -310,6 +313,34 @@
       "files": ["docs/site.js"],
       "env": {
         "browser": true
+      }
+    },
+    // Rules that read types. three's renderer returns promises from
+    // setAnimationLoop, dispose and compute, which are called without waiting
+    // for them
+    {
+      "files": ["**/*.ts"],
+      "rules": {
+        "typescript/await-thenable": "error",
+        "typescript/no-base-to-string": "error",
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              {
+                "from": "package",
+                "package": "three",
+                "name": ["setAnimationLoop", "dispose", "compute"]
+              }
+            ]
+          }
+        ],
+        "typescript/no-misused-promises": "error",
+        "typescript/restrict-template-expressions": "error",
+        "typescript/switch-exhaustiveness-check": [
+          "error",
+          { "considerDefaultExhaustiveForUnions": true }
+        ]
       }
     }
   ]
