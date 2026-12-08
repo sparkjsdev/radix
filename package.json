@@ -83,6 +83,7 @@
     "lil-gui": "^0.21.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "playwright-core": "^1.65.2",
     "three": "0.187.0",
     "tsx": "^4.23.15",

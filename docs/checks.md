@@ -10,7 +10,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 | example pages, both backends | `npm run test:e2e` (`scripts/check-examples.mjs`) | `npm run build`, `npm start` and Chrome |
 | docs | `npm run test:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
-| lint | `npm run lint` (oxlint, `.oxlintrc.json`) | Node |
+| lint | `npm run lint` (oxlint, `.oxlintrc.json`, with six rules that read types through oxlint-tsgolint) | Node |
 | layout | `npm run format:check` (`.oxfmtrc.json`) | Node |
 
 ## test: core checks in Node
