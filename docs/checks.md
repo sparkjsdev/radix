@@ -4,13 +4,15 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 | What | Command | Needs |
 |---|---|---|
+| every check that needs only Node | `npm run check`: the types, lint, layout, core checks and docs, in that order | Node 22.15 or newer |
 | core checks | `npm run check:core` | Node 22.15 or newer, whose zstd the checks compare against |
 | GPU checks, both backends | `npm run check:test` (`scripts/check-test.mjs`) | `npm run build:test`, `npm run serve` and Chrome |
 | GPU checks, one backend | open `http://localhost:8000/build/test/gpu/index.html?gpu=webgpu` or `?gpu=webgpu-gl` | `npm run build:test` and `npm run serve` |
 | example pages, both backends | `npm run check:examples` (`scripts/check-examples.mjs`) | `npm run build`, `npm run serve` and Chrome |
 | docs | `npm run check:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
-| lint | `npm run lint` (the types, then `eslint .`) | Node |
+| lint | `npm run lint` (`eslint .`) | Node |
+| layout | `npm run format:check` (`.oxfmtrc.json`) | Node |
 
 ## check:core: core checks in Node
 
@@ -142,7 +144,8 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 | `npm run build:site` / `npm run serve:site` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
 | `npm run serve` | http-server on the repo root, port 8000 |
 | `npm run serve:lan` | `npm run serve` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
-| `npm run lint:fix` | ESLint's fixes, then the types |
+| `npm run lint:fix` | ESLint's fixes |
+| `npm run format` | lay out TypeScript, JavaScript, JSON and CSS with oxfmt |
 | `npm run convert:ply -- <in.ply> <out.rdx>` | convert a PLY past Node's 2 GiB read limit into one RDX file |
 
 ## Benchmarks
