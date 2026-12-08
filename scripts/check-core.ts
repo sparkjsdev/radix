@@ -46,6 +46,7 @@ async function check(
   fn: () => string | undefined | Promise<string | undefined>,
 ) {
   let detail: string | undefined;
+  seed = SEED;
   try {
     detail = await fn();
   } catch (error) {
@@ -72,7 +73,8 @@ function compare(actual: ArrayLike<number>, expected: ArrayLike<number>) {
 }
 
 // Deterministic random numbers (mulberry32)
-let seed = 12345;
+const SEED = 12345;
+let seed = SEED;
 function random() {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
