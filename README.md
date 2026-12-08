@@ -114,7 +114,7 @@ To build and serve the docs and the examples from a checkout, use Node 22.15 or 
 ```sh
 npm install
 npm run build   # the library, the examples and the docs' reference pages
-npm run serve   # the repo on port 8000
+npm start       # the repo on port 8000
 ```
 
 Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network. Among the examples, the projection primer (`http://localhost:8000/build/examples/projection-primer/index.html`) teaches how to write a projection of your own in eight short lessons.

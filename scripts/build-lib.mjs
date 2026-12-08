@@ -1,7 +1,7 @@
 // Builds the library into dist/, then the example and test pages and the docs' reference pages
 //
 //   npm run build [-- options]
-//   --watch      rebuild the library, examples and docs as they change (npm run build:watch)
+//   --watch      rebuild the library, examples and docs as they change (npm run watch)
 //   --lib-only   dist/ alone (npm's prepare)
 import { execFileSync } from "node:child_process";
 import { watch } from "node:fs";

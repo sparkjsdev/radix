@@ -4,19 +4,18 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 | What | Command | Needs |
 |---|---|---|
-| every check that needs only Node | `npm run check`: the types, lint, layout, core checks and docs, in that order | Node 22.15 or newer |
-| core checks | `npm run check:core` | Node 22.15 or newer, whose zstd the checks compare against |
-| GPU checks, both backends | `npm run check:test` (`scripts/check-test.mjs`) | `npm run build:test`, `npm run serve` and Chrome |
-| GPU checks, one backend | open `http://localhost:8000/build/test/gpu/index.html?gpu=webgpu` or `?gpu=webgpu-gl` | `npm run build:test` and `npm run serve` |
-| example pages, both backends | `npm run check:examples` (`scripts/check-examples.mjs`) | `npm run build`, `npm run serve` and Chrome |
-| docs | `npm run check:docs` | Node |
+| core checks | `npm test` | Node 22.15 or newer, whose zstd the checks compare against |
+| GPU checks, both backends | `npm run test:browser` (`scripts/check-test.mjs`) | `npm run build:test`, `npm start` and Chrome |
+| GPU checks, one backend | open `http://localhost:8000/build/test/gpu/index.html?gpu=webgpu` or `?gpu=webgpu-gl` | `npm run build:test` and `npm start` |
+| example pages, both backends | `npm run test:e2e` (`scripts/check-examples.mjs`) | `npm run build`, `npm start` and Chrome |
+| docs | `npm run test:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
 | lint | `npm run lint` (oxlint, `.oxlintrc.json`) | Node |
 | layout | `npm run format:check` (`.oxfmtrc.json`) | Node |
 
-## check:core: core checks in Node
+## test: core checks in Node
 
-`npm run check:core` (`scripts/check-core.ts`) runs without a browser. It checks:
+`npm test` (`scripts/check-core.ts`) runs without a browser. It checks:
 
 - `ArrayData`: types, shared arrays, growth, copies, transfer, `swap`, and `setFromTransferable` keeping the existing objects.
 - RDX: round trips of whole and chunked files, chunks read out of order, range reads, and chunked URLs.
@@ -124,11 +123,11 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 - Multiple render targets: every built-in method draws inside an MRT as into one target and leaves blending targets it does not name. A weighted view depth equals the mix of depths the color shows, for any order of the targets, and one renderer drawn into MRTs and single targets in turn shows ewa's image. An output without a blend mode is overwritten under the splats, and `blendOutputs` keeps modes already set. The color goes to the target named `output` wherever it is, encoded for that texture, and a pass without one is warned about once. Multisampled targets match the single-sample image. Through `pass()` and `RenderPipeline`, the canvas shows ewa's image and the pass's targets hold the weighted depth.
 - A G-buffer velocity projection: each splat's NDC step since the last frame, zero at rest, for a moved object and a moved camera, equal to three's `velocity` for a mesh moved with it. Through three's `motionBlur`, an NDC step times (0.5, -0.5) is the step in a pass's texture coordinates.
 
-`snorm8` is skipped on WebGL2, where it cannot be read back. `npm run check:test` runs the page headless on both backends and prints the failures and totals (it needs `npm run build:test` and `npm run serve`).
+`snorm8` is skipped on WebGL2, where it cannot be read back. `npm run test:browser` runs the page headless on both backends and prints the failures and totals (it needs `npm run build:test` and `npm start`).
 
 ## The docs check
 
-`npm run docs` (`scripts/build-docs.mjs`) writes the HTML version of every page to `docs/ref/`, which is gitignored; `npm run build` runs it too. `npm run check:docs` (`--check`) writes the pages and fails when:
+`npm run docs` (`scripts/build-docs.mjs`) writes the HTML version of every page to `docs/ref/`, which is gitignored; `npm run build` runs it too. `npm run test:docs` (`--check`) writes the pages and fails when:
 
 - a relative link or `#anchor` in any `.md` page or docs `.html` page does not resolve (anchors follow GitHub's heading ids);
 - an export of a Radix `index.ts` appears on no `.md` page, in inline code or in a code block.
@@ -138,12 +137,12 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 | Command | What it does |
 |---|---|
 | `npm run build` | `dist/`, the example pages (`build/examples/`), the test pages (`build/test/`) and `docs/ref/` |
-| `npm run build:watch` | rebuild the library, the example pages and `docs/ref/` as files change |
+| `npm run watch` | rebuild the library, the example pages and `docs/ref/` as files change |
 | `npm run build:examples` / `npm run build:test` | the example pages alone / the GPU test and benchmark pages alone |
 | `npm run build:single` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
-| `npm run build:site` / `npm run serve:site` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
-| `npm run serve` | http-server on the repo root, port 8000 |
-| `npm run serve:lan` | `npm run serve` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
+| `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
+| `npm start` | http-server on the repo root, port 8000 |
+| `npm run start:lan` | `npm start` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
 | `npm run lint:fix` | oxlint's fixes |
 | `npm run format` | lay out TypeScript, JavaScript, JSON, CSS and YAML with oxfmt |
 | `npm run convert:ply -- <in.ply> <out.rdx>` | convert a PLY past Node's 2 GiB read limit into one RDX file |

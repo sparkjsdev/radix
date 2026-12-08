@@ -35,7 +35,7 @@ jobs:
         run: npm run format:check
 
       - name: Core checks
-        run: npm run check:core
+        run: npm test
 
       - name: Docs
-        run: npm run check:docs
+        run: npm run test:docs

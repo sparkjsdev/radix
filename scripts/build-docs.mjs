@@ -1,7 +1,7 @@
 // Converts each docs/<name>.md to docs/ref/<name>.html, with working links when read from disk
 //
 //   npm run docs [-- options]
-//   --check   fail on a broken link or anchor, or an export on no .md page (npm run check:docs)
+//   --check   fail on a broken link or anchor, or an export on no .md page (npm run test:docs)
 import { execFileSync } from "node:child_process";
 import {
   existsSync,

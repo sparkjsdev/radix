@@ -1,7 +1,7 @@
 // Times the benchmark page (test/bench/) in headless Chrome, with WebGPU
 // developer features on so that GPU timestamps are not quantized
 //
-//   npm run build:test && npm run serve
+//   npm run build:test && npm start
 //   npm run bench [-- options]
 //   --base <url>        the server (default http://localhost:8000)
 //   --label <name>      the results' name in recordings/bench/ (default <matrix>-<date and time>)
