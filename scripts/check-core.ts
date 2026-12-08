@@ -1709,6 +1709,12 @@ await check(
       } catch {
         // expected
       }
+      try {
+        await SpzFile.unpack(file.slice(0, file.byteLength - 3));
+        return `v${version}: a truncated file read`;
+      } catch {
+        // expected
+      }
     }
     const v4 = await SpzFile.write(source, { version: 4 });
     const pulled = { bytes: 0 };
