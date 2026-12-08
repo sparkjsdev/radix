@@ -1209,10 +1209,21 @@ await check(
       unsorted.bundles.extSplats,
     ];
 
-    // Each sorted splat's source: the nearest center, used once
+    // Each sorted splat's source: the nearest center of the same color, used once
     const centers = Array.from({ length: source.count }, (_, j) =>
       Splats.loadCenter(from, j, { x: 0, y: 0, z: 0 }),
     );
+    const colors = Array.from(
+      { length: source.count },
+      (_, j) => Splats.decodeExt(from, j, Splats.makeExtSplat()).rgb,
+    );
+    const color = Splats.makeExtSplat();
+    const sameColor = (j: number) =>
+      Math.max(
+        Math.abs(colors[j].r - color.rgb.r),
+        Math.abs(colors[j].g - color.rgb.g),
+        Math.abs(colors[j].b - color.rgb.b),
+      ) <= COMPRESSED_BOUNDS.rgb;
     const reordered = new ArrayData({
       bundles: { extSplats: Splats.EXT },
       count: source.count,
@@ -1225,10 +1236,18 @@ await check(
     let [sortedError, unsortedError] = [0, 0];
     for (let i = 0; i < source.count; i += 1) {
       Splats.loadCenter(inSorted, i, c);
-      let nearest = 0;
-      for (let j = 1; j < source.count; j += 1) {
-        nearest =
-          error(centers[j], c) < error(centers[nearest], c) ? j : nearest;
+      Splats.decodeExt(inSorted, i, color);
+      let nearest = -1;
+      for (let j = 0; j < source.count; j += 1) {
+        if (
+          sameColor(j) &&
+          (nearest < 0 || error(centers[j], c) < error(centers[nearest], c))
+        ) {
+          nearest = j;
+        }
+      }
+      if (nearest < 0) {
+        return `no source splat for sorted splat ${i}`;
       }
       if (used[nearest]) {
         return `source splat ${nearest} written twice`;
