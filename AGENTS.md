@@ -621,13 +621,15 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   whichever form is cheapest, so a `sortDistance` gets the splat in the
   head's view and no struct.
 - One material per renderer, rebuilt in one place when the method, its
-  definition, the eye count or the order source changes. Each rebuild sets
-  the material back to a new one's state and Radix's blend and depth state,
-  then calls the projection's `material` callback. It is built against real projected
-  arrays from the start (the constructor makes empty ones): a draw compiled
-  while its projected reader held the placeholder keeps reading it, and the
-  ray methods then draw garbage (`renderTests.ts` checks a renderer that
-  drew nothing first).
+  definition, the eye count or the order source changes. Only a rebuild for
+  another projection sets the material back to a new one's state and
+  Radix's blend and depth state and calls the projection's `material`
+  callback (state only: one that replaces a node throws), so what an app
+  sets on the material lasts until the projection changes. It is built
+  against real projected arrays from the start (the constructor makes
+  empty ones): a draw compiled while its projected reader held the
+  placeholder keeps reading it, and the ray methods then draw garbage
+  (`renderTests.ts` checks a renderer that drew nothing first).
 - `SplatCamera.set` never changes the app's cameras: an eye whose
   projection is in the other clip convention is converted (z' = (z + w) / 2
   to WebGPU's, the inverse to WebGL's).
@@ -643,9 +645,11 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   `WgpuSplatSorter.QUADS_PER_INSTANCE`); varyings are `varyingProperty`s
   written in the vertex stage (each projection declares the ones its
   fragment stage reads in `varyings`, beside `rgb`, `opacity` and
-  `cutoff`; integer types are flat), so the fragment stage never re-runs
-  vertex code. `vertexStage(struct.get(...))` on a struct var pulls the var's code
-  into the fragment stage.
+  `cutoff`; integer types are flat; named `vSplat_<name>` in the shaders,
+  as the vertex struct's members are, since a name alone may be a keyword
+  of WGSL or GLSL), so the fragment stage never re-runs vertex code.
+  `vertexStage(struct.get(...))` on a struct var pulls the var's code into
+  the fragment stage.
 
 ## Performance
 

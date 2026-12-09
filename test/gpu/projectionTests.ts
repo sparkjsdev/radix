@@ -844,6 +844,167 @@ export async function runProjectionTests(
   );
 
   await check(
+    "app material: a change to the renderer's material lasts through the first render and a change of eye count, which do not run the callback again, and a change of projection resets it",
+    async () => {
+      let calls = 0;
+      SplatProjection.define(named("t_counted"), {
+        extends: "ewa",
+        material() {
+          calls += 1;
+        },
+      });
+      const stacked = GpuArrays.fromData(
+        renderer,
+        splatData([
+          splat([0, 0, -6], 0.6, [1, 0, 0], 0.95),
+          splat([0, 0, -4], 0.4, [0, 0, 1], 0.95),
+        ]),
+      );
+      const splats = makeSplats(renderer, {
+        method: "t_counted",
+        collection: collectionOf(stacked),
+        sortMode,
+        objectParams: { blurAmount: 0 },
+      });
+      const eyes = [
+        makeCamera(renderer, [-0.03, 0, 0]),
+        makeCamera(renderer, [0.03, 0, 0]),
+      ];
+      eyes.forEach((eye, v) =>
+        Object.assign(eye, { viewport: new THREE.Vector4(v * W, 0, W, H) }),
+      );
+      const array = new THREE.ArrayCamera(eyes);
+      array.coordinateSystem = renderer.coordinateSystem;
+      array.updateMatrixWorld();
+      try {
+        // Additive, and a state Radix does not set itself
+        const material = splats.material;
+        material.blendDst = THREE.OneFactor;
+        material.blendDstAlpha = THREE.OneFactor;
+        material.depthTest = false;
+        const edited = () =>
+          splats.material === material &&
+          material.blendDst === THREE.OneFactor &&
+          material.blendDstAlpha === THREE.OneFactor &&
+          !material.depthTest;
+        const built = calls;
+
+        const mono = pixelAt(
+          await drawWith(renderer, splats, camera),
+          W / 2,
+          H / 2,
+        );
+        const first = edited();
+        const stereo = pixelAt(
+          await drawWith(renderer, splats, array, { width: 2 * W, height: H }),
+          W / 2,
+          H / 2,
+          2 * W,
+        );
+        const second = edited();
+        const again = calls - built;
+
+        splats.method = "ewa";
+        const over = pixelAt(
+          await drawWith(renderer, splats, camera),
+          W / 2,
+          H / 2,
+        );
+        const reset =
+          splats.material.blendDst === THREE.OneMinusSrcAlphaFactor &&
+          splats.material.blendDstAlpha === THREE.OneMinusSrcAlphaFactor &&
+          splats.material.depthTest;
+        const added = (pixel: ArrayLike<number>) =>
+          pixel[0] > 200 && pixel[2] > 200;
+        return first &&
+          second &&
+          built === 1 &&
+          again === 0 &&
+          reset &&
+          added(mono) &&
+          added(stereo) &&
+          over[0] < 40 &&
+          over[2] > 200
+          ? undefined
+          : `kept after the first render ${first} (center ${mono}) and in stereo ${second} (center ${stereo}), with ${built} calls and ${again} more; reset ${reset} (center ${over})`;
+      } finally {
+        splats.dispose();
+        stacked.dispose();
+      }
+    },
+  );
+
+  await check(
+    "material callback: one that replaces vertexNode or fragmentNode throws where a renderer is made with it and where one changes to it, and the renderer draws again with the method it had",
+    async () => {
+      SplatProjection.define(named("t_add2"), {
+        extends: "ewa",
+        material(material) {
+          material.blendDst = THREE.OneFactor;
+          material.blendDstAlpha = THREE.OneFactor;
+        },
+      });
+      SplatProjection.define(named("t_wrapVertex"), {
+        extends: "ewa",
+        material(material) {
+          material.depthTest = false;
+          const position: TslNode = material.vertexNode;
+          material.vertexNode = position.mul(vec4(0.5, 0.5, 1, 1));
+        },
+      });
+      SplatProjection.define(named("t_wrapFragment"), {
+        extends: "ewa",
+        material(material) {
+          const color: TslNode = material.fragmentNode;
+          material.fragmentNode = color.mul(0.5);
+        },
+      });
+      const stacked = GpuArrays.fromData(
+        renderer,
+        splatData([
+          splat([0, 0, -6], 0.6, [1, 0, 0], 0.95),
+          splat([0, 0, -4], 0.4, [0, 0, 1], 0.95),
+        ]),
+      );
+      const options = {
+        collection: collectionOf(stacked),
+        sortMode,
+        objectParams: { blurAmount: 0 },
+      };
+      const splats = makeSplats(renderer, { method: "t_add2", ...options });
+      try {
+        // With an order, which the CPU sort needs before it builds a draw
+        await drawWith(renderer, splats, camera);
+        for (const method of ["t_wrapVertex", "t_wrapFragment"]) {
+          const made = thrown(() =>
+            makeSplats(renderer, { method, ...options }).dispose(),
+          );
+          splats.method = method;
+          const changed = thrown(() => splats.prepare(camera));
+          const message = `"${method}": its material callback replaced`;
+          if (!made?.includes(message) || !changed?.includes(message)) {
+            return `${method}: made ${made ?? "no error"}; changed ${changed ?? "no error"}`;
+          }
+        }
+
+        // The callback of the method it had runs again, on Radix's state
+        splats.method = "t_add2";
+        const added = pixelAt(
+          await drawWith(renderer, splats, camera),
+          W / 2,
+          H / 2,
+        );
+        return splats.material.depthTest && added[0] > 200 && added[2] > 200
+          ? undefined
+          : `back on the additive method: depthTest ${splats.material.depthTest}, center ${added}`;
+      } finally {
+        splats.dispose();
+        stacked.dispose();
+      }
+    },
+  );
+
+  await check(
     "projection names: defined again it is drawn at the next render and its programs are freed unless shared; remove frees them; a removed or unknown method throws",
     async () => {
       const ewa = SplatProjection.get("ewa");
@@ -988,6 +1149,22 @@ export async function runProjectionTests(
             SplatProjection.define("t_bad", {
               extends: "ewa",
               varyings: { rgb: "vec3" },
+            }),
+        ],
+        [
+          '"a__b" is not a varying name',
+          () =>
+            SplatProjection.define("t_bad", {
+              extends: "ewa",
+              varyings: { a__b: "float" },
+            }),
+        ],
+        [
+          '"2d" is not a varying name',
+          () =>
+            SplatProjection.define("t_bad", {
+              extends: "ewa",
+              varyings: { "2d": "float" },
             }),
         ],
         [
@@ -1559,6 +1736,69 @@ export async function runProjectionTests(
       } finally {
         white.dispose();
       }
+    },
+  );
+
+  await check(
+    "varying names: keywords of WGSL (type, target) and of GLSL (sample, output) reach the fragment stage, from parts and from a whole vertex stage",
+    async () => {
+      const varyings = {
+        type: "float",
+        target: "float",
+        sample: "float",
+        output: "float",
+      } as const;
+      const assign = ({ out }: VertexContext) => {
+        out.get("type").assign(0.25);
+        out.get("target").assign(0.5);
+        out.get("sample").assign(0.75);
+        out.get("output").assign(1);
+      };
+      SplatProjection.define(named("t_keywords"), {
+        extends: "ewa",
+        varyings,
+        vertex: {
+          placeCorner(ctx) {
+            ewaDef.vertex.placeCorner(ctx);
+            assign(ctx);
+          },
+        },
+        fragment: {
+          color: ({ varyings: v, alpha }) => ({
+            rgb: vec3(v.type, v.target, v.sample).mul(v.output),
+            alpha,
+          }),
+        },
+      });
+      SplatProjection.define(named("t_keywordsWhole"), {
+        ...discs,
+        varyings: { ...discs.varyings, ...varyings },
+        vertex(ctx) {
+          (discs.vertex as (ctx: VertexContext) => void)(ctx);
+          assign(ctx);
+        },
+        fragment: ({ varyings: v }) =>
+          SplatProjection.output(
+            vec3(v.type, v.target, v.sample).mul(v.output),
+            select(dot(v.uv, v.uv).lessThan(1.0), v.opacity, float(0)),
+          ),
+      });
+
+      const white = [splat([0, 0, -4], 0.5, [1, 1, 1], 1)];
+      for (const method of ["t_keywords", "t_keywordsWhole"]) {
+        const color = pixelAt(await draw(white, method), W / 2, H / 2);
+        if (!close(Array.from(color), [64, 128, 191, 255], 2)) {
+          return `${method}: center ${color}, expected 64, 128, 191, 255`;
+        }
+      }
+
+      const out = SplatProjectionProgram.of("t_keywords").vertexOutputs({
+        get: (member: string) => member,
+      } as unknown as TslNode);
+      const unknown = thrown(() => out.get("typo"));
+      return unknown?.includes('"typo" is not one of its vertex outputs')
+        ? undefined
+        : `an unknown name: ${unknown ?? "no error"}`;
     },
   );
 

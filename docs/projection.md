@@ -107,13 +107,13 @@ The scenes `projection` and `gbuffer` of `/build/examples/scenes/index.html` (`e
 | `input` | the base's | `"splat"` (scales and a quaternion) or `"cov"` (a covariance): the form `project` gets |
 | `headWords` | the base's | uint32 words per splat that every eye shares |
 | `eyeWords` | the base's | uint32 words per splat for each eye |
-| `varyings` | the base's, plus these | name to type: what the vertex stage writes and the fragment stage reads |
+| `varyings` | the base's, plus these | name to type: what the vertex stage writes and the fragment stage reads. A name is letters, digits, and `_`, starts with a letter, and has no `__` |
 | `project(ctx)` | the base's | makes one splat's words |
 | `sortDistance(ctx)` | the base's, else `SplatProjection.sortDistance` | the value the sort key is made from |
 | `bind(data, context)` | the base's | called before each object's dispatch, to set the uniforms `project` reads |
 | `vertex` | the base's | a function, or the parts `decode`, `quadSize`, `center`, `placeCorner` |
 | `fragment` | the base's | a function, or the parts `distanceSquared`, `alpha`, `color`, `outputs` |
-| `material(material)` | the base's | called with the draw's material each time its nodes are built |
+| `material(material)` | the base's | sets the draw material's state, once each time a renderer starts drawing with the projection |
 
 - `headWords + eyeWords × eyes` is at most 12 (`SplatProjection.MAX_WORDS`) for the eye count in use: 3 word channels beside the sort keys in the writers' 4. `define` checks one eye, and a stereo render throws when two eyes pass the limit.
 - Varying types: `float`, `vec2`, `vec3`, `vec4` are interpolated, and `uint`, `int`, `uvec2` to `uvec4`, `ivec2` to `ivec4` are flat. Every projection also has `rgb` (vec3), `opacity` (float), and `cutoff` (float), so those names and `position` cannot be declared.
@@ -188,7 +188,7 @@ new SplatCollection([
 
 ### The vertex stage
 
-A whole stage is `vertex(ctx)`, called for one corner of a splat's quad with `head` and `eye` (the splat's head words and the drawn eye's words), `view` (the eye, `EyeNodes`: `fromHead`, `fromHeadQuat`, `projection`, `isOrtho`, `renderSize`, `ndcZMin`), `corner` (a vec2 in [-1, 1]²), `params`, and `out` (the vertex struct var). It assigns `out.get("position")` in clip space and the varyings the fragment stage reads, `rgb`, `opacity`, and `cutoff` included. A splat that assigns no position is not drawn. After either kind of stage, Radix clamps `rgb` to 0 or more.
+A whole stage is `vertex(ctx)`, called for one corner of a splat's quad with `head` and `eye` (the splat's head words and the drawn eye's words), `view` (the eye, `EyeNodes`: `fromHead`, `fromHeadQuat`, `projection`, `isOrtho`, `renderSize`, `ndcZMin`), `corner` (a vec2 in [-1, 1]²), `params`, and `out` (`VertexOutputs`), whose `get(name)` returns the node of one output to assign or read. It assigns `out.get("position")` in clip space and the varyings the fragment stage reads, `rgb`, `opacity`, and `cutoff` included. A splat that assigns no position is not drawn. `get` throws for any other name. A varying may have any name, also a keyword of WGSL or GLSL such as `type` or `sample`: the shaders hold it as `vSplat_<name>`. After either kind of stage, Radix clamps `rgb` to 0 or more.
 
 As parts, the stage runs in this order:
 
@@ -283,7 +283,7 @@ The `gbuffer` scene writes view depth and velocity this way and feeds a motion b
 
 ### material: blend and depth state
 
-`material(material)` is called with the renderer's `NodeMaterial` each time Radix builds its draw nodes. Before each call Radix sets the material back to a new `NodeMaterial`'s state and then to its own blend, depth, and side, so nothing one projection sets reaches the next. It is for the blend factors, `depthTest`, `depthWrite`, `depthNode`, `alphaToCoverage`, and `side`, or to wrap `material.vertexNode` and `fragmentNode`. three ignores `mrtNode` and `alphaHash` on a material with its own `fragmentNode`: several targets go through named outputs, and hashed alpha is a discard in the fragment stage.
+`material(material)` sets the state of the renderer's `NodeMaterial`. Radix calls it once each time a renderer starts drawing with the projection: when the renderer is made with it, and at the next render after its `method` changes or the name is defined again. Before the call, Radix sets the material back to a new `NodeMaterial`'s state and then to its own blend, depth, and side, so nothing set under one projection reaches the next. The callback is for the blend factors, `depthTest`, `depthWrite`, `depthNode`, `alphaToCoverage`, and `side`. Radix builds `vertexNode` and `fragmentNode` from the stages, and a callback that replaces either throws: a change to the position or the color goes in the vertex or fragment stage. three ignores `mrtNode` and `alphaHash` on a material with its own `fragmentNode`: several targets go through named outputs, and hashed alpha is a discard in the fragment stage.
 
 ```ts
 SplatProjection.define("glow", {
@@ -295,9 +295,11 @@ SplatProjection.define("glow", {
 });
 ```
 
+An app may also set properties of `splatRenderer.material` itself, such as `depthTest = false`. They last until the renderer's projection changes, which resets the material as above.
+
 ### What define checks
 
-`define` throws for an empty name, an unknown base, a built-in name, a missing `input`, word counts, `project`, or stage, a reserved or mistyped varying, parts without `decode` or `placeCorner`, a `center` that is not a function, and fragment parts with neither `distanceSquared` nor an `alpha` of their own. It also calls `project` (for 1 and 2 eyes) and the fragment stage once on placeholder nodes, so a `project` that returns the wrong number of words, a fragment stage that returns no color, and a reserved output name throw where the projection is defined. Those functions should only build nodes. The vertex stage and `material` first run when a renderer draws with the projection, so a mistake in them throws in that render.
+`define` throws for an empty name, an unknown base, a built-in name, a missing `input`, word counts, `project`, or stage, a varying with a reserved name, a name that is not allowed, or an unknown type, parts without `decode` or `placeCorner`, a `center` that is not a function, and fragment parts with neither `distanceSquared` nor an `alpha` of their own. It also calls `project` (for 1 and 2 eyes) and the fragment stage once on placeholder nodes, so a `project` that returns the wrong number of words, a fragment stage that returns no color, and a reserved output name throw where the projection is defined. Those functions should only build nodes. The vertex stage first runs when a renderer draws with the projection, and `material` when a renderer is made with it or changes to it, so a mistake in them throws there.
 
 ### Helpers
 
@@ -326,7 +328,7 @@ The statics of `SplatProjection` are what the built-in methods are made of. The 
 | `BuiltinProjection`, `ProjectionMethod` | the four names; those or any registered name |
 | `SplatForm`, `PreparedSplat`, `SplatInView`, `ViewFrame`, `Bound` | `"splat"` or `"cov"`; the splat `project` gets; a splat in a frame; a head or eye frame; a 2D bound |
 | `ProjectContext`, `ProjectedWords`, `SortDistanceContext` | what `project` gets and returns; what `sortDistance` gets |
-| `VertexContext`, `VertexParts`, `ResolvedVertexParts`, `SplatLook`, `QuadSizeContext`, `QuadSize`, `PlaceCornerContext` | the vertex stage's context and parts (with defaults set), and what `decode`, `quadSize`, and `placeCorner` get or return |
+| `VertexContext`, `VertexOutputs`, `VertexParts`, `ResolvedVertexParts`, `SplatLook`, `QuadSizeContext`, `QuadSize`, `PlaceCornerContext` | the vertex stage's context, its `out`, and its parts (with defaults set), and what `decode`, `quadSize`, and `placeCorner` get or return |
 | `FragmentContext`, `FragmentParts`, `ResolvedFragmentParts`, `AlphaContext`, `ShadeContext`, `FragmentResult` | the fragment stage's context and parts (with defaults set), what `alpha` gets, what `color` and `outputs` get, and what a whole stage returns |
 | `SplatVaryings`, `SplatVaryingType` | the varying nodes by name; a varying's type |
 | `EyeNodes`, `SplatParamNodes` | an eye's uniforms; the param uniforms |
@@ -422,4 +424,4 @@ projectCollection({
 - `bundle(eyes)` / `outputs(eyes)`: the `projected` bundle (`w0`, `w1`, ...) and a projection writer's outputs (`projected` and `sortKeys`).
 - `project(splatNode, eyes)`: the TSL that projects one head-space splat; returns its words, whether any eye shows it, whether it is invisible regardless of the view (zero opacity or size), and its sort distance.
 - `write(splat, eyes)`: the writer body that projects `splat(index)` and writes its sort key. `writeKeys(splat, form)`: a body that writes only the sort key (the CPU sort's pass). `SplatProjectionProgram.setKeys(bits, cull, radial, depthBias)`: the key and sort uniforms.
-- For the draw: `reader(eyes)`, `loadWords(reader, eyes, index)`, `vertexFields()`, `varyingNodes()`, `vertexStage(ctx)`, and `fragmentStage(ctx)`.
+- For the draw: `reader(eyes)`, `loadWords(reader, eyes, index)`, `vertexFields()`, `vertexStruct()`, `vertexOutputs(vertex)`, `varyingNodes()`, `vertexStage(ctx)`, and `fragmentStage(ctx)`.

@@ -183,6 +183,7 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `TypedArrayConstructor` | type | core | its constructor |
 | `Vec3` | type | core | `{ x, y, z }` |
 | `VertexContext` | type | render | what a projection's vertex stage gets for one quad corner ([projection.md](projection.md#the-vertex-stage)) |
+| `VertexOutputs` | type | render | a vertex stage's `out`: `get(name)` gives `position`, a declared varying, `rgb`, `opacity`, or `cutoff` to assign ([projection.md](projection.md#the-vertex-stage)) |
 | `VertexParts` | type | render | the vertex stage as parts: `decode`, `quadSize`, `placeCorner`, and the optional `center` |
 | `ViewFrame` | type | render | a head or eye frame: its matrix from head space and its lens |
 | `WgpuArrayStore` | class | wgpu | writes elements at any index from compute ([wgpu.md](wgpu.md#wgpuarraystore)) |

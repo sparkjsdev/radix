@@ -43,6 +43,7 @@ import {
   type SplatForm,
   type SplatInView,
   type SplatVaryings,
+  type VertexOutputs,
 } from "./projection.tsl";
 import { GpuEncoding } from "../gpu/encoding.tsl";
 import { GpuSplatMath } from "../gpu/math.tsl";
@@ -186,8 +187,8 @@ export interface VertexContext {
   /** The corner, a vec2 in [-1, 1]^2. */
   corner: TslNode;
   params: SplatParamNodes;
-  /** The vertex struct var: position in clip space, then the varyings. */
-  out: TslNode;
+  /** What the stage assigns: out.get("position") in clip space, and each varying by name. */
+  out: VertexOutputs;
 }
 
 /** What the placeCorner part gets. */
@@ -303,7 +304,10 @@ export interface SplatProjectionDef<F extends SplatForm = SplatForm> {
   vertex?: Partial<VertexParts> | ((ctx: VertexContext) => void);
   /** The fragment stage: a function returning the premultiplied color, or parts. */
   fragment?: FragmentParts | ((ctx: FragmentContext) => FragmentResult);
-  /** Called with the draw's material after Radix has set its state, each time its nodes are built. */
+  /**
+   * Sets the draw material's state, after Radix's own, each time a renderer starts drawing with
+   * the projection. It throws if it replaces vertexNode or fragmentNode, which come from the stages.
+   */
   material?(material: NodeMaterial): void;
 }
 

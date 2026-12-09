@@ -235,6 +235,8 @@ export class SplatRenderer extends THREE.Mesh<
     projected: GpuArrayReader;
     sorter?: WgpuSplatSorter;
   };
+  // The projection whose callback set the material's state: none after one that threw
+  private materialFor?: SplatProjectionProgram;
 
   /** Makes a renderer to add to a scene. */
   constructor({
@@ -278,14 +280,15 @@ export class SplatRenderer extends THREE.Mesh<
     this.onInvalidate = onInvalidate;
     this.frustumCulled = false;
 
+    // three lists the material before onBeforeRender, so build it now on real, empty arrays.
+    // A material callback may throw here, before anything is held.
+    this.projected = this.makeProjected(SplatProjectionProgram.of(method), 1);
+    this.buildMaterial(undefined);
+
     this.token = { ref: new WeakRef(this) };
     SplatRenderer.renderers.add(this.token.ref);
     SplatRenderer.lost.register(this, this.token, this);
     this.updateLive();
-
-    // three lists the material before onBeforeRender, so build it now on real, empty arrays
-    this.projected = this.makeProjected(SplatProjectionProgram.of(method), 1);
-    this.buildMaterial(undefined);
   }
 
   /**
@@ -662,11 +665,16 @@ export class SplatRenderer extends THREE.Mesh<
     const options = { projection, eyes, projected, order, count, quads: QUADS };
 
     if (this.drawState) {
-      setDrawNodes(this.material, options);
+      // Only another projection brings another material callback, so what the
+      // app set on the material lasts through the other rebuilds
+      const reset = this.materialFor !== projection;
+      this.materialFor = undefined;
+      setDrawNodes(this.material, options, reset);
     } else {
       this.material.dispose();
       this.material = makeDrawMaterial(options);
     }
+    this.materialFor = projection;
     this.drawState = { for: this.projected, projected, sorter };
   }
 }

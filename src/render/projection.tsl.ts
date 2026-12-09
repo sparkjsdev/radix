@@ -636,6 +636,15 @@ export function decodeBound(w0: TslNode, w1: TslNode): Bound {
 /** A projection's varying nodes by name: the ones it declares, and rgb, opacity and cutoff. */
 export type SplatVaryings = Record<string, TslNode>;
 
+/**
+ * What a vertex stage assigns for one corner, by name: position (a vec4 in clip
+ * space), the declared varyings, and rgb, opacity and cutoff.
+ */
+export interface VertexOutputs {
+  /** The node of an output, to assign or read. A name that is not an output throws. */
+  get(name: string): TslNode;
+}
+
 export const clipW = (viewZ: TslNode, projection: TslNode) =>
   projection.element(2).w.mul(viewZ).add(projection.element(3).w);
 export const clipZ = (viewZ: TslNode, projection: TslNode) =>
@@ -668,7 +677,7 @@ export function boundCorner(
   corner: TslNode,
   projection: TslNode,
   renderSize: TslNode,
-  out: TslNode,
+  out: VertexOutputs,
 ) {
   const axis1 = vec2(cos(bound.angle), sin(bound.angle)).toVar();
   const axis2 = vec2(axis1.y, axis1.x.negate());
@@ -696,7 +705,7 @@ export function rayVertex(
   projection: TslNode,
   isOrtho: TslNode,
   renderSize: TslNode,
-  out: TslNode,
+  out: VertexOutputs,
 ) {
   const axis1 = vec2(cos(bound.angle), sin(bound.angle)).toVar();
   const axis2 = vec2(axis1.y, axis1.x.negate()).toVar();

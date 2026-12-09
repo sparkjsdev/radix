@@ -22,6 +22,7 @@ import {
   type SplatInView,
   type SplatNodeOf,
   type SplatVaryings,
+  type VertexOutputs,
 } from "./projection.tsl";
 import {
   BUILTIN_PROJECTIONS,
@@ -39,8 +40,18 @@ import {
 import { SplatCamera } from "./splatCamera";
 import { SplatParams, type SplatParamNodes } from "./splatParams";
 
-const { If, max, select, uint, uniform, uvec2, uvec4, varyingProperty, vec3 } =
-  TSL;
+const {
+  If,
+  max,
+  select,
+  struct,
+  uint,
+  uniform,
+  uvec2,
+  uvec4,
+  varyingProperty,
+  vec3,
+} = TSL;
 
 // Set per dispatch. Without cullKeys, only invisible splats and those outside
 // sortGuard get the invalid key.
@@ -58,6 +69,8 @@ const STANDARD_VARYINGS = {
   cutoff: "float",
 } as const;
 const RESERVED_VARYINGS = ["position", ...Object.keys(STANDARD_VARYINGS)];
+// A vertex output's name in the shaders, where the name alone could be a keyword of WGSL or GLSL
+const shaderName = (name: string) => `vSplat_${name}`;
 const VARYING_TYPES: readonly SplatVaryingType[] = [
   "float",
   "vec2",
@@ -206,8 +219,11 @@ function resolve(
     if (RESERVED_VARYINGS.includes(varying)) {
       fail(`the varying "${varying}" is one every projection has`);
     }
-    if (!/^[A-Za-z]\w*$/.test(varying)) {
-      fail(`"${varying}" is not a varying name (letters, digits and _)`);
+    // GLSL reserves names with __
+    if (!/^[A-Za-z]\w*$/.test(varying) || varying.includes("__")) {
+      fail(
+        `"${varying}" is not a varying name (letters, digits and _, starting with a letter, without __)`,
+      );
     }
     if (!VARYING_TYPES.includes(type)) {
       fail(
@@ -497,23 +513,44 @@ export class SplatProjectionProgram<F extends SplatForm = SplatForm> {
     };
   }
 
-  // The draw's vertex struct: the position, the declared varyings, then the standard ones
+  // What a vertex stage assigns: the position, the declared varyings, then the standard ones
   vertexFields(): Record<string, string> {
     return { position: "vec4", ...this.def.varyings, ...STANDARD_VARYINGS };
   }
 
+  // The draw's vertex struct, a member per field
+  vertexStruct(): () => TslNode {
+    const members = Object.entries(this.vertexFields()).map(([name, type]) => [
+      shaderName(name),
+      type,
+    ]);
+    return struct(Object.fromEntries(members), "SplatDrawVertex");
+  }
+
+  // A vertex stage's out, over a var of the draw's vertex struct
+  vertexOutputs(vertex: TslNode): VertexOutputs {
+    const fields = this.vertexFields();
+    return {
+      get: (name) => {
+        if (!Object.hasOwn(fields, name)) {
+          throw new Error(
+            `SplatProjection "${this.name}": "${name}" is not one of its vertex outputs (${Object.keys(fields).join(", ")})`,
+          );
+        }
+        return vertex.get(shaderName(name));
+      },
+    };
+  }
+
   // One varyingProperty per varying, for both stages of a draw
   varyingNodes(): SplatVaryings {
-    const declared = Object.entries(this.def.varyings).map(([name, type]) => [
-      name,
-      varyingProperty(type, `vSplat_${name}`),
-    ]);
-    return {
-      ...Object.fromEntries(declared),
-      rgb: varyingProperty("vec3", "vSplatRgb"),
-      opacity: varyingProperty("float", "vSplatOpacity"),
-      cutoff: varyingProperty("float", "vSplatCutoff"),
-    };
+    const types = { ...this.def.varyings, ...STANDARD_VARYINGS };
+    return Object.fromEntries(
+      Object.entries(types).map(([name, type]) => [
+        name,
+        varyingProperty(type, shaderName(name)),
+      ]),
+    );
   }
 
   // Fills ctx.out for one corner. A splat this eye does not draw keeps the
