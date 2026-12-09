@@ -5,6 +5,7 @@ export type {
   SplatForm,
   SplatInView,
   SplatVaryings,
+  VertexOutputs,
   ViewFrame,
 } from "./projection.tsl";
 export type {

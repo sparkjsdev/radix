@@ -16,8 +16,7 @@ import type {
 } from "./SplatProjectionProgram";
 import { splatViewIndex } from "./viewIndex";
 
-const { Fn, If, instanceIndex, select, struct, uint, vec2, vec4, vertexIndex } =
-  TSL;
+const { Fn, If, instanceIndex, select, uint, vec2, vec4, vertexIndex } = TSL;
 
 // x and y in {-1, 1} from bits 0 and 1. An indexed draw passes the index value
 // as vertexIndex, so the 2 shared corners shade once.
@@ -51,15 +50,15 @@ export interface DrawOptions {
 
 export function makeDrawMaterial(options: DrawOptions): NodeMaterial {
   const material = new NodeMaterial();
-  setDrawNodes(material, options);
+  setDrawNodes(material, options, true);
   return material;
 }
 
-// A material as three makes one, which every rebuild starts from
+// A material as three makes one, which every projection starts from
 let fresh: NodeMaterial | undefined;
 
-// Every projection starts from this state, which its material callback may
-// change. The copy takes back whatever the last projection's callback set.
+// Every projection starts from this state, which its material callback and
+// the app may change. The copy takes back whatever was set under the last one.
 function setDrawState(material: NodeMaterial) {
   material.copy((fresh ??= new NodeMaterial()));
   material.name = "radix_splatDraw";
@@ -80,12 +79,32 @@ function setDrawState(material: NodeMaterial) {
 }
 
 // three rebuilds the pipeline on the next draw. The key tells old and new shaders apart.
-export function setDrawNodes(material: NodeMaterial, options: DrawOptions) {
+// With reset, for another projection, the material starts over and the
+// projection's callback sets its state. Without, it keeps its state.
+export function setDrawNodes(
+  material: NodeMaterial,
+  options: DrawOptions,
+  reset: boolean,
+) {
   const { vertexNode, fragmentNode } = drawNodes(options);
-  setDrawState(material);
+  if (reset) {
+    setDrawState(material);
+  }
   material.vertexNode = vertexNode;
   material.fragmentNode = fragmentNode;
-  options.projection.def.material?.(material);
+  if (reset) {
+    const { name, material: callback } = options.projection.def;
+    callback?.(material);
+    // A fragmentNode that is not this output struct does not compile
+    if (
+      material.vertexNode !== vertexNode ||
+      material.fragmentNode !== fragmentNode
+    ) {
+      throw new Error(
+        `SplatProjection "${name}": its material callback replaced vertexNode or fragmentNode, which come from the vertex and fragment stages`,
+      );
+    }
+  }
   const key = `splatDraw:${nextDrawKey++}`;
   material.customProgramCacheKey = () => key;
   material.needsUpdate = true;
@@ -172,14 +191,13 @@ function drawNodes({
   const params = SplatParams.nodes;
   const v = eyes === 1 ? uint(0) : splatViewIndex;
 
-  const fields = projection.vertexFields();
-  const Vertex = struct(fields, "SplatDrawVertex");
+  const Vertex = projection.vertexStruct();
   const varyings = projection.varyingNodes();
 
   const vertex = Fn(() => {
-    const out = Vertex().toVar();
+    const out = projection.vertexOutputs(Vertex().toVar());
     // A splat that is not drawn keeps this position, which is clipped
-    for (const [name, type] of Object.entries(fields)) {
+    for (const [name, type] of Object.entries(projection.vertexFields())) {
       out
         .get(name)
         .assign(
