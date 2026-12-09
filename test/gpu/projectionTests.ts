@@ -926,7 +926,7 @@ export async function runProjectionTests(
           over[0] < 40 &&
           over[2] > 200
           ? undefined
-          : `kept after the first render ${first} (center ${mono}) and in stereo ${second} (center ${stereo}), with ${built} calls and ${again} more; reset ${reset} (center ${over})`;
+          : `kept after the first render ${first} (center ${mono.join(",")}) and in stereo ${second} (center ${stereo.join(",")}), with ${built} calls and ${again} more; reset ${reset} (center ${over.join(",")})`;
       } finally {
         splats.dispose();
         stacked.dispose();
@@ -996,7 +996,7 @@ export async function runProjectionTests(
         );
         return splats.material.depthTest && added[0] > 200 && added[2] > 200
           ? undefined
-          : `back on the additive method: depthTest ${splats.material.depthTest}, center ${added}`;
+          : `back on the additive method: depthTest ${splats.material.depthTest}, center ${added.join(",")}`;
       } finally {
         splats.dispose();
         stacked.dispose();
@@ -1790,7 +1790,7 @@ export async function runProjectionTests(
       for (const method of ["t_keywords", "t_keywordsWhole"]) {
         const color = pixelAt(await draw(white, method), W / 2, H / 2);
         if (!close(Array.from(color), [64, 128, 191, 255], 2)) {
-          return `${method}: center ${color}, expected 64, 128, 191, 255`;
+          return `${method}: center ${color.join(",")}, expected 64, 128, 191, 255`;
         }
       }
 
