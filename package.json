@@ -37,11 +37,11 @@
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
-      "import": "./dist/radix.module.js"
+      "default": "./dist/radix.module.js"
     },
     "./core": {
       "types": "./dist/types/core/index.d.ts",
-      "import": "./dist/radix-core.module.js"
+      "default": "./dist/radix-core.module.js"
     },
     "./package.json": "./package.json"
   },
