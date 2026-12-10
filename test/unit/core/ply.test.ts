@@ -1,7 +1,8 @@
+import { expect, test } from "vitest";
 import { PlyFile, Sh, Splats } from "@sparkjsdev/radix/core";
-import { check, closeSplats, fileSource } from "./helpers.js";
+import { fileSource } from "./helpers.js";
 
-check("PLY round trip, with and without PBR", async () => {
+test("PLY round trip, with and without PBR", async () => {
   const source = fileSource(3000, false);
   const { splats: plain } = await PlyFile.read(PlyFile.write(source));
   const { splats: pbr } = await PlyFile.read(
@@ -16,16 +17,13 @@ check("PLY round trip, with and without PBR", async () => {
     degrees: 0.1,
     pbr: 1 / 255,
   };
-  return (
-    closeSplats(source, plain, { ...bounds, pbr: undefined }) ??
-    closeSplats(source, pbr, bounds) ??
-    (pbr.meta.format === "ply" && plain.meta.ignoredShDegree === 0
-      ? undefined
-      : "meta")
-  );
+  expect(plain).toMatchSplats(source, { ...bounds, pbr: undefined });
+  expect(pbr).toMatchSplats(source, bounds);
+  expect(pbr.meta.format).toBe("ply");
+  expect(plain.meta.ignoredShDegree).toBe(0);
 });
 
-check("PLY point clouds and SH degree", async () => {
+test("PLY point clouds and SH degree", async () => {
   const header =
     "ply\nformat binary_little_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\n" +
     "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n";
@@ -37,14 +35,10 @@ check("PLY point clouds and SH degree", async () => {
   const { splats: cloud } = await PlyFile.read(bytes);
   const s = Splats.makeSplat();
   Splats.load(cloud.bundles.extSplats, 1, s);
-  if (
-    s.center.x !== 2 ||
-    Math.abs(s.rgb.r - 1) > 1 / 255 ||
-    s.rgb.g !== 0 ||
-    Math.abs(s.scales.x - 0.001) > 1e-5
-  ) {
-    return `point ${JSON.stringify(s)}`;
-  }
+  expect(s.center.x, "point center x").toBe(2);
+  expect(Math.abs(s.rgb.r - 1), "point red").toBeLessThanOrEqual(1 / 255);
+  expect(s.rgb.g, "point green").toBe(0);
+  expect(Math.abs(s.scales.x - 0.001), "point scale").toBeLessThanOrEqual(1e-5);
 
   const names = [
     "x",
@@ -68,10 +62,8 @@ check("PLY point clouds and SH degree", async () => {
   sh.set(new TextEncoder().encode(shHeader));
   const { splats: read } = await PlyFile.read(sh);
   const { splats: skipped } = await PlyFile.read(sh, { sh: false });
-  return Sh.find(read.bundles)?.degree === 2 &&
-    read.meta.ignoredShDegree === 0 &&
-    !Sh.find(skipped.bundles) &&
-    skipped.meta.ignoredShDegree === 2
-    ? undefined
-    : "SH degree";
+  expect(Sh.find(read.bundles)?.degree, "SH degree").toBe(2);
+  expect(read.meta.ignoredShDegree, "ignored SH degree").toBe(0);
+  expect(Sh.find(skipped.bundles), "sh false: SH").toBeUndefined();
+  expect(skipped.meta.ignoredShDegree, "sh false: ignored SH degree").toBe(2);
 });
