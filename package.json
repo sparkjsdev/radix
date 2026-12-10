@@ -64,7 +64,7 @@
     "preview": "http-server build/site -a 127.0.0.1 -p 8002 -c-1 --mimetypes scripts/site.types",
     "start": "http-server . -a 127.0.0.1 -p 8000 --cors -c-1",
     "start:lan": "http-server . -p 8000 --cors -c-1 -d false",
-    "test": "tsx scripts/check-core.ts",
+    "test": "vitest run --project unit",
     "test:browser": "node scripts/check-test.mjs",
     "test:docs": "node scripts/build-docs.mjs --check",
     "test:e2e": "node scripts/check-examples.mjs",
@@ -86,9 +86,9 @@
     "oxlint-tsgolint": "7.0.2009",
     "playwright-core": "^1.65.2",
     "three": "0.187.0",
-    "tsx": "^4.23.15",
     "tweakpane": "^4.0.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "three": ">=0.187.0"

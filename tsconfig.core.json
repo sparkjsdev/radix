@@ -8,5 +8,5 @@
     "types": [],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.core.tsbuildinfo"
   },
-  "include": ["src/core/**/*.ts", "scripts/check-core.ts"]
+  "include": ["src/core/**/*.ts", "test/unit/**/*.ts"]
 }
