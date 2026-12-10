@@ -15,7 +15,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 ## test: core checks in Node
 
-`npm test` (`test/unit/core/`) runs without a browser. It checks:
+`npm test` (Vitest, `test/unit/core/`) runs without a browser. It checks:
 
 - `ArrayData`: types, shared arrays, growth, copies, transfer, `swap`, and `setFromTransferable` keeping the existing objects.
 - RDX: round trips of whole and chunked files, chunks read out of order, range reads, and chunked URLs.
@@ -45,7 +45,9 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
   - `Sh.evaluate` along the axes, and for bands 1 to 4 against real SH computed from associated Legendre polynomials.
 - Sort keys: keys are monotonic in distance and order splats back to front at 16, 24, and 32 bits, and non-finite distances give invalid keys. `SortKeys.sort` is stable, puts invalid keys last, and gives the same order at every key width. `ArrayData.INDICES` has the expected definition.
 
-`tsconfig.core.json` also typechecks the script, so its `@ts-expect-error` lines test the types.
+`tsconfig.core.json` also typechecks the tests, so their `@ts-expect-error` lines test the types.
+
+The tests sit in a file per module they check, such as `spz.test.ts`. `npm test -- spz` runs the files whose path contains `spz`, `npm test -- -t "SPZ 4"` the tests whose name contains `SPZ 4`, and `npm test -- test/unit/core/spz.test.ts:<line>` the test that starts on that line. `--reporter=json` writes the results to `.vitest/json/output.json`. In an AI agent's shell, Vitest prints only the failures and a summary. Under GitHub Actions, each failure is also an annotation on its line.
 
 ## /build/test/gpu/index.html: GPU checks in the browser
 

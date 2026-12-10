@@ -73,7 +73,8 @@ the check.
 
 The checks that need only Node: `npm run typecheck`,
 `npm run lint` (oxlint, which also enforces the layer imports below),
-`npm run format:check`, `npm test` and `npm run test:docs`. With
+`npm run format:check`, `npm test` (Vitest; `-- spz` for one file,
+`-- -t "SPZ 4"` for tests by name) and `npm run test:docs`. With
 `npm run build` and `npm start` running: `npm run test:browser` (the GPU
 test page on both backends) and `npm run test:e2e` (every example page
 and Spark port on both backends; `-- --only splats,hello-world` for some).

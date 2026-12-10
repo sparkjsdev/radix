@@ -6,5 +6,7 @@ build/
 recordings/
 # Local splat files for the benchmarks and convert:ply
 /splats/
+# Vitest's reports, such as npm test -- --reporter=json
+.vitest/
 # The docs' reference pages (scripts/build-docs.mjs, run by npm run build)
 /docs/ref/
