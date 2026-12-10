@@ -34,7 +34,6 @@ const {
   exp2,
   float,
   floatBitsToUint,
-  int,
   normalize,
   select,
   sin,
@@ -261,9 +260,9 @@ test("SH: ext / packed decoders equal their earlier formulas bit for bit", async
         )
         .toVar();
       const fresh = GpuEncoding.decodeExtRgb(word).toVar();
-      const unit = exp2(
-        float(int(word.shiftRight(uint(27)).bitAnd(uint(0x1f))).sub(int(15))),
-      )
+      // 2^(e - 15) exactly, as exp2 may round
+      const unit = float(uint(1).shiftLeft(word.shiftRight(uint(27))))
+        .mul(2 ** -15)
         .div(255.0)
         .toVar();
       const channel = (shift: number, signBit: number) => {
