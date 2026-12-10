@@ -14,11 +14,11 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 - `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
-  from the root), `build/examples/`, `build/test/`,
+  from the root), `build/examples/`, `build/bench/`,
   `build/site/`, and the docs' reference pages in `docs/ref/`.
 
 From a clean checkout: `npm install` (its `prepare` builds `dist/`),
-`npm run build` (`dist/`, `build/examples/`, `build/test/` and `docs/ref/`;
+`npm run build` (`dist/`, `build/examples/`, `build/bench/` and `docs/ref/`;
 `npm run watch` rebuilds the library, the examples and `docs/ref/`),
 `npm start`, then open `http://localhost:8000/build/examples/index.html`
 (the examples and Spark ports) and `http://localhost:8000/docs/index.html` (the
@@ -239,7 +239,7 @@ port on both backends; `-- --only splats,hello-world` for some).
   controls, export, presets); the WebGL2 fallback's worker sort re-sorts
   when the camera moves or turns in the splats' frame; it copies what it
   needs from other pages rather than importing them; query parameters in
-  its `main.ts` header), the benchmark page `test/bench/` (`/build/test/bench/index.html`,
+  its `main.ts` header), the benchmark page `test/bench/` (`/build/bench/index.html`,
   bundled the same way, driven by `npm run bench` over the hosted samples) and the WebXR page
   `examples/xr/` (`/build/examples/xr/index.html`: WebGPU XR with the GPU sort, or
   the WebGL2 backend's XR with the worker sort through one view of the

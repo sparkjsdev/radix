@@ -140,9 +140,9 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 
 | Command | What it does |
 |---|---|
-| `npm run build` | `dist/`, the example pages (`build/examples/`), the benchmark page (`build/test/`) and `docs/ref/` |
+| `npm run build` | `dist/`, the example pages (`build/examples/`), the benchmark page (`build/bench/`) and `docs/ref/` |
 | `npm run watch` | rebuild the library, the example pages and `docs/ref/` as files change |
-| `npm run build:examples` / `npm run build:test` | the example pages alone / the benchmark page alone |
+| `npm run build:examples` / `npm run build:bench` | the example pages alone / the benchmark page alone |
 | `npm run build:single` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
 | `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
 | `npm start` | http-server on the repo root, port 8000 |
@@ -153,4 +153,4 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 
 ## Benchmarks
 
-Performance is measured by benchmarks rather than by the checks: `npm run bench:core` (core benchmarks in Node, on files in `splats/` or given with `--file`) and `npm run bench -- --matrix <name>` (`/build/test/bench/index.html` in headless Chrome, on the hosted samples). A summary of the results is in [performance.md](performance.md). Radix is compared with SparkJS and PlayCanvas on the same scenes and camera paths in [bench.html](bench.html), the summary, and [bench-report.html](bench-report.html), every result.
+Performance is measured by benchmarks rather than by the checks: `npm run bench:core` (core benchmarks in Node, on files in `splats/` or given with `--file`) and `npm run bench -- --matrix <name>` (`/build/bench/index.html` in headless Chrome, on the hosted samples). A summary of the results is in [performance.md](performance.md). Radix is compared with SparkJS and PlayCanvas on the same scenes and camera paths in [bench.html](bench.html), the summary, and [bench-report.html](bench-report.html), every result.
