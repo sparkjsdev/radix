@@ -556,7 +556,7 @@ ${ICON}
 <pre class="lang-sh"><code>git clone ${REPO}.git
 cd radix
 npm install
-npm run build   # dist/, the example pages and the test pages
+npm run build   # dist/, the example pages and the benchmark page
 npm start       # http://localhost:8000</code></pre>
 <p>Then open:</p>
 <ul>

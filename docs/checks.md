@@ -5,8 +5,8 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 | What | Command | Needs |
 |---|---|---|
 | core checks | `npm test` | Node 22.15 or newer, whose zstd the checks compare against |
-| GPU checks, both backends | `npm run test:browser` (`scripts/check-test.mjs`) | `npm run build:test`, `npm start` and Chrome |
-| GPU checks, one backend | open `http://localhost:8000/build/test/gpu/index.html?gpu=webgpu` or `?gpu=webgpu-gl` | `npm run build:test` and `npm start` |
+| GPU checks, both backends | `npm run test:browser` | Chrome |
+| GPU checks, one backend | `npx vitest run --project webgpu` or `--project webgpu-gl` | Chrome |
 | example pages, both backends | `npm run test:e2e` (`scripts/check-examples.mjs`) | `npm run build`, `npm start` and Chrome |
 | docs | `npm run test:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
@@ -49,9 +49,9 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 The tests sit in a file per module they check, such as `spz.test.ts`. `npm test -- spz` runs the files whose path contains `spz`, `npm test -- -t "SPZ 4"` the tests whose name contains `SPZ 4`, and `npm test -- test/unit/core/spz.test.ts:<line>` the test that starts on that line. `--reporter=json` writes the results to `.vitest/json/output.json`. In an AI agent's shell, Vitest prints only the failures and a summary. Under GitHub Actions, each failure is also an annotation on its line.
 
-## /build/test/gpu/index.html: GPU checks in the browser
+## test:browser: GPU checks in the browser
 
-`/build/test/gpu/index.html?gpu=webgpu` and `?gpu=webgpu-gl` run the checks in `test/gpu/`: `tests.ts`, then `splatTests.ts`, `shTests.ts`, `wgpuTests.ts`, `renderTests.ts`, `sceneTests.ts`, `projectionTests.ts`, and `controlsTests.ts`, with helpers in `renderUtils.ts`. `?run=0` loads the page without running them. The checks:
+`npm run test:browser` (Vitest in browser mode, `test/browser/`) runs the checks in Chrome twice: as the `webgpu` instance on the WebGPU backend and as `webgpu-gl` on the WebGL2 backend. Each test file gets a renderer of its own, and the files run one at a time, since they share the GPU. The checks:
 
 - Upload and readback for every GPU format, packed and unpacked.
 - Ranges that start in the middle of a row, GPU copies, and capacity growth.
@@ -61,7 +61,7 @@ The tests sit in a file per module they check, such as `spz.test.ts`. `npm test 
 - `GpuSplats.store*` encoding against the CPU's bits, through the fragment writer and, on WebGPU, through the compute writer. Splats whose code is one step off must still decode within the encoder's budgets.
 - `GpuArrayWriter` ranges across rows and layers, packing 1, 2, and 4, `writeBatch`, and the writer's limits.
 - `GpuArrays.swap` with a rebound reader.
-- Spherical harmonics (`shTests.ts`):
+- Spherical harmonics:
   - `GpuShReader` decodes ext and packed SH like `Sh` on the CPU: per splat at degrees 1 to 4 of a degree-4 bundle, and through palettes of degree 3 (strides 4 and 3) and 4 (strides 8, and 6 or 5).
   - The projection adds each object's SH from its own view origin, matching the same splats with that color baked in. Two placements are tested, one turned and scaled, and degree 4 per splat.
   - `objectParams.maxShDegree` caps the bands: 1 and 3 on degree-4 data, and 0 matches no SH.
@@ -72,7 +72,7 @@ The tests sit in a file per module they check, such as `spz.test.ts`. `npm test 
 - `createRenderer` with `profile`, `hdr`, and `directCanvas`.
 - `loadSplats` / `writeSplats` give the same results with every `worker` choice. A pool makes no workers until it is used, and the data comes back from a failed write. `loadSplats` into `packedSplats` with an encoding gives the same bits on a worker and on the current thread. A `signal` aborted before the load, or on its first progress report, rejects with its reason on a worker and here, and the pool then loads again; a load queued behind a lease leaves the queue when aborted. `request` reaches `fetch` here and goes to a worker, a `Headers` object too.
 
-WebGPU only (`wgpuTests.ts`). These are skipped on WebGL2, where `storage: true` must throw instead:
+WebGPU only. These are skipped on WebGL2, where `storage: true` must throw instead:
 
 - `WgpuBuffer` upload, read, clear, `copyFrom`, growing with `keep`, and an atomic counter.
 - `WgpuCompute` dispatched with 5M threads (more than 65535 workgroups), 2D workgroups, and an indirect buffer. `WgpuComputeBatch` in one pass and split.
@@ -81,7 +81,7 @@ WebGPU only (`wgpuTests.ts`). These are skipped on WebGL2, where `storage: true`
 - `WgpuArrayStore` writing in reversed order, writing packed texels, and rebinding after `swap`.
 - Storage arrays: upload, read, `copyFrom`, `swap`, and readers in fragment and compute shaders.
 
-Projection, sorting, and drawing (`renderTests.ts`; the WebGPU-only checks are skipped on WebGL2):
+Projection, sorting, and drawing (the WebGPU-only checks are skipped on WebGL2):
 
 - `WgpuRadixSort` against `SortKeys.sort` with 16-, 24-, and 32-bit keys, both scan tiers, and counts of 0, 1, around one block, and 70000 (WebGPU).
 - `WgpuCompact` with sort keys read from an RGBA8 texture, followed by `sortIndirect`, against `SortKeys.sort` (WebGPU).
@@ -94,7 +94,7 @@ Projection, sorting, and drawing (`renderTests.ts`; the WebGPU-only checks are s
 - Rendered images: one splat gives a centered, symmetric falloff for every method. A small, far splat gives its exact falloff. Two splats blend back to front, and blend the other way with a reversed order. GPU and CPU orders give the same image (WebGPU). `Hdr` tone mapping leaves a frame below the knee unchanged. A negative color draws as black into a half-float target, never NaN. An opaque mesh in front of a splat hides it and one behind does not, with and without `logarithmicDepthBuffer`. A renderer that drew nothing before its splats arrived draws them correctly. A two-eye `ArrayCamera` matches the mono render of each eye.
 - `objectParams.sortGuard` drops the sort keys of splats beyond the widened view and behind the head, and drops none at 0.
 
-Collections, renderers, and views (`sceneTests.ts`):
+Collections, renderers, and views:
 
 - `isUniformScale`: rotations times a uniform scale (and products of them) pass; shear, non-uniform scale, mirrors, and zero fail.
 - An object's world transform (its `matrixWorld`: uniform, non-uniform, or mirrored) against the same splats pre-transformed by it on the CPU, for every method.
@@ -111,7 +111,7 @@ Collections, renderers, and views (`sceneTests.ts`):
 - A camera in the other clip-space convention projects like one in the renderer's convention, and is left unchanged.
 - `autoSort` re-sorts on a lens change when a `sortGuard` is set, and does not without one. `requestSort()` makes it sort again; a request made while a sort is in flight starts one more sort after it finishes. With `autoSort: false`, a view sorts only when asked. `onInvalidate` is called for a request, for an applied order, and once for every view on the renderer's `requestSort()`.
 
-Projections an app defines, the sort settings, and multiple render targets (`projectionTests.ts`):
+Projections an app defines, the sort settings, and multiple render targets:
 
 - A projection that extends ewa unchanged draws ewa's exact image on ewa's programs, and `SplatProjection.get` returns the frozen definition with its default parts.
 - Parts: a `color` part tints, an `alpha` part replaces the falloff, and `fixedQuadSize` keeps the quad that a faint splat would shrink.
@@ -125,7 +125,9 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 - Multiple render targets: every built-in method draws inside an MRT as into one target and leaves blending targets it does not name. A weighted view depth equals the mix of depths the color shows, for any order of the targets, and one renderer drawn into MRTs and single targets in turn shows ewa's image. An output without a blend mode is overwritten under the splats, and `blendOutputs` keeps modes already set. The color goes to the target named `output` wherever it is, encoded for that texture, and a pass without one is warned about once. Multisampled targets match the single-sample image. Through `pass()` and `RenderPipeline`, the canvas shows ewa's image and the pass's targets hold the weighted depth.
 - A G-buffer velocity projection: each splat's NDC step since the last frame, zero at rest, for a moved object and a moved camera, equal to three's `velocity` for a mesh moved with it. Through three's `motionBlur`, an NDC step times (0.5, -0.5) is the step in a pass's texture coordinates.
 
-`snorm8` is skipped on WebGL2, where it cannot be read back. `npm run test:browser` runs the page headless on both backends and prints the failures and totals (it needs `npm run build:test` and `npm start`).
+`snorm8` is skipped on WebGL2, where it cannot be read back.
+
+The tests sit in a file per module they check, in the folders of `src/`, such as `gpu/GpuArrays.test.ts`, with shared helpers in `helpers.ts` and the renderer in `fixtures.ts`. `npm run test:browser -- CameraControls` runs the files whose path contains `CameraControls`, and `npm run test:browser -- -t "SH:"` the tests whose name contains `SH:`. Vitest drives the installed Chrome, whose WebGPU runs on the machine's GPU.
 
 ## The docs check
 
@@ -138,9 +140,9 @@ Projections an app defines, the sort settings, and multiple render targets (`pro
 
 | Command | What it does |
 |---|---|
-| `npm run build` | `dist/`, the example pages (`build/examples/`), the test pages (`build/test/`) and `docs/ref/` |
+| `npm run build` | `dist/`, the example pages (`build/examples/`), the benchmark page (`build/test/`) and `docs/ref/` |
 | `npm run watch` | rebuild the library, the example pages and `docs/ref/` as files change |
-| `npm run build:examples` / `npm run build:test` | the example pages alone / the GPU test and benchmark pages alone |
+| `npm run build:examples` / `npm run build:test` | the example pages alone / the benchmark page alone |
 | `npm run build:single` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
 | `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
 | `npm start` | http-server on the repo root, port 8000 |

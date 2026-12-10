@@ -1,5 +1,4 @@
-// Builds the GPU test and benchmark pages into build/test/, on the library's
-// source so that the tests' deep imports share its modules
+// Builds the benchmark page into build/test/, on the library's source
 //
 //   npm run build:test
 import { copyFile, mkdir } from "node:fs/promises";
@@ -9,7 +8,7 @@ import esbuild from "esbuild";
 import { inlineWorkerPlugin } from "./inline-worker-plugin.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PAGES = ["gpu", "bench"];
+const PAGES = ["bench"];
 
 export async function buildTest() {
   await esbuild.build({
@@ -35,7 +34,7 @@ export async function buildTest() {
       path.join(root, `build/test/${page}/index.html`),
     );
   }
-  console.log("Built build/test/gpu/ and build/test/bench/");
+  console.log("Built build/test/bench/");
 }
 
 if (

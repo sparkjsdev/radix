@@ -300,11 +300,7 @@
     },
     // Functions these scripts pass to the page run in the browser
     {
-      "files": [
-        "scripts/bench.mjs",
-        "scripts/check-examples.mjs",
-        "scripts/check-test.mjs"
-      ],
+      "files": ["scripts/bench.mjs", "scripts/check-examples.mjs"],
       "globals": {
         "OffscreenCanvas": "readonly",
         "createImageBitmap": "readonly",
