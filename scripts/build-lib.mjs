@@ -107,9 +107,9 @@ if (process.argv.includes("--watch")) {
   );
   if (!libOnly) {
     const { buildExamples } = await import("./build-examples.mjs");
-    const { buildTest } = await import("./build-test.mjs");
+    const { buildBench } = await import("./build-bench.mjs");
     await buildExamples();
-    await buildTest();
+    await buildBench();
     buildDocs();
   }
 }

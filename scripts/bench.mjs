@@ -1,7 +1,7 @@
 // Times the benchmark page (test/bench/) in headless Chrome, with WebGPU
 // developer features on so that GPU timestamps are not quantized
 //
-//   npm run build:test && npm start
+//   npm run build:bench && npm start
 //   npm run bench [-- options]
 //   --base <url>        the server (default http://localhost:8000)
 //   --label <name>      the results' name in recordings/bench/ (default <matrix>-<date and time>)
@@ -198,7 +198,7 @@ async function sortMain() {
   });
   try {
     const page = await browser.newPage();
-    await page.goto(`${base}/build/test/bench/index.html?gpu=webgpu`);
+    await page.goto(`${base}/build/bench/index.html?gpu=webgpu`);
     await page.waitForFunction(() => "radixBench" in window, null, {
       timeout: 60000,
     });
@@ -247,7 +247,7 @@ async function shMain() {
   });
   try {
     const page = await browser.newPage();
-    await page.goto(`${base}/build/test/bench/index.html?gpu=${gpu}`);
+    await page.goto(`${base}/build/bench/index.html?gpu=${gpu}`);
     await page.waitForFunction(() => "radixBench" in window, null, {
       timeout: 60000,
     });
@@ -328,7 +328,7 @@ async function main() {
             console.log(`  console: ${message.text().slice(0, 300)}`),
         );
         await page.goto(
-          `${base}/build/test/bench/index.html?gpu=${run.backend}${run.query}`,
+          `${base}/build/bench/index.html?gpu=${run.backend}${run.query}`,
         );
         await page.waitForFunction(() => "radixBench" in window, null, {
           timeout: 60000,
