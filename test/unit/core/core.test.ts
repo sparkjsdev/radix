@@ -1,6 +1,3 @@
-// Checks src/core in Node
-//
-//   npm test
 import {
   ArrayData,
   Axes,
@@ -31,8 +28,7 @@ import {
   type SplatFormat,
   type Vec3,
 } from "@sparkjsdev/radix/core";
-
-const failures: string[] = [];
+import { check, random } from "./helpers.js";
 
 // The core config has no Node types: the zstd calls the zstd check compares with
 type NodeZlib = {
@@ -40,25 +36,6 @@ type NodeZlib = {
   zstdDecompressSync(bytes: Uint8Array): Uint8Array;
 };
 const NODE_ZLIB: string = "node:zlib";
-
-async function check(
-  name: string,
-  fn: () => string | undefined | Promise<string | undefined>,
-) {
-  let detail: string | undefined;
-  seed = SEED;
-  try {
-    detail = await fn();
-  } catch (error) {
-    detail = String(error instanceof Error ? error.message : error);
-  }
-  console.log(
-    `${detail === undefined ? "ok  " : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`,
-  );
-  if (detail !== undefined) {
-    failures.push(name);
-  }
-}
 
 function compare(actual: ArrayLike<number>, expected: ArrayLike<number>) {
   if (actual.length !== expected.length) {
@@ -70,16 +47,6 @@ function compare(actual: ArrayLike<number>, expected: ArrayLike<number>) {
     }
   }
   return undefined;
-}
-
-// Deterministic random numbers (mulberry32)
-const SEED = 12345;
-let seed = SEED;
-function random() {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 function randomUnit(): Vec3 {
@@ -147,7 +114,7 @@ const SMALLEST_THREE_DEGREES = 0.28;
 const POINTS = defineBundle({ position: "float32x4", rgba: "unorm8x4" });
 const INDICES = defineBundle({ index: "uint32" }, { packing: 4 });
 
-await check("addBundle types and sizes", () => {
+check("addBundle types and sizes", () => {
   const data = new ArrayData({
     bundles: { points: POINTS },
     count: 1000,
@@ -163,7 +130,7 @@ await check("addBundle types and sizes", () => {
     : `capacity ${data.capacity}`;
 });
 
-await check("addBundle adopts long enough arrays and copies short ones", () => {
+check("addBundle adopts long enough arrays and copies short ones", () => {
   const data = new ArrayData({ count: 10 });
   const long = new Float32Array(4096 * 4);
   const short = new Uint8Array(8).fill(7);
@@ -187,7 +154,7 @@ await check("addBundle adopts long enough arrays and copies short ones", () => {
   }
 });
 
-await check("defineBundle rejects packings the formats cannot take", () => {
+check("defineBundle rejects packings the formats cannot take", () => {
   try {
     defineBundle({ v: "uint32x2" }, { packing: 4 });
     return "uint32x2 packed 4 accepted";
@@ -196,7 +163,7 @@ await check("defineBundle rejects packings the formats cannot take", () => {
   }
 });
 
-await check("capacity grows by doubling and keeps contents", () => {
+check("capacity grows by doubling and keeps contents", () => {
   const data = new ArrayData({ bundles: { order: INDICES }, count: 4096 });
   data.bundles.order.channels.index.data.forEach((_, i, a) => (a[i] = i));
   data.ensureCapacity(5000);
@@ -210,7 +177,7 @@ await check("capacity grows by doubling and keeps contents", () => {
     : `capacities ${first}, ${second}, kept ${kept}`;
 });
 
-await check("copyFrom and clone", () => {
+check("copyFrom and clone", () => {
   const src = new ArrayData({ bundles: { order: INDICES }, count: 100 });
   src.bundles.order.channels.index.data.forEach((_, i, a) => (a[i] = i * 3));
   const dst = new ArrayData({ bundles: { order: INDICES } });
@@ -229,7 +196,7 @@ await check("copyFrom and clone", () => {
     : "copy or clone wrong";
 });
 
-await check("transfer round trip", () => {
+check("transfer round trip", () => {
   const data = new ArrayData({
     bundles: { points: POINTS },
     count: 3,
@@ -315,7 +282,7 @@ function rdxMatches(source: ArrayData, decoded: ArrayData) {
   return undefined;
 }
 
-await check("rdx whole file", async () => {
+check("rdx whole file", async () => {
   const source = rdxSource();
   return rdxMatches(
     source,
@@ -323,7 +290,7 @@ await check("rdx whole file", async () => {
   );
 });
 
-await check("rdx chunked, decoded out of order", async () => {
+check("rdx chunked, decoded out of order", async () => {
   const source = rdxSource();
   const { header: headerBytes, chunks } = await RdxFile.encodeChunks(source, {
     chunkSize: CHUNK,
@@ -338,7 +305,7 @@ await check("rdx chunked, decoded out of order", async () => {
     : `${chunks.length} chunks`;
 });
 
-await check("rdx default chunk size and bad sizes", async () => {
+check("rdx default chunk size and bad sizes", async () => {
   const { header } = RdxFile.decodeHeader(
     (await RdxFile.encodeChunks(rdxSource())).header,
   );
@@ -352,7 +319,7 @@ await check("rdx default chunk size and bad sizes", async () => {
   }
 });
 
-await check(
+check(
   "openRdx reads every chunk, a header over 64 KB in two reads",
   async () => {
     const source = rdxSource({ name: "big", padding: "x".repeat(100_000) });
@@ -372,7 +339,7 @@ await check(
   },
 );
 
-await check(
+check(
   "loadRdx over Range requests, and from a server ignoring Range",
   async () => {
     const source = rdxSource();
@@ -409,45 +376,42 @@ await check(
   },
 );
 
-await check(
-  "chunked files: encodeRdxFiles names, loadRdx with chunked",
-  async () => {
-    const source = rdxSource();
-    const files = await RdxFile.encodeFiles(source, "data/scene.rdx", {
-      chunkSize: CHUNK,
-    });
-    const names = Object.keys(files).join(" ");
-    if (
-      names !==
-      "data/scene.rdx data/scene-0.rdx data/scene-1.rdx data/scene-2.rdx data/scene-3.rdx data/scene-4.rdx"
-    ) {
-      return names;
-    }
-    if (RdxFile.chunkName("scene.rdx?v=2", 3) !== "scene-3.rdx?v=2") {
-      return RdxFile.chunkName("scene.rdx?v=2", 3);
-    }
+check("chunked files: encodeRdxFiles names, loadRdx with chunked", async () => {
+  const source = rdxSource();
+  const files = await RdxFile.encodeFiles(source, "data/scene.rdx", {
+    chunkSize: CHUNK,
+  });
+  const names = Object.keys(files).join(" ");
+  if (
+    names !==
+    "data/scene.rdx data/scene-0.rdx data/scene-1.rdx data/scene-2.rdx data/scene-3.rdx data/scene-4.rdx"
+  ) {
+    return names;
+  }
+  if (RdxFile.chunkName("scene.rdx?v=2", 3) !== "scene-3.rdx?v=2") {
+    return RdxFile.chunkName("scene.rdx?v=2", 3);
+  }
 
-    const realFetch = globalThis.fetch;
-    try {
-      globalThis.fetch = async (url) => {
-        const file = files[url instanceof Request ? url.url : String(url)];
-        return file
-          ? new Response(file.slice(), { status: 200 })
-          : new Response(null, { status: 404 });
-      };
-      const rdx = await RdxFile.load("data/scene.rdx", { chunked: true });
-      const target = RdxFile.makeData(rdx.header);
-      for (const chunk of [4, 2, 0, 1, 3]) {
-        await rdx.readChunk(chunk, target);
-      }
-      return rdxMatches(source, target);
-    } finally {
-      globalThis.fetch = realFetch;
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      const file = files[url instanceof Request ? url.url : String(url)];
+      return file
+        ? new Response(file.slice(), { status: 200 })
+        : new Response(null, { status: 404 });
+    };
+    const rdx = await RdxFile.load("data/scene.rdx", { chunked: true });
+    const target = RdxFile.makeData(rdx.header);
+    for (const chunk of [4, 2, 0, 1, 3]) {
+      await rdx.readChunk(chunk, target);
     }
-  },
-);
+    return rdxMatches(source, target);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
 
-await check("errors show a URL's file name only", async () => {
+check("errors show a URL's file name only", async () => {
   const loads: [() => unknown, string][] = [
     [
       () =>
@@ -514,7 +478,7 @@ await check("errors show a URL's file name only", async () => {
 
 const N = 20000;
 
-await check(
+check(
   "octahedral normals within the 12 + 12 bit budget; generic and fixed-size codecs agree",
   () => {
     let worst = 0;
@@ -533,7 +497,7 @@ await check(
   },
 );
 
-await check("no normal and -Z normal round-trip", () => {
+check("no normal and -Z normal round-trip", () => {
   const out = { x: 1, y: 1, z: 1 };
   Encoding.decodeOct24(Encoding.encodeOct24({ x: 0, y: 0, z: 0 }), out);
   if (out.x !== 0 || out.y !== 0 || out.z !== 0) {
@@ -546,7 +510,7 @@ await check("no normal and -Z normal round-trip", () => {
     : `-Z decoded as ${JSON.stringify(out)}`;
 });
 
-await check("ext splats within their bit budgets", () => {
+check("ext splats within their bit budgets", () => {
   const data = new ArrayData({ bundles: { extSplats: Splats.EXT }, count: N });
   const inputs = Array.from({ length: N }, randomSplat);
   inputs.forEach((s, i) => Splats.encodeExt(data.bundles.extSplats, i, s));
@@ -602,40 +566,37 @@ await check("ext splats within their bit budgets", () => {
     : `normal ${degrees(normal)}, rotation ${degrees(rotation)} degrees`;
 });
 
-await check(
-  "small turns from identity keep the 12-bit angle's precision",
-  () => {
-    const data = new ArrayData({
-      bundles: { extSplats: Splats.EXT },
-      count: 1,
-    });
-    const s = Splats.makeExtSplat();
-    const out = Splats.makeExtSplat();
-    let worst = 0;
-    for (let i = 0; i < N; i += 1) {
-      const axis = randomUnit();
-      const half = (random() * 2 * Math.PI) / 180 / 2;
-      s.quaternion = {
-        x: axis.x * Math.sin(half),
-        y: axis.y * Math.sin(half),
-        z: axis.z * Math.sin(half),
-        w: Math.cos(half),
-      };
-      Splats.encodeExt(data.bundles.extSplats, 0, s);
-      worst = Math.max(
-        worst,
-        quatAngle(
-          Splats.decodeExt(data.bundles.extSplats, 0, out).quaternion,
-          s.quaternion,
-        ),
-      );
-    }
-    // Turns of up to 2 degrees: the axis error is scaled by 2 sin(1 degree)
-    return degrees(worst) <= 0.03 ? undefined : `${degrees(worst)} degrees`;
-  },
-);
+check("small turns from identity keep the 12-bit angle's precision", () => {
+  const data = new ArrayData({
+    bundles: { extSplats: Splats.EXT },
+    count: 1,
+  });
+  const s = Splats.makeExtSplat();
+  const out = Splats.makeExtSplat();
+  let worst = 0;
+  for (let i = 0; i < N; i += 1) {
+    const axis = randomUnit();
+    const half = (random() * 2 * Math.PI) / 180 / 2;
+    s.quaternion = {
+      x: axis.x * Math.sin(half),
+      y: axis.y * Math.sin(half),
+      z: axis.z * Math.sin(half),
+      w: Math.cos(half),
+    };
+    Splats.encodeExt(data.bundles.extSplats, 0, s);
+    worst = Math.max(
+      worst,
+      quatAngle(
+        Splats.decodeExt(data.bundles.extSplats, 0, out).quaternion,
+        s.quaternion,
+      ),
+    );
+  }
+  // Turns of up to 2 degrees: the axis error is scaled by 2 sin(1 degree)
+  return degrees(worst) <= 0.03 ? undefined : `${degrees(worst)} degrees`;
+});
 
-await check("identity and zero quaternions", () => {
+check("identity and zero quaternions", () => {
   const out = { x: 1, y: 1, z: 1, w: 0 };
   const data = new ArrayData({ bundles: { extSplats: Splats.EXT }, count: 1 });
   Splats.encodeExt(data.bundles.extSplats, 0, Splats.makeExtSplat());
@@ -645,7 +606,7 @@ await check("identity and zero quaternions", () => {
     : JSON.stringify(out);
 });
 
-await check(
+check(
   "cov splats: encoding, and splatFromCov / covFromSplat back to itself",
   () => {
     const data = new ArrayData({
@@ -695,7 +656,7 @@ await check(
   },
 );
 
-await check("packed splats within their encoding ranges", () => {
+check("packed splats within their encoding ranges", () => {
   const data = new ArrayData({
     bundles: { packedSplats: Splats.PACKED },
     count: N,
@@ -747,7 +708,7 @@ await check("packed splats within their encoding ranges", () => {
     : `rotation ${degrees(rotation)} degrees`;
 });
 
-await check(
+check(
   "getSplats / findSplats: by name, then standard names, then channel names and formats",
   () => {
     const data = new ArrayData({
@@ -818,7 +779,7 @@ function layouts(count: number) {
   return { data, inputs };
 }
 
-await check("loadCenter agrees with loadSplat for every layout", () => {
+check("loadCenter agrees with loadSplat for every layout", () => {
   const { data } = layouts(1000);
   const s = Splats.makeSplat();
   const center = { x: 0, y: 0, z: 0 };
@@ -837,7 +798,7 @@ await check("loadCenter agrees with loadSplat for every layout", () => {
   return undefined;
 });
 
-await check(
+check(
   "storeSplat and storePbr keep each other's bits; together they match encodeExtSplat",
   () => {
     const { data, inputs } = layouts(N);
@@ -880,34 +841,31 @@ await check(
   },
 );
 
-await check(
-  "storeSplat matches the low-level encoders for cov and packed",
-  () => {
-    const { data, inputs } = layouts(2000);
-    const cov = new ArrayData({ bundles: { cov: Splats.COV }, count: 2000 })
-      .bundles.cov;
-    const packed = new ArrayData({
-      bundles: { packed: Splats.PACKED },
-      count: 2000,
-    }).bundles.packed;
-    inputs.forEach((s, i) => {
-      Splats.store(packed, i, s);
-      // storeSplat keeps the normal bits: write them first, as encodeCovSplat does
-      Splats.encodeCov(cov, i, { ...Splats.makeCovSplat(), normal: s.normal });
-      Splats.store(cov, i, s);
-    });
-    return (
-      compare(
-        packed.channels.packed.data,
-        data.bundles.packed.channels.packed.data,
-      ) ??
-      compare(cov.channels.covA.data, data.bundles.cov.channels.covA.data) ??
-      compare(cov.channels.covB.data, data.bundles.cov.channels.covB.data)
-    );
-  },
-);
+check("storeSplat matches the low-level encoders for cov and packed", () => {
+  const { data, inputs } = layouts(2000);
+  const cov = new ArrayData({ bundles: { cov: Splats.COV }, count: 2000 })
+    .bundles.cov;
+  const packed = new ArrayData({
+    bundles: { packed: Splats.PACKED },
+    count: 2000,
+  }).bundles.packed;
+  inputs.forEach((s, i) => {
+    Splats.store(packed, i, s);
+    // storeSplat keeps the normal bits: write them first, as encodeCovSplat does
+    Splats.encodeCov(cov, i, { ...Splats.makeCovSplat(), normal: s.normal });
+    Splats.store(cov, i, s);
+  });
+  return (
+    compare(
+      packed.channels.packed.data,
+      data.bundles.packed.channels.packed.data,
+    ) ??
+    compare(cov.channels.covA.data, data.bundles.cov.channels.covA.data) ??
+    compare(cov.channels.covB.data, data.bundles.cov.channels.covB.data)
+  );
+});
 
-await check("splat access is typed by the bundle", () => {
+check("splat access is typed by the bundle", () => {
   const { data } = layouts(1);
   const pbr = Splats.makePbr();
   const s = Splats.makeSplat();
@@ -937,54 +895,51 @@ await check("splat access is typed by the bundle", () => {
     : "guards wrong";
 });
 
-await check(
-  "swap and setFromTransferable keep bundle and channel objects",
-  () => {
-    const a = new ArrayData({
-      bundles: { extSplats: Splats.EXT },
-      count: 10,
-      meta: { name: "a" },
-    });
-    const b = new ArrayData({
-      bundles: { extSplats: Splats.EXT },
-      count: 20,
-      meta: { name: "b" },
-    });
-    a.bundles.extSplats.channels.extA.data[0] = 1;
-    b.bundles.extSplats.channels.extA.data[0] = 2;
-    a.swap(b);
-    if (
-      a.count !== 20 ||
-      a.meta.name !== "b" ||
-      a.bundles.extSplats.channels.extA.data[0] !== 2 ||
-      b.bundles.extSplats.channels.extA.data[0] !== 1
-    ) {
-      return "swap";
-    }
+check("swap and setFromTransferable keep bundle and channel objects", () => {
+  const a = new ArrayData({
+    bundles: { extSplats: Splats.EXT },
+    count: 10,
+    meta: { name: "a" },
+  });
+  const b = new ArrayData({
+    bundles: { extSplats: Splats.EXT },
+    count: 20,
+    meta: { name: "b" },
+  });
+  a.bundles.extSplats.channels.extA.data[0] = 1;
+  b.bundles.extSplats.channels.extA.data[0] = 2;
+  a.swap(b);
+  if (
+    a.count !== 20 ||
+    a.meta.name !== "b" ||
+    a.bundles.extSplats.channels.extA.data[0] !== 2 ||
+    b.bundles.extSplats.channels.extA.data[0] !== 1
+  ) {
+    return "swap";
+  }
 
-    const bundle = a.bundles.extSplats;
-    const channel = bundle.channels.extA;
-    const t = a.toTransferable();
-    const back = structuredClone(t, { transfer: ArrayData.transferables(t) });
-    if (channel.data.length !== 0) {
-      return "not transferred";
-    }
-    back.bundles.extra = {
-      def: Splats.LOD_TREE,
-      meta: {},
-      channels: { node: new Uint32Array(4096 * 2) },
-    };
-    a.setFromTransferable(back);
-    return a.bundles.extSplats === bundle &&
-      a.bundles.extSplats.channels.extA === channel &&
-      channel.data[0] === 2 &&
-      a.count === 20 &&
-      (a.bundles as Record<string, ArrayBundle>).extra.channels.node.data
-        .length === 8192
-      ? undefined
-      : "objects or data lost";
-  },
-);
+  const bundle = a.bundles.extSplats;
+  const channel = bundle.channels.extA;
+  const t = a.toTransferable();
+  const back = structuredClone(t, { transfer: ArrayData.transferables(t) });
+  if (channel.data.length !== 0) {
+    return "not transferred";
+  }
+  back.bundles.extra = {
+    def: Splats.LOD_TREE,
+    meta: {},
+    channels: { node: new Uint32Array(4096 * 2) },
+  };
+  a.setFromTransferable(back);
+  return a.bundles.extSplats === bundle &&
+    a.bundles.extSplats.channels.extA === channel &&
+    channel.data[0] === 2 &&
+    a.count === 20 &&
+    (a.bundles as Record<string, ArrayBundle>).extra.channels.node.data
+      .length === 8192
+    ? undefined
+    : "objects or data lost";
+});
 
 // Decoded splats agree within bounds (scales and rotation in ln / degrees)
 function closeSplats(
@@ -1086,7 +1041,7 @@ function sameTree(a: ArrayData, b: ArrayData) {
   );
 }
 
-await check("PLY round trip, with and without PBR", async () => {
+check("PLY round trip, with and without PBR", async () => {
   const source = fileSource(3000, false);
   const { splats: plain } = await PlyFile.read(PlyFile.write(source));
   const { splats: pbr } = await PlyFile.read(
@@ -1110,7 +1065,7 @@ await check("PLY round trip, with and without PBR", async () => {
   );
 });
 
-await check("PLY point clouds and SH degree", async () => {
+check("PLY point clouds and SH degree", async () => {
   const header =
     "ply\nformat binary_little_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\n" +
     "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n";
@@ -1172,7 +1127,7 @@ const COMPRESSED_BOUNDS = {
   degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
 };
 
-await check("compressed PLY round trip in table order", async () => {
+check("compressed PLY round trip in table order", async () => {
   const source = fileSource(3000, false);
   const bytes = CompressedPlyFile.write(source, { sort: false });
   const { splats: loaded } = await PlyFile.read(bytes);
@@ -1195,7 +1150,7 @@ await check("compressed PLY round trip in table order", async () => {
   );
 });
 
-await check(
+check(
   "compressed PLY in Morton order: the same splats, in smaller chunks",
   async () => {
     const source = fileSource(3000, false);
@@ -1270,7 +1225,7 @@ await check(
   },
 );
 
-await check(
+check(
   "compressed PLY of older SuperSplat files: no color ranges, an sh element",
   async () => {
     const header = [
@@ -1361,7 +1316,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SPZ round trips: v3 (gzip) and v4 (NGSP), without the table's LoD tree",
   async () => {
     const source = fileSource(3000, true);
@@ -1390,7 +1345,7 @@ await check(
   },
 );
 
-await check("SPZ version 2 round trip (3-byte rotations)", async () => {
+check("SPZ version 2 round trip (3-byte rotations)", async () => {
   const source = fileSource(3000, false);
   const { splats: loaded } = await SpzFile.read(
     await SpzFile.write(source, { version: 2 }),
@@ -1424,7 +1379,7 @@ function spzRecord(type: number, payload: Uint8Array) {
   return out;
 }
 
-await check(
+check(
   "SPZ in gzip with version 4 (v3's layout, SH degree 4) and extension records after the SH (flag 0x02)",
   async () => {
     const source = fileSource(500, false);
@@ -1512,7 +1467,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SPZ flag bits Radix does not define, bytes after the SH and unknown records change nothing; meta.flags is the header's byte",
   async () => {
     const source = fileSource(300, false);
@@ -1569,7 +1524,7 @@ await check(
   },
 );
 
-await check(
+check(
   "zstd: our encoder read by fzstd and Node, Node's frames read by fzstd (random, skewed, RLE; block edges)",
   async () => {
     const zlib = (await import(NODE_ZLIB)) as NodeZlib;
@@ -1625,7 +1580,7 @@ function ngspParts(file: Uint8Array) {
   return { view, toc, streams: file[15], data: toc + file[15] * 16 };
 }
 
-await check(
+check(
   "SPZ 4: degrees 0 and 4, records, v3 and v4 alike, NGSP detected",
   async () => {
     for (const degree of [0, 4] as const) {
@@ -1683,7 +1638,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SPZ unpack from streams in chunks of 1, 7 and random bytes; early ends rejected; sh: false stops before the SH stream",
   async () => {
     const source = fileSource(400, true);
@@ -1752,7 +1707,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SPZ 4 rejects tampered files: TOC, stream counts and sizes, trailing bytes, point counts, truncation",
   async () => {
     const source = fileSource(300, false);
@@ -1816,7 +1771,7 @@ await check(
   },
 );
 
-await check("RAD round trip in several chunks, with the LoD tree", async () => {
+check("RAD round trip in several chunks, with the LoD tree", async () => {
   const source = fileSource(70000, true);
   const file = await RadFile.write(source, { chunkSize: 30000 });
   const { splats: loaded } = await RadFile.read(file);
@@ -1831,7 +1786,7 @@ await check("RAD round trip in several chunks, with the LoD tree", async () => {
   );
 });
 
-await check("format detection and encodeSplats / decodeSplats", async () => {
+check("format detection and encodeSplats / decodeSplats", async () => {
   const source = fileSource(500, true);
   for (const format of [
     "ply",
@@ -1898,7 +1853,7 @@ function closeCovs(a: ArrayData, b: ArrayData, relative: number) {
   return undefined;
 }
 
-await check(
+check(
   "decodeSplats into packedSplats (with an encoding) and covSplats, for every format",
   async () => {
     const source = fileSource(500, true);
@@ -1957,7 +1912,7 @@ await check(
   },
 );
 
-await check(
+check(
   "packedSplats encoding is optional: defaults, partial fields, the file's own",
   async () => {
     const source = fileSource(200, false);
@@ -2010,7 +1965,7 @@ await check(
   },
 );
 
-await check(
+check(
   "convertSplats: unchanged when in the layout, converted otherwise, other bundles shared",
   () => {
     const source = fileSource(1000, true);
@@ -2048,70 +2003,64 @@ await check(
   },
 );
 
-await check(
-  "sort keys: monotonic back to front, invalid last, every width",
-  () => {
-    const distances = [
-      0, 1e-12, 1e-6, 0.001, 0.5, 1, 1.0001, 2, 100, 1e6, 1e12, 3e38,
-    ];
-    for (const bits of [16, 24, 32] as SortKeyBits[]) {
-      const keys = distances.map((d) => SortKeys.compute(d, bits));
-      for (let i = 1; i < keys.length; i += 1) {
-        if (keys[i] > keys[i - 1]) {
-          return `${bits} bits: key of ${distances[i]} above the key of ${distances[i - 1]}`;
-        }
-      }
-      if (
-        keys.some((key) => key >= SortKeys.validMax(bits) + 1) ||
-        [Infinity, NaN, -Infinity].some(
-          (d) => SortKeys.compute(d, bits) !== SortKeys.invalid(bits),
-        )
-      ) {
-        return `${bits} bits: valid keys must stay below the invalid digit, non-finite give the mask`;
+check("sort keys: monotonic back to front, invalid last, every width", () => {
+  const distances = [
+    0, 1e-12, 1e-6, 0.001, 0.5, 1, 1.0001, 2, 100, 1e6, 1e12, 3e38,
+  ];
+  for (const bits of [16, 24, 32] as SortKeyBits[]) {
+    const keys = distances.map((d) => SortKeys.compute(d, bits));
+    for (let i = 1; i < keys.length; i += 1) {
+      if (keys[i] > keys[i - 1]) {
+        return `${bits} bits: key of ${distances[i]} above the key of ${distances[i - 1]}`;
       }
     }
-    return SortKeys.compute(1, 32) !== (0xffffffff ^ 0x3f800000) >>> 0
-      ? "32-bit key of 1"
-      : undefined;
-  },
-);
+    if (
+      keys.some((key) => key >= SortKeys.validMax(bits) + 1) ||
+      [Infinity, NaN, -Infinity].some(
+        (d) => SortKeys.compute(d, bits) !== SortKeys.invalid(bits),
+      )
+    ) {
+      return `${bits} bits: valid keys must stay below the invalid digit, non-finite give the mask`;
+    }
+  }
+  return SortKeys.compute(1, 32) !== (0xffffffff ^ 0x3f800000) >>> 0
+    ? "32-bit key of 1"
+    : undefined;
+});
 
-await check(
-  "sortKeys: stable, invalid last, the same order at every width",
-  () => {
-    const count = 20000;
-    const distances = Array.from({ length: count }, (_, i) =>
-      i % 97 === 0 ? Infinity : Math.round(random() * 1000) / 10,
+check("sortKeys: stable, invalid last, the same order at every width", () => {
+  const count = 20000;
+  const distances = Array.from({ length: count }, (_, i) =>
+    i % 97 === 0 ? Infinity : Math.round(random() * 1000) / 10,
+  );
+  const expected = distances
+    .map((d, i) => ({ d, i }))
+    .filter(({ d }) => Number.isFinite(d))
+    .sort((a, b) => b.d - a.d || a.i - b.i)
+    .map(({ i }) => i);
+  for (const bits of [16, 24, 32] as SortKeyBits[]) {
+    const keys = new Uint32Array(
+      distances.map((d) => SortKeys.compute(d, bits)),
     );
-    const expected = distances
-      .map((d, i) => ({ d, i }))
-      .filter(({ d }) => Number.isFinite(d))
-      .sort((a, b) => b.d - a.d || a.i - b.i)
-      .map(({ i }) => i);
-    for (const bits of [16, 24, 32] as SortKeyBits[]) {
-      const keys = new Uint32Array(
-        distances.map((d) => SortKeys.compute(d, bits)),
-      );
-      const { ordering, visible } = SortKeys.sort({ keys, count, bits });
-      if (visible !== expected.length) {
-        return `${bits} bits: ${visible} visible, expected ${expected.length}`;
-      }
-      const mismatch = compare(ordering.subarray(0, visible), expected);
-      if (mismatch) {
-        return `${bits} bits: ${mismatch}`;
-      }
-      if (
-        !ordering.subarray(visible).every((i) => !Number.isFinite(distances[i]))
-      ) {
-        return `${bits} bits: a valid splat after the invalid ones`;
-      }
+    const { ordering, visible } = SortKeys.sort({ keys, count, bits });
+    if (visible !== expected.length) {
+      return `${bits} bits: ${visible} visible, expected ${expected.length}`;
     }
-    return ArrayData.INDICES.packing === 4 &&
-      ArrayData.INDICES.channels.index === "uint32"
-      ? undefined
-      : "ArrayData.INDICES";
-  },
-);
+    const mismatch = compare(ordering.subarray(0, visible), expected);
+    if (mismatch) {
+      return `${bits} bits: ${mismatch}`;
+    }
+    if (
+      !ordering.subarray(visible).every((i) => !Number.isFinite(distances[i]))
+    ) {
+      return `${bits} bits: a valid splat after the invalid ones`;
+    }
+  }
+  return ArrayData.INDICES.packing === 4 &&
+    ArrayData.INDICES.channels.index === "uint32"
+    ? undefined
+    : "ArrayData.INDICES";
+});
 
 // Coefficients like real scans', |c| mostly below 0.5, with a few outliers up to +-5
 function shValues(count: number, degree: ShDegree = 3) {
@@ -2153,7 +2102,7 @@ function shError(data: ArrayData, values: Float32Array[], degree = 3) {
   return { rms: Math.sqrt(sum / data.count / 3 / (4 * Math.PI)) * 255, worst };
 }
 
-await check(
+check(
   "SH codecs: round trips within their budgets, a lower degree reads a prefix",
   () => {
     const { data, values } = shSource(4000, "ext", 4);
@@ -2214,7 +2163,7 @@ function packedDiffers(
   return undefined;
 }
 
-await check(
+check(
   "SH channel names: the codec and the texel (A, B, ...); other names are not SH",
   () => {
     const names = (codec: ShCodecName, degree: ShDegree) =>
@@ -2276,7 +2225,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SH palettes: power-of-two strides by default, entries side by side, convert and expand",
   () => {
     const values = shValues(64);
@@ -2323,7 +2272,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SH through every writer and reader (PLY exact, the others within their formats)",
   async () => {
     const { data, values } = shSource(3000);
@@ -2364,7 +2313,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SH degree 4: PLY (72 f_rest), SPZ and RDX keep it, compressed PLY and RAD write its first 3 bands, palettes too",
   async () => {
     const { data, values } = shSource(3000, "ext", 4);
@@ -2435,7 +2384,7 @@ await check(
   },
 );
 
-await check(
+check(
   "SH loading: default ext, a codec asked for, RDX keeps its codec unless asked",
   async () => {
     const { data } = shSource(500, "packed");
@@ -2481,7 +2430,7 @@ function paletteError(
   return worst;
 }
 
-await check(
+check(
   "RAD clustered SH: palettes written and read back; the other writers expand them",
   async () => {
     const values = shValues(300);
@@ -2699,7 +2648,7 @@ function handCodes(
   return { columns, decoded };
 }
 
-await check(
+check(
   "RAD clustered SH from a hand-built file: codes in chunk 0, u16 and u32 labels, past 65,536 entries per splat",
   async () => {
     // 500 entries at degree 3; two chunks, labels u16 then u32
@@ -2807,7 +2756,7 @@ await check(
   },
 );
 
-await check("SH evaluate: the 3DGS basis (band 1 along the axes)", () => {
+check("SH evaluate: the 3DGS basis (band 1 along the axes)", () => {
   const c = new Float32Array(Sh.VALUES);
   c[0] = 1;
   c[4] = 2;
@@ -2853,7 +2802,7 @@ function realSh(l: number, m: number, dir: Vec3) {
       : Math.SQRT2 * k * Math.sin(am * phi) * p;
 }
 
-await check(
+check(
   "SH evaluate: bands 1-4 match real SH from associated Legendre polynomials",
   () => {
     const c = new Float32Array(Sh.VALUES);
@@ -2879,7 +2828,7 @@ await check(
   },
 );
 
-await check(
+check(
   "Axes: all 16 x 16 systems: round trips, SH seen from the converted direction, quaternion and scales against M S M^T",
   () => {
     const cov = (scales: Vec3, q: Quat) =>
@@ -2942,7 +2891,7 @@ await check(
   },
 );
 
-await check(
+check(
   "Axes.convert on ext, cov and packed tables (per-splat SH, a palette) agrees with converting splats one at a time",
   () => {
     for (const layout of ["extSplats", "covSplats", "packedSplats"] as const) {
@@ -3048,8 +2997,3 @@ await check(
     return undefined;
   },
 );
-
-if (failures.length > 0) {
-  throw new Error(`${failures.length} check(s) failed: ${failures.join(", ")}`);
-}
-console.log("all checks passed");

@@ -15,7 +15,7 @@ Radix has three sets of checks: core checks in Node (no browser), GPU checks in 
 
 ## test: core checks in Node
 
-`npm test` (`scripts/check-core.ts`) runs without a browser. It checks:
+`npm test` (`test/unit/core/`) runs without a browser. It checks:
 
 - `ArrayData`: types, shared arrays, growth, copies, transfer, `swap`, and `setFromTransferable` keeping the existing objects.
 - RDX: round trips of whole and chunked files, chunks read out of order, range reads, and chunked URLs.

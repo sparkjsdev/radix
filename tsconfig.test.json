@@ -7,5 +7,7 @@
     "types": ["@webgpu/types", "webxr"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.test.tsbuildinfo"
   },
-  "include": ["test/**/*.ts", "src/worker/modules.d.ts"]
+  "include": ["test/**/*.ts", "src/worker/modules.d.ts"],
+  // tsconfig.core.json checks test/unit/
+  "exclude": ["test/unit/**"]
 }
