@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect } from "vitest";
 import {
   ArrayData,
   Sh,
@@ -23,23 +23,6 @@ export function random() {
 beforeEach(() => {
   seed = SEED;
 });
-
-export function check(
-  name: string,
-  fn: () => string | undefined | Promise<string | undefined>,
-) {
-  // Vitest places a failure at the first test file line in its stack, which only the check's call has
-  const callSite = new Error().stack?.split("\n").slice(2).join("\n") ?? "";
-  test(name, async () => {
-    seed = SEED;
-    const detail = await fn();
-    if (detail !== undefined) {
-      const error = new Error(detail);
-      error.stack = `Error: ${detail}\n${callSite}`;
-      throw error;
-    }
-  });
-}
 
 export function compare(
   actual: ArrayLike<number>,
@@ -129,7 +112,7 @@ type SplatBounds = {
 };
 
 // Decoded splats agree within bounds
-export function closeSplats(a: ArrayData, b: ArrayData, bounds: SplatBounds) {
+function closeSplats(a: ArrayData, b: ArrayData, bounds: SplatBounds) {
   if (a.count !== b.count) {
     return `count ${a.count} vs ${b.count}`;
   }
@@ -206,7 +189,7 @@ export function fileSource(count: number, withTree: boolean) {
   return data;
 }
 
-export function sameTree(a: ArrayData, b: ArrayData) {
+function sameTree(a: ArrayData, b: ArrayData) {
   const [ta, tb] = [Splats.findLodTree(a), Splats.findLodTree(b)];
   if (!ta || !tb) {
     return `tree ${!!ta} ${!!tb}`;
