@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import {
   ArrayData,
   Sh,
@@ -19,6 +19,10 @@ export function random() {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+
+beforeEach(() => {
+  seed = SEED;
+});
 
 export function check(
   name: string,
