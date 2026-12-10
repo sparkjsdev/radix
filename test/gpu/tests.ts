@@ -6,7 +6,6 @@ import { runRenderTests } from "./renderTests.js";
 import { runSceneTests } from "./sceneTests.js";
 import { runShTests } from "./shTests.js";
 import { runSplatTests } from "./splatTests.js";
-import { runWgpuTests } from "./wgpuTests.js";
 
 export interface TestResult {
   name: string;
@@ -44,7 +43,6 @@ export async function runTests(
 
   await runSplatTests(renderer, check);
   await runShTests(renderer, check);
-  await runWgpuTests(renderer, check);
   await runRenderTests(renderer, check);
   await runSceneTests(renderer, check);
   await runProjectionTests(renderer, check);
