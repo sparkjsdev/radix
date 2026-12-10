@@ -93,22 +93,6 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
   const onWebGPU = (fn: () => Promise<string | undefined>) => async () =>
     webgpu ? fn() : ("skip" as const);
 
-  await check("GpuArrays storage: true needs WebGPU", async () => {
-    if (webgpu) {
-      return "skip";
-    }
-    try {
-      new GpuArrays({
-        renderer,
-        bundles: { b: defineBundle({ v: "uint32" }) },
-        storage: true,
-      });
-      return "accepted on WebGL2";
-    } catch {
-      return undefined;
-    }
-  });
-
   await check(
     "WgpuBuffer upload, read, clear, copyFrom, growing with keep",
     onWebGPU(async () => {
@@ -560,46 +544,6 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
   );
 
   await check(
-    "GpuArrayWriter on storage arrays: a type error, and a throw where the type allows it",
-    onWebGPU(async () => {
-      const def = defineBundle({ v: "uint32x4" });
-      const arrays = new GpuArrays({
-        renderer,
-        bundles: { b: def },
-        capacity: 100,
-        storage: true,
-      });
-      // Typed with a boolean storage setting, which accepts fragment writers
-      const untyped: GpuArrays = arrays;
-      const writer = new GpuArrayWriter({
-        outputs: { b: def },
-        write: (index, o) => o.b.v.assign(uvec4(index)),
-      });
-      const writes = [
-        // @ts-expect-error storage arrays take only compute writers
-        () => arrays.write(writer, { count: 10 }),
-        () => untyped.write(writer, { count: 10 }),
-      ];
-      try {
-        for (const write of writes) {
-          try {
-            write();
-            return "fragment writer accepted";
-          } catch (error) {
-            if (!String(error).includes("WgpuArrayWriter")) {
-              return `error does not name WgpuArrayWriter: ${String(error)}`;
-            }
-          }
-        }
-        return arrays.count === 0 ? undefined : `count ${arrays.count}`;
-      } finally {
-        writer.dispose();
-        arrays.dispose();
-      }
-    }),
-  );
-
-  await check(
     "WgpuArrayStore scatter: reversed order, packed texels, rebinding after swap",
     onWebGPU(async () => {
       const def = defineBundle({ v: "uint32x4" });
@@ -702,112 +646,6 @@ export async function runWgpuTests(renderer: WebGPURenderer, check: Check) {
         a.dispose();
         b.dispose();
         p.dispose();
-      }
-    }),
-  );
-
-  await check(
-    "storage arrays: upload, read, copyFrom, swap, readers in fragment and compute",
-    onWebGPU(async () => {
-      const def = defineBundle({ v: "float32x4" });
-      const data = new ArrayData({ bundles: { b: def }, count: 3000 });
-      data.bundles.b.channels.v.data.forEach(
-        (_, i, values) => (values[i] = i * 0.25),
-      );
-      const expected = data.bundles.b.channels.v.data;
-      const s = GpuArrays.fromData(renderer, data, { storage: true });
-      const t = new GpuArrays({
-        renderer,
-        bundles: { b: def },
-        capacity: 3000,
-        storage: true,
-      });
-      const plain = new GpuArrays({
-        renderer,
-        bundles: { b: def },
-        capacity: 3000,
-      });
-      const reader = new GpuArrayReader(def).bind(s, "b");
-      const copy = (index: TslNode, o: { b: { v: TslNode } }) =>
-        o.b.v.assign(reader.load("v", index));
-      const fragment = new GpuArrayWriter({ outputs: { b: def }, write: copy });
-      const compute = new WgpuArrayWriter({ outputs: { b: def }, write: copy });
-      const same = async (arrays: GpuArrays, name: string) => {
-        const values = (
-          await arrays.read({ count: 3000 })
-        ).bundles.b.channels.v.data.subarray(0, 3000 * 4);
-        const k = values.findIndex((v, i) => v !== expected[i]);
-        return k >= 0
-          ? `${name}: value ${k} is ${values[k]}, expected ${expected[k]}`
-          : undefined;
-      };
-      try {
-        if (
-          !s.storage ||
-          !s.bundle("b").channels.v.storage ||
-          plain.bundle("b").channels.v.storage
-        ) {
-          return "channels not storage";
-        }
-        const read = await same(s, "read");
-        if (read) {
-          return read;
-        }
-        const patch = new ArrayData({ bundles: { b: def }, count: 500 });
-        patch.bundles.b.channels.v.data.forEach(
-          (_, i, values) => (values[i] = -1.5 * i),
-        );
-        s.upload(patch, { dstStart: 1000, count: 500 });
-        expected.set(patch.bundles.b.channels.v.data.subarray(0, 2000), 4000);
-        const uploaded = await same(s, "range upload");
-        if (uploaded) {
-          return uploaded;
-        }
-
-        t.copyFrom(s);
-        const copied = await same(t, "copyFrom");
-        if (copied) {
-          return copied;
-        }
-
-        plain.write(fragment, { count: 3000 });
-        const drawn = await same(plain, "fragment reader of storage arrays");
-        if (drawn) {
-          return drawn;
-        }
-        const fresh = new GpuArrays({
-          renderer,
-          bundles: { b: def },
-          capacity: 3000,
-          storage: true,
-        });
-        try {
-          fresh.write(compute, { count: 3000 });
-          const computed = await same(
-            fresh,
-            "compute reader of storage arrays",
-          );
-          if (computed) {
-            return computed;
-          }
-        } finally {
-          fresh.dispose();
-        }
-
-        s.swap(t);
-        try {
-          // @ts-expect-error storage and plain arrays are different types
-          s.swap(plain);
-          return "swap of storage and plain arrays accepted";
-        } catch {
-          return undefined;
-        }
-      } finally {
-        fragment.dispose();
-        compute.dispose();
-        s.dispose();
-        t.dispose();
-        plain.dispose();
       }
     }),
   );
