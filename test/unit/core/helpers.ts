@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expect, test } from "vitest";
 import {
   ArrayData,
   Sh,
@@ -114,19 +114,18 @@ export const INDICES = defineBundle({ index: "uint32" }, { packing: 4 });
 
 export const N = 20000;
 
-// Decoded splats agree within bounds (scales and rotation in ln / degrees)
-export function closeSplats(
-  a: ArrayData,
-  b: ArrayData,
-  bounds: {
-    center: number;
-    ln: number;
-    rgb: number;
-    opacity: number;
-    degrees: number;
-    pbr?: number;
-  },
-) {
+// Scales and rotation in ln and degrees
+type SplatBounds = {
+  center: number;
+  ln: number;
+  rgb: number;
+  opacity: number;
+  degrees: number;
+  pbr?: number;
+};
+
+// Decoded splats agree within bounds
+export function closeSplats(a: ArrayData, b: ArrayData, bounds: SplatBounds) {
   if (a.count !== b.count) {
     return `count ${a.count} vs ${b.count}`;
   }
@@ -234,3 +233,51 @@ export function shValues(count: number, degree: ShDegree = 3) {
     ),
   );
 }
+
+declare module "vitest" {
+  // Vitest's own type parameters, which an augmentation must repeat exactly
+  interface Matchers<
+    R extends void | Promise<void> = void | Promise<void>,
+    T = unknown,
+  > {
+    toEqualValues(expected: ArrayLike<number>): R;
+    toBeCloseToValues(expected: ArrayLike<number>, bound: number): R;
+    toMatchSplats(expected: ArrayData, bounds: SplatBounds): R;
+    toHaveTreeOf(expected: ArrayData): R;
+  }
+}
+
+// Each matcher loops over every value itself, since an expect per value is many times slower
+const result = (detail: string | undefined) => ({
+  pass: detail === undefined,
+  message: () => detail ?? "the values match",
+});
+
+expect.extend({
+  toEqualValues(received: ArrayLike<number>, expected: ArrayLike<number>) {
+    return result(compare(received, expected));
+  },
+  toBeCloseToValues(
+    received: ArrayLike<number>,
+    expected: ArrayLike<number>,
+    bound: number,
+  ) {
+    if (received.length !== expected.length) {
+      return result(`length ${received.length}, expected ${expected.length}`);
+    }
+    for (let i = 0; i < expected.length; i += 1) {
+      if (!(Math.abs(received[i] - expected[i]) <= bound)) {
+        return result(
+          `value ${i}: got ${received[i]}, expected ${expected[i]} within ${bound}`,
+        );
+      }
+    }
+    return result(undefined);
+  },
+  toMatchSplats(received: ArrayData, expected: ArrayData, bounds: SplatBounds) {
+    return result(closeSplats(expected, received, bounds));
+  },
+  toHaveTreeOf(received: ArrayData, expected: ArrayData) {
+    return result(sameTree(expected, received));
+  },
+});
