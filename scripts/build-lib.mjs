@@ -1,4 +1,4 @@
-// Builds the library into dist/, then the example and test pages and the docs' reference pages
+// Builds the library into dist/, then the example and benchmark pages and the docs' reference pages
 //
 //   npm run build [-- options]
 //   --watch      rebuild the library, examples and docs as they change (npm run watch)

@@ -85,4 +85,4 @@ The state is the object's pose plus `distance`. The orbit target lies that dista
 
 Types: `CameraControlsSettings`, `CameraControlsInertia`, `CameraControlsMode`, and `XrInput` (the part of `renderer.xr` the controls read: `isPresenting` and `getSession()`).
 
-`/build/examples/splats/index.html` binds every setting in its panel (`examples/splats/controlsPane.ts`). The checks are in `test/gpu/controlsTests.ts`.
+`/build/examples/splats/index.html` binds every setting in its panel (`examples/splats/controlsPane.ts`). The checks are in `test/browser/controls/CameraControls.test.ts`.

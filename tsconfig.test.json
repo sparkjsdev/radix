@@ -1,5 +1,5 @@
 {
-  // The GPU test and benchmark pages (bundled by scripts/build-test.mjs)
+  // The GPU checks (run by Vitest) and the benchmark page (bundled by scripts/build-test.mjs)
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "incremental": true,

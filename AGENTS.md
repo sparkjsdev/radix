@@ -9,8 +9,8 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
   (CPU only: no three, no DOM).
 - `docs/`: the docs (Markdown, the generated `ref/`, and the HTML guide).
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
-- `test/`: the GPU test page (`test/gpu/`) and the benchmark page
-  (`test/bench/`).
+- `test/`: the GPU checks (`test/browser/`, Vitest in Chrome) and the
+  benchmark page (`test/bench/`).
 - `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
@@ -21,8 +21,8 @@ From a clean checkout: `npm install` (its `prepare` builds `dist/`),
 `npm run build` (`dist/`, `build/examples/`, `build/test/` and `docs/ref/`;
 `npm run watch` rebuilds the library, the examples and `docs/ref/`),
 `npm start`, then open `http://localhost:8000/build/examples/index.html`
-(the examples and Spark ports), `http://localhost:8000/docs/index.html` (the
-docs) and `http://localhost:8000/build/test/gpu/index.html` (the GPU checks).
+(the examples and Spark ports) and `http://localhost:8000/docs/index.html` (the
+docs).
 After `npm run build:site`, `http://localhost:8000/build/site/` is the landing
 page that links to all of them and the highlighted sources. `docs/checks.md`
 lists the other commands.
@@ -74,10 +74,11 @@ the check.
 The checks that need only Node: `npm run typecheck`,
 `npm run lint` (oxlint, which also enforces the layer imports below),
 `npm run format:check`, `npm test` (Vitest; `-- spz` for one file,
-`-- -t "SPZ 4"` for tests by name) and `npm run test:docs`. With
-`npm run build` and `npm start` running: `npm run test:browser` (the GPU
-test page on both backends) and `npm run test:e2e` (every example page
-and Spark port on both backends; `-- --only splats,hello-world` for some).
+`-- -t "SPZ 4"` for tests by name) and `npm run test:docs`.
+`npm run test:browser` runs the GPU checks in Chrome on both backends
+(Vitest; `-- CameraControls` for one file). With `npm run build` and
+`npm start` running: `npm run test:e2e` (every example page and Spark
+port on both backends; `-- --only splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
 ## Naming and exports
@@ -221,16 +222,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
 - `index.ts` (`@sparkjsdev/radix`) re-exports all six. `core/` imports no other
   layer; `gpu/` and `worker/` do not import each other, and neither imports
   `wgpu/` or `render/`; `render/` imports all but `controls/`.
-- Pages: the GPU test page `test/gpu/` (bundled with three and the
-  library's sources by `scripts/build-test.mjs` into
-  `build/test/gpu/index.html`, since the tests deep-import internals;
-  `?gpu=webgpu | webgpu-gl`, `?run=0`; `npm run test:browser` runs both
-  headless; `sceneTests.ts` checks collections, renderers and views, modifiers,
-  the program cache, CPU orders, release, requestSort and onInvalidate;
-  `projectionTests.ts` checks projections an app defines, the sort
-  settings and multiple render targets;
-  `controlsTests.ts` drives `CameraControls` with synthetic events), the
-  usage examples `examples/scenes/` (`/build/examples/scenes/index.html?scene=multi
+- Pages: the usage examples `examples/scenes/` (`/build/examples/scenes/index.html?scene=multi
   | views | modifiers | subset | offline | projection | gbuffer`: several
   placed objects and a generator in one sort, one renderer from two cameras
   (the second camera's view with its own collection and modifier),
@@ -630,7 +622,7 @@ and Spark port on both backends; `-- --only splats,hello-world` for some).
   against real projected arrays from the start (the constructor makes
   empty ones): a draw compiled while its projected reader held the
   placeholder keeps reading it, and the ray methods then draw garbage
-  (`renderTests.ts` checks a renderer that drew nothing first).
+  (`render/SplatRenderer.test.ts` checks a renderer that drew nothing first).
 - `SplatCamera.set` never changes the app's cameras: an eye whose
   projection is in the other clip convention is converted (z' = (z + w) / 2
   to WebGPU's, the inverse to WebGL's).
