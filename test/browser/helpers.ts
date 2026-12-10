@@ -612,6 +612,13 @@ export async function drawObjects(
   }
 }
 
+export const stereoEyes = (
+  renderer: WebGPURenderer,
+): [THREE.PerspectiveCamera, THREE.PerspectiveCamera] => [
+  makeCamera(renderer, [-0.03, 0, 0]),
+  makeCamera(renderer, [0.03, 0, 0]),
+];
+
 export async function projectionOf(
   renderer: WebGPURenderer,
   eyes: THREE.PerspectiveCamera[],
