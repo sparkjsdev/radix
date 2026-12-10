@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import {
   ArrayData,
   RdxFile,
@@ -5,7 +6,7 @@ import {
   Splats,
   defineBundle,
 } from "@sparkjsdev/radix/core";
-import { check, compare, INDICES } from "./helpers.js";
+import { compare, INDICES } from "./helpers.js";
 
 const CHUNK = 4096 * 4;
 const COUNT = 70000; // 5 chunks of CHUNK, the last one partial
@@ -68,15 +69,34 @@ function rdxMatches(source: ArrayData, decoded: ArrayData) {
   return undefined;
 }
 
-check("rdx whole file", async () => {
-  const source = rdxSource();
-  return rdxMatches(
-    source,
-    await RdxFile.decode(await RdxFile.encode(source, { chunkSize: CHUNK })),
-  );
+declare module "vitest" {
+  // Vitest's own type parameters, which an augmentation must repeat exactly
+  interface Matchers<
+    R extends void | Promise<void> = void | Promise<void>,
+    T = unknown,
+  > {
+    toMatchRdxSource(source: ArrayData): R;
+  }
+}
+
+expect.extend({
+  toMatchRdxSource(received: ArrayData, source: ArrayData) {
+    const detail = rdxMatches(source, received);
+    return {
+      pass: detail === undefined,
+      message: () => detail ?? "the values match",
+    };
+  },
 });
 
-check("rdx chunked, decoded out of order", async () => {
+test("rdx whole file", async () => {
+  const source = rdxSource();
+  expect(
+    await RdxFile.decode(await RdxFile.encode(source, { chunkSize: CHUNK })),
+  ).toMatchRdxSource(source);
+});
+
+test("rdx chunked, decoded out of order", async () => {
   const source = rdxSource();
   const { header: headerBytes, chunks } = await RdxFile.encodeChunks(source, {
     chunkSize: CHUNK,
@@ -86,97 +106,79 @@ check("rdx chunked, decoded out of order", async () => {
   for (const chunk of [...chunks].reverse()) {
     await RdxFile.decodeChunk(header, chunk, target);
   }
-  return chunks.length === 5
-    ? rdxMatches(source, target)
-    : `${chunks.length} chunks`;
+  expect(chunks.length, "chunks").toBe(5);
+  expect(target).toMatchRdxSource(source);
 });
 
-check("rdx default chunk size and bad sizes", async () => {
+test("rdx default chunk size and bad sizes", async () => {
   const { header } = RdxFile.decodeHeader(
     (await RdxFile.encodeChunks(rdxSource())).header,
   );
+  await expect(
+    RdxFile.encodeChunks(rdxSource(), { chunkSize: 5000 }),
+    "chunk size 5000",
+  ).rejects.toThrow();
+  expect(header.chunkSize).toBe(RdxFile.CHUNK_SIZE);
+  expect(header.chunks.length).toBe(2);
+});
+
+test("openRdx reads every chunk, a header over 64 KB in two reads", async () => {
+  const source = rdxSource({ name: "big", padding: "x".repeat(100_000) });
+  const file = await RdxFile.encode(source, { chunkSize: CHUNK });
+  const reads: [number, number][] = [];
+  const rdx = await RdxFile.open(async (start, end) => {
+    reads.push([start, end]);
+    return file.subarray(start, end);
+  });
+  const target = RdxFile.makeData(rdx.header);
+  for (let chunk = 0; chunk < rdx.header.chunks.length; chunk += 1) {
+    await rdx.readChunk(chunk, target);
+  }
+  expect(reads.length, "reads").toBe(2 + 5);
+  expect(target).toMatchRdxSource(source);
+});
+
+test("loadRdx over Range requests, and from a server ignoring Range", async () => {
+  const source = rdxSource();
+  const file = await RdxFile.encode(source, { chunkSize: CHUNK });
+  const realFetch = globalThis.fetch;
   try {
-    await RdxFile.encodeChunks(rdxSource(), { chunkSize: 5000 });
-    return "chunk size 5000 accepted";
-  } catch {
-    return header.chunkSize === RdxFile.CHUNK_SIZE && header.chunks.length === 2
-      ? undefined
-      : `header ${header.chunkSize}`;
+    for (const honorRange of [true, false]) {
+      let requests = 0;
+      globalThis.fetch = async (_url, init) => {
+        requests += 1;
+        const range = new Headers(init?.headers)
+          .get("Range")!
+          .match(/bytes=(\d+)-(\d+)/)!;
+        return honorRange
+          ? new Response(file.slice(Number(range[1]), Number(range[2]) + 1), {
+              status: 206,
+            })
+          : new Response(file.slice(), { status: 200 });
+      };
+      const rdx = await RdxFile.load("scene.rdx");
+      const target = RdxFile.makeData(rdx.header);
+      for (let chunk = 0; chunk < rdx.header.chunks.length; chunk += 1) {
+        await rdx.readChunk(chunk, target);
+      }
+      const status = honorRange ? "206" : "200";
+      expect(target, status).toMatchRdxSource(source);
+      expect(requests, `${status}: requests`).toBe(honorRange ? 6 : 1);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });
 
-check(
-  "openRdx reads every chunk, a header over 64 KB in two reads",
-  async () => {
-    const source = rdxSource({ name: "big", padding: "x".repeat(100_000) });
-    const file = await RdxFile.encode(source, { chunkSize: CHUNK });
-    const reads: [number, number][] = [];
-    const rdx = await RdxFile.open(async (start, end) => {
-      reads.push([start, end]);
-      return file.subarray(start, end);
-    });
-    const target = RdxFile.makeData(rdx.header);
-    for (let chunk = 0; chunk < rdx.header.chunks.length; chunk += 1) {
-      await rdx.readChunk(chunk, target);
-    }
-    return reads.length === 2 + 5
-      ? rdxMatches(source, target)
-      : `${reads.length} reads`;
-  },
-);
-
-check(
-  "loadRdx over Range requests, and from a server ignoring Range",
-  async () => {
-    const source = rdxSource();
-    const file = await RdxFile.encode(source, { chunkSize: CHUNK });
-    const realFetch = globalThis.fetch;
-    try {
-      for (const honorRange of [true, false]) {
-        let requests = 0;
-        globalThis.fetch = async (_url, init) => {
-          requests += 1;
-          const range = new Headers(init?.headers)
-            .get("Range")!
-            .match(/bytes=(\d+)-(\d+)/)!;
-          return honorRange
-            ? new Response(file.slice(Number(range[1]), Number(range[2]) + 1), {
-                status: 206,
-              })
-            : new Response(file.slice(), { status: 200 });
-        };
-        const rdx = await RdxFile.load("scene.rdx");
-        const target = RdxFile.makeData(rdx.header);
-        for (let chunk = 0; chunk < rdx.header.chunks.length; chunk += 1) {
-          await rdx.readChunk(chunk, target);
-        }
-        const mismatch = rdxMatches(source, target);
-        if (mismatch || requests !== (honorRange ? 6 : 1)) {
-          return `${honorRange ? "206" : "200"}: ${mismatch ?? `${requests} requests`}`;
-        }
-      }
-      return undefined;
-    } finally {
-      globalThis.fetch = realFetch;
-    }
-  },
-);
-
-check("chunked files: encodeRdxFiles names, loadRdx with chunked", async () => {
+test("chunked files: encodeRdxFiles names, loadRdx with chunked", async () => {
   const source = rdxSource();
   const files = await RdxFile.encodeFiles(source, "data/scene.rdx", {
     chunkSize: CHUNK,
   });
-  const names = Object.keys(files).join(" ");
-  if (
-    names !==
-    "data/scene.rdx data/scene-0.rdx data/scene-1.rdx data/scene-2.rdx data/scene-3.rdx data/scene-4.rdx"
-  ) {
-    return names;
-  }
-  if (RdxFile.chunkName("scene.rdx?v=2", 3) !== "scene-3.rdx?v=2") {
-    return RdxFile.chunkName("scene.rdx?v=2", 3);
-  }
+  expect(Object.keys(files).join(" ")).toBe(
+    "data/scene.rdx data/scene-0.rdx data/scene-1.rdx data/scene-2.rdx data/scene-3.rdx data/scene-4.rdx",
+  );
+  expect(RdxFile.chunkName("scene.rdx?v=2", 3)).toBe("scene-3.rdx?v=2");
 
   const realFetch = globalThis.fetch;
   try {
@@ -191,13 +193,13 @@ check("chunked files: encodeRdxFiles names, loadRdx with chunked", async () => {
     for (const chunk of [4, 2, 0, 1, 3]) {
       await rdx.readChunk(chunk, target);
     }
-    return rdxMatches(source, target);
+    expect(target).toMatchRdxSource(source);
   } finally {
     globalThis.fetch = realFetch;
   }
 });
 
-check("errors show a URL's file name only", async () => {
+test("errors show a URL's file name only", async () => {
   const loads: [() => unknown, string][] = [
     [
       () =>
@@ -247,16 +249,10 @@ check("errors show a URL's file name only", async () => {
         ? new Response(null, { status: 403 })
         : new Response("not a splat file", { status: 200 });
     for (const [load, expected] of loads) {
-      try {
-        await load();
-        return `no error, expected "${expected}"`;
-      } catch (error) {
-        if ((error as Error).message !== expected) {
-          return (error as Error).message;
-        }
-      }
+      await expect(async () => load(), expected).rejects.toThrow(
+        expect.objectContaining({ message: expected }),
+      );
     }
-    return undefined;
   } finally {
     globalThis.fetch = realFetch;
   }
