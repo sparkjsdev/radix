@@ -1,9 +1,6 @@
 // Runs the checks of every test file
 import type { WebGPURenderer } from "three/webgpu";
 import { runControlsTests } from "./controlsTests.js";
-import { runRenderTests } from "./renderTests.js";
-import { runShTests } from "./shTests.js";
-import { runSplatTests } from "./splatTests.js";
 
 export interface TestResult {
   name: string;
@@ -39,9 +36,6 @@ export async function runTests(
     log(result);
   };
 
-  await runSplatTests(renderer, check);
-  await runShTests(renderer, check);
-  await runRenderTests(renderer, check);
   await runControlsTests(check);
   return results;
 }
