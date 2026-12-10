@@ -731,9 +731,9 @@ does the math.
 ## Code style
 
 Simple and direct, short files with one purpose, a blank line between
-stanzas (groups of related lines), few comments (constraints the code cannot
-show), plain types (generics only to type `data.bundles.x.channels.y.data`,
-storage arrays and splat forms).
+stanzas (groups of related lines), comments only where the code cannot be
+understood without them, plain types (generics only to type
+`data.bundles.x.channels.y.data`, storage arrays and splat forms).
 
 oxfmt sets the layout of TypeScript, JavaScript, JSON, CSS and YAML (80
 columns, `.oxfmtrc.json`): run `npm run format` after editing them.
@@ -789,21 +789,24 @@ without tags goes on one line.
 
 ## Inline comments
 
-`//` comments are for everything else, and only where the code is not clear on
-its own.
+`//` comments are for everything else. The default is none: write one only
+where the code cannot be understood without it, even after renaming or
+restructuring.
 
-- They give why the code does something unexpected, a constraint, a workaround
-  for TSL, three or WebGPU, a bit layout or derivation, or the unit of a value
-  that is not public.
-- They never narrate the next line, and hold no history or measurements.
+- They give why the code does something a reader would otherwise undo, such as
+  a workaround for TSL, three or WebGPU, or a bit layout no type shows.
+- They never repeat what the code or a name says, and hold no history,
+  measurements or derivations.
 - No references to anything outside `src/` other than attribution: credits,
   `/*!` notices and the Spark code, spec or paper a part follows, as one short
   clause.
 - A file header is one line, only when the file name does not say its purpose.
 - A choice made from a measurement keeps its reason without the numbers, such
   as "11 + 13 bits sorts faster than 12 + 12".
-- One line when it fits in about 100 columns, fewest words. A single sentence
+- One line of about 100 columns at most, in the fewest words. A single sentence
   has no period; two each end with one.
+- A change fixes or deletes the comments it makes wrong.
+- Before committing, delete each added comment the code can do without.
 
 ## Comments outside `src/`
 
