@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CameraControls } from "@sparkjsdev/radix";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 const frame = () => new Promise((resolve) => setTimeout(resolve, 16));
 
@@ -26,16 +26,17 @@ function pointer(
   y: number,
   button = 0,
 ) {
-  canvas.dispatchEvent(
-    new PointerEvent(type, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button,
-      clientX: x,
-      clientY: y,
-      bubbles: true,
-    }),
-  );
+  const event = new PointerEvent(type, {
+    pointerId: 1,
+    pointerType: "mouse",
+    button,
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+  });
+  // Event times follow performance.now(), which the glide test stubs
+  Object.defineProperty(event, "timeStamp", { value: performance.now() });
+  canvas.dispatchEvent(event);
 }
 
 test("CameraControls lookAt and getTarget agree", () => {
@@ -136,7 +137,9 @@ test("CameraControls keys move, drags turn and orbit, a double press slides", as
   }
 });
 
-test("CameraControls a released orbit drag glides, also after a short pause, not after a long one", async () => {
+test("CameraControls a released orbit drag glides, also after a short pause, not after a long one", () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
   const { canvas, camera, controls } = make();
   try {
     controls.settings = {
@@ -145,40 +148,33 @@ test("CameraControls a released orbit drag glides, also after a short pause, not
       inertia: { ...controls.settings.inertia, pointerLook: 0.15 },
     };
     controls.update();
-    const glide = async (pause: number) => {
+    const frames = (ms: number) => {
+      for (let t = 0; t < ms; t += 16) {
+        now += 16;
+        controls.update();
+      }
+    };
+    const glide = (pause: number) => {
       pointer(canvas, "pointerdown", 100, 100);
       for (let i = 1; i <= 5; i += 1) {
-        await frame();
+        now += 16;
         pointer(canvas, "pointermove", 100 + i * 20, 100);
         controls.update();
       }
-      const held = performance.now();
-      while (performance.now() - held < pause) {
-        await frame();
-        controls.update();
-      }
+      frames(pause);
       pointer(canvas, "pointerup", 200, 100);
       const released = camera.quaternion.clone();
-      const start = performance.now();
-      while (performance.now() - start < 150) {
-        await frame();
-        controls.update();
-      }
-      await new Promise((resolve) =>
-        setTimeout(resolve, controls.settings.doublePress),
-      );
+      frames(150);
+      now += controls.settings.doublePress;
       return camera.quaternion.angleTo(released);
     };
-    const [quick, short, long] = [
-      await glide(0),
-      await glide(40),
-      await glide(250),
-    ];
+    const [quick, short, long] = [glide(0), glide(40), glide(250)];
     expect(quick, "no pause").toBeGreaterThan(0.05);
     expect(short, "40 ms").toBeGreaterThan(0.02);
     expect(long, "250 ms").toBeLessThan(1e-6);
   } finally {
     controls.dispose();
+    clock.mockRestore();
   }
 });
 
