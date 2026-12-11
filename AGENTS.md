@@ -81,6 +81,10 @@ The checks that need only Node: `npm run typecheck`,
 port on both backends; `-- --only splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
+GitHub Actions runs the GPU checks on macOS for every pull request, a step
+per backend. The job does not block a merge, as it does not always get a
+runner.
+
 ## Naming and exports
 
 - The layer says CPU or TSL, and the class name says the layer. `core/`
