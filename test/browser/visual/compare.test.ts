@@ -35,6 +35,12 @@ function upload(radix: Radix, renderer: WebGPURenderer, part: Part) {
     encode(i, s);
   });
 
+  if (part.sh) {
+    radix.Sh.add(data, part.sh.codec, part.sh.degree);
+    const encodeSh = radix.Sh.encoder(data);
+    part.sh.values.forEach((values, i) => encodeSh(i, values));
+  }
+
   return radix.GpuArrays.fromData(renderer, data);
 }
 
@@ -143,7 +149,9 @@ test.beforeAll(async () => {
 test.afterAll(() => baseRenderer.dispose());
 
 test.for(
-  SCENES.flatMap((scene) => METHODS.map((method) => ({ scene, method }))),
+  SCENES.flatMap((scene) =>
+    (scene.methods ?? METHODS).map((method) => ({ scene, method })),
+  ),
 )("$scene.name, $method", async ({ scene, method }, { renderer, skip }) => {
   const want = await draw(base, baseRenderer, scene, method).catch(
     (error: unknown) => String(error),
