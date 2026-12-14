@@ -242,21 +242,20 @@ test("projection: ewa, 3dgut and htgs bounds agree for small distant splats", as
   }
 });
 
-test("center part: every built-in method gives the splat's center in the eye's view space, in mono and for each eye in stereo, and extends hands it on", async ({
-  renderer,
-}) => {
-  // 13.9 px per unit at this depth
-  const off = [splat([0.8, 0, -4], 0.3, [1, 1, 1], 1)];
-  const { array } = stereoCamera(renderer, 0.3);
-  // The center's pixel, and one either side of the square
-  const row = (image: Uint8Array, x: number, width = W) =>
-    [x - 6, x, x + 6].map((each) => pixelAt(image, each, H / 2, width)[3]);
-  const expectOn = (alphas: number[], where: string) => {
-    expect(alphas[0], where).toBe(0);
-    expect(alphas[1], where).toBeGreaterThan(250);
-    expect(alphas[2], where).toBe(0);
-  };
-  for (const base of SplatProjection.METHODS) {
+test.for(SplatProjection.METHODS)(
+  "center part: %s gives the splat's center in the eye's view space, in mono and for each eye in stereo, and extends hands it on",
+  async (base, { renderer }) => {
+    // 13.9 px per unit at this depth
+    const off = [splat([0.8, 0, -4], 0.3, [1, 1, 1], 1)];
+    const { array } = stereoCamera(renderer, 0.3);
+    // The center's pixel, and one either side of the square
+    const row = (image: Uint8Array, x: number, width = W) =>
+      [x - 6, x, x + 6].map((each) => pixelAt(image, each, H / 2, width)[3]);
+    const expectOn = (alphas: number[], where: string) => {
+      expect(alphas[0], where).toBe(0);
+      expect(alphas[1], where).toBeGreaterThan(250);
+      expect(alphas[2], where).toBe(0);
+    };
     const parts = SplatProjection.get(base).vertex;
     // A square of 5.6 px about the center, in place of the method's quad
     const centered = SplatProjection.define(`t_center_${base}`, {
@@ -278,18 +277,18 @@ test("center part: every built-in method gives the splat's center in the eye's v
       },
       fragment: ({ varyings: v }) => SplatProjection.output(v.rgb, float(1)),
     });
-    expect(typeof centered.vertex, base).toBe("object");
-    expect((centered.vertex as VertexParts).center, base).toBe(parts.center);
+    expect(typeof centered.vertex).toBe("object");
+    expect((centered.vertex as VertexParts).center).toBe(parts.center);
     expectOn(
       row(await drawMethod(renderer, off, centered.name), W / 2 + 11),
-      `${base}, mono`,
+      "mono",
     );
     const stereo = await drawMethod(renderer, off, centered.name, {}, array, {
       width: 2 * W,
       height: H,
     });
     // The left eye sees it 1.1 to its right, and the right eye 0.5
-    expectOn(row(stereo, W / 2 + 15, 2 * W), `${base}, left eye`);
-    expectOn(row(stereo, W + W / 2 + 7, 2 * W), `${base}, right eye`);
-  }
-});
+    expectOn(row(stereo, W / 2 + 15, 2 * W), "left eye");
+    expectOn(row(stereo, W + W / 2 + 7, 2 * W), "right eye");
+  },
+);

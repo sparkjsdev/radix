@@ -123,82 +123,78 @@ test("SH: the projection adds each object's SH seen from its view origin (two pl
   }
 });
 
-test("projection: every method and layout with 1 and 2 eyes draws most splats in view", async ({
-  renderer,
-}) => {
-  const [cam0, cam1] = stereoEyes(renderer);
-  for (const layout of LAYOUTS) {
+test.for(
+  LAYOUTS.flatMap((layout) =>
+    METHODS.flatMap((method) =>
+      [1, 2].map((eyes) => ({ layout, method, eyes })),
+    ),
+  ),
+)(
+  "projection: $method on $layout with $eyes eyes draws most splats in view",
+  async ({ layout, method, eyes }, { renderer }) => {
+    const [cam0, cam1] = stereoEyes(renderer);
     const splats = GpuArrays.fromData(renderer, splatData(scene3000, layout));
     try {
-      for (const method of METHODS) {
-        for (const eyes of [1, 2]) {
-          const { words, count } = await projectionOf(
-            renderer,
-            eyes === 1 ? [cam0] : [cam0, cam1],
-            collectionOf(splats),
-            { method },
-          );
-          for (let v = 0; v < eyes; v += 1) {
-            let drawn = 0;
-            for (let i = 0; i < count; i += 1) {
-              drawn += eyeCulled(method, eyeWords(method, words(i), v)) ? 0 : 1;
-            }
-            expect(
-              drawn,
-              `${layout} ${method} ${eyes} eyes: eye ${v}`,
-            ).toBeGreaterThanOrEqual(count * 0.5);
-          }
+      const { words, count } = await projectionOf(
+        renderer,
+        eyes === 1 ? [cam0] : [cam0, cam1],
+        collectionOf(splats),
+        { method },
+      );
+      for (let v = 0; v < eyes; v += 1) {
+        let drawn = 0;
+        for (let i = 0; i < count; i += 1) {
+          drawn += eyeCulled(method, eyeWords(method, words(i), v)) ? 0 : 1;
         }
+        expect(drawn, `eye ${v}`).toBeGreaterThanOrEqual(count * 0.5);
       }
     } finally {
       splats.dispose();
     }
-  }
-});
+  },
+);
 
-test.skipIf(!onWebGPU)(
-  "projection: compute and fragment writers give the same words and keys",
-  async ({ renderer }) => {
+test
+  .skipIf(!onWebGPU)
+  .for(METHODS.flatMap((method) => [1, 2].map((eyes) => ({ method, eyes }))))(
+  "projection: compute and fragment writers give the same words and keys for $method with $eyes eyes",
+  async ({ method, eyes }, { renderer }) => {
     const [cam0, cam1] = stereoEyes(renderer);
     const splats = GpuArrays.fromData(renderer, splatData(scene3000));
     const collection = collectionOf(splats);
     const generator = collection.objects[0].object.generator;
     try {
-      for (const method of METHODS) {
-        for (const eyes of [1, 2]) {
-          const splatRenderer = makeSplats(renderer, { method, sortBits: 24 });
-          setCamera(renderer, eyes === 1 ? [cam0] : [cam0, cam1]);
-          // The fragment writer reuses the uniforms the compute pass sets
-          const computed = project(renderer, splatRenderer, collection, {
-            cullKeys: true,
-          });
-          const outputs = SplatProjectionProgram.of(method).outputs(eyes);
-          const drawn = new GpuArrays({
-            renderer,
-            bundles: outputs,
-            capacity: splats.count,
-          });
-          const fragment = programOf(generator, {
-            pass: "full",
-            method,
-            eyes,
-            webgpu: false,
-          }) as GpuArrayWriter;
-          drawn.write(fragment, { at: 0, count: splats.count });
+      const splatRenderer = makeSplats(renderer, { method, sortBits: 24 });
+      setCamera(renderer, eyes === 1 ? [cam0] : [cam0, cam1]);
+      // The fragment writer reuses the uniforms the compute pass sets
+      const computed = project(renderer, splatRenderer, collection, {
+        cullKeys: true,
+      });
+      const outputs = SplatProjectionProgram.of(method).outputs(eyes);
+      const drawn = new GpuArrays({
+        renderer,
+        bundles: outputs,
+        capacity: splats.count,
+      });
+      const fragment = programOf(generator, {
+        pass: "full",
+        method,
+        eyes,
+        webgpu: false,
+      }) as GpuArrayWriter;
+      drawn.write(fragment, { at: 0, count: splats.count });
 
-          const a = await readProjection(computed, method, eyes);
-          const b = await readProjection(drawn, method, eyes);
-          [computed, drawn, splatRenderer].forEach((x) => x.dispose());
-          let differ = 0;
-          for (let i = 0; i < a.count; i += 1) {
-            const wa = a.words(i);
-            const wb = b.words(i);
-            differ +=
-              wa.some((w, k) => w !== wb[k]) || a.keys[i] !== b.keys[i] ? 1 : 0;
-          }
-          expect(differ, `${method} ${eyes} eyes: splats that differ`).toBe(0);
-        }
+      const a = await readProjection(computed, method, eyes);
+      const b = await readProjection(drawn, method, eyes);
+      [computed, drawn, splatRenderer].forEach((x) => x.dispose());
+      let differ = 0;
+      for (let i = 0; i < a.count; i += 1) {
+        const wa = a.words(i);
+        const wb = b.words(i);
+        differ +=
+          wa.some((w, k) => w !== wb[k]) || a.keys[i] !== b.keys[i] ? 1 : 0;
       }
+      expect(differ, "splats that differ").toBe(0);
     } finally {
       splats.dispose();
     }
