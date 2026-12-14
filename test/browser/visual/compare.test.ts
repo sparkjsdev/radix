@@ -68,12 +68,17 @@ async function draw(
     ),
   });
 
-  const camera = new THREE.PerspectiveCamera(
-    scene.fov,
-    W / H,
-    0.1,
-    scene.far ?? 100,
-  );
+  const height = scene.orthographic;
+  const camera = height
+    ? new THREE.OrthographicCamera(
+        (-height * W) / H,
+        (height * W) / H,
+        height,
+        -height,
+        0.1,
+        100,
+      )
+    : new THREE.PerspectiveCamera(scene.fov, W / H, 0.1, scene.far ?? 100);
   camera.coordinateSystem = renderer.coordinateSystem;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
