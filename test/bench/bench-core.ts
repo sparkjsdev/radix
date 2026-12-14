@@ -18,6 +18,7 @@ import {
   type SplatLayout,
   type Vec3,
 } from "@sparkjsdev/radix/core";
+import { machine, machineLine } from "./machine.ts";
 
 // Local copies of the hosted samples (scripts/hosted-data.ts); splats/ is gitignored
 const CORPUS = [
@@ -123,6 +124,10 @@ async function benchLoad(file: string) {
     // Large files: one run, the default layout only
     const runs =
       size > 4e8 ? (layout === "extSplats" ? 1 : 0) : size > 1e8 ? 1 : 3;
+    if (runs === 0) {
+      continue;
+    }
+    await timedDecode(bytes, file, layout);
     const times: number[] = [];
     let stages: Partial<Record<ProgressStage, number>> = {};
     let count = 0;
@@ -134,9 +139,6 @@ async function benchLoad(file: string) {
       if (layout === "extSplats") {
         ext = result.data;
       }
-    }
-    if (runs === 0) {
-      continue;
     }
     const ms = median(times);
     const stageText = Object.entries(stages)
@@ -476,11 +478,13 @@ for (const file of files.length > 0 ? files : CORPUS) {
   }
 }
 
+const about = machine();
+console.log(`\n${machineLine(about)}`);
 if (jsonPath) {
   writeFileSync(
     jsonPath,
     JSON.stringify(
-      { date: new Date().toISOString(), node: process.version, results },
+      { date: new Date().toISOString(), machine: about, results },
       null,
       2,
     ),

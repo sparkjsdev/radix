@@ -297,6 +297,7 @@
         "scripts/**/*.ts",
         "test/bench/bench-core.ts",
         "test/bench/bench-gpu.ts",
+        "test/bench/machine.ts",
         "test/browser/visual/global-setup.ts",
         "test/e2e/**/*.ts"
       ],

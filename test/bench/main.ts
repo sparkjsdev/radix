@@ -3,7 +3,7 @@
 //   ?config=         a BenchConfig as JSON to run on load, its times shown (default: none)
 //   ?limits=adapter  the adapter's whole storage binding and buffer sizes
 //                    (default: the baseline, 256 MiB per storage binding)
-//   radixBench.run(config)  renders the path, resolving to every step's times (defaults in run)
+//   radixBench.run(config)  renders the path, resolving to each frame's times (defaults in run)
 //   radixBench.sortBench({ counts, bits, valid, rounds })  WgpuSplatSorter alone
 //     (WebGPU; default: 0.5M, 2M, 6M and 10M keys, 16, 24 and 32 bits, 0.9, 20)
 //   radixBench.shBench({ url, frames, rounds, size, paletteSize, method })
@@ -11,6 +11,7 @@
 //   radixBench.shaders()  the draw's shader code, after a run
 //   radixBench.dispose()  frees the splat renderer and the loaded splats
 //   radixBench.renderer, radixBench.caps  the renderer and its getGpuCaps()
+//   radixBench.adapter  the GPU's name, from the adapter info or WebGL2's renderer string
 import * as THREE from "three";
 import { NodeMaterial, type WebGPURenderer } from "three/webgpu";
 import {
@@ -76,14 +77,12 @@ export interface BenchConfig {
 type Vec3Tuple = [number, number, number];
 
 interface PartResult {
-  frames: number;
-  // Per frame: CPU ms, wall ms with the GPU wait, GPU ms per phase (with timestamp queries)
-  cpuMs: number;
-  wallMs: number;
-  gpu: Record<string, number>;
-  gpuFrames: number;
-  // CPU ms per frame of project, sort and draw
-  cpuPhases: Record<string, number>;
+  // Each frame's CPU ms, wall ms with the GPU wait, and GPU ms per phase (with timestamp queries)
+  cpuMs: number[];
+  wallMs: number[];
+  gpu: Record<string, number>[];
+  // Each frame's CPU ms of project, sort and draw
+  cpuPhases: Record<string, number>[];
   // cpu mode
   sorts?: number;
   readMs?: number;
@@ -406,17 +405,16 @@ async function run(input: BenchConfig) {
   const parts: PartResult[] = [];
   for (let part = 0; part < 3; part += 1) {
     const frames = Math.max(3, Math.round(config.frames / 3));
-    let cpu = 0;
-    let wall = 0;
+    const times: PartResult = { cpuMs: [], wallMs: [], gpu: [], cpuPhases: [] };
     const sortsBefore = sortLog.length;
     for (let i = 0; i < frames; i += 1) {
       const t = (part + i / frames) / 3;
       pose(t, base, config.kind);
       const start = performance.now();
       renderFrame();
-      cpu += performance.now() - start;
+      times.cpuMs.push(performance.now() - start);
       await gpuDone();
-      wall += performance.now() - start;
+      times.wallMs.push(performance.now() - start);
       frame += 1;
       const turned =
         guarded && camera.getWorldDirection(dir).dot(sortedDir) < turnCos;
@@ -427,27 +425,17 @@ async function run(input: BenchConfig) {
       ) {
         sorting = sortNow(part).finally(() => (sorting = undefined));
       }
+      const profile = await profiler.collect();
+      times.gpu.push(groupPhases(profile?.gpu ?? {}));
+      times.cpuPhases.push(profile?.cpu ?? {});
     }
-    // Let the last timestamps resolve
-    await gpuDone();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const profile = (await profiler.collect()) ?? {
-      gpu: {},
-      cpu: {},
-      frames: 0,
-    };
     const sorts = sortLog.slice(sortsBefore);
     const mean = (key: "readMs" | "sortMs" | "uploadMs" | "latency") =>
       sorts.length > 0
         ? sorts.reduce((sum, s) => sum + s[key], 0) / sorts.length
         : undefined;
     parts.push({
-      frames,
-      cpuMs: cpu / frames,
-      wallMs: wall / frames,
-      gpu: groupPhases(profile.gpu),
-      gpuFrames: profile.frames,
-      cpuPhases: profile.cpu,
+      ...times,
       ...(config.mode === "cpu"
         ? {
             sorts: sorts.length,
@@ -499,14 +487,16 @@ async function run(input: BenchConfig) {
       parts
         .map(
           (p, i) =>
-            `${["still", "level", "tilted"][i]}: wall ${p.wallMs.toFixed(2)} ms, ${Object.entries(
-              p.gpu,
-            )
-              .map(([k, v]) => `${k} ${v.toFixed(2)}`)
-              .join(", ")}`,
+            `${["still", "level", "tilted"][i]}: wall ${median(p.wallMs).toFixed(2)} ms, GPU ${median(p.gpu.map((g) => g.total)).toFixed(2)} ms (medians)`,
         )
         .join("\n");
   return result;
+}
+
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 // Before any discard, adding 1 per fragment into a float target
@@ -831,6 +821,17 @@ async function shBench({
   };
 }
 
+function adapterName() {
+  if (device) {
+    const { vendor, architecture, description } = device.adapterInfo;
+    return description || `${vendor} ${architecture}`;
+  }
+  const info = gl!.getExtension("WEBGL_debug_renderer_info");
+  return String(
+    gl!.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl!.RENDERER),
+  );
+}
+
 async function shaders() {
   return splatRenderer
     ? renderer.debug.getShaderAsync(scene, camera, splatRenderer)
@@ -846,6 +847,7 @@ Object.assign(window, {
     shaders,
     renderer: renderer as WebGPURenderer,
     caps,
+    adapter: adapterName(),
   },
 });
 

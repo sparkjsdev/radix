@@ -6,7 +6,8 @@
 //   --matrix <name>     baseline (default) | quick | default | methods |
 //                       overdraw | guard | project | debugdraw | minpx | ratio
 //   --only <regex>      the runs whose names match (default all)
-//   --frames <n>        frames per run (default 180)
+//   --frames <n>        frames per round (default 180)
+//   --rounds <n>        rounds per run, after 2 warm-up rounds (default 10)
 //   --compare <label>   each screenshot's PSNR and largest channel difference against that run's
 //   --headed            a visible browser
 //   --help              these options
@@ -26,11 +27,14 @@ import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { buildBench } from "../../scripts/build-bench.ts";
 import { RADIX_DATA_URL, radixUrl } from "../../scripts/hosted-data.ts";
+import { machine, machineLine, type Machine } from "./machine.ts";
 
 // What this script reads of the page's radixBench (test/bench/main.ts)
 interface Part {
-  wallMs: number;
-  gpu: Record<string, number>;
+  // Each frame's wall ms with the GPU wait, CPU ms and GPU ms per phase
+  wallMs: number[];
+  cpuMs: number[];
+  gpu: Record<string, number>[];
   sorts?: number;
   readMs?: number;
   sortMs?: number;
@@ -40,6 +44,7 @@ interface Part {
 
 interface RunResult {
   splats: number;
+  timestamps: boolean;
   load: { loadMs: number };
   parts: Part[];
   overdraw?: { perPixel: number; perCoveredPixel: number };
@@ -81,6 +86,7 @@ declare global {
       run(config: RunConfig): Promise<RunResult>;
       sortBench(options: SortOptions): Promise<SortResult>;
       shBench(options: ShOptions): Promise<ShResult>;
+      adapter: string;
     };
   }
 }
@@ -119,7 +125,25 @@ interface Compare {
   maxDiff: number;
 }
 
-interface Success extends RunResult {
+interface Round {
+  wall: number;
+  wallP90: number;
+  cpu: number;
+  gpu: Record<string, number>;
+}
+
+interface Summary extends Round {
+  spread: { wall: number; gpu: number };
+  sort?: Record<string, number>;
+  rounds: Round[];
+}
+
+interface FrameResult extends Omit<RunResult, "parts"> {
+  summary: Summary;
+  rounds: Part[][];
+}
+
+interface Success extends FrameResult {
   name: string;
   backend: string;
   screenshot: string;
@@ -147,7 +171,7 @@ function readOptions() {
         counts: { type: "string" },
         valid: { type: "string", default: "0.9" },
         gpu: { type: "string", default: "webgpu" },
-        rounds: { type: "string", default: "3" },
+        rounds: { type: "string" },
       },
     }).values;
   } catch (error) {
@@ -176,6 +200,8 @@ const label =
   options.label ??
   `${options.matrix}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
 const frames = options.frames === undefined ? undefined : number("frames");
+const rounds = options.rounds === undefined ? undefined : number("rounds");
+const WARMUP = 2;
 const outDir = path.resolve("recordings/bench");
 
 // Still views are in world space, after the flip. An "object" path orbits the
@@ -342,7 +368,7 @@ const CALLS: Partial<
         {
           url: `${radixUrl("rdx-sh")}sutro-2m.rdx`,
           frames: frames ?? 60,
-          rounds: number("rounds"),
+          rounds: rounds ?? 3,
         },
       );
       return [result, shReport(result)];
@@ -407,9 +433,12 @@ async function serve(dir: string) {
         notFound();
         return;
       }
+      // performance.now() counts in 5 µs steps only in a cross-origin isolated page
       response.writeHead(200, {
         "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
         "content-length": info.size,
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
       });
       createReadStream(file).pipe(response);
     }, notFound);
@@ -436,6 +465,9 @@ async function openPage(browser: Browser, url: string, backend: string) {
   await page.waitForFunction(() => "radixBench" in window, null, {
     timeout: 60000,
   });
+  if (!(await page.evaluate(() => window.crossOriginIsolated))) {
+    throw new Error("The benchmark page is not cross-origin isolated");
+  }
   return page;
 }
 
@@ -470,44 +502,74 @@ async function main() {
       "--js-flags=--max-old-space-size=16384",
     ],
   });
+  const gpu: Record<string, string> = {};
+  const about: Machine = { ...machine(), chrome: browser.version(), gpu };
+  const results: (Success | Failure)[] = [];
+  let output: object = { results };
+  const save = () =>
+    writeFile(
+      path.join(outDir, `${label}.json`),
+      JSON.stringify({
+        label,
+        date: new Date().toISOString(),
+        machine: about,
+        ...output,
+      }),
+    );
+  const pageFor = async (backend: string) => {
+    const page = await openPage(browser, url, backend);
+    gpu[backend] = await page.evaluate(() => window.radixBench.adapter);
+    return page;
+  };
+  let table: string;
   try {
     if (call) {
-      const page = await openPage(browser, url, call.backend);
-      const [result, table] = await call.time(page);
-      await writeFile(
-        path.join(outDir, `${label}.json`),
-        JSON.stringify(
-          { label, date: new Date().toISOString(), ...result },
-          null,
-          2,
-        ),
-      );
-      await writeFile(path.join(outDir, `${label}.md`), table);
-      console.log(`\n${table}\nWrote recordings/bench/${label}.json and .md`);
+      const [result, report] = await call.time(await pageFor(call.backend));
+      output = result;
+      table = report;
     } else {
-      await timeFrames(browser, url, runs);
+      await timeFrames(runs, pageFor, results, save);
+      table = frameReport(results);
     }
   } finally {
     await browser.close();
     server.close();
   }
+  const { power, load } = machine();
+  about.end = { power, load };
+  await save();
+  const text = `${table}\n${machineLine(about)}\n`;
+  await writeFile(path.join(outDir, `${label}.md`), text);
+  console.log(
+    `\n${text}\nWrote recordings/bench/${label}.json, .md${call ? "" : ` and ${label}/*.png`}`,
+  );
 }
 
-async function timeFrames(browser: Browser, url: string, runs: FrameRun[]) {
-  const results: (Success | Failure)[] = [];
+async function timeFrames(
+  runs: FrameRun[],
+  pageFor: (backend: string) => Promise<Page>,
+  results: (Success | Failure)[],
+  save: () => Promise<void>,
+) {
   const pages = new Map<string, Page>();
   for (const run of runs) {
     let page = pages.get(run.backend);
     if (!page) {
-      page = await openPage(browser, url, run.backend);
+      page = await pageFor(run.backend);
       pages.set(run.backend, page);
     }
     process.stdout.write(`${run.name} ... `);
     try {
-      const result = await page.evaluate(
-        (config) => window.radixBench.run(config),
-        run.config,
-      );
+      const measured: RunResult[] = [];
+      for (let round = 0; round < WARMUP + (rounds ?? 10); round += 1) {
+        const result = await page.evaluate(
+          (config) => window.radixBench.run(config),
+          run.config,
+        );
+        if (round >= WARMUP) {
+          measured.push(result);
+        }
+      }
       const size = run.config.size ?? [1920, 1080];
       const shot = path.join(outDir, label, `${run.name}.png`);
       await page.screenshot({
@@ -522,7 +584,7 @@ async function timeFrames(browser: Browser, url: string, runs: FrameRun[]) {
       const entry: Success = {
         name: run.name,
         backend: run.backend,
-        ...result,
+        ...frameSummary(measured),
         screenshot: path.relative(outDir, shot),
       };
       if (options.compare) {
@@ -546,20 +608,8 @@ async function timeFrames(browser: Browser, url: string, runs: FrameRun[]) {
       await page.close().catch(() => {});
       pages.delete(run.backend);
     }
-    await writeFile(
-      path.join(outDir, `${label}.json`),
-      JSON.stringify(
-        { label, date: new Date().toISOString(), results },
-        null,
-        2,
-      ),
-    );
+    await save();
   }
-  const table = frameReport(results);
-  await writeFile(path.join(outDir, `${label}.md`), table);
-  console.log(
-    `\n${table}\nWrote recordings/bench/${label}.json, .md and ${label}/*.png`,
-  );
 }
 
 async function compareImages(page: Page, before: string, after: string) {
@@ -604,35 +654,106 @@ async function compareImages(page: Page, before: string, after: string) {
   );
 }
 
-function frameLine({ parts }: Success) {
-  return `wall ${parts.map((part) => fmt(part.wallMs)).join(" / ")} ms, gpu ${parts.map((part) => fmt(part.gpu.total)).join(" / ")} ms`;
+const quantile = (values: number[], q: number) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (sorted.length - 1) * q;
+  const below = Math.floor(at);
+  const above = Math.min(below + 1, sorted.length - 1);
+  return sorted[below] + (sorted[above] - sorted[below]) * (at - below);
+};
+const median = (values: number[]) => quantile(values, 0.5);
+const mean = (values: number[]) =>
+  values.reduce((a, b) => a + b, 0) / values.length;
+
+const spread = (values: number[]) => {
+  const m = mean(values);
+  return Math.sqrt(mean(values.map((v) => (v - m) ** 2))) / m;
+};
+
+const phaseMedians = (frames: Record<string, number>[]) =>
+  Object.fromEntries(
+    [...new Set(frames.flatMap((frame) => Object.keys(frame)))].map((phase) => [
+      phase,
+      median(frames.map((frame) => frame[phase] ?? 0)),
+    ]),
+  );
+
+function frameSummary(measured: RunResult[]): FrameResult {
+  const rounds = measured.map(({ parts }): Round => {
+    const wall = parts.flatMap((part) => part.wallMs);
+    return {
+      wall: median(wall),
+      wallP90: quantile(wall, 0.9),
+      cpu: median(parts.flatMap((part) => part.cpuMs)),
+      gpu: phaseMedians(parts.flatMap((part) => part.gpu)),
+    };
+  });
+  const tilted = measured.map(({ parts }) => parts[2]);
+  const sortKeys = [
+    "sorts",
+    "readMs",
+    "sortMs",
+    "uploadMs",
+    "latencyFrames",
+  ] as const;
+  const { parts: _, ...last } = measured[measured.length - 1];
+  return {
+    ...last,
+    summary: {
+      wall: median(rounds.map((r) => r.wall)),
+      wallP90: median(rounds.map((r) => r.wallP90)),
+      cpu: median(rounds.map((r) => r.cpu)),
+      gpu: phaseMedians(rounds.map((r) => r.gpu)),
+      spread: {
+        wall: spread(rounds.map((r) => r.wall)),
+        gpu: spread(rounds.map((r) => r.gpu.total)),
+      },
+      sort: tilted[0].sorts
+        ? Object.fromEntries(
+            sortKeys.map((key) => [
+              key,
+              mean(tilted.map((part) => part[key] ?? 0)),
+            ]),
+          )
+        : undefined,
+      rounds,
+    },
+    rounds: measured.map(({ parts }) => parts),
+  };
+}
+
+const percent = (value: number) =>
+  Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : "";
+
+function frameLine({ summary: s, timestamps }: Success) {
+  return `wall ${fmt(s.wall)} ms, p90 ${fmt(s.wallP90)} ms${timestamps ? `, GPU ${fmt(s.gpu.total)} ms` : ""}, spread ${percent(s.spread.wall)}`;
 }
 
 function frameReport(results: (Success | Failure)[]) {
   const lines = [
-    "| run | splats | wall still / level / tilted ms | GPU tilted: project | compact | radix | draw | total ms | cpu sort: read + sort + upload ms, lag frames | load s | PSNR | fragments / pixel (covered) |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    "| run | splats | wall ms: median | p90 | GPU ms: project | compact | radix | draw | total | spread: wall | GPU | cpu sort: read + sort + upload ms, lag frames | load s | PSNR | fragments / pixel (covered) |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   for (const r of results) {
     if ("error" in r) {
       lines.push(
-        `| ${r.name} | | FAILED: ${r.error.split("\n")[0].slice(0, 80)} | | | | | | | | | |`,
+        `| ${r.name} | | FAILED: ${r.error.split("\n")[0].slice(0, 80)} | | | | | | | | | | | | |`,
       );
       continue;
     }
+    const s = r.summary;
+    const g: Record<string, number> = r.timestamps ? s.gpu : {};
     const overdraw = r.overdraw
       ? `${fmt(r.overdraw.perPixel, 1)} (${fmt(r.overdraw.perCoveredPixel, 1)})`
       : "";
-    const tilted = r.parts[2];
-    const g = tilted.gpu;
-    const cpuSort = tilted.sorts
-      ? `${fmt(tilted.readMs, 1)} + ${fmt(tilted.sortMs, 1)} + ${fmt(tilted.uploadMs, 1)}, ${fmt(tilted.latencyFrames, 1)} (${tilted.sorts} sorts)`
+    const cpuSort = s.sort
+      ? `${fmt(s.sort.readMs, 1)} + ${fmt(s.sort.sortMs, 1)} + ${fmt(s.sort.uploadMs, 1)}, ${fmt(s.sort.latencyFrames, 1)} (${fmt(s.sort.sorts, 0)} sorts)`
       : "";
     const psnr = r.compare
       ? `${fmt(r.compare.psnr, 1)} (${r.compare.maxDiff})`
       : "";
     lines.push(
-      `| ${r.name} | ${(r.splats / 1e6).toFixed(2)}M | ${r.parts.map((p) => fmt(p.wallMs)).join(" / ")} | ${fmt(g.project)} | ${fmt(g.compact)} | ${fmt(g.radix)} | ${fmt(g.draw)} | ${fmt(g.total)} | ${cpuSort} | ${fmt(r.load.loadMs / 1000, 1)} | ${psnr} | ${overdraw} |`,
+      `| ${r.name} | ${(r.splats / 1e6).toFixed(2)}M | ${fmt(s.wall)} | ${fmt(s.wallP90)} | ${fmt(g.project)} | ${fmt(g.compact)} | ${fmt(g.radix)} | ${fmt(g.draw)} | ${fmt(g.total)} | ${percent(s.spread.wall)} | ${r.timestamps ? percent(s.spread.gpu) : ""} | ${cpuSort} | ${fmt(r.load.loadMs / 1000, 1)} | ${psnr} | ${overdraw} |`,
     );
   }
   return `${lines.join("\n")}\n`;
