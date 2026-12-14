@@ -1,6 +1,6 @@
 # Checks
 
-Radix has four sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, a comparison of rendered images with the base commit's, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and the GPU checks on macOS, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
+Radix has four sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, a comparison of rendered images with the base commit's, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and on macOS the visual tests, on pull requests only, then the GPU checks, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
 
 | What | Command | Needs |
 |---|---|---|
@@ -145,6 +145,8 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 - Layers 1, 10 and 100 units away behind a near splat.
 
 A pull request that changes the images on purpose says so, and names the scenes and methods that change.
+
+On a pull request, the macOS job compares with the commit the pull request merges into, and when a comparison fails it uploads `build/visual/` as the `visual-images` artifact.
 
 `VISUAL_REPORT=1 npm run test:visual` also writes Vitest's HTML report to `build/visual-report/index.html`, one file that opens from disk. Under each comparison it shows the two scores, how many pixels differ and by how much, and the base, head and difference images.
 
