@@ -56,59 +56,55 @@ test.skipIf(!onWebGPU)(
   },
 );
 
-test.skipIf(!onWebGPU)(
-  "WgpuRadixSort equals sortKeys: 16/24/32 bits, every tier, counts 0, 1, block edges, large",
-  async ({ renderer }) => {
-    const random = rng(7);
-    const tiers = getGpuCaps(renderer).subgroups
-      ? (["portable", "subgroup"] as const)
-      : (["portable"] as const);
-    for (const tier of tiers) {
-      for (const bits of BITS) {
-        for (const count of [0, 1, 4095, 4096, 4097, 70000]) {
-          const keys = new Uint32Array(Math.max(count, 1)).map(
-            () => Math.floor(random() * 2 ** bits) >>> 0,
-          );
-          const keyBuffer = new WgpuBuffer({
-            renderer,
-            format: "uint32",
-            count: Math.max(count, 1),
-          });
-          const valueBuffer = new WgpuBuffer({
-            renderer,
-            format: "uint32",
-            count: Math.max(count, 1),
-          });
-          keyBuffer.upload(keys);
-          valueBuffer.upload(
-            new Uint32Array(Math.max(count, 1)).map((_, i) => i),
-          );
-          const sort = new WgpuRadixSort({
-            renderer,
-            keys: keyBuffer,
-            values: valueBuffer,
-            tier,
-          });
-          try {
-            sort.sort(count, { bits });
+const SORTS = (["portable", "subgroup"] as const).flatMap((tier) =>
+  BITS.flatMap((bits) =>
+    [0, 1, 4095, 4096, 4097, 70000].map((count) => ({ tier, bits, count })),
+  ),
+);
 
-            const expected = SortKeys.sort({
-              keys,
-              count,
-              bits,
-            }).ordering.subarray(0, count);
-            const actual =
-              count > 0 ? await valueBuffer.read(0, count) : new Uint32Array(0);
-            expect(actual, `${tier} ${bits} bits, ${count} keys`).toEqual(
-              expected,
-            );
-          } finally {
-            sort.dispose();
-            keyBuffer.dispose();
-            valueBuffer.dispose();
-          }
-        }
-      }
+test.skipIf(!onWebGPU).for(SORTS)(
+  "WgpuRadixSort equals sortKeys: $tier tier, $bits bits, $count keys",
+  async ({ tier, bits, count }, { renderer, skip }) => {
+    skip(
+      tier === "subgroup" && !getGpuCaps(renderer).subgroups,
+      "no subgroups",
+    );
+    const random = rng(7);
+    const keys = new Uint32Array(Math.max(count, 1)).map(
+      () => Math.floor(random() * 2 ** bits) >>> 0,
+    );
+    const keyBuffer = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: Math.max(count, 1),
+    });
+    const valueBuffer = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: Math.max(count, 1),
+    });
+    keyBuffer.upload(keys);
+    valueBuffer.upload(new Uint32Array(Math.max(count, 1)).map((_, i) => i));
+    const sort = new WgpuRadixSort({
+      renderer,
+      keys: keyBuffer,
+      values: valueBuffer,
+      tier,
+    });
+    try {
+      sort.sort(count, { bits });
+
+      const expected = SortKeys.sort({ keys, count, bits }).ordering.subarray(
+        0,
+        count,
+      );
+      const actual =
+        count > 0 ? await valueBuffer.read(0, count) : new Uint32Array(0);
+      expect(actual).toEqual(expected);
+    } finally {
+      sort.dispose();
+      keyBuffer.dispose();
+      valueBuffer.dispose();
     }
   },
 );

@@ -144,10 +144,9 @@ test("SH: objectParams.maxShDegree caps the drawn bands", async ({
   }
 });
 
-test("SH: degree 4 per splat (ext and packed) drawn as baked, and maxShDegree 3 draws its degree-3 prefix", async ({
-  renderer,
-}) => {
-  for (const codec of ["ext", "packed"] as const) {
+test.for(["ext", "packed"] as const)(
+  "SH: degree 4 per splat (%s) drawn as baked, and maxShDegree 3 draws its degree-3 prefix",
+  async (codec, { renderer }) => {
     const data = shData(shSplats, codec, shValues, 4);
     const arrays = GpuArrays.fromData(renderer, data);
     const [ref4, ref3] = [
@@ -178,19 +177,14 @@ test("SH: degree 4 per splat (ext and packed) drawn as baked, and maxShDegree 3 
           offsetCamera,
         ),
       ];
-      expect(meanAbsDiff(full, want4), `${codec}: degree 4`).toBeLessThan(0.5);
-      expect(meanAbsDiff(capped, want3), `${codec}: capped at 3`).toBeLessThan(
-        0.5,
-      );
-      expect(
-        meanAbsDiff(want4, want3),
-        `${codec}: band 4 changes`,
-      ).toBeGreaterThan(0.5);
+      expect(meanAbsDiff(full, want4), "degree 4").toBeLessThan(0.5);
+      expect(meanAbsDiff(capped, want3), "capped at 3").toBeLessThan(0.5);
+      expect(meanAbsDiff(want4, want3), "band 4 changes").toBeGreaterThan(0.5);
     } finally {
       [arrays, ref4, ref3].forEach((x) => x.dispose());
     }
-  }
-});
+  },
+);
 
 test("SH: palettes of both codecs in one collection", async ({ renderer }) => {
   const size = 200;
@@ -244,10 +238,9 @@ test("SH: palettes of both codecs in one collection", async ({ renderer }) => {
   }
 });
 
-test("render: one splat is a centered, symmetric falloff for every method", async ({
-  renderer,
-}) => {
-  for (const method of METHODS) {
+test.for(METHODS)(
+  "render: one splat is a centered, symmetric falloff (%s)",
+  async (method, { renderer }) => {
     const pixels = await draw(
       renderer,
       [splat([0, 0, -4], 0.25, [1, 1, 1], 1)],
@@ -260,17 +253,14 @@ test("render: one splat is a centered, symmetric falloff for every method", asyn
     const right = pixelAt(pixels, cx + 7, cy)[3];
     const up = pixelAt(pixels, cx, cy - 8)[3];
     const down = pixelAt(pixels, cx, cy + 7)[3];
-    expect(center, `${method}: center`).toBeGreaterThanOrEqual(200);
-    expect(left, `${method}: left`).toBeLessThan(center);
-    expect(up, `${method}: up`).toBeLessThan(center);
-    expect(
-      Math.abs(left - right),
-      `${method}: left - right`,
-    ).toBeLessThanOrEqual(24);
-    expect(Math.abs(up - down), `${method}: up - down`).toBeLessThanOrEqual(24);
-    expect(pixelAt(pixels, 2, 2)[3], `${method}: corner`).toBe(0);
-  }
-});
+    expect(center, "center").toBeGreaterThanOrEqual(200);
+    expect(left, "left").toBeLessThan(center);
+    expect(up, "up").toBeLessThan(center);
+    expect(Math.abs(left - right), "left - right").toBeLessThanOrEqual(24);
+    expect(Math.abs(up - down), "up - down").toBeLessThanOrEqual(24);
+    expect(pixelAt(pixels, 2, 2)[3], "corner").toBe(0);
+  },
+);
 
 // As a splat 2500 times its size away through a normal lens: a few pixels wide,
 // with the rays' whitened origin 2500 long, which a float32 density must survive
@@ -607,10 +597,9 @@ test("render: a renderer that drew nothing before its splats arrived draws them 
   }
 });
 
-test("render: a two-eye ArrayCamera matches the mono renders of each eye", async ({
-  renderer,
-}) => {
-  for (const method of METHODS) {
+test.for(METHODS)(
+  "render: a two-eye ArrayCamera matches the mono renders of each eye (%s)",
+  async (method, { renderer }) => {
     const eyes = [
       makeCamera(renderer, [-0.03, 0, 0]),
       makeCamera(renderer, [0.03, 0, 0]),
@@ -636,12 +625,10 @@ test("render: a two-eye ArrayCamera matches the mono renders of each eye", async
         );
       }
       const diff = meanAbsDiff(half, mono);
-      expect(diff, `${method} eye ${v}: mean difference`).toBeLessThanOrEqual(
-        1.5,
-      );
+      expect(diff, `eye ${v}: mean difference`).toBeLessThanOrEqual(1.5);
     }
-  }
-});
+  },
+);
 
 test("static uniforms: two SplatRenderers in one render each draw their own", async ({
   renderer,
