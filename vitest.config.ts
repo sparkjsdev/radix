@@ -23,7 +23,7 @@ export default defineConfig({
           include: ["test/browser/**/*.test.ts"],
           // The test files share one GPU
           fileParallelism: false,
-          testTimeout: 60_000,
+          testTimeout: 30_000,
           browser: {
             enabled: true,
             // The installed Chrome, whose WebGPU runs on the machine's GPU
