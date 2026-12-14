@@ -1,12 +1,14 @@
 # Checks
 
-Radix has three sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and the GPU checks on macOS, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
+Radix has four sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, a comparison of rendered images with the base commit's, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and the GPU checks on macOS, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
 
 | What | Command | Needs |
 |---|---|---|
 | core checks | `npm test` | Node 22.15 or newer, whose zstd the checks compare against |
 | GPU checks, both backends | `npm run test:browser` | Chrome |
 | GPU checks, one backend | `npx vitest run --project webgpu` or `--project webgpu-gl` | Chrome |
+| images against the base commit, both backends | `npm run test:visual` | Chrome and the base commit in git |
+| images against the base commit, one backend | `npx vitest run --project visual-webgpu` or `--project visual-webgpu-gl` | Chrome and the base commit in git |
 | example pages, both backends | `npm run test:e2e` (`scripts/check-examples.mjs`) | `npm run build`, `npm start` and Chrome |
 | docs | `npm run test:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`) | Node |
@@ -51,7 +53,7 @@ The tests sit in a file per module they check, such as `spz.test.ts`. `npm test 
 
 ## test:browser: GPU checks in the browser
 
-`npm run test:browser` (Vitest in browser mode, `test/browser/`) runs the checks in Chrome twice: as the `webgpu` instance on the WebGPU backend and as `webgpu-gl` on the WebGL2 backend. Each test file gets a renderer of its own, and the files run one at a time, since they share the GPU. The checks:
+`npm run test:browser` (Vitest in browser mode, `test/browser/` but `visual/`) runs the checks in Chrome twice: as the `webgpu` instance on the WebGPU backend and as `webgpu-gl` on the WebGL2 backend. Each test file gets a renderer of its own, and the files run one at a time, since they share the GPU. The checks:
 
 - Upload and readback for every GPU format, packed and unpacked.
 - Ranges that start in the middle of a row, GPU copies, and capacity growth.
@@ -129,6 +131,14 @@ Projections an app defines, the sort settings, and multiple render targets:
 `snorm8` is skipped on WebGL2, where it cannot be read back.
 
 The tests sit in a file per module they check, in the folders of `src/`, such as `gpu/GpuArrays.test.ts`, with shared helpers in `helpers.ts` and the renderer in `fixtures.ts`. `npm run test:browser -- CameraControls` runs the files whose path contains `CameraControls`, and `npm run test:browser -- -t "SH:"` the tests whose name contains `SH:`. Vitest drives the installed Chrome, whose WebGPU runs on the machine's GPU.
+
+## test:visual: rendered images against the base commit
+
+`npm run test:visual` (`test/browser/visual/`) draws seeded scenes with the ewa and raygs projection methods twice in one Chrome page, once with the working tree's `src/` and once with the base commit's, as the `visual-webgpu` and `visual-webgpu-gl` instances, and compares the images. The base is `VISUAL_BASE`, by default the commit where the branch left `main` (`git merge-base HEAD main`), and `scripts/visual-base.mjs` extracts its `src/` into `build/visual-base/` before the run. A comparison fails when its PSNR over the whole image or over its worst 32×32 tile, over all four channels, is below 48.1 dB, the score of one level of error in every channel, and then writes the base, head and difference images to `build/visual/<backend>/`, with the worst tile outlined in red on the difference. A scene the base cannot draw is skipped with the base's error. The scenes:
+
+- A crowd of 20,000 overlapping splats of random size, rotation, color and opacity.
+
+A pull request that changes the images on purpose says so, and names the scenes and methods that change.
 
 ## The docs check
 
