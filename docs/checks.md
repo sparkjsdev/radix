@@ -140,6 +140,7 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 - A fan of splats 100 times longer than wide, and splats smaller than a pixel on a jittered grid.
 - Rows of red, green, blue, white and black splats with opacities from below `minAlpha` to 1, each over a white and a black band.
 - SH of degrees 1 to 4 in the ext and packed codecs, across a wide field of view.
+- The ramps and the SH bands again, through an orthographic camera.
 - Splats all around the camera, some across the near plane, also drawn with 3dgut and htgs.
 - Layers 1, 10 and 100 units away behind a near splat.
 

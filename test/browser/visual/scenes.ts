@@ -22,6 +22,8 @@ export interface Scene {
   name: string;
   fov: number;
   far?: number;
+  // For an orthographic camera instead of fov: half the view's height
+  orthographic?: number;
   methods?: ProjectionMethod[];
   parts: Part[];
 }
@@ -123,7 +125,7 @@ function needles(): Scene {
 // The first column is below the renderer's default minAlpha of 0.5 / 255
 const RAMP = [0.4 / 255, 0.6 / 255, 0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1];
 
-function ramps(): Scene {
+function ramps(orthographic?: number): Scene {
   const colors: Vec3[] = [
     [1, 0, 0],
     [0, 1, 0],
@@ -147,11 +149,12 @@ function ramps(): Scene {
   );
 
   // Far enough to sort behind every splat, heights scaled so each band lies behind its row
+  const scale = orthographic ? 1 : 5 / 3;
   const backdrop = colors.flatMap((_, row) =>
     [1, 0].map((value, k) => ({
       center: [
         0.03,
-        ((1.3 - row * 0.65 + (k === 0 ? 0.11 : -0.11)) * 5) / 3,
+        (1.3 - row * 0.65 + (k === 0 ? 0.11 : -0.11)) * scale,
         -5 - (row * 2 + k) * 0.001,
       ] as Vec3,
       scales: [8, 0.13, 0.01] as Vec3,
@@ -162,13 +165,14 @@ function ramps(): Scene {
   );
 
   return {
-    name: "color and opacity ramps",
+    name: `${orthographic ? "orthographic " : ""}color and opacity ramps`,
     fov: 60,
+    orthographic,
     parts: [{ splats: [...ramp, ...backdrop] }],
   };
 }
 
-function shBands(): Scene {
+function shBands(orthographic?: number): Scene {
   const random = rng(4);
   const parts = (["ext", "packed"] as const).flatMap((codec, row) =>
     ([1, 2, 3, 4] as const).map((degree, column) => {
@@ -194,8 +198,9 @@ function shBands(): Scene {
     }),
   );
   return {
-    name: "SH bands",
+    name: `${orthographic ? "orthographic " : ""}SH bands`,
     fov: 100,
+    orthographic,
     parts,
   };
 }
@@ -272,7 +277,9 @@ export const SCENES: Scene[] = [
   crowd(),
   needles(),
   ramps(),
+  ramps(1.75),
   shBands(),
+  shBands(2.4),
   surround(),
   depthLayers(),
 ];
