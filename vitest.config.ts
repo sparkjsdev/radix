@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 import { inlineWorkerVitePlugin } from "./scripts/inline-worker-plugin.mjs";
 import { BASE_DIR } from "./scripts/visual-base.mjs";
 
+const report = Boolean(process.env.VISUAL_REPORT);
+
 // The installed Chrome, whose WebGPU runs on the machine's GPU
 const provider = playwright({
   launchOptions: {
@@ -16,6 +18,13 @@ export default defineConfig({
   // The package's exports point at dist/: tsconfig.json's paths load src/ instead
   resolve: { tsconfigPaths: true },
   test: {
+    // Set only for the report, so that CI keeps Vitest's GitHub Actions reporter
+    ...(report && {
+      reporters: [
+        "default",
+        ["html", { outputDir: "build/visual-report", singleFile: true }],
+      ],
+    }),
     projects: [
       {
         extends: true,
@@ -77,12 +86,12 @@ export default defineConfig({
               {
                 browser: "chromium",
                 name: "visual-webgpu",
-                provide: { backend: "webgpu" },
+                provide: { backend: "webgpu", report },
               },
               {
                 browser: "chromium",
                 name: "visual-webgpu-gl",
-                provide: { backend: "webgpu-gl" },
+                provide: { backend: "webgpu-gl", report },
               },
             ],
           },

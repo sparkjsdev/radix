@@ -2,12 +2,18 @@ import * as head from "@sparkjsdev/radix";
 import * as base from "radix-base";
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { expect } from "vitest";
+import { expect, inject } from "vitest";
 import { commands } from "vitest/browser";
 import { backend, test } from "../fixtures.js";
 import { drawWith } from "../helpers.js";
 import { SCENES, type Part, type Scene } from "./scenes.js";
 import { score, type Scores } from "./scores.js";
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    report: boolean;
+  }
+}
 
 type Radix = typeof head;
 
@@ -19,6 +25,8 @@ const METHODS: head.ProjectionMethod[] = ["ewa", "raygs"];
 const TILE_SIZE = 32;
 const WHOLE = 48.1;
 const TILE = 48.1;
+
+const report = inject("report");
 
 function upload(radix: Radix, renderer: WebGPURenderer, part: Part) {
   const data = new radix.ArrayData({ count: part.splats.length });
@@ -152,39 +160,48 @@ test.for(
   SCENES.flatMap((scene) =>
     (scene.methods ?? METHODS).map((method) => ({ scene, method })),
   ),
-)("$scene.name, $method", async ({ scene, method }, { renderer, skip }) => {
-  const want = await draw(base, baseRenderer, scene, method).catch(
-    (error: unknown) => String(error),
-  );
-  if (typeof want === "string") {
-    return skip(`The base cannot draw it: ${want}`);
-  }
-
-  const got = await draw(head, renderer, scene, method);
-  const scores = score(want, got, W, H, TILE_SIZE);
-  const measures = [
-    `whole image ${scores.whole.toFixed(1)} dB`,
-    `worst tile ${scores.tile.toFixed(1)} dB at x ${scores.at[0]}, y ${scores.at[1]}`,
-    `${scores.differing} pixels (${Number((scores.share * 100).toPrecision(2))}%) differ, by up to ${scores.largest} in ${scores.channel}`,
-  ].join(", ");
-
-  const file = `build/visual/${backend}/${scene.name.replaceAll(" ", "-")}-${method}`;
-  if (scores.whole < WHOLE || scores.tile < TILE) {
-    const images = {
-      base: want,
-      head: got,
-      difference: outlineWorstTile(difference(want, got), scores),
-    };
-    for (const [name, pixels] of Object.entries(images)) {
-      await commands.writeFile(
-        `${file}-${name}.png`,
-        await png(pixels),
-        "base64",
-      );
+)(
+  "$scene.name, $method",
+  async ({ scene, method }, { renderer, skip, annotate }) => {
+    const want = await draw(base, baseRenderer, scene, method).catch(
+      (error: unknown) => String(error),
+    );
+    if (typeof want === "string") {
+      return skip(`The base cannot draw it: ${want}`);
     }
-  }
 
-  const message = `${measures}, images in ${file}-*.png`;
-  expect(scores.whole, message).toBeGreaterThanOrEqual(WHOLE);
-  expect(scores.tile, message).toBeGreaterThanOrEqual(TILE);
-});
+    const got = await draw(head, renderer, scene, method);
+    const scores = score(want, got, W, H, TILE_SIZE);
+    const measures = [
+      `whole image ${scores.whole.toFixed(1)} dB`,
+      `worst tile ${scores.tile.toFixed(1)} dB at x ${scores.at[0]}, y ${scores.at[1]}`,
+      `${scores.differing} pixels (${Number((scores.share * 100).toPrecision(2))}%) differ, by up to ${scores.largest} in ${scores.channel}`,
+    ].join(", ");
+
+    const file = `build/visual/${backend}/${scene.name.replaceAll(" ", "-")}-${method}`;
+    const failed = scores.whole < WHOLE || scores.tile < TILE;
+    if (report) {
+      await annotate(measures);
+    }
+    if (failed || report) {
+      const images = {
+        base: want,
+        head: got,
+        difference: outlineWorstTile(difference(want, got), scores),
+      };
+      for (const [name, pixels] of Object.entries(images)) {
+        const body = await png(pixels);
+        if (failed) {
+          await commands.writeFile(`${file}-${name}.png`, body, "base64");
+        }
+        if (report) {
+          await annotate(name, { contentType: "image/png", body });
+        }
+      }
+    }
+
+    const message = `${measures}, images in ${file}-*.png`;
+    expect(scores.whole, message).toBeGreaterThanOrEqual(WHOLE);
+    expect(scores.tile, message).toBeGreaterThanOrEqual(TILE);
+  },
+);

@@ -145,6 +145,8 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 
 A pull request that changes the images on purpose says so, and names the scenes and methods that change.
 
+`VISUAL_REPORT=1 npm run test:visual` also writes Vitest's HTML report to `build/visual-report/index.html`, one file that opens from disk. Under each comparison it shows the two scores, how many pixels differ and by how much, and the base, head and difference images.
+
 ## The docs check
 
 `npm run docs` (`scripts/build-docs.mjs`) writes the HTML version of every page to `docs/ref/`, which is gitignored; `npm run build` runs it too. `npm run test:docs` (`--check`) writes the pages and fails when:
