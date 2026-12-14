@@ -154,7 +154,7 @@ test("projection: every method and layout with 1 and 2 eyes draws most splats in
       splats.dispose();
     }
   }
-}, 30_000);
+});
 
 test.skipIf(!onWebGPU)(
   "projection: compute and fragment writers give the same words and keys",
