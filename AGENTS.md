@@ -80,10 +80,11 @@ The checks that need only Node: `npm run typecheck`,
 seeded scenes with the working tree and with the base commit
 (`VISUAL_BASE`, by default where the branch left `main`) and fails where
 the images differ: run it after a change that could alter what is drawn,
-and say in the pull request when a change to the images is meant. With
-`npm run build` and `npm start` running: `npm run test:e2e` (every
-example page and Spark port on both backends; `-- --only
-splats,hello-world` for some).
+and say in the pull request when a change to the images is meant
+(`VISUAL_REPORT=1` also writes an HTML report of the images to
+`build/visual-report/`). With `npm run build` and `npm start` running:
+`npm run test:e2e` (every example page and Spark port on both backends;
+`-- --only splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
 GitHub Actions runs the GPU checks on macOS for every pull request, a step
