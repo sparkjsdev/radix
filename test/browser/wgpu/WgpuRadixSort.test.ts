@@ -111,5 +111,4 @@ test.skipIf(!onWebGPU)(
       }
     }
   },
-  30_000,
 );

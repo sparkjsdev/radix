@@ -292,4 +292,4 @@ test("center part: every built-in method gives the splat's center in the eye's v
     expectOn(row(stereo, W / 2 + 15, 2 * W), `${base}, left eye`);
     expectOn(row(stereo, W + W / 2 + 7, 2 * W), `${base}, right eye`);
   }
-}, 30_000);
+});
