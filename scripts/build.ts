@@ -8,8 +8,8 @@ import { watch } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import esbuild, { type BuildOptions } from "esbuild";
-import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
+import esbuild from "esbuild";
+import { libraryOptions } from "./library-options.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 process.chdir(root);
@@ -58,20 +58,7 @@ function buildTypes() {
   );
 }
 
-const options: BuildOptions = {
-  entryPoints: {
-    "radix.module": "src/index.ts",
-    "radix-core.module": "src/core/index.ts",
-  },
-  bundle: true,
-  format: "esm",
-  outdir: "dist",
-  external: ["three", "three/webgpu", "three/tsl"],
-  target: "es2022",
-  sourcemap: true,
-  // An app's minifier can't shrink the workers' code, a string in the bundle
-  plugins: [inlineWorkerPlugin({ minify: true })],
-};
+const options = libraryOptions("src", "dist");
 
 const buildDocs = () =>
   execFileSync(process.execPath, ["scripts/build-docs.ts"], {

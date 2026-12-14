@@ -52,5 +52,5 @@ From the comparison of Oct 9, 2026: five scenes from 0.5M to 10M splats, timed o
 
 - `createRenderer({ profile: true })` installs a `GpuProfiler`; set `splatRenderer.phase = (name, run) => profiler.phase(name, run)` for separate "project" and "sort" rows ([renderer.md](renderer.md#gpuprofiler)).
 - `splatRenderer.readSortedCount()` reads the GPU sort's visible count; `SplatProjector.programs` counts compiled programs (it should stop growing after the first frames).
-- `node test/bench/bench-gpu.ts --matrix <name>` runs `/build/bench/index.html` in headless Chrome: files x modes x methods x bits, with GPU time per phase and screenshots ([checks.md](checks.md#benchmarks)).
+- `node test/bench/bench-gpu.ts --matrix <name>` runs `/build/bench/index.html` in headless Chrome on the working tree and the base commit in turn: files x modes x methods x bits, with GPU time per phase and screenshots ([checks.md](checks.md#benchmarks)).
 - Measure with the GPU otherwise idle: an emulator tab or another page rendering distorts the results.

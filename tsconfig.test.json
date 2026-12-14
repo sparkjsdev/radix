@@ -12,7 +12,9 @@
   // benchmark scripts, the visual tests' setup and test/e2e/
   "exclude": [
     "test/unit/**",
+    "test/bench/bench-base.ts",
     "test/bench/bench-core.ts",
+    "test/bench/bench-core-compare.ts",
     "test/bench/bench-gpu.ts",
     "test/bench/machine.ts",
     "test/browser/visual/global-setup.ts",

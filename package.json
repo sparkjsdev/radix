@@ -46,7 +46,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "bench:core": "node scripts/build.ts --lib-only && node --max-old-space-size=16384 test/bench/bench-core.ts",
+    "bench:core": "node scripts/build.ts --lib-only && node test/bench/bench-core-compare.ts",
     "bench:gpu": "node test/bench/bench-gpu.ts",
     "build": "node scripts/build.ts",
     "build:bench": "node scripts/build-bench.ts",

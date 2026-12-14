@@ -1,22 +1,23 @@
 // Times src/core in Node: decoding into each layout, encoding with each writer, sorting keys
 //
-//   npm run bench:core [-- options]
+//   node test/bench/bench-core.ts [options], which npm run bench:core runs on the working tree and the base commit
+//   --core <path>   the core bundle to time (default the package's)
 //   --file <path>   a splat file, repeatable (default the samples in CORPUS)
 //   --only <part>   load | sort (default both)
 //   --rounds <n>    timed sort rounds (default 15)
 //   --json <path>   also write the results as JSON
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  SortKeys,
-  SplatFiles,
-  Splats,
-  type ArrayData,
-  type ProgressStage,
-  type SortKeyBits,
-  type SplatFormat,
-  type SplatLayout,
-  type Vec3,
+import type * as Core from "@sparkjsdev/radix/core";
+import type {
+  ArrayData,
+  ProgressStage,
+  SortKeyBits,
+  SplatFormat,
+  SplatLayout,
+  Vec3,
 } from "@sparkjsdev/radix/core";
 import { machine, machineLine } from "./machine.ts";
 
@@ -33,12 +34,18 @@ const MAX_FILE = 2 ** 31 - 1;
 
 const { values } = parseArgs({
   options: {
+    core: { type: "string" },
     file: { type: "string", multiple: true, default: [] },
     only: { type: "string" },
     rounds: { type: "string", default: "15" },
     json: { type: "string" },
   },
 });
+const { SortKeys, SplatFiles, Splats } = (await import(
+  values.core
+    ? pathToFileURL(path.resolve(values.core)).href
+    : "@sparkjsdev/radix/core"
+)) as typeof Core;
 const files = values.file;
 const only = values.only;
 const rounds = Number(values.rounds);
