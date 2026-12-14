@@ -9,8 +9,8 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
   (CPU only: no three, no DOM).
 - `docs/`: the docs (Markdown, the generated `ref/`, and the HTML guide).
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
-- `test/`: the GPU checks (`test/browser/`, Vitest in Chrome) and the
-  benchmark page (`test/bench/`).
+- `test/`: the GPU checks and the image comparison (`test/browser/`,
+  Vitest in Chrome) and the benchmark page (`test/bench/`).
 - `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
@@ -76,9 +76,14 @@ The checks that need only Node: `npm run typecheck`,
 `npm run format:check`, `npm test` (Vitest; `-- spz` for one file,
 `-- -t "SPZ 4"` for tests by name) and `npm run test:docs`.
 `npm run test:browser` runs the GPU checks in Chrome on both backends
-(Vitest; `-- CameraControls` for one file). With `npm run build` and
-`npm start` running: `npm run test:e2e` (every example page and Spark
-port on both backends; `-- --only splats,hello-world` for some).
+(Vitest; `-- CameraControls` for one file). `npm run test:visual` draws
+seeded scenes with the working tree and with the base commit
+(`VISUAL_BASE`, by default where the branch left `main`) and fails where
+the images differ: run it after a change that could alter what is drawn,
+and say in the pull request when a change to the images is meant. With
+`npm run build` and `npm start` running: `npm run test:e2e` (every
+example page and Spark port on both backends; `-- --only
+splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
 GitHub Actions runs the GPU checks on macOS for every pull request, a step

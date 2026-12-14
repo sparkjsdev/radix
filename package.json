@@ -68,6 +68,7 @@
     "test:browser": "vitest run --project webgpu --project webgpu-gl",
     "test:docs": "node scripts/build-docs.mjs --check",
     "test:e2e": "node scripts/check-examples.mjs",
+    "test:visual": "vitest run --project visual-webgpu --project visual-webgpu-gl",
     "typecheck": "tsc -p tsconfig.lib.json --noEmit --declaration false --emitDeclarationOnly false && tsc -p tsconfig.core.json && tsc -p tsconfig.examples.json && tsc -p tsconfig.test.json",
     "watch": "node scripts/build-lib.mjs --watch"
   },
