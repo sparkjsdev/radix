@@ -87,9 +87,9 @@ and say in the pull request when a change to the images is meant
 `-- --only splats,hello-world` for some).
 `docs/checks.md` lists what each covers.
 
-GitHub Actions runs the GPU checks on macOS for every pull request, a step
-per backend. The job does not block a merge, as it does not always get a
-runner.
+GitHub Actions runs the visual tests and then the GPU checks on macOS for
+every pull request, a step per backend. The job does not block a merge, as
+it does not always get a runner.
 
 ## Naming and exports
 
