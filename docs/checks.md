@@ -137,6 +137,11 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 `npm run test:visual` (`test/browser/visual/`) draws seeded scenes with the ewa and raygs projection methods twice in one Chrome page, once with the working tree's `src/` and once with the base commit's, as the `visual-webgpu` and `visual-webgpu-gl` instances, and compares the images. The base is `VISUAL_BASE`, by default the commit where the branch left `main` (`git merge-base HEAD main`), and `scripts/visual-base.mjs` extracts its `src/` into `build/visual-base/` before the run. A comparison fails when its PSNR over the whole image or over its worst 32×32 tile, over all four channels, is below 48.1 dB, the score of one level of error in every channel, and then writes the base, head and difference images to `build/visual/<backend>/`, with the worst tile outlined in red on the difference. A scene the base cannot draw is skipped with the base's error. The scenes:
 
 - A crowd of 20,000 overlapping splats of random size, rotation, color and opacity.
+- A fan of splats 100 times longer than wide, and splats smaller than a pixel on a jittered grid.
+- Rows of red, green, blue, white and black splats with opacities from below `minAlpha` to 1, each over a white and a black band.
+- SH of degrees 1 to 4 in the ext and packed codecs, across a wide field of view.
+- Splats all around the camera, some across the near plane, also drawn with 3dgut and htgs.
+- Layers 1, 10 and 100 units away behind a near splat.
 
 A pull request that changes the images on purpose says so, and names the scenes and methods that change.
 
