@@ -1,6 +1,6 @@
 // Converts a PLY past Node's 2 GiB read limit into one RDX file, a chunk of records at a time
 //
-//   npm run convert:ply -- <in.ply> <out.rdx> [options]
+//   npm run generate:rdx -- <in.ply> <out.rdx> [options]
 //   --layout <name>   extSplats | packedSplats (default) | covSplats
 //   --sh <codec>      ext (default) | packed | none
 //   --chunk <n>       records per chunk (default 1000000)
@@ -30,7 +30,7 @@ const [input, output] = args.filter(
 );
 if (!input || !output) {
   throw new Error(
-    "Usage: convert-large-ply.ts <in.ply> <out.rdx> [--layout packedSplats] [--sh ext | packed | none] [--chunk 1000000]",
+    "Usage: generate-rdx.ts <in.ply> <out.rdx> [--layout packedSplats] [--sh ext | packed | none] [--chunk 1000000]",
   );
 }
 const layout = option("--layout", "packedSplats") as SplatLayout;

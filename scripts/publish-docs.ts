@@ -1,11 +1,11 @@
 // Publishes the docs to GitHub Pages: builds the reference pages
-// (scripts/build-docs.mjs), then copies docs/ to the root of the gh-pages
+// (scripts/build-docs.ts), then copies docs/ to the root of the gh-pages
 // branch, commits and pushes it. The branch is checked out in a temporary
 // worktree, so the working tree here is left alone; when gh-pages does not
 // exist yet it is created as an orphan branch.
 //
-//   node scripts/publish-docs.mjs             build, commit and push
-//   node scripts/publish-docs.mjs --no-push   build and commit only
+//   node scripts/publish-docs.ts             build, commit and push
+//   node scripts/publish-docs.ts --no-push   build and commit only
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -39,7 +39,7 @@ const succeeds = (args) => {
   }
 };
 
-execFileSync(process.execPath, [join(ROOT, "scripts", "build-docs.mjs")], {
+execFileSync(process.execPath, [join(ROOT, "scripts", "build-docs.ts")], {
   cwd: ROOT,
   stdio: "inherit",
 });

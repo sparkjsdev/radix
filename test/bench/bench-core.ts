@@ -18,7 +18,7 @@ import {
   type Vec3,
 } from "@sparkjsdev/radix/core";
 
-// Local copies of the hosted samples (scripts/data.mjs); splats/ is gitignored
+// Local copies of the hosted samples (scripts/hosted-data.ts); splats/ is gitignored
 const CORPUS = [
   "splats/butterfly-ai.rdx",
   "splats/ceramic.rdx",

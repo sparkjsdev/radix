@@ -41,7 +41,7 @@ function outputOf(file) {
   return file.endsWith(".ts") ? `${out.slice(0, -3)}.js` : out;
 }
 
-// Page-relative import maps work at the server root and under any prefix (scripts/build-site.mjs)
+// Page-relative import maps work at the server root and under any prefix (scripts/build-site.ts)
 function relativeImportMap(html, out) {
   const up =
     path.relative(path.dirname(out), root).split(path.sep).join("/") + "/";

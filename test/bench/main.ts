@@ -1,4 +1,4 @@
-// Times a splat file's frames along a fixed camera path, driven by scripts/bench.mjs
+// Times a splat file's frames along a fixed camera path, driven by test/bench/bench-gpu.ts
 //   ?gpu=            webgpu | webgpu-gl (default: webgpu when available, else webgpu-gl)
 //   ?config=         a BenchConfig as JSON to run on load, its times shown (default: none)
 //   ?limits=adapter  the adapter's whole storage binding and buffer sizes

@@ -2,7 +2,7 @@
 // developer features on so that GPU timestamps are not quantized
 //
 //   npm run build:bench && npm start
-//   npm run bench [-- options]
+//   npm run bench:gpu [-- options]
 //   --base <url>        the server (default http://localhost:8000)
 //   --label <name>      the results' name in recordings/bench/ (default <matrix>-<date and time>)
 //   --matrix <name>     baseline (default) | quick | default | methods |
@@ -21,7 +21,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
-import { RADIX_DATA_URL, radixUrl } from "./data.mjs";
+import { RADIX_DATA_URL, radixUrl } from "../../scripts/hosted-data.ts";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {

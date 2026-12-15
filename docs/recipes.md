@@ -422,7 +422,7 @@ The scene `?scene=gbuffer` (`examples/scenes/projections.ts`) runs it with movin
 
 ## Stream a large file
 
-Save it as a chunked RDX (`RdxFile.encodeFiles`, or `npm run convert:ply -- in.ply out.rdx`), then upload chunk by chunk and draw what has arrived ([rdx.md](rdx.md#streaming-into-the-gpu)).
+Save it as a chunked RDX (`RdxFile.encodeFiles`, or `npm run generate:rdx -- in.ply out.rdx`), then upload chunk by chunk and draw what has arrived ([rdx.md](rdx.md#streaming-into-the-gpu)).
 
 ## Time each step
 

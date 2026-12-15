@@ -21,7 +21,7 @@
     ["pipeline.html", "Pipeline"],
     ["multi-splat.html", "Multi-splat"],
   ];
-  // The sources on GitHub; the static site (scripts/build-site.mjs)
+  // The sources on GitHub; the static site (scripts/build-site.ts)
   // points this at its highlighted source pages
   const SOURCE = "https://github.com/sparkjsdev/radix/tree/main/src";
   // [section, label, page from the docs folder]

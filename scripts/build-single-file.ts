@@ -1,7 +1,7 @@
 // Builds each example page but the Spark ports as one HTML file with its code and
 // styles inline, build/examples/<name>/<name>.html (data still loads from its URL)
 //
-//   npm run build:single [-- options]
+//   npm run build:single-file [-- options]
 //   <name> ...   the pages to build (default all)
 //   --no-build   skip npm run build first
 import { execFileSync } from "node:child_process";
@@ -34,7 +34,7 @@ const COMPANIONS = {
 
 const args = process.argv.slice(2);
 if (!args.includes("--no-build")) {
-  execFileSync(process.execPath, [path.join(root, "scripts/build-lib.mjs")], {
+  execFileSync(process.execPath, [path.join(root, "scripts/build.ts")], {
     cwd: root,
     stdio: "inherit",
   });
