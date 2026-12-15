@@ -7,7 +7,7 @@
 //   --only <names>    comma-separated pages, such as hello-world,splats (default all)
 //   --timeout <s>     seconds a page has to get ready (default 180)
 //   --shots <dir>     also write a PNG of each page's canvas there
-//   --single          the single-file builds (npm run build:single) instead, without Spark ports
+//   --single          the single-file builds (npm run build:single-file) instead, without Spark ports
 //   --lcc <url>       the LCC pages' samples folder, LCC2 ones from its lcc2/ sibling (default the hosted one)
 //   --spz <url>       the SPZ page's samples folder (default the hosted one)
 import { mkdirSync, writeFileSync } from "node:fs";

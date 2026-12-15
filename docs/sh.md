@@ -148,7 +148,7 @@ Types: `ShDegree` (1 to 4), `ShCodecName` (`"ext" | "packed"`), `ShTarget` (`ShC
 
 ## Costs
 
-The projection evaluates SH once per splat; the draw is unchanged. On Sutro (2.0M splats, SH3, Apple M3 Max, `node scripts/bench.mjs --matrix sh`), the projection's GPU time grew by:
+The projection evaluates SH once per splat; the draw is unchanged. On Sutro (2.0M splats, SH3, Apple M3 Max, `node test/bench/bench-gpu.ts --matrix sh`), the projection's GPU time grew by:
 
 | Storage | WebGPU | WebGL2 |
 |---|---:|---:|

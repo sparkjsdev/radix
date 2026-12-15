@@ -466,7 +466,7 @@ function pageHtml(name) {
 <link rel="icon" href="${ICON}">
 <link rel="stylesheet" href="../site.css">
 </head>
-<!-- Generated from docs/${name}.md by scripts/build-docs.mjs; edit the .md -->
+<!-- Generated from docs/${name}.md by scripts/build-docs.ts; edit the .md -->
 <body data-root="../" data-page="ref/${name}.html">
 <div class="ref">
 <nav class="ref-side">

@@ -293,14 +293,20 @@
       }
     },
     {
-      "files": ["scripts/**/*.mjs"],
+      "files": [
+        "scripts/**/*.ts",
+        "scripts/**/*.mjs",
+        "test/bench/bench-core.ts",
+        "test/bench/bench-gpu.ts",
+        "test/browser/visual/global-setup.ts"
+      ],
       "env": {
         "node": true
       }
     },
     // Functions these scripts pass to the page run in the browser
     {
-      "files": ["scripts/bench.mjs", "scripts/check-examples.mjs"],
+      "files": ["test/bench/bench-gpu.ts", "scripts/check-examples.mjs"],
       "globals": {
         "OffscreenCanvas": "readonly",
         "createImageBitmap": "readonly",

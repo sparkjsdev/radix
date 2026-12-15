@@ -134,7 +134,7 @@ The tests sit in a file per module they check, in the folders of `src/`, such as
 
 ## test:visual: rendered images against the base commit
 
-`npm run test:visual` (`test/browser/visual/`) draws seeded scenes with the ewa and raygs projection methods twice in one Chrome page, once with the working tree's `src/` and once with the base commit's, as the `visual-webgpu` and `visual-webgpu-gl` instances, and compares the images. The base is `VISUAL_BASE`, by default the commit where the branch left `main` (`git merge-base HEAD main`), and `scripts/visual-base.mjs` extracts its `src/` into `build/visual-base/` before the run. A comparison fails when its PSNR over the whole image or over its worst 32×32 tile, over all four channels, is below 48.1 dB, the score of one level of error in every channel, and then writes the base, head and difference images to `build/visual/<backend>/`, with the worst tile outlined in red on the difference. A scene the base cannot draw is skipped with the base's error. The scenes:
+`npm run test:visual` (`test/browser/visual/`) draws seeded scenes with the ewa and raygs projection methods twice in one Chrome page, once with the working tree's `src/` and once with the base commit's, as the `visual-webgpu` and `visual-webgpu-gl` instances, and compares the images. The base is `VISUAL_BASE`, by default the commit where the branch left `main` (`git merge-base HEAD main`), and `test/browser/visual/global-setup.ts` extracts its `src/` into `build/visual-base/` before the run. A comparison fails when its PSNR over the whole image or over its worst 32×32 tile, over all four channels, is below 48.1 dB, the score of one level of error in every channel, and then writes the base, head and difference images to `build/visual/<backend>/`, with the worst tile outlined in red on the difference. A scene the base cannot draw is skipped with the base's error. The scenes:
 
 - A crowd of 20,000 overlapping splats of random size, rotation, color and opacity.
 - A fan of splats 100 times longer than wide, and splats smaller than a pixel on a jittered grid.
@@ -152,7 +152,7 @@ On a pull request, the macOS job compares with the commit the pull request merge
 
 ## The docs check
 
-`npm run docs` (`scripts/build-docs.mjs`) writes the HTML version of every page to `docs/ref/`, which is gitignored; `npm run build` runs it too. `npm run test:docs` (`--check`) writes the pages and fails when:
+`npm run docs` (`scripts/build-docs.ts`) writes the HTML version of every page to `docs/ref/`, which is gitignored; `npm run build` runs it too. `npm run test:docs` (`--check`) writes the pages and fails when:
 
 - a relative link or `#anchor` in any `.md` page or docs `.html` page does not resolve (anchors follow GitHub's heading ids);
 - an export of a Radix `index.ts` appears on no `.md` page, in inline code or in a code block.
@@ -164,14 +164,14 @@ On a pull request, the macOS job compares with the commit the pull request merge
 | `npm run build` | `dist/`, the example pages (`build/examples/`), the benchmark page (`build/bench/`) and `docs/ref/` |
 | `npm run watch` | rebuild the library, the example pages and `docs/ref/` as files change |
 | `npm run build:examples` / `npm run build:bench` | the example pages alone / the benchmark page alone |
-| `npm run build:single` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
-| `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single` first), served on port 8002 |
+| `npm run build:single-file` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
+| `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single-file` first), served on port 8002 |
 | `npm start` | http-server on the repo root, port 8000 |
 | `npm run start:lan` | `npm start` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
 | `npm run lint:fix` | oxlint's fixes |
 | `npm run format` | lay out TypeScript, JavaScript, JSON, CSS and YAML with oxfmt |
-| `npm run convert:ply -- <in.ply> <out.rdx>` | convert a PLY past Node's 2 GiB read limit into one RDX file |
+| `npm run generate:rdx -- <in.ply> <out.rdx>` | convert a PLY past Node's 2 GiB read limit into one RDX file |
 
 ## Benchmarks
 
-Performance is measured by benchmarks rather than by the checks: `npm run bench:core` (core benchmarks in Node, on files in `splats/` or given with `--file`) and `npm run bench -- --matrix <name>` (`/build/bench/index.html` in headless Chrome, on the hosted samples). A summary of the results is in [performance.md](performance.md). Radix is compared with SparkJS and PlayCanvas on the same scenes and camera paths in [bench.html](bench.html), the summary, and [bench-report.html](bench-report.html), every result.
+Performance is measured by benchmarks rather than by the checks: `npm run bench:core` (core benchmarks in Node, on files in `splats/` or given with `--file`) and `npm run bench:gpu -- --matrix <name>` (`/build/bench/index.html` in headless Chrome, on the hosted samples). A summary of the results is in [performance.md](performance.md). Radix is compared with SparkJS and PlayCanvas on the same scenes and camera paths in [bench.html](bench.html), the summary, and [bench-report.html](bench-report.html), every result.

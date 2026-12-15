@@ -5,7 +5,7 @@ import { copyFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
-import { inlineWorkerPlugin } from "./inline-worker-plugin.mjs";
+import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outdir = path.join(root, "build/bench");

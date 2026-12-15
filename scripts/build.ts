@@ -9,7 +9,7 @@ import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
-import { inlineWorkerPlugin } from "./inline-worker-plugin.mjs";
+import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
@@ -74,7 +74,7 @@ const options = {
 };
 
 const buildDocs = () =>
-  execFileSync(process.execPath, ["scripts/build-docs.mjs"], {
+  execFileSync(process.execPath, ["scripts/build-docs.ts"], {
     stdio: "inherit",
   });
 
@@ -85,7 +85,7 @@ if (process.argv.includes("--watch")) {
   await context.watch();
   await copyNotices();
   console.log("Watching dist/radix.module.js...");
-  const { watchExamples } = await import("./build-examples.mjs");
+  const { watchExamples } = await import("./build-examples.ts");
   await watchExamples();
   buildDocs();
   let timer;
@@ -106,8 +106,8 @@ if (process.argv.includes("--watch")) {
     "Built dist/radix.module.js, dist/radix-core.module.js and dist/types/",
   );
   if (!libOnly) {
-    const { buildExamples } = await import("./build-examples.mjs");
-    const { buildBench } = await import("./build-bench.mjs");
+    const { buildExamples } = await import("./build-examples.ts");
+    const { buildBench } = await import("./build-bench.ts");
     await buildExamples();
     await buildBench();
     buildDocs();

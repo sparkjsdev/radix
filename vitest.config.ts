@@ -1,8 +1,8 @@
 import { playwright } from "@vitest/browser-playwright";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
-import { inlineWorkerVitePlugin } from "./scripts/inline-worker-plugin.mjs";
-import { BASE_DIR } from "./scripts/visual-base.mjs";
+import { inlineWorkerVitePlugin } from "./scripts/inline-worker-plugin.ts";
+import { BASE_DIR } from "./test/browser/visual/global-setup.ts";
 
 const report = Boolean(process.env.VISUAL_REPORT);
 
@@ -74,7 +74,7 @@ export default defineConfig({
         test: {
           name: "visual",
           include: ["test/browser/visual/**/*.test.ts"],
-          globalSetup: ["scripts/visual-base.mjs"],
+          globalSetup: ["test/browser/visual/global-setup.ts"],
           fileParallelism: false,
           testTimeout: 30_000,
           browser: {

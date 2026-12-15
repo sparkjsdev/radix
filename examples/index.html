@@ -203,7 +203,7 @@
         `<div class="links"><a href="${url(path, query)}">${label}</a>${gl(path, query)}${note ? `<span class="muted">${note}</span>` : ""}</div>`).join("");
       row.innerHTML = `<div><b>${title}</b></div><div>${text}${items}</div>`;
       list.append(row);
-      // The single-file build (npm run build:single), when there is one
+      // The single-file build (npm run build:single-file), when there is one
       const folder = links[0][1].split("/")[0];
       const single = `./${folder}/${folder}.html`;
       fetch(single, { method: "HEAD" }).then((response) => {

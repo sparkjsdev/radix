@@ -10,8 +10,9 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 - `docs/`: the docs (Markdown, the generated `ref/`, and the HTML guide).
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
 - `test/`: the GPU checks and the image comparison (`test/browser/`,
-  Vitest in Chrome) and the benchmark page (`test/bench/`).
-- `scripts/`: builds, checks and benchmarks (`package.json` lists them).
+  Vitest in Chrome), and the benchmark page and the benchmarks
+  (`test/bench/`).
+- `scripts/`: builds and checks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
   from the root), `build/examples/`, `build/bench/`,
@@ -62,7 +63,7 @@ in plain technical English: whole sentences, headings that say what a section
 covers, no slogans, "X, not Y" contrasts, intensifiers, or empty callout
 labels ("Summary:", "Result:").
 
-`npm run docs` (`scripts/build-docs.mjs`, also run by
+`npm run docs` (`scripts/build-docs.ts`, also run by
 `build`) writes `docs/ref/*.html` from the Markdown (generated
 and gitignored: do not edit `ref/`); `npm run test:docs` writes
 them and fails on a broken relative link or anchor in any `.md` or `.html`
@@ -250,16 +251,16 @@ it does not always get a runner.
   when the camera moves or turns in the splats' frame; it copies what it
   needs from other pages rather than importing them; query parameters in
   its `main.ts` header), the benchmark page `test/bench/` (`/build/bench/index.html`,
-  bundled the same way, driven by `npm run bench` over the hosted samples) and the WebXR page
+  bundled the same way, driven by `npm run bench:gpu` over the hosted samples) and the WebXR page
   `examples/xr/` (`/build/examples/xr/index.html`: WebGPU XR with the GPU sort, or
   the WebGL2 backend's XR with the worker sort through one view of the
   page's key for every camera it renders; switched in place by
   `radixXr.configure`, so an emulator-paired tab never reloads).
-  `npm run convert:ply` streams PLY files past 2 GiB into RDX.
+  `npm run generate:rdx` streams PLY files past 2 GiB into RDX.
 - `examples/`: TypeScript sources of static pages on the
   `dist/radix.module.js` bundle. `npm run build`
   (`npm run watch` too) builds the bundle and runs
-  `scripts/build-examples.mjs`, which strips each `.ts` file's types
+  `scripts/build-examples.ts`, which strips each `.ts` file's types
   (Node's `module.stripTypeScriptTypes`: lines and columns stay put, no
   source maps) and copies everything else into `build/examples/`
   (HTML with page-relative import maps; links name `index.html`, never a
@@ -292,7 +293,7 @@ it does not always get a runner.
   the file back. Files with a coordinate-system record other than RUB are
   converted to RUB (`Axes.convert`). All samples are y-up, so there is no
   flip (`?flip=1` for y-down files).
-- Hosted data: dated GCS folders (`scripts/data.mjs`) hold every example's
+- Hosted data: dated GCS folders (`scripts/hosted-data.ts`) hold every example's
   data in a subfolder (`rdx/`,
   `rdx-sh/`, `spz/`, `sogs/`, `lcc/`, `lcc2/`, `doom/`, `quake/`). Files in a
   dated folder are never replaced, so the pages' addresses (the catalogs,
@@ -349,7 +350,7 @@ it does not always get a runner.
     worker sort on WebGPU). ELK loads as a classic script from
     `node_modules/elkjs/lib/` (the site copies it).
   - `examples/doom/` and `examples/quake/` each hold a copy of `data.ts`
-    (`DATA_ROOT`: the dated GCS folder of `scripts/data.mjs`,
+    (`DATA_ROOT`: the dated GCS folder of `scripts/hosted-data.ts`,
     rewritten by the site build for its `--data`; `dataBase(name)`, honoring
     `?data=` (a copy elsewhere);
     `fetchData(url)`, whose
@@ -491,9 +492,9 @@ it does not always get a runner.
   shows those under a vote (`remixes/fresh.ts`): for another round, put new
   ones there and raise `ROUND` in `lessons/remix.ts`, then move the ones
   voted up to `kept.ts`.
-- Static site: `npm run build:site` (`scripts/build-site.mjs`)
+- Static site: `npm run build:site` (`scripts/build-site.ts`)
   builds `build/site/` (gitignored), one folder to preview
-  (`npm run preview`, :8002, `scripts/site.types` serves
+  (`npm run preview`, :8002, `scripts/preview-mime.types` serves
   sources as text) and copy to any static host: the bundle and built examples,
   the docs, every `src/` and `examples/` `.ts` and each repo file the docs
   link to (raw and as a highlighted `<file>.html` page with a file tree,
@@ -510,7 +511,7 @@ it does not always get a runner.
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
   `RADIX_DATA_URL`. `npm run test:e2e -- --base http://localhost:8002`
-  checks the site's pages. `npm run build:single` (`scripts/build-single.mjs`,
+  checks the site's pages. `npm run build:single-file` (`scripts/build-single-file.ts`,
   run by the site build) writes each example page but the Spark ports
   as one HTML file, `build/examples/<name>/<name>.html` (linked as
   "one file" from the examples index when it exists): esbuild bundles
@@ -664,7 +665,7 @@ it does not always get a runner.
 Measured on an Apple M3 Max: the draw is
 60-85% of a WebGPU frame; inside scenes the ray methods (3dgut, htgs) cost
 4-25x ewa (splats around the camera cover the screen). Rerun the
-`npm run bench` matrices before and after a change that could move a frame (`--compare` checks
+`npm run bench:gpu` matrices before and after a change that could move a frame (`--compare` checks
 the images), with the GPU otherwise idle. Core benchmarks run from an
 esbuild bundle (`npm run bench:core`), never `tsx`: its `keepNames`
 wraps every closure and skews hot loops. Hot loops in decoders reuse one

@@ -1,5 +1,5 @@
 // The viewer's sample scenes, on Google Cloud Storage: LCC v1 in lcc/ and
-// LCC2 in lcc2/, in the dated folders scripts/data.mjs names (LCC_URL,
+// LCC2 in lcc2/, in the dated folders scripts/hosted-data.ts names (LCC_URL,
 // LCC2_URL follow it). ?lcc= reads the v1 samples elsewhere, and the LCC2
 // ones beside them (its lcc2/ sibling) unless ?lcc2= says otherwise. LCC scenes
 // are Z-up and turned upright by rotateX(-90 degrees); the scenes converted
@@ -37,7 +37,7 @@ export interface LccSample {
   walk?: Partial<WalkSettings> | false;
 }
 
-// The dated folders on GCS (scripts/data.mjs RADIX_FOLDER_VERSIONS)
+// The dated folders on GCS (scripts/hosted-data.ts RADIX_FOLDER_VERSIONS)
 const GCS = "https://storage.googleapis.com/forge-dev-public/asundqui/radix";
 export const LCC_URL = `${GCS}/261012/lcc`;
 export const LCC2_URL = `${GCS}/261012/lcc2`;
