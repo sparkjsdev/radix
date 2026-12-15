@@ -7,7 +7,12 @@ import {
   Splats,
   type Vec3,
 } from "@sparkjsdev/radix/core";
-import { fileSource, COMPRESSED_BOUNDS } from "./helpers.js";
+import {
+  expectEachRejected,
+  fileSource,
+  replaceText,
+  COMPRESSED_BOUNDS,
+} from "./helpers.js";
 
 test("compressed PLY round trip in table order", async () => {
   const source = fileSource(3000, false);
@@ -186,4 +191,20 @@ test("compressed PLY of older SuperSplat files: no color ranges, an sh element",
   });
   expect(loaded.meta.compressed, "meta.compressed").toBe(true);
   expect(Sh.find(loaded.bundles)?.degree, "SH degree").toBe(1);
+});
+
+test("compressed PLY rejects broken files: cut short, too few chunks, a missing chunk property", async () => {
+  const file = CompressedPlyFile.write(fileSource(1000, false), {
+    sort: false,
+  });
+  await expectEachRejected(PlyFile.read, [
+    ["cut in the splats", file.slice(0, Math.floor(file.byteLength / 2))],
+    ["cut by one byte", file.slice(0, -1)],
+    ["3 chunks for 4", replaceText(file, "element chunk 4", "element chunk 3")],
+    ["no min_x", replaceText(file, "float min_x", "float min_q")],
+    [
+      "one splat more than the file holds",
+      replaceText(file, "element vertex 1000", "element vertex 1001"),
+    ],
+  ]);
 });

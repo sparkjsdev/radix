@@ -6,7 +6,12 @@ import {
   Splats,
   defineBundle,
 } from "@sparkjsdev/radix/core";
-import { compare, INDICES } from "./helpers.js";
+import {
+  compare,
+  expectEachRejected,
+  INDICES,
+  replaceText,
+} from "./helpers.js";
 
 const CHUNK = 4096 * 4;
 const COUNT = 70000; // 5 chunks of CHUNK, the last one partial
@@ -108,6 +113,23 @@ test("rdx chunked, decoded out of order", async () => {
   }
   expect(chunks.length, "chunks").toBe(5);
   expect(target).toMatchRdxSource(source);
+});
+
+test("rdx rejects broken files: cut short, edited magic, version and chunk count", async () => {
+  const file = await RdxFile.encode(rdxSource(), { chunkSize: CHUNK });
+  await expectEachRejected(RdxFile.decode, [
+    ["cut in the header", file.slice(0, 60)],
+    ["cut in a chunk", file.slice(0, Math.floor(file.byteLength / 2))],
+    // Payloads are padded to 16 bytes, so a shorter cut may remove padding only
+    ["cut by 16 bytes", file.slice(0, -16)],
+    ["magic", replaceText(file, "RDXH", "RDXX")],
+    ["version", replaceText(file, '"version":1', '"version":2')],
+    ["chunk magic", replaceText(file, "RDXC", "RDXX")],
+    [
+      "chunk count",
+      replaceText(file, '"start":0,"count":16384', '"start":0,"count":16385'),
+    ],
+  ]);
 });
 
 test("rdx default chunk size and bad sizes", async () => {

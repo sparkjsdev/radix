@@ -189,6 +189,35 @@ export function fileSource(count: number, withTree: boolean) {
   return data;
 }
 
+export function replaceText(
+  file: Uint8Array,
+  text: string,
+  replacement: string,
+): Uint8Array<ArrayBuffer> {
+  // latin1 decodes each byte to one character, so the index is a byte offset
+  const at = new TextDecoder("latin1").decode(file).indexOf(text);
+  if (at < 0) {
+    throw new Error(`The file holds no ${text}`);
+  }
+  const by = new TextEncoder().encode(replacement);
+  const out = new Uint8Array(file.byteLength - text.length + by.byteLength);
+  out.set(file.subarray(0, at));
+  out.set(by, at);
+  out.set(file.subarray(at + text.length), at + by.byteLength);
+  return out;
+}
+
+export async function expectEachRejected(
+  read: (bytes: Uint8Array<ArrayBuffer>) => Promise<unknown>,
+  files: [string, Uint8Array<ArrayBuffer>][],
+) {
+  for (const [name, bytes] of files) {
+    // .rejects drops the file's name when the promise resolves
+    const error = await read(bytes).catch((e: unknown) => e);
+    expect(error, name).toBeInstanceOf(Error);
+  }
+}
+
 function sameTree(a: ArrayData, b: ArrayData) {
   const [ta, tb] = [Splats.findLodTree(a), Splats.findLodTree(b)];
   if (!ta || !tb) {
