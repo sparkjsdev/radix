@@ -1,6 +1,6 @@
 # Checks
 
-Radix has four sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, a comparison of rendered images with the base commit's, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks and docs, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and on macOS the visual tests, on pull requests only, then the GPU checks, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
+Radix has four sets of checks: core checks in Node (no browser), GPU checks in the browser on both backends, a comparison of rendered images with the base commit's, and a check of these docs. Performance is measured separately, by the benchmarks at the end. GitHub Actions runs the types, lint, layout, core checks, docs and the site build, a step each, on every pull request to `main` and every push to it (`.github/workflows/ci-linux.yml`), and on macOS the visual tests, on pull requests only, then the GPU checks, a step per backend (`.github/workflows/ci-macos.yml`). The macOS job does not block a merge, as it does not always get a runner.
 
 | What | Command | Needs |
 |---|---|---|
