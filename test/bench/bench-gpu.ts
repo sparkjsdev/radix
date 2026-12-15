@@ -20,6 +20,7 @@
 //     --rounds <n>      passes over all variants (default 3)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright-core";
 import { RADIX_DATA_URL, radixUrl } from "../../scripts/hosted-data.ts";
 
@@ -110,23 +111,30 @@ interface Failure {
   error: string;
 }
 
-const args = process.argv.slice(2);
-function option(name: string): string | undefined;
-function option(name: string, fallback: string): string;
-function option(name: string, fallback?: string) {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : fallback;
-}
-const base = option("--base", "http://localhost:8000");
+const { values } = parseArgs({
+  options: {
+    base: { type: "string", default: "http://localhost:8000" },
+    label: { type: "string" },
+    matrix: { type: "string", default: "baseline" },
+    only: { type: "string" },
+    frames: { type: "string" },
+    compare: { type: "string" },
+    headed: { type: "boolean", default: false },
+    counts: { type: "string" },
+    valid: { type: "string", default: "0.9" },
+    gpu: { type: "string", default: "webgpu" },
+    rounds: { type: "string", default: "3" },
+  },
+});
+const base = values.base;
 const samples = `${RADIX_DATA_URL}rdx/`;
-const matrixName = option("--matrix", "baseline");
-const only = option("--only") ? new RegExp(option("--only")!) : undefined;
-const label = option(
-  "--label",
-  `${matrixName}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`,
-);
-const compare = option("--compare");
-const frames = Number(option("--frames", "180"));
+const matrixName = values.matrix;
+const only = values.only ? new RegExp(values.only) : undefined;
+const label =
+  values.label ??
+  `${matrixName}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
+const compare = values.compare;
+const frames = Number(values.frames ?? 180);
 const outDir = path.resolve("recordings/bench");
 
 // Still views are in world space, after the flip. An "object" path orbits the
@@ -296,12 +304,10 @@ async function sortMain() {
     await page.waitForFunction(() => "radixBench" in window, null, {
       timeout: 60000,
     });
-    const counts = option("--counts")
-      ? option("--counts")!.split(",").map(Number)
-      : undefined;
+    const counts = values.counts?.split(",").map(Number);
     const rows = await page.evaluate(
       (options) => window.radixBench.sortBench(options),
-      { counts, valid: Number(option("--valid", "0.9")) },
+      { counts, valid: Number(values.valid) },
     );
     await mkdir(outDir, { recursive: true });
     await writeFile(
@@ -326,7 +332,7 @@ async function sortMain() {
 }
 
 async function shMain() {
-  const gpu = option("--gpu", "webgpu");
+  const gpu = values.gpu;
   const url = `${radixUrl("rdx-sh")}sutro-2m.rdx`;
   const browser = await chromium.launch({
     channel: "chrome",
@@ -349,8 +355,8 @@ async function shMain() {
       (options) => window.radixBench.shBench(options),
       {
         url,
-        frames: Number(option("--frames", "60")),
-        rounds: Number(option("--rounds", "3")),
+        frames: Number(values.frames ?? 60),
+        rounds: Number(values.rounds),
       },
     );
     await mkdir(outDir, { recursive: true });
@@ -393,7 +399,7 @@ async function main() {
   await mkdir(path.join(outDir, label), { recursive: true });
   const browser = await chromium.launch({
     channel: "chrome",
-    headless: !args.includes("--headed"),
+    headless: !values.headed,
     args: [
       "--enable-unsafe-webgpu",
       "--enable-webgpu-developer-features",

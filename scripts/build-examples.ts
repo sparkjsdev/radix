@@ -16,6 +16,7 @@ import {
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SOURCE = path.join(root, "examples");
@@ -129,5 +130,8 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  await (process.argv.includes("--watch") ? watchExamples() : buildExamples());
+  const { values } = parseArgs({
+    options: { watch: { type: "boolean", default: false } },
+  });
+  await (values.watch ? watchExamples() : buildExamples());
 }

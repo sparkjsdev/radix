@@ -6,6 +6,7 @@
 //   --rounds <n>    timed sort rounds (default 15)
 //   --json <path>   also write the results as JSON
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import {
   SortKeys,
   SplatFiles,
@@ -29,15 +30,18 @@ const CORPUS = [
 // readFileSync's limit
 const MAX_FILE = 2 ** 31 - 1;
 
-const args = process.argv.slice(2);
-const option = (name: string) => {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : undefined;
-};
-const files = args.flatMap((arg, i) => (args[i - 1] === "--file" ? [arg] : []));
-const only = option("--only");
-const rounds = Number(option("--rounds") ?? 15);
-const jsonPath = option("--json");
+const { values } = parseArgs({
+  options: {
+    file: { type: "string", multiple: true, default: [] },
+    only: { type: "string" },
+    rounds: { type: "string", default: "15" },
+    json: { type: "string" },
+  },
+});
+const files = values.file;
+const only = values.only;
+const rounds = Number(values.rounds);
+const jsonPath = values.json;
 const results: Record<string, unknown[]> = {
   load: [],
   encode: [],
