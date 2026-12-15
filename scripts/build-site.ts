@@ -512,7 +512,7 @@ await writeFile(
 );
 
 // Doom's and Quake's data from GCS, or from --data
-const dataLine = /^export const DATA_ROOT = .*$/m;
+const dataLine = /^export const DATA_ROOT =[^;]*;/m;
 for (const page of ["doom", "quake"]) {
   const dataJs = path.join(SITE, `build/examples/${page}/data.js`);
   const dataJsText = await readFile(dataJs, "utf8");
