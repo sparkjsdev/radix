@@ -15,10 +15,9 @@ import {
 } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 export const SOURCE = path.join(root, "examples");
 export const OUTPUT = path.join(root, "build/examples");
 
@@ -126,10 +125,7 @@ process.on(
   (warning) => warning.name !== "ExperimentalWarning" && console.warn(warning),
 );
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const { values } = parseArgs({
     options: { watch: { type: "boolean", default: false } },
   });

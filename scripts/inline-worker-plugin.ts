@@ -1,9 +1,8 @@
 import esbuild, { type Plugin } from "esbuild";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Plugin as VitePlugin } from "vitest/config";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const INLINE = /\?(worker|module)&inline$/;
 
 interface InlineOptions {

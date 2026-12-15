@@ -3,11 +3,10 @@
 //   npm run build:bench
 import { copyFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const outdir = path.join(root, "build/bench");
 
 export async function buildBench() {
@@ -29,9 +28,6 @@ export async function buildBench() {
   console.log("Built build/bench/");
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   await buildBench();
 }

@@ -1,8 +1,10 @@
 // Vitest's global setup for npm run test:visual: extracts the base commit's src/ into build/visual-base/
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
 
-export const BASE_DIR = "build/visual-base";
+const root = path.resolve(import.meta.dirname, "../../..");
+export const BASE_DIR = path.join(root, "build/visual-base");
 
 export default function setup() {
   const base =

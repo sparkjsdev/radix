@@ -7,12 +7,11 @@ import { execFileSync } from "node:child_process";
 import { watch } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import esbuild, { type BuildOptions } from "esbuild";
 import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 process.chdir(root);
 
 const CORE = "dist/radix-core.module.js";
