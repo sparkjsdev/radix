@@ -666,9 +666,9 @@ Measured on an Apple M3 Max: the draw is
 60-85% of a WebGPU frame; inside scenes the ray methods (3dgut, htgs) cost
 4-25x ewa (splats around the camera cover the screen). Rerun the
 `npm run bench:gpu` matrices before and after a change that could move a frame (`--compare` checks
-the images), with the GPU otherwise idle. Core benchmarks run from an
-esbuild bundle (`npm run bench:core`), never `tsx`: its `keepNames`
-wraps every closure and skews hot loops. Hot loops in decoders reuse one
+the images), with the GPU otherwise idle. Core benchmarks run in plain
+`node` on the built core bundle (`npm run bench:core`), never `tsx`: its
+`keepNames` wraps every closure and skews hot loops. Hot loops in decoders reuse one
 record (no object or array literals per splat) and avoid `Math.hypot`.
 
 ## Data model

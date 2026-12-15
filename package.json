@@ -46,7 +46,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "bench:core": "esbuild test/bench/bench-core.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/bench-core.mjs --log-level=warning && node --max-old-space-size=16384 node_modules/.cache/bench-core.mjs",
+    "bench:core": "node scripts/build.ts --lib-only && node --max-old-space-size=16384 test/bench/bench-core.ts",
     "bench:gpu": "node test/bench/bench-gpu.ts",
     "build": "node scripts/build.ts",
     "build:bench": "node scripts/build-bench.ts",
@@ -57,7 +57,7 @@
     "docs:deploy": "node scripts/publish-docs.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "generate:rdx": "esbuild scripts/generate-rdx.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/generate-rdx.mjs --log-level=warning && node --max-old-space-size=16384 node_modules/.cache/generate-rdx.mjs",
+    "generate:rdx": "node scripts/build.ts --lib-only && node --max-old-space-size=16384 scripts/generate-rdx.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "prepare": "node scripts/build.ts --lib-only",
