@@ -67,12 +67,13 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project webgpu --project webgpu-gl",
     "test:docs": "node scripts/build-docs.ts --check",
-    "test:e2e": "node scripts/check-examples.mjs",
+    "test:e2e": "playwright test",
     "test:visual": "vitest run --project visual-webgpu --project visual-webgpu-gl",
     "typecheck": "tsc -p tsconfig.lib.json --noEmit --declaration false --emitDeclarationOnly false && tsc -p tsconfig.core.json && tsc -p tsconfig.examples.json && tsc -p tsconfig.test.json && tsc -p tsconfig.scripts.json",
     "watch": "node scripts/build.ts --watch"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tweakpane/core": "^2.0.5",
     "@tweakpane/plugin-essentials": "^0.2.1",
     "@types/node": "^26.6.12",

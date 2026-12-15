@@ -39,7 +39,7 @@ input {
   width: 100%;
   height: 100%;
   touch-action: none;
-  /* Stays visible when check-examples.mjs hides the rest for a screenshot */
+  /* Stays visible when test/e2e/examples.spec.ts hides the rest for a screenshot */
   visibility: visible;
 }
 

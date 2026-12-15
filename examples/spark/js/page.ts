@@ -1,4 +1,4 @@
-// The page around a Spark port; scripts/check-examples.mjs reads window.example
+// The page around a Spark port; test/e2e/examples.spec.ts reads window.example
 import type * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { createRenderer, getGpuCaps } from "@sparkjsdev/radix";

@@ -6,3 +6,5 @@ recordings/
 /splats/
 .vitest/
 /docs/ref/
+test-results/
+playwright-report/
