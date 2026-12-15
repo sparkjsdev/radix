@@ -2,11 +2,7 @@ node_modules/
 dist/
 build/
 .DS_Store
-# Recordings from the bench:gpu script
 recordings/
-# Local splat files for the benchmarks and generate:rdx
 /splats/
-# Vitest's reports, such as npm test -- --reporter=json
 .vitest/
-# The docs' reference pages (scripts/build-docs.ts, run by npm run build)
 /docs/ref/
