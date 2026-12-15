@@ -109,7 +109,7 @@ writeFileSync("scene.spz", await SplatFiles.encode(splats, "spz"));
 
 The docs are the Markdown pages in `docs/`, listed in [docs/overview.md](docs/overview.md).
 
-To build and serve the docs and the examples from a checkout, use Node 22.15 or newer:
+To build and serve the docs and the examples from a checkout, use Node 26, the version in `.nvmrc` (`nvm use` switches to it):
 
 ```sh
 npm install
