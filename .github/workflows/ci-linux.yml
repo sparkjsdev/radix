@@ -39,3 +39,6 @@ jobs:
 
       - name: Docs
         run: npm run test:docs
+
+      - name: Site
+        run: npm run build:site
