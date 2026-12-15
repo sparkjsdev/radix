@@ -646,7 +646,7 @@ async function sortBench({
     sorter.dispose();
     arrays.dispose();
   }
-  return rows;
+  return { backend: caps.backend, timestamps: profiler.supported, rows };
 }
 
 // From run()'s default still view. Ordered labels share palette entries with

@@ -251,7 +251,8 @@ it does not always get a runner.
   when the camera moves or turns in the splats' frame; it copies what it
   needs from other pages rather than importing them; query parameters in
   its `main.ts` header), the benchmark page `test/bench/` (`/build/bench/index.html`,
-  bundled the same way, driven by `npm run bench:gpu` over the hosted samples) and the WebXR page
+  bundled the same way, built, served and driven by `npm run bench:gpu` over the hosted samples
+  or their copies in `splats/`) and the WebXR page
   `examples/xr/` (`/build/examples/xr/index.html`: WebGPU XR with the GPU sort, or
   the WebGL2 backend's XR with the worker sort through one view of the
   page's key for every camera it renders; switched in place by
