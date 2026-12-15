@@ -4,7 +4,7 @@ Radix has four sets of checks: core checks in Node (no browser), GPU checks in t
 
 | What | Command | Needs |
 |---|---|---|
-| core checks | `npm test` | Node 22.15 or newer, whose zstd the checks compare against |
+| core checks | `npm test` | Node 26, the version in `.nvmrc` |
 | GPU checks, both backends | `npm run test:browser` | Chrome |
 | GPU checks, one backend | `npx vitest run --project webgpu` or `--project webgpu-gl` | Chrome |
 | images against the base commit, both backends | `npm run test:visual` | Chrome and the base commit in git |
