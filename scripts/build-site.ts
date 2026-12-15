@@ -49,15 +49,15 @@ const MODULES = [
 const SOURCE = /\.(ts|mjs|js|md)$/;
 const CODE = /\.(ts|mjs|js)$/;
 
-const posix = (file) => file.split(path.sep).join("/");
-const escapeHtml = (text) =>
+const posix = (file: string) => file.split(path.sep).join("/");
+const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const isFile = (file) => existsSync(file) && statSync(file).isFile();
+const isFile = (file: string) => existsSync(file) && statSync(file).isFile();
 
-async function listFiles(dir) {
+async function listFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = await Promise.all(
-    entries.map((entry) => {
+    entries.map(async (entry) => {
       const file = path.join(dir, entry.name);
       return entry.isDirectory() ? listFiles(file) : [file];
     }),
@@ -65,11 +65,11 @@ async function listFiles(dir) {
   return files.flat();
 }
 
-async function copy(from) {
+async function copy(from: string) {
   await cp(path.join(root, from), path.join(SITE, from), { recursive: true });
 }
 
-const git = (...args) => {
+const git = (...args: string[]) => {
   try {
     return execFileSync("git", args, {
       cwd: root,
@@ -82,7 +82,7 @@ const git = (...args) => {
 };
 
 // Files git tracks and those built from them, such as the ignored docs/ref/ pages, go in the site
-function published(file, tracked) {
+function published(file: string, tracked: Set<string>) {
   if (file.startsWith("build/examples/")) {
     const source = file.slice("build/".length);
     const page = source.match(/^examples\/([^/]+)\/\1\.html$/)?.[1];
@@ -96,7 +96,7 @@ function published(file, tracked) {
 }
 
 // A page's relative links, skipping template literals and code samples (<pre>)
-function linksOf(page) {
+function linksOf(page: string) {
   const html = page.replace(/<pre[\s>][\s\S]*?<\/pre>/g, "");
   const links = [];
   for (const match of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
@@ -114,7 +114,7 @@ function linksOf(page) {
     .filter(Boolean);
 }
 
-function importMapOf(html) {
+function importMapOf(html: string) {
   return [
     ...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g),
   ].flatMap((map) => Object.values<string>(JSON.parse(map[1]).imports ?? {}));
@@ -159,7 +159,7 @@ for (const entry of MODULES) {
 }
 
 // Of three/examples/jsm, the files the pages import and the files those import
-const jsm = new Set();
+const jsm = new Set<string>();
 for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter(
   (file) => file.endsWith(".js"),
 )) {
@@ -222,21 +222,27 @@ for (const file of sources) {
 
 // A highlighted page per source, with a tree of all of them
 
-// The sources as a folder tree: { name, folders, files }, a folder with one
-// subfolder and no files merged into it
-function treeOf(files) {
-  const top = { name: "", folders: new Map(), files: [] };
+interface Folder {
+  name: string;
+  folders: Map<string, Folder>;
+  files: string[];
+}
+
+// The sources as a folder tree, a folder with one subfolder and no files
+// merged into it
+function treeOf(files: Set<string>) {
+  const top: Folder = { name: "", folders: new Map(), files: [] };
   for (const file of [...files].sort()) {
     let node = top;
     for (const part of path.posix.dirname(file).split("/")) {
       if (!node.folders.has(part)) {
         node.folders.set(part, { name: part, folders: new Map(), files: [] });
       }
-      node = node.folders.get(part);
+      node = node.folders.get(part)!;
     }
     node.files.push(file);
   }
-  const merge = (node) => {
+  const merge = (node: Folder) => {
     node.folders.forEach(merge);
     if (node.folders.size === 1 && node.files.length === 0 && node.name) {
       const [only] = node.folders.values();
@@ -254,8 +260,8 @@ const tree = treeOf(sources);
 const ICON = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cellipse cx='6' cy='8' rx='5' ry='3' fill='%23f472b6' transform='rotate(-30 6 8)'/%3E%3Cellipse cx='10' cy='8' rx='5' ry='3' fill='%232dd4bf' fill-opacity='.8' transform='rotate(30 10 8)'/%3E%3C/svg%3E">`;
 
 // Top-level declarations (or Markdown headings) as [line, label]
-function outlineOf(file, lines) {
-  const outline = [];
+function outlineOf(file: string, lines: string[]) {
+  const outline: [number, string][] = [];
   lines.forEach((line, i) => {
     const match = file.endsWith(".md")
       ? line.match(/^#{1,3}\s+(.+)/)
@@ -273,7 +279,7 @@ function outlineOf(file, lines) {
 // build resolves them (.js for .ts in the examples, none for .ts or
 // /index.ts in the library), "@sparkjsdev/radix" and "@sparkjsdev/radix/core" as
 // the library's indexes
-function importTarget(file, specifier) {
+function importTarget(file: string, specifier: string) {
   if (specifier === "@sparkjsdev/radix") {
     return "src/index.ts";
   }
@@ -296,7 +302,7 @@ function importTarget(file, specifier) {
 
 // A line of escaped code with its import specifiers linked to their source
 // pages (comment lines left alone: a link would split the comment)
-function linkImports(file, line) {
+function linkImports(file: string, line: string) {
   if (/^\s*(\/\/|\/\*|\*)/.test(line)) {
     return line;
   }
@@ -317,7 +323,7 @@ function linkImports(file, line) {
 }
 
 // The built example page a source belongs to, if any
-function examplePageOf(file) {
+function examplePageOf(file: string) {
   const match = file.match(/^examples\/(.+)\/[^/]+$/);
   if (!match) {
     return undefined;
@@ -331,16 +337,16 @@ function examplePageOf(file) {
   return undefined;
 }
 
-function sourcePage(file, text) {
+function sourcePage(file: string, text: string) {
   const dir = path.posix.dirname(file);
-  const to = (target) =>
+  const to = (target: string) =>
     path.posix.relative(dir, target) || path.posix.basename(target);
   const lines = text.replace(/\n$/, "").split("\n");
   const outline = outlineOf(file, lines);
   const example = examplePageOf(file);
 
   // Folders open down to this file
-  const render = (node, prefix) =>
+  const render = (node: Folder, prefix: string): string =>
     [...node.folders.values()]
       .map((folder) => {
         const full = prefix ? `${prefix}/${folder.name}` : folder.name;
@@ -582,7 +588,7 @@ npm run preview      # http://localhost:8002/</code></pre>
 );
 
 // The single-file builds are not checked: their inline code holds no links
-const single = (page) =>
+const single = (page: string) =>
   /^build\/examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
 
 const broken = [];
@@ -593,7 +599,7 @@ for (const page of (await listFiles(SITE)).filter(
     !single(file),
 )) {
   const html = await readFile(page, "utf8");
-  const at = (link) =>
+  const at = (link: string) =>
     path.resolve(path.dirname(page), decodeURIComponent(link));
   // Links name files (a bucket serves no folder's index.html); the source
   // pages' import links sit in their code

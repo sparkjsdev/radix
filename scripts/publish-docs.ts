@@ -24,13 +24,13 @@ const BRANCH = "gh-pages";
 const REMOTE = "origin";
 const PUSH = !process.argv.includes("--no-push");
 
-const git = (args, cwd = ROOT) =>
+const git = (args: string[], cwd = ROOT) =>
   execFileSync("git", args, {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   }).trim();
-const succeeds = (args) => {
+const succeeds = (args: string[]) => {
   try {
     execFileSync("git", args, { cwd: ROOT, stdio: "ignore" });
     return true;

@@ -1,0 +1,21 @@
+{
+  // The scripts and the benchmarks, which Node runs by stripping their types,
+  // and the visual tests' setup, which Vitest runs in Node
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": true,
+    // DOM: the functions passed to page.evaluate run in the page
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.scripts.tsbuildinfo"
+  },
+  "include": [
+    "scripts/**/*.ts",
+    "test/bench/bench-core.ts",
+    "test/bench/bench-gpu.ts",
+    "test/browser/visual/global-setup.ts"
+  ]
+}

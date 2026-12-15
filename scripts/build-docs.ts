@@ -22,20 +22,20 @@ const REF = join(DOCS, "ref");
 const CHECK = process.argv.includes("--check");
 const ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cellipse cx='6' cy='8' rx='5' ry='3' fill='%23f472b6' transform='rotate(-30 6 8)'/%3E%3Cellipse cx='10' cy='8' rx='5' ry='3' fill='%232dd4bf' fill-opacity='.8' transform='rotate(30 10 8)'/%3E%3C/svg%3E`;
 
-const escapeHtml = (s) =>
+const escapeHtml = (s: string) =>
   s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-const toPosix = (p) => p.split("\\").join("/");
-const isExternal = (url) =>
+const toPosix = (p: string) => p.split("\\").join("/");
+const isExternal = (url: string) =>
   /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//");
 
 // Heading ids as GitHub makes them
 function slugger() {
   const seen = new Map();
-  return (text) => {
+  return (text: string) => {
     const base = text
       .toLowerCase()
       .trim()
@@ -48,17 +48,30 @@ function slugger() {
 }
 
 // The text of inline Markdown, as GitHub slugs it
-const plainText = (md) =>
+const plainText = (md: string) =>
   md
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/`+([^`]*)`+/g, "$1")
     .replace(/\*\*|__|\*|(?<!\w)_|_(?!\w)/g, "")
     .replace(/<[^>]+>/g, "");
 
-// ctx: { href(url) -> url, codeLink(text) -> url | undefined }
-function inline(md, ctx) {
-  const held = [];
-  const hold = (html) => `\uE000${held.push(html) - 1}\uE000`;
+interface Heading {
+  level: number;
+  id: string;
+  html: string;
+  text: string;
+}
+
+interface Context {
+  slug: (text: string) => string;
+  headings: Heading[];
+  href: (url: string) => string;
+  codeLink: (text: string) => string | undefined;
+}
+
+function inline(md: string, ctx: Context) {
+  const held: string[] = [];
+  const hold = (html: string) => `\uE000${held.push(html) - 1}\uE000`;
   // Code spans first, so nothing inside them is parsed
   let s = md.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, _ticks, body) => {
     const text =
@@ -103,9 +116,9 @@ const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const RAW = /^<(div|table|details|figure|section|p|img|svg|canvas|pre|hr)\b/i;
-const blank = (l) => /^\s*$/.test(l);
-const indentOf = (l) => l.match(/^ */)[0].length;
-const startsBlock = (l, next) =>
+const blank = (l: string) => /^\s*$/.test(l);
+const indentOf = (l: string) => l.match(/^ */)![0].length;
+const startsBlock = (l: string, next: string | undefined) =>
   FENCE.test(l) ||
   HEADING.test(l) ||
   RULE.test(l) ||
@@ -115,7 +128,7 @@ const startsBlock = (l, next) =>
   RAW.test(l.trim());
 
 // Split a table row on pipes outside code spans
-function cells(row) {
+function cells(row: string) {
   let s = row.trim();
   if (s.startsWith("|")) s = s.slice(1);
   if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
@@ -148,7 +161,7 @@ function cells(row) {
   return out;
 }
 
-function parseBlocks(lines, ctx) {
+function parseBlocks(lines: string[], ctx: Context): string {
   const out = [];
   let i = 0;
   while (i < lines.length) {
@@ -203,7 +216,8 @@ function parseBlocks(lines, ctx) {
             ? "right"
             : "",
       );
-      const style = (k) => (align[k] ? ` style="text-align: ${align[k]}"` : "");
+      const style = (k: number) =>
+        align[k] ? ` style="text-align: ${align[k]}"` : "";
       const rows = [];
       for (i += 2; i < lines.length && lines[i].trim().startsWith("|"); i++)
         rows.push(cells(lines[i]));
@@ -256,8 +270,8 @@ function parseBlocks(lines, ctx) {
   return out.join("\n");
 }
 
-function parseList(lines, i, ctx, out) {
-  const first = LIST.exec(lines[i]);
+function parseList(lines: string[], i: number, ctx: Context, out: string[]) {
+  const first = LIST.exec(lines[i])!;
   const base = first[1].length;
   const ordered = /\d/.test(first[2]);
   const start = ordered ? parseInt(first[2], 10) : 1;
@@ -334,7 +348,7 @@ const sources = new Map(
 // the first .md link of each list item as a page; every other page after them
 function sidebarGroups() {
   const lines = sources.get("overview")?.split("\n") ?? [];
-  const groups = [];
+  const groups: { title: string; pages: string[] }[] = [];
   let inPages = false;
   let inFence = false;
   for (const line of lines) {
@@ -353,7 +367,7 @@ function sidebarGroups() {
     const link = /^\s*[-*]\s.*?\]\(([\w-]+)\.md(?:#[^)]*)?\)/.exec(line);
     if (link && sources.has(link[1])) {
       if (groups.length === 0) groups.push({ title: "Pages", pages: [] });
-      const g = groups.at(-1);
+      const g = groups.at(-1)!;
       if (!groups.some((x) => x.pages.includes(link[1]))) g.pages.push(link[1]);
     }
   }
@@ -369,7 +383,7 @@ function sidebarGroups() {
 }
 
 // Ignored files, such as splats/, exist in some checkouts only, so ref/ never links them
-function gitIgnored(file) {
+function gitIgnored(file: string) {
   try {
     execFileSync("git", ["check-ignore", "-q", file], { cwd: ROOT });
     return true;
@@ -379,7 +393,7 @@ function gitIgnored(file) {
 }
 
 // The path from ref/ to a repo or src/ file named in inline code
-function codeLink(text) {
+function codeLink(text: string) {
   if (!/^[\w.-]+(\/[\w.-]+)+$/.test(text) || !/\.\w+$/.test(text))
     return undefined;
   for (const base of [ROOT, SRC]) {
@@ -391,7 +405,7 @@ function codeLink(text) {
 }
 
 // A .md page's link rewritten for ref/: pages to their .html, the rest relative to ref/
-function hrefFor(url) {
+function hrefFor(url: string) {
   if (isExternal(url) || url.startsWith("#")) return url;
   const [path, hash] = url.split(/(?=#)/);
   const target = resolve(DOCS, path);
@@ -404,9 +418,14 @@ function hrefFor(url) {
   return toPosix(relative(REF, target)) + (hash ?? "");
 }
 
-function render(name) {
-  const ctx = { slug: slugger(), headings: [], href: hrefFor, codeLink };
-  const body = parseBlocks(sources.get(name).split("\n"), ctx);
+function render(name: string) {
+  const ctx: Context = {
+    slug: slugger(),
+    headings: [],
+    href: hrefFor,
+    codeLink,
+  };
+  const body = parseBlocks(sources.get(name)!.split("\n"), ctx);
   const h1 = ctx.headings.find((h) => h.level === 1);
   return { body, headings: ctx.headings, title: h1 ? h1.text : name };
 }
@@ -414,13 +433,13 @@ function render(name) {
 const pages = new Map(mdNames.map((name) => [name, render(name)]));
 const groups = sidebarGroups();
 const order = groups.flatMap((g) => g.pages);
-const shortTitle = (name) => {
-  const t = pages.get(name).title.replace(/^Radix:?\s*/i, "");
+const shortTitle = (name: string) => {
+  const t = pages.get(name)!.title.replace(/^Radix:?\s*/i, "");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
 // A link whose text is its target's file name, [views.md](views.md), shows the page's title
-const titledLinks = (html) =>
+const titledLinks = (html: string) =>
   html.replace(
     /<a href="([\w-]+)\.html(#[^"]*)?">([\w-]+)\.md(#[^<]*)?<\/a>/g,
     (link, href, hash, text) =>
@@ -429,9 +448,9 @@ const titledLinks = (html) =>
         : link,
   );
 
-function pageHtml(name) {
-  const { headings, title } = pages.get(name);
-  const body = titledLinks(pages.get(name).body);
+function pageHtml(name: string) {
+  const { headings, title } = pages.get(name)!;
+  const body = titledLinks(pages.get(name)!.body);
   const side = groups
     .map(
       (g) =>
@@ -502,20 +521,22 @@ for (const [file, html] of outputs) {
     writeFileSync(path, html);
 }
 
-const idsOf = new Map();
-function ids(file) {
+const idsOf = new Map<string, Set<string>>();
+function ids(file: string) {
   if (!idsOf.has(file)) {
-    let set;
+    let set: Set<string>;
     if (file.startsWith(REF + "/") && outputs.has(basename(file)))
       set = new Set(
-        pages.get(basename(file, ".html")).headings.map((h) => h.id),
+        pages.get(basename(file, ".html"))!.headings.map((h) => h.id),
       );
     else if (
       file.endsWith(".md") &&
       dirname(file) === DOCS &&
       pages.has(basename(file, ".md"))
     )
-      set = new Set(pages.get(basename(file, ".md")).headings.map((h) => h.id));
+      set = new Set(
+        pages.get(basename(file, ".md"))!.headings.map((h) => h.id),
+      );
     else if (file.endsWith(".html") && existsSync(file))
       set = new Set(
         [...readFileSync(file, "utf8").matchAll(/\sid="([^"]+)"/g)].map(
@@ -525,12 +546,12 @@ function ids(file) {
     else set = new Set();
     idsOf.set(file, set);
   }
-  return idsOf.get(file);
+  return idsOf.get(file)!;
 }
 
 // Links to the built example pages are checked against their sources
 const BUILT_EXAMPLES = join(ROOT, "build/examples");
-function sourceOf(target) {
+function sourceOf(target: string) {
   return target.startsWith(BUILT_EXAMPLES + "/")
     ? join(ROOT, "examples", relative(BUILT_EXAMPLES, target)).replace(
         /\.js$/,
@@ -539,7 +560,7 @@ function sourceOf(target) {
     : target;
 }
 
-function checkLink(from, url, base) {
+function checkLink(from: string, url: string, base: string) {
   if (!url || isExternal(url) || url.includes("${")) return;
   const [path, hash] = url.startsWith("#") ? ["", url] : url.split(/(?=#)/);
   const target = sourceOf(path ? resolve(base, path) : from);
@@ -565,7 +586,7 @@ function checkLink(from, url, base) {
 for (const name of mdNames) {
   const from = join(DOCS, `${name}.md`);
   let inFence = false;
-  for (const line of sources.get(name).split("\n")) {
+  for (const line of sources.get(name)!.split("\n")) {
     if (FENCE.test(line)) inFence = !inFence;
     if (inFence) continue;
     const text = line.replace(/`[^`]*`/g, "");
@@ -584,12 +605,12 @@ for (const file of readdirSync(DOCS).filter((f) => f.endsWith(".html"))) {
 
 if (CHECK) {
   // Names in inline code, and in the code blocks
-  const documented = new Set();
-  const addNames = (text) =>
+  const documented = new Set<string>();
+  const addNames = (text: string) =>
     (text.match(/[A-Za-z_$][\w$]*/g) ?? []).forEach((n) => documented.add(n));
   for (const name of mdNames) {
     const prose = sources
-      .get(name)
+      .get(name)!
       .replace(
         /^(\s*)(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\s*\2[`~]*\s*$/gm,
         (_, _indent, _fence, code) => {
