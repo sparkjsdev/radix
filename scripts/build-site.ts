@@ -15,12 +15,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import esbuild from "esbuild";
 import { RADIX_DATA_URL } from "./hosted-data.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const SITE = path.join(root, "build/site");
 const DOCS = "docs";
 const REPO = "https://github.com/sparkjsdev/radix";

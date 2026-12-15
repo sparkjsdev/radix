@@ -14,11 +14,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import esbuild, { type Plugin } from "esbuild";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const SOURCE = path.join(root, "examples");
 const BUILT = path.join(root, "build/examples");
 const SKIP = new Set(["spark"]);
