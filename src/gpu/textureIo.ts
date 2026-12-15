@@ -44,11 +44,12 @@ export function uploadTexels(
   }
 
   const gl = backend.gl!;
+  const state = backend.state!;
   const info = gpuFormatInfo(format);
   withGlBindings(gl, () =>
-    withTightUnpack(gl, backend.state!, () => {
+    withTightUnpack(gl, state, () => {
       gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, texture));
+      state.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, texture));
       for (const { x, y, layer, width, rows, offset } of spans) {
         gl.texSubImage3D(
           gl.TEXTURE_2D_ARRAY,
@@ -129,7 +130,7 @@ export function copyTexels(
   withGlBindings(gl, () => {
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, dst));
+    backend.state!.bindTexture(gl.TEXTURE_2D_ARRAY, glTextureOf(renderer, dst));
 
     for (const span of spans) {
       gl.framebufferTextureLayer(
@@ -341,13 +342,13 @@ async function glFence(gl: WebGL2RenderingContext) {
   }
 }
 
-// three caches GL bindings, so restore each binding fn can change
+// three caches GL bindings, so restore each binding fn can change. Textures are bound through
+// three's state, with nothing to restore: Chrome may keep a deleted texture as a unit's binding.
 function withGlBindings(gl: WebGL2RenderingContext, fn: () => void) {
   const bindings = {
     readFramebuffer: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),
     packBuffer: gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING),
     unpackBuffer: gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING),
-    texture: gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),
   };
 
   try {
@@ -356,7 +357,6 @@ function withGlBindings(gl: WebGL2RenderingContext, fn: () => void) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bindings.readFramebuffer);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, bindings.packBuffer);
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, bindings.unpackBuffer);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, bindings.texture);
   }
 }
 

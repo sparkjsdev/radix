@@ -597,8 +597,13 @@ runner.
   `requestSort()` (changes it can't see, such as a generator's uniforms;
   also with autoSort off; a request during a sort runs after it;
   `splatRenderer.requestSort()` asks every view). Switching to gpu drops
-  the orders. `onInvalidate(view?)` is called when something Radix did
-  or was asked to do needs a render (an autoSort order applied, a
+  the orders. So does setting a view's collection (its own, else the
+  renderer's) to one of count 0, which has no sort to wait for: the view
+  draws nothing and holds no earlier collection from that assignment on,
+  and the order of a sort in flight can no longer be applied.
+  `onInvalidate(view?)` is called when something Radix did
+  or was asked to do needs a render (an autoSort order applied, or one
+  refused that way while a collection set since needs its sort, a
   request): on-demand rendering, never for the app's own changes.
   Live collections (the renderer's, its views'; in cpu mode also the shown
   orders' and those of sorts in flight or waiting) hold their objects: an

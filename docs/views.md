@@ -89,6 +89,7 @@ The rules for which order is shown:
 
 - **The newest finished sort is shown**, even when the collection has changed since. Each sort shows what was current when it started, so the display advances by one sort at a time while the scene keeps changing.
 - **Newer means started later.** Sorts can finish out of order (on a pool of several workers, a smaller collection finishes first). Once an order of a later sort lands or is applied, an earlier one can no longer be applied: `apply` returns `false`, and the order is dropped with its collection. At most one finished order waits.
+- **An empty collection is shown at once.** It has no sort to wait for, so when the collection a view draws is set to one whose count is 0 (the renderer's, or the view's own), the view drops its applied order and the orders of sorts in flight: it draws nothing, holds no earlier collection ([lifetimes.md](lifetimes.md#object-releases)), and `apply` returns `false` for an order whose sort started before. The next collection is drawn once its own order is applied.
 - `apply` works in cpu mode only. Switching the renderer to `"gpu"` drops every view's orders.
 - Hand-made `SplatOrder` objects are refused: an order must come from this view's `sort`.
 

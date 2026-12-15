@@ -776,7 +776,7 @@ test("object release: once, when no live collection of any renderer holds the ob
     owners.push(d);
     const dv = d.viewFor(camera);
     const pending = dv.sort(camera);
-    d.collection = SplatCollection.EMPTY;
+    d.collection = collectionOf(arrays);
     expect(gone, "released while being sorted").toBe(false);
     dv.apply(await pending);
     expect(gone, "released while shown").toBe(false);
