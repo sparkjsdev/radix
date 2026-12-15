@@ -25,10 +25,10 @@ export const OUTPUT = path.join(root, "build/examples");
 const RELATIVE_IMPORT =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}\/[^"']*)["']/g;
 
-async function listFiles(dir) {
+async function listFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = await Promise.all(
-    entries.map((entry) => {
+    entries.map(async (entry) => {
       const file = path.join(dir, entry.name);
       return entry.isDirectory() ? listFiles(file) : [file];
     }),
@@ -36,13 +36,13 @@ async function listFiles(dir) {
   return files.flat();
 }
 
-function outputOf(file) {
+function outputOf(file: string) {
   const out = path.join(OUTPUT, path.relative(SOURCE, file));
   return file.endsWith(".ts") ? `${out.slice(0, -3)}.js` : out;
 }
 
 // Page-relative import maps work at the server root and under any prefix (scripts/build-site.ts)
-function relativeImportMap(html, out) {
+function relativeImportMap(html: string, out: string) {
   const up =
     path.relative(path.dirname(out), root).split(path.sep).join("/") + "/";
   return html
@@ -51,7 +51,7 @@ function relativeImportMap(html, out) {
     .replaceAll('"/build/', `"${up}build/`);
 }
 
-async function buildFile(file) {
+async function buildFile(file: string) {
   const out = outputOf(file);
   await mkdir(path.dirname(out), { recursive: true });
   if (file.endsWith(".html")) {
@@ -91,28 +91,30 @@ export async function buildExamples() {
   );
 }
 
+async function rebuild(name: string | null) {
+  if (!name) {
+    return;
+  }
+  const file = path.join(SOURCE, name);
+  try {
+    const isFile = await stat(file).then(
+      (info) => info.isFile(),
+      () => false,
+    );
+    if (isFile) {
+      await buildFile(file);
+      console.log(`Built ${path.relative(root, outputOf(file))}`);
+    } else {
+      await rm(outputOf(file), { recursive: true, force: true });
+    }
+  } catch (error) {
+    console.error((error as Error).message);
+  }
+}
+
 export async function watchExamples() {
   await buildExamples();
-  watchFiles(SOURCE, { recursive: true }, async (_event, name) => {
-    if (!name) {
-      return;
-    }
-    const file = path.join(SOURCE, name);
-    try {
-      const isFile = await stat(file).then(
-        (info) => info.isFile(),
-        () => false,
-      );
-      if (isFile) {
-        await buildFile(file);
-        console.log(`Built ${path.relative(root, outputOf(file))}`);
-      } else {
-        await rm(outputOf(file), { recursive: true, force: true });
-      }
-    } catch (error) {
-      console.error(error.message);
-    }
-  });
+  watchFiles(SOURCE, { recursive: true }, (_event, name) => void rebuild(name));
   console.log("Watching examples/...");
 }
 

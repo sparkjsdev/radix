@@ -8,7 +8,7 @@ import { watch } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import esbuild from "esbuild";
+import esbuild, { type BuildOptions } from "esbuild";
 import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,7 +58,7 @@ function buildTypes() {
   );
 }
 
-const options = {
+const options: BuildOptions = {
   entryPoints: {
     "radix.module": "src/index.ts",
     "radix-core.module": "src/core/index.ts",
@@ -88,7 +88,7 @@ if (process.argv.includes("--watch")) {
   const { watchExamples } = await import("./build-examples.ts");
   await watchExamples();
   buildDocs();
-  let timer;
+  let timer: NodeJS.Timeout | undefined;
   watch("docs", (_, file) => {
     if (file?.endsWith(".md")) {
       clearTimeout(timer);

@@ -20,29 +20,118 @@
 //     --rounds <n>      passes over all variants (default 3)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import { RADIX_DATA_URL, radixUrl } from "../../scripts/hosted-data.ts";
 
+// What this script reads of the page's radixBench (test/bench/main.ts)
+interface Part {
+  wallMs: number;
+  gpu: Record<string, number>;
+  sorts?: number;
+  readMs?: number;
+  sortMs?: number;
+  uploadMs?: number;
+  latencyFrames?: number;
+}
+
+interface RunResult {
+  splats: number;
+  load: { loadMs: number };
+  parts: Part[];
+  overdraw?: { perPixel: number; perCoveredPixel: number };
+}
+
+declare global {
+  interface Window {
+    radixBench: {
+      run(config: RunConfig): Promise<RunResult>;
+      sortBench(options: { counts?: number[]; valid: number }): Promise<
+        {
+          count: number;
+          bits: number;
+          wallMs: number;
+          gpu: Record<string, number>;
+        }[]
+      >;
+      shBench(options: {
+        url: string;
+        frames: number;
+        rounds: number;
+      }): Promise<{
+        splats: number;
+        degree: number;
+        backend: string;
+        timestamps: boolean;
+        rows: { name: string; project: number; draw: number; wallMs: number }[];
+      }>;
+    };
+  }
+}
+
+interface Preset {
+  url: string;
+  kind: "object" | "scene";
+  up?: number[];
+  view?: { position: number[]; target: number[] };
+}
+
+interface Config {
+  mode: "gpu" | "cpu";
+  method?: string;
+  bits?: number;
+  layout?: string;
+  ratio?: number;
+  size?: [number, number];
+  frames?: number;
+  overdraw?: boolean;
+  params?: Record<string, number>;
+  debugDraw?: string;
+  tag?: string;
+}
+
+type RunConfig = Preset & Config;
+
+interface Compare {
+  psnr: number;
+  maxDiff: number;
+}
+
+interface Success extends RunResult {
+  name: string;
+  backend: string;
+  screenshot: string;
+  compare?: Compare;
+}
+
+interface Failure {
+  name: string;
+  backend: string;
+  config: RunConfig;
+  error: string;
+}
+
 const args = process.argv.slice(2);
-const option = (name, fallback) => {
+function option(name: string): string | undefined;
+function option(name: string, fallback: string): string;
+function option(name: string, fallback?: string) {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : fallback;
-};
+}
 const base = option("--base", "http://localhost:8000");
 const samples = `${RADIX_DATA_URL}rdx/`;
 const matrixName = option("--matrix", "baseline");
-const only = option("--only") ? new RegExp(option("--only")) : undefined;
+const only = option("--only") ? new RegExp(option("--only")!) : undefined;
 const label = option(
   "--label",
   `${matrixName}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`,
 );
 const compare = option("--compare");
-const frames = Number(option("--frames", 180));
+const frames = Number(option("--frames", "180"));
 const outDir = path.resolve("recordings/bench");
 
 // Still views are in world space, after the flip. An "object" path orbits the
 // target, a "scene" path looks all around from the camera.
-const FILES = {
+const FILES: Record<string, Preset> = {
   butterfly: { url: `${samples}butterfly-ai.rdx`, kind: "object" },
   // In the middle of the cave, looking along it
   ceramic: {
@@ -70,11 +159,16 @@ const FILES = {
   },
 };
 
-function matrix(name) {
-  const runs = [];
-  const add = (file, backend, config, query = "") => {
+function matrix(name: string) {
+  const runs: {
+    name: string;
+    backend: string;
+    query: string;
+    config: RunConfig;
+  }[] = [];
+  const add = (file: string, backend: string, config: Config, query = "") => {
     const { url, ...preset } = FILES[file];
-    const c = { url, frames, ...preset, ...config };
+    const c: RunConfig = { url, frames, ...preset, ...config };
     const parts = [
       file,
       backend === "webgpu" ? "wgpu" : "gl",
@@ -185,7 +279,7 @@ function matrix(name) {
   return only ? runs.filter((run) => only.test(run.name)) : runs;
 }
 
-const fmt = (value, digits = 2) =>
+const fmt = (value: number | null | undefined, digits = 2) =>
   value === undefined || value === null || Number.isNaN(value)
     ? ""
     : Number(value).toFixed(digits);
@@ -203,11 +297,11 @@ async function sortMain() {
       timeout: 60000,
     });
     const counts = option("--counts")
-      ? option("--counts").split(",").map(Number)
+      ? option("--counts")!.split(",").map(Number)
       : undefined;
     const rows = await page.evaluate(
       (options) => window.radixBench.sortBench(options),
-      { counts, valid: Number(option("--valid", 0.9)) },
+      { counts, valid: Number(option("--valid", "0.9")) },
     );
     await mkdir(outDir, { recursive: true });
     await writeFile(
@@ -255,8 +349,8 @@ async function shMain() {
       (options) => window.radixBench.shBench(options),
       {
         url,
-        frames: Number(option("--frames", 60)),
-        rounds: Number(option("--rounds", 3)),
+        frames: Number(option("--frames", "60")),
+        rounds: Number(option("--rounds", "3")),
       },
     );
     await mkdir(outDir, { recursive: true });
@@ -308,8 +402,8 @@ async function main() {
       "--js-flags=--max-old-space-size=16384",
     ],
   });
-  const results = [];
-  const pages = new Map();
+  const results: (Success | Failure)[] = [];
+  const pages = new Map<string, Page>();
   try {
     for (const run of runs) {
       const key = `${run.backend}${run.query}`;
@@ -352,7 +446,7 @@ async function main() {
             height: Math.min(1080, size[1]),
           },
         });
-        const entry = {
+        const entry: Success = {
           name: run.name,
           backend: run.backend,
           ...result,
@@ -371,12 +465,12 @@ async function main() {
           `wall ${p.map((part) => fmt(part.wallMs)).join(" / ")} ms, gpu ${p.map((part) => fmt(part.gpu.total)).join(" / ")} ms`,
         );
       } catch (error) {
-        console.log(`FAILED: ${error.message.split("\n")[0]}`);
+        console.log(`FAILED: ${(error as Error).message.split("\n")[0]}`);
         results.push({
           name: run.name,
           backend: run.backend,
           config: run.config,
-          error: error.message,
+          error: (error as Error).message,
         });
         // A crashed page (out of memory, device lost) is replaced for the next run
         await page.close().catch(() => {});
@@ -401,8 +495,8 @@ async function main() {
   );
 }
 
-async function compareImages(page, before, after) {
-  let a;
+async function compareImages(page: Page, before: string, after: string) {
+  let a: Buffer;
   try {
     a = await readFile(before);
   } catch {
@@ -411,12 +505,12 @@ async function compareImages(page, before, after) {
   const b = await readFile(after);
   return page.evaluate(
     async ([a64, b64]) => {
-      const pixels = async (b64) => {
+      const pixels = async (b64: string) => {
         const bitmap = await createImageBitmap(
           await (await fetch(`data:image/png;base64,${b64}`)).blob(),
         );
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const context = canvas.getContext("2d");
+        const context = canvas.getContext("2d")!;
         context.drawImage(bitmap, 0, 0);
         return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
       };
@@ -443,13 +537,13 @@ async function compareImages(page, before, after) {
   );
 }
 
-function report(results) {
+function report(results: (Success | Failure)[]) {
   const lines = [
     "| run | splats | wall still / level / tilted ms | GPU tilted: project | compact | radix | draw | total ms | cpu sort: read + sort + upload ms, lag frames | load s | PSNR | fragments / pixel (covered) |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   for (const r of results) {
-    if (r.error) {
+    if ("error" in r) {
       lines.push(
         `| ${r.name} | | FAILED: ${r.error.split("\n")[0].slice(0, 80)} | | | | | | | | | |`,
       );

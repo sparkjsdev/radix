@@ -8,8 +8,8 @@
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.test.tsbuildinfo"
   },
   "include": ["test/**/*.ts", "src/worker/modules.d.ts"],
-  // tsconfig.core.json checks test/unit/, and the benchmark scripts and the
-  // visual tests' setup run in Node
+  // tsconfig.core.json checks test/unit/, and tsconfig.scripts.json the
+  // benchmark scripts and the visual tests' setup
   "exclude": [
     "test/unit/**",
     "test/bench/bench-core.ts",

@@ -1,11 +1,21 @@
-import esbuild from "esbuild";
+import esbuild, { type Plugin } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Plugin as VitePlugin } from "vitest/config";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INLINE = /\?(worker|module)&inline$/;
 
-async function bundleInline(file, kind, { minify = false, define = {} } = {}) {
+interface InlineOptions {
+  minify?: boolean;
+  define?: Record<string, string>;
+}
+
+async function bundleInline(
+  file: string,
+  kind: string,
+  { minify = false, define = {} }: InlineOptions = {},
+) {
   const result = await esbuild.build({
     entryPoints: [file],
     bundle: true,
@@ -37,7 +47,7 @@ async function bundleInline(file, kind, { minify = false, define = {} } = {}) {
 }
 
 // Inlines ?worker&inline and ?module&inline imports, so pages need no worker files
-export function inlineWorkerPlugin(options = {}) {
+export function inlineWorkerPlugin(options: InlineOptions = {}): Plugin {
   return {
     name: "inline-worker",
     setup(build) {
@@ -50,7 +60,7 @@ export function inlineWorkerPlugin(options = {}) {
         return {
           path: path.relative(root, file).split(path.sep).join("/"),
           namespace: "inline-worker",
-          pluginData: { kind: args.path.match(INLINE)[1], file },
+          pluginData: { kind: args.path.match(INLINE)![1], file },
         };
       });
 
@@ -70,7 +80,9 @@ export function inlineWorkerPlugin(options = {}) {
 }
 
 // The same for Vite, which Vitest's browser mode builds the tests with
-export function inlineWorkerVitePlugin(options = {}) {
+export function inlineWorkerVitePlugin(
+  options: InlineOptions = {},
+): VitePlugin {
   const PREFIX = "\0inline-";
   return {
     name: "inline-worker",

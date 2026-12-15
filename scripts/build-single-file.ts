@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import esbuild from "esbuild";
+import esbuild, { type Plugin } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.join(root, "examples");
@@ -28,7 +28,7 @@ const NOTICES = ["THIRD_PARTY_NOTICES.txt", "examples/THIRD_PARTY_NOTICES.txt"]
   .join("\n");
 
 // Scripts that start a worker from a file beside them, and the global holding its address instead
-const COMPANIONS = {
+const COMPANIONS: Record<string, { global: string; file: string }> = {
   "elk-api.js": { global: "ELK_WORKER_URL", file: "elk-worker.min.js" },
 };
 
@@ -51,22 +51,24 @@ const names =
           existsSync(path.join(SOURCE, name, "main.ts")),
       );
 
-const blob = (body, type) =>
+const blob = (body: string, type: string) =>
   `URL.createObjectURL(new Blob([${JSON.stringify(body)}], { type: "${type}" }))`;
-const escapeTag = (text, tag) =>
+const escapeTag = (text: string, tag: string) =>
   text.replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`);
 
-async function buildPage(name) {
+async function buildPage(name: string) {
   const dir = path.join(SOURCE, name);
   let html = readFileSync(path.join(dir, "index.html"), "utf8");
   const map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-  const imports = map ? (JSON.parse(map[1]).imports ?? {}) : {};
+  const imports: Record<string, string> = map
+    ? (JSON.parse(map[1]).imports ?? {})
+    : {};
   // Import-map and HTML addresses are root paths in the sources
-  const file = (address) =>
+  const file = (address: string) =>
     address.startsWith("/")
       ? path.join(root, address)
       : path.resolve(dir, address);
-  const mapped = (specifier) => {
+  const mapped = (specifier: string) => {
     if (imports[specifier]) {
       return file(imports[specifier]);
     }
@@ -77,7 +79,7 @@ async function buildPage(name) {
       ? file(imports[prefix] + specifier.slice(prefix.length))
       : undefined;
   };
-  const resolve = {
+  const resolve: Plugin = {
     name: "import-map",
     setup(build) {
       build.onResolve({ filter: /^[^./]/ }, (args) => {
@@ -87,8 +89,8 @@ async function buildPage(name) {
     },
   };
 
-  const bundles = new Map();
-  const bundle = (entry) => {
+  const bundles = new Map<string, Promise<string>>();
+  const bundle = (entry: string) => {
     if (!bundles.has(entry)) {
       bundles.set(
         entry,
@@ -107,9 +109,9 @@ async function buildPage(name) {
           .then((result) => result.outputFiles[0].text),
       );
     }
-    return bundles.get(entry);
+    return bundles.get(entry)!;
   };
-  const inline = {
+  const inline: Plugin = {
     name: "inline-urls",
     setup(build) {
       build.onLoad({ filter: /\.ts$/ }, async (args) => {

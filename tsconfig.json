@@ -22,6 +22,7 @@
     { "path": "./tsconfig.core.json" },
     { "path": "./tsconfig.lib.json" },
     { "path": "./tsconfig.examples.json" },
-    { "path": "./tsconfig.test.json" }
+    { "path": "./tsconfig.test.json" },
+    { "path": "./tsconfig.scripts.json" }
   ]
 }

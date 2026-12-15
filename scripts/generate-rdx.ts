@@ -17,6 +17,7 @@ import {
   RdxFile,
   Sh,
   Splats,
+  type ShTarget,
   type SplatLayout,
 } from "@sparkjsdev/radix/core";
 
@@ -35,8 +36,8 @@ if (!input || !output) {
 }
 const layout = option("--layout", "packedSplats") as SplatLayout;
 const shOption = option("--sh", "ext");
-const sh = shOption === "none" ? false : shOption;
-const chunk = Number(option("--chunk", 1_000_000));
+const sh: ShTarget = shOption === "none" ? false : (shOption as ShTarget);
+const chunk = Number(option("--chunk", "1000000"));
 
 const fd = openSync(input, "r");
 const headBytes = Buffer.alloc(64 * 1024);
