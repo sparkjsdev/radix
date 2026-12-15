@@ -34,7 +34,8 @@
 //   ?lcc=      the samples' root folder (default their copies on GCS)
 //   ?lcc2=     the LCC2 samples' root folder (default beside ?lcc= when it
 //              is given, else on GCS)
-// `radixLcc` in the console holds the viewer.
+// `radixLcc` in the console holds the viewer, and `radixLcc.checkWalk()`
+// checks walking on the scene's collision mesh (walkCheck.ts).
 import * as THREE from "three";
 import {
   ArrayData,
@@ -66,6 +67,7 @@ import {
 } from "./LccStreamer.js";
 import { formatCount, makeQuickBar } from "./quickBar.js";
 import { DEFAULT_WALK, Walker } from "./walk.js";
+import { checkWalk } from "./walkCheck.js";
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status")!;
@@ -863,6 +865,7 @@ Object.assign(window, {
     startWalk,
     toggleWalk,
     collision: () => current?.collision,
+    checkWalk: () => checkWalk(camera, model, walker, () => current?.collision),
     lcc: () => current?.scene.v1 ?? current?.scene.v2,
     opened: () => current?.scene,
     streamer: () => current?.streamer,

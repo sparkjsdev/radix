@@ -10,3 +10,5 @@ recordings/
 .vitest/
 # The docs' reference pages (scripts/build-docs.ts, run by npm run build)
 /docs/ref/
+test-results/
+playwright-report/

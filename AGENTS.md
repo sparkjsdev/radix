@@ -10,8 +10,8 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 - `docs/`: the docs (Markdown, the generated `ref/`, and the HTML guide).
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
 - `test/`: the GPU checks and the image comparison (`test/browser/`,
-  Vitest in Chrome), and the benchmark page and the benchmarks
-  (`test/bench/`).
+  Vitest in Chrome), the example page checks (`test/e2e/`, Playwright
+  Test), and the benchmark page and the benchmarks (`test/bench/`).
 - `scripts/`: builds and checks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
@@ -83,9 +83,9 @@ seeded scenes with the working tree and with the base commit
 the images differ: run it after a change that could alter what is drawn,
 and say in the pull request when a change to the images is meant
 (`VISUAL_REPORT=1` also writes an HTML report of the images to
-`build/visual-report/`). With `npm run build` and `npm start` running:
-`npm run test:e2e` (every example page and Spark port on both backends;
-`-- --only splats,hello-world` for some).
+`build/visual-report/`). After `npm run build`: `npm run test:e2e`
+(Playwright Test, on a server of its own: every example page and Spark
+port on both backends; `-- --grep "hello-world|scenes"` for some).
 `docs/checks.md` lists what each covers.
 
 GitHub Actions runs the visual tests and then the GPU checks on macOS for
@@ -510,7 +510,7 @@ it does not always get a runner.
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
-  `RADIX_DATA_URL`. `npm run test:e2e -- --base http://localhost:8002`
+  `RADIX_DATA_URL`. `RADIX_BASE=http://localhost:8002 npm run test:e2e`
   checks the site's pages. `npm run build:single-file` (`scripts/build-single-file.ts`,
   run by the site build) writes each example page but the Spark ports
   as one HTML file, `build/examples/<name>/<name>.html` (linked as
@@ -522,7 +522,7 @@ it does not always get a runner.
   license comments, and each page ends with both `THIRD_PARTY_NOTICES.txt`
   files, the root's and `examples/`'s, as a comment. The files need http(s):
   Chrome starts no module workers from a page opened from disk.
-  `npm run test:e2e -- --single` checks them.
+  `RADIX_SINGLE=1 npm run test:e2e` checks them.
 
 ## Rendering
 

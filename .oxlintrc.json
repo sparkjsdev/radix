@@ -295,10 +295,10 @@
     {
       "files": [
         "scripts/**/*.ts",
-        "scripts/**/*.mjs",
         "test/bench/bench-core.ts",
         "test/bench/bench-gpu.ts",
-        "test/browser/visual/global-setup.ts"
+        "test/browser/visual/global-setup.ts",
+        "test/e2e/**/*.ts"
       ],
       "env": {
         "node": true
@@ -306,7 +306,7 @@
     },
     // Functions these scripts pass to the page run in the browser
     {
-      "files": ["test/bench/bench-gpu.ts", "scripts/check-examples.mjs"],
+      "files": ["test/bench/bench-gpu.ts", "test/e2e/**/*.ts"],
       "globals": {
         "OffscreenCanvas": "readonly",
         "createImageBitmap": "readonly",

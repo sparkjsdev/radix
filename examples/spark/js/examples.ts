@@ -1,4 +1,4 @@
-// Spark v2.3.1's examples and their ports, read by index.html and scripts/check-examples.mjs
+// Spark v2.3.1's examples and their ports, read by index.html and test/e2e/examples.spec.ts
 //   listed     shown on sparkjs.dev
 //   gone       ported from an earlier Spark: v2.3.1 has no source to link
 //   xr         needs an XR session to show everything

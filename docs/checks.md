@@ -9,7 +9,7 @@ Radix has four sets of checks: core checks in Node (no browser), GPU checks in t
 | GPU checks, one backend | `npx vitest run --project webgpu` or `--project webgpu-gl` | Chrome |
 | images against the base commit, both backends | `npm run test:visual` | Chrome and the base commit in git |
 | images against the base commit, one backend | `npx vitest run --project visual-webgpu` or `--project visual-webgpu-gl` | Chrome and the base commit in git |
-| example pages, both backends | `npm run test:e2e` (`scripts/check-examples.mjs`) | `npm run build`, `npm start` and Chrome |
+| example pages, both backends | `npm run test:e2e` (Playwright Test, `test/e2e/examples.spec.ts`) | `npm run build` and Chrome |
 | docs | `npm run test:docs` | Node |
 | types | `npm run typecheck` (`tsconfig.lib.json`, `tsconfig.core.json`, `tsconfig.examples.json`, `tsconfig.test.json`, `tsconfig.scripts.json`) | Node |
 | lint | `npm run lint` (oxlint, `.oxlintrc.json`, with six rules that read types through oxlint-tsgolint) | Node |
