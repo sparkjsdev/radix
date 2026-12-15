@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { parseArgs } from "node:util";
 import {
   ArrayData,
   PlyFile,
@@ -21,23 +22,23 @@ import {
   type SplatLayout,
 } from "@sparkjsdev/radix/core";
 
-const args = process.argv.slice(2);
-const option = (name: string, fallback: string) => {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : fallback;
-};
-const [input, output] = args.filter(
-  (arg, i) => !arg.startsWith("--") && !args[i - 1]?.startsWith("--"),
-);
+const { values, positionals } = parseArgs({
+  options: {
+    layout: { type: "string", default: "packedSplats" },
+    sh: { type: "string", default: "ext" },
+    chunk: { type: "string", default: "1000000" },
+  },
+  allowPositionals: true,
+});
+const [input, output] = positionals;
 if (!input || !output) {
   throw new Error(
     "Usage: generate-rdx.ts <in.ply> <out.rdx> [--layout packedSplats] [--sh ext | packed | none] [--chunk 1000000]",
   );
 }
-const layout = option("--layout", "packedSplats") as SplatLayout;
-const shOption = option("--sh", "ext");
-const sh: ShTarget = shOption === "none" ? false : (shOption as ShTarget);
-const chunk = Number(option("--chunk", "1000000"));
+const layout = values.layout as SplatLayout;
+const sh: ShTarget = values.sh === "none" ? false : (values.sh as ShTarget);
+const chunk = Number(values.chunk);
 
 const fd = openSync(input, "r");
 const headBytes = Buffer.alloc(64 * 1024);

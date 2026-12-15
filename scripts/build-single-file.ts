@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import esbuild, { type Plugin } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,17 +33,19 @@ const COMPANIONS: Record<string, { global: string; file: string }> = {
   "elk-api.js": { global: "ELK_WORKER_URL", file: "elk-worker.min.js" },
 };
 
-const args = process.argv.slice(2);
-if (!args.includes("--no-build")) {
+const { values, positionals } = parseArgs({
+  options: { "no-build": { type: "boolean", default: false } },
+  allowPositionals: true,
+});
+if (!values["no-build"]) {
   execFileSync(process.execPath, [path.join(root, "scripts/build.ts")], {
     cwd: root,
     stdio: "inherit",
   });
 }
-const asked = args.filter((arg) => !arg.startsWith("--"));
 const names =
-  asked.length > 0
-    ? asked
+  positionals.length > 0
+    ? positionals
     : readdirSync(SOURCE).filter(
         (name) =>
           !SKIP.has(name) &&

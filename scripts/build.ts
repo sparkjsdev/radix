@@ -8,6 +8,7 @@ import { watch } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import esbuild, { type BuildOptions } from "esbuild";
 import { inlineWorkerPlugin } from "./inline-worker-plugin.ts";
 
@@ -78,9 +79,14 @@ const buildDocs = () =>
     stdio: "inherit",
   });
 
-const libOnly = process.argv.includes("--lib-only");
+const { values } = parseArgs({
+  options: {
+    watch: { type: "boolean", default: false },
+    "lib-only": { type: "boolean", default: false },
+  },
+});
 
-if (process.argv.includes("--watch")) {
+if (values.watch) {
   const context = await esbuild.context(options);
   await context.watch();
   await copyNotices();
@@ -105,7 +111,7 @@ if (process.argv.includes("--watch")) {
   console.log(
     "Built dist/radix.module.js, dist/radix-core.module.js and dist/types/",
   );
-  if (!libOnly) {
+  if (!values["lib-only"]) {
     const { buildExamples } = await import("./build-examples.ts");
     const { buildBench } = await import("./build-bench.ts");
     await buildExamples();

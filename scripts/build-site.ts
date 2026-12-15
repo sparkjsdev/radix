@@ -16,6 +16,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import esbuild from "esbuild";
 import { RADIX_DATA_URL } from "./hosted-data.ts";
 
@@ -23,11 +24,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = path.join(root, "build/site");
 const DOCS = "docs";
 const REPO = "https://github.com/sparkjsdev/radix";
-const dataArg = process.argv.indexOf("--data");
-const DATA_URL =
-  dataArg >= 0
-    ? new URL(process.argv[dataArg + 1]).href.replace(/\/?$/, "/")
-    : RADIX_DATA_URL;
+const { values } = parseArgs({ options: { data: { type: "string" } } });
+const DATA_URL = values.data
+  ? new URL(values.data).href.replace(/\/?$/, "/")
+  : RADIX_DATA_URL;
 
 // The node_modules files the examples' import maps load, and each package's license file. npm's
 // tweakpane has none: examples/THIRD_PARTY_NOTICES.txt, published with the pages, holds its license

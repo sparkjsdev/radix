@@ -17,12 +17,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs");
 const BRANCH = "gh-pages";
 const REMOTE = "origin";
-const PUSH = !process.argv.includes("--no-push");
+const PUSH = !parseArgs({
+  options: { "no-push": { type: "boolean", default: false } },
+}).values["no-push"];
 
 const git = (args: string[], cwd = ROOT) =>
   execFileSync("git", args, {
