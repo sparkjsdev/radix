@@ -23,8 +23,8 @@ const H = 384;
 const METHODS: head.ProjectionMethod[] = ["ewa", "raygs"];
 
 const TILE_SIZE = 32;
-const WHOLE = 48.1;
-const TILE = 48.1;
+const WHOLE = 60;
+const TILE = 60;
 
 const report = inject("report");
 
