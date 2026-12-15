@@ -102,7 +102,7 @@ A view is one viewpoint of a renderer, made on first use by `splatRenderer.viewF
 
 ### `SplatOrder` and versions: using every finished sort
 
-In CPU mode a view draws `view.order.collection`, not the current collection. Setting `splatRenderer.collection` (or a view's `collection`) specifies what to draw next; the old collection is still drawn until an order for a newer one is applied. The first frames, before any order exists, draw nothing.
+In CPU mode a view draws `view.order.collection`, not the current collection. Setting `splatRenderer.collection` (or a view's `collection`) specifies what to draw next; the old collection is still drawn until an order for a newer one is applied. The first frames, before any order exists, draw nothing. An empty collection is the exception: it has no sort to wait for, so setting one drops the view's orders, and the view draws nothing from the next render on.
 
 ```ts
 // The applied order's collection is still drawn
@@ -139,6 +139,8 @@ A renderer's live collections are:
 - its `collection`, and its views' own collections;
 - each view's applied order's collection;
 - the collections of sorts in flight, and of orders that have arrived but are not applied yet and are newer than the shown one (they can still be applied). The tests found this case.
+
+A view whose collection is set to an empty one holds neither of the last two: its applied order and the orders of its sorts in flight are dropped in that assignment, as nothing is left to draw while a sort runs. Without this an app that removes its last object would never see it released, because no sort starts for an empty collection.
 
 Therefore an object can have a `release` callback, and Radix calls it once that object is in no live collection of any renderer:
 

@@ -72,7 +72,7 @@ export interface ViewSettings extends ProjectSettings {
 /**
  * One viewpoint of a SplatRenderer, whose unset settings follow the renderer's.
  * With the CPU sort it draws its applied order, from sort and apply or from
- * autoSort.
+ * autoSort, until its collection is set to an empty one, which drops the order.
  */
 export class SplatView {
   /** The renderer this view belongs to. */
@@ -128,6 +128,7 @@ export class SplatView {
 
   set collection(collection: SplatCollection | undefined) {
     this._collection = collection;
+    this.collectionSet();
     this.splats.updateLive();
   }
 
@@ -217,7 +218,7 @@ export class SplatView {
    *
    * @param order An order from this view's sort.
    * @return Whether it was applied, false once a later sort's order landed or was
-   *   applied.
+   *   applied, or the view's collection was set to an empty one after its sort started.
    */
   apply(order: SplatOrder): boolean {
     if (
@@ -302,10 +303,25 @@ export class SplatView {
 
   /** @internal The renderer switched to gpu: the orders go */
   dropOrders() {
+    this.forgetOrders();
+    this.sortRequested = false;
+  }
+
+  /**
+   * @internal The view's collection or the renderer's was set: an empty one
+   * has no sort to wait for, so the orders of earlier collections go
+   */
+  collectionSet() {
+    if (this.splats.settingsOf(this).collection.count === 0) {
+      this.forgetOrders();
+    }
+  }
+
+  // The orders of sorts in flight can then no longer be applied
+  private forgetOrders() {
     this._order = undefined;
     this.pending.clear();
     this.landed = 0;
-    this.sortRequested = false;
   }
 
   // Older landed orders, or this one after a later one, can no longer be applied
@@ -363,7 +379,8 @@ export class SplatView {
     this.sort(camera)
       .then((order) => {
         this.autoSorting = false;
-        if (this.apply(order)) {
+        // A refused order shows nothing, but the collection set since needs a render to start its sort
+        if (this.apply(order) || this.unsorted()) {
           this.splats.onInvalidate?.(this);
         }
       })
@@ -373,6 +390,15 @@ export class SplatView {
           console.error("SplatView autoSort:", error);
         }
       });
+  }
+
+  private unsorted() {
+    return (
+      !this.disposed &&
+      !this._order &&
+      this.splats.sortMode === "cpu" &&
+      this.splats.settingsOf(this).collection.count > 0
+    );
   }
 
   private needsSort(

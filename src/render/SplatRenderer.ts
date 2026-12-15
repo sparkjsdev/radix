@@ -326,6 +326,7 @@ export class SplatRenderer extends THREE.Mesh<
 
   set collection(collection: SplatCollection) {
     this._collection = collection;
+    this._views.forEach((view) => view.collectionSet());
     this.updateLive();
   }
 

@@ -256,7 +256,7 @@ test("CPU orders: a later landed order supersedes an earlier one; a switch to gp
     const [o1, o2] = [await view.sort(camera), await view.sort(camera)];
     expect(view.apply(o1), "an order after a later one landed").toBe(false);
     expect(view.apply(o2), "the later order").toBe(true);
-    splatRenderer.collection = SplatCollection.EMPTY;
+    splatRenderer.collection = collectionOf(arrays);
     const pending = view.sort(camera);
     expect(released, "releases while its order is shown").toBe(0);
     splatRenderer.sortMode = "gpu";
@@ -268,6 +268,167 @@ test("CPU orders: a later landed order supersedes an earlier one; a switch to gp
     expect(view.apply(late), "applied after a switch to gpu").toBe(false);
   } finally {
     splatRenderer.dispose();
+  }
+});
+
+test("an empty collection in cpu mode: at once the view draws nothing and holds no earlier collection, shown or being sorted; a sort that lands later is refused; the next collection is drawn from its own order; a view of its own collection keeps it", async ({
+  renderer,
+}) => {
+  const [red, blue, green, freed] = [
+    coloredSplat(renderer, [1, 0, 0]),
+    coloredSplat(renderer, [0, 0, 1]),
+    coloredSplat(renderer, [0, 1, 0]),
+    coloredSplat(renderer, [0, 0, 1]),
+  ];
+  const released: string[] = [];
+  const holding = (name: string, splats: GpuArrays) =>
+    new SplatCollection([
+      SplatCollection.arrays(splats, { release: () => released.push(name) }),
+    ]);
+  const splatRenderer = makeSplats(renderer, {
+    collection: holding("shown", red),
+    sortMode: "cpu",
+  });
+  const view = splatRenderer.viewFor(camera);
+  const own = splatRenderer.viewFor("own", {
+    collection: holding("own", green),
+  });
+  const drawn = new THREE.Scene().add(splatRenderer);
+  const middle = async () =>
+    pixelAt(await renderPixels(renderer, drawn, camera), W / 2, H / 2);
+  try {
+    view.apply(await view.sort(camera));
+    own.apply(await own.sort(camera));
+    expect(
+      (await middle())[0],
+      "the first collection's red",
+    ).toBeGreaterThanOrEqual(150);
+
+    splatRenderer.collection = SplatCollection.EMPTY;
+    expect(released, "released once an empty collection is set").toEqual([
+      "shown",
+    ]);
+    expect(view.order, "the shown collection's order").toBeUndefined();
+    expect((await middle())[3], "alpha once an empty one is set").toBe(0);
+    expect(
+      own.order,
+      "the order of a view of its own collection",
+    ).toBeDefined();
+
+    // Its release frees the splats the sort in flight read
+    splatRenderer.collection = new SplatCollection([
+      SplatCollection.arrays(freed, {
+        release: () => {
+          released.push("sorting");
+          freed.dispose();
+        },
+      }),
+    ]);
+    const pending = view.sort(camera);
+    splatRenderer.collection = new SplatCollection([]);
+    expect(released, "released while being sorted").toEqual([
+      "shown",
+      "sorting",
+    ]);
+    expect(
+      view.apply(await pending),
+      "the order of an earlier collection applied",
+    ).toBe(false);
+    expect(view.order, "the order after that sort landed").toBeUndefined();
+    expect((await middle())[3], "alpha after that sort landed").toBe(0);
+
+    splatRenderer.collection = holding("earlier", blue);
+    const stale = view.sort(camera);
+    splatRenderer.collection = SplatCollection.EMPTY;
+    splatRenderer.collection = holding("next", red);
+    expect(
+      view.apply(await stale),
+      "an earlier collection's order applied after the next one was set",
+    ).toBe(false);
+    expect(released, "released once the next one was set").toEqual([
+      "shown",
+      "sorting",
+      "earlier",
+    ]);
+    expect((await middle())[3], "alpha before the next one's order").toBe(0);
+    expect(
+      view.apply(await view.sort(camera)),
+      "the next collection's order applied",
+    ).toBe(true);
+    const [r, , b] = await middle();
+    expect(r, "the next collection's red").toBeGreaterThanOrEqual(150);
+    expect(b, "blue").toBeLessThan(30);
+
+    // The view's own collection, then the renderer's empty one once it has none
+    own.collection = SplatCollection.EMPTY;
+    expect(released.at(-1), "a view's own empty collection releases").toBe(
+      "own",
+    );
+    expect(own.order, "its order").toBeUndefined();
+    own.collection = holding("own again", green);
+    own.apply(await own.sort(camera));
+    splatRenderer.collection = SplatCollection.EMPTY;
+    expect(released.at(-1), "the renderer's empty collection releases").toBe(
+      "next",
+    );
+    expect(
+      own.order,
+      "the order of a view of its own collection",
+    ).toBeDefined();
+    own.collection = undefined;
+    expect(released.at(-1), "a view following the renderer releases").toBe(
+      "own again",
+    );
+    expect(own.order, "its order").toBeUndefined();
+  } finally {
+    [splatRenderer, red, blue, green, freed].forEach((x) => x.dispose());
+  }
+});
+
+test("autoSort and an empty collection: the sort in flight for an earlier collection is not applied; with a next collection set, onInvalidate asks for the render that sorts it, and with none it is not called", async ({
+  renderer,
+}) => {
+  const [red, blue] = [
+    coloredSplat(renderer, [1, 0, 0]),
+    coloredSplat(renderer, [0, 0, 1]),
+  ];
+  let released = 0;
+  let invalidated = 0;
+  const splats = makeSplats(renderer, {
+    collection: new SplatCollection([
+      SplatCollection.arrays(red, { release: () => (released += 1) }),
+    ]),
+    sortMode: "cpu",
+    autoSort: { distance: 0, angle: 0 },
+    onInvalidate: () => (invalidated += 1),
+  });
+  const view = splats.viewFor(camera);
+  const next = collectionOf(blue);
+  try {
+    // A render starts the first sort, and the app's render of its change finds it in flight
+    view.drawn(camera);
+    splats.collection = SplatCollection.EMPTY;
+    splats.collection = next;
+    expect(released, "releases of the collection being sorted").toBe(1);
+    expect(
+      await autoStep(view, camera),
+      "the order once the earlier sort landed",
+    ).toBe(0);
+    expect(invalidated, "onInvalidate for the next collection's sort").toBe(1);
+    await autoStep(view, camera);
+    expect(view.order?.collection, "the order's collection").toBe(next);
+    expect(invalidated, "onInvalidate once its order was applied").toBe(2);
+
+    splats.requestSort();
+    view.drawn(camera);
+    splats.collection = SplatCollection.EMPTY;
+    expect(
+      await autoStep(view, camera),
+      "the order once emptied during a sort",
+    ).toBe(0);
+    expect(invalidated, "onInvalidate with no next collection").toBe(3);
+  } finally {
+    [splats, red, blue].forEach((x) => x.dispose());
   }
 });
 

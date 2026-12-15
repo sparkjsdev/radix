@@ -10,6 +10,7 @@ import {
   type TslNode,
 } from "@sparkjsdev/radix";
 import { expect } from "vitest";
+import { backendOf, glTextureOf } from "../../../src/gpu/backend.js";
 import { onWebGPU, test } from "../fixtures.js";
 import { channelOf, dataOf, writeFloats } from "../helpers.js";
 
@@ -117,6 +118,53 @@ test("copyFrom and ensureCapacity", async ({ renderer }) => {
     b.dispose();
   }
 });
+
+// Chrome keeps a deleted array texture as its unit's binding once TEXTURE_2D was unbound there
+test.skipIf(onWebGPU)(
+  "WebGL2: upload, read and copy raise no GL error after the bound array texture is disposed",
+  async ({ renderer }) => {
+    const gl = backendOf(renderer).gl!;
+    const state = backendOf(renderer).state!;
+    const def = defineBundle({ v: "uint32x4" });
+    const data = dataOf(def, COUNT);
+    const make = () =>
+      new GpuArrays({ renderer, bundles: { b: def }, capacity: COUNT });
+    const [a, b] = [make(), make()];
+    const glError = () => {
+      let last: number = gl.NO_ERROR;
+      for (let e = gl.getError(); e !== gl.NO_ERROR; e = gl.getError()) {
+        last = e;
+      }
+      return last;
+    };
+    const errors: string[] = [];
+    const after = async (name: string, io: () => unknown) => {
+      const gone = GpuArrays.fromData(renderer, data);
+      state.bindTexture(
+        gl.TEXTURE_2D_ARRAY,
+        glTextureOf(renderer, gone.bundle("b").channels.v.texture),
+      );
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gone.dispose();
+      glError();
+      await io();
+      const error = glError();
+      if (error !== gl.NO_ERROR) {
+        errors.push(`${name}: GL error 0x${error.toString(16)}`);
+      }
+    };
+    try {
+      await after("upload", () => a.upload(data));
+      await after("read", () => a.read());
+      await after("copy", () => b.copyFrom(a));
+      expect(errors).toEqual([]);
+      expect(channelOf(await b.read(), COUNT)).toEqual(channelOf(data, COUNT));
+    } finally {
+      a.dispose();
+      b.dispose();
+    }
+  },
+);
 
 test("GpuArrays.swap, with the reader bound again", async ({ renderer }) => {
   const def = defineBundle({ v: "float32x4" });
