@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { PlyFile, Sh, Splats } from "@sparkjsdev/radix/core";
-import { fileSource } from "./helpers.js";
+import { expectEachRejected, fileSource, replaceText } from "./helpers.js";
 
 test("PLY round trip, with and without PBR", async () => {
   const source = fileSource(3000, false);
@@ -66,4 +66,29 @@ test("PLY point clouds and SH degree", async () => {
   expect(read.meta.ignoredShDegree, "ignored SH degree").toBe(0);
   expect(Sh.find(skipped.bundles), "sh false: SH").toBeUndefined();
   expect(skipped.meta.ignoredShDegree, "sh false: ignored SH degree").toBe(2);
+});
+
+test("PLY rejects broken files: cut short, header lines missing or edited", async () => {
+  const file = PlyFile.write(fileSource(300, false));
+  await expectEachRejected(PlyFile.read, [
+    ["cut in the header", file.slice(0, 60)],
+    ["cut in the splats", file.slice(0, Math.floor(file.byteLength / 2))],
+    ["cut by one byte", file.slice(0, -1)],
+    ["no end_header", replaceText(file, "end_header", "end_headex")],
+    [
+      "no format line",
+      replaceText(file, "format binary_little_endian 1.0\n", ""),
+    ],
+    ["ASCII format", replaceText(file, "binary_little_endian", "ascii")],
+    ["unknown property type", replaceText(file, "float x", "float128 x")],
+    ["no opacity", replaceText(file, "float opacity", "float opacitx")],
+    [
+      "no vertex element",
+      replaceText(file, "element vertex", "element points"),
+    ],
+    [
+      "one splat more than the file holds",
+      replaceText(file, "element vertex 300", "element vertex 301"),
+    ],
+  ]);
 });
