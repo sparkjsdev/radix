@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo"
   },
-  "include": ["scripts/**/*.ts", "test/e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["scripts/**/*.ts", "test/e2e/**/*.ts", "*.config.ts"]
 }
