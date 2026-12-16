@@ -1,10 +1,11 @@
 // Builds the examples, docs and highlighted sources into build/site/, a static
-// site that keeps the repo's paths so relative links work under any URL prefix
+// site that keeps the repo's paths, but for the built examples in examples/
+// beside their sources, so relative links work under any URL prefix
 //
 //   npm run build:site [-- options]
 //   --data <url>   Doom's and Quake's data folder (default RADIX_DATA_URL in scripts/hosted-data.ts)
 import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import {
   cp,
   mkdir,
@@ -64,8 +65,8 @@ async function listFiles(dir: string): Promise<string[]> {
   return files.flat();
 }
 
-async function copy(from: string) {
-  await cp(path.join(root, from), path.join(SITE, from), { recursive: true });
+async function copy(from: string, to = from) {
+  await cp(path.join(root, from), path.join(SITE, to), { recursive: true });
 }
 
 const git = (...args: string[]) => {
@@ -119,6 +120,24 @@ function importMapOf(html: string) {
   ].flatMap((map) => Object.values<string>(JSON.parse(map[1]).imports ?? {}));
 }
 
+// The site path of a repo path: the built examples move to examples/, beside their sources
+const sitePath = (file: string) =>
+  file.replace(/^build\/examples(\/|$)/, "examples$1");
+
+// Makes a built example page's links out of build/examples/ (import maps, the docs) relative to examples/
+async function relinkExample(page: string) {
+  const dir = posix(path.relative(SITE, path.dirname(page)));
+  const html = await readFile(page, "utf8");
+  const linked = html.replace(/"(\.\.\/[^"]*)"/g, (all, link) => {
+    const target = path.posix.join("build", dir, link);
+    if (target !== sitePath(target)) {
+      return all;
+    }
+    return `"${path.posix.relative(dir, target)}${link.endsWith("/") ? "/" : ""}"`;
+  });
+  await writeFile(page, linked);
+}
+
 execFileSync(process.execPath, [path.join(root, "scripts/build.ts")], {
   cwd: root,
   stdio: "inherit",
@@ -149,8 +168,13 @@ for (const dir of ["build/examples", DOCS]) {
     posix(path.relative(root, file)),
   )) {
     if (published(file, tracked)) {
-      await copy(file);
+      await copy(file, sitePath(file));
     }
+  }
+}
+for (const file of await listFiles(path.join(SITE, "examples"))) {
+  if (file.endsWith(".html")) {
+    await relinkExample(file);
   }
 }
 for (const entry of MODULES) {
@@ -159,7 +183,7 @@ for (const entry of MODULES) {
 
 // Of three/examples/jsm, the files the pages import and the files those import
 const jsm = new Set<string>();
-for (const file of (await listFiles(path.join(SITE, "build/examples"))).filter(
+for (const file of (await listFiles(path.join(SITE, "examples"))).filter(
   (file) => file.endsWith(".js"),
 )) {
   for (const match of (await readFile(file, "utf8")).matchAll(
@@ -208,7 +232,10 @@ for (const page of (await listFiles(path.join(root, DOCS))).filter((file) =>
       missing.push(`${posix(path.relative(root, page))} -> ${link}`);
     } else if (SOURCE.test(target)) {
       sources.add(target);
-    } else if (!target.startsWith(`${DOCS}/`)) {
+    } else if (
+      !target.startsWith(`${DOCS}/`) &&
+      !isFile(path.join(SITE, target))
+    ) {
       await copy(target);
     }
   }
@@ -328,7 +355,7 @@ function examplePageOf(file: string) {
     return undefined;
   }
   for (let dir = match[1]; dir && dir !== "."; dir = path.posix.dirname(dir)) {
-    const page = `build/examples/${dir}/index.html`;
+    const page = `examples/${dir}/index.html`;
     if (isFile(path.join(SITE, page))) {
       return page;
     }
@@ -362,7 +389,7 @@ function sourcePage(file: string, text: string) {
   const links = [
     `<a href="${to(file)}">raw</a>`,
     example ? `<a href="${to(example)}">open the example</a>` : "",
-    `<a href="${to("build/examples/index.html")}">all examples</a>`,
+    `<a href="${to("examples/index.html")}">all examples</a>`,
     `<a href="${to("index.html")}">site home</a>`,
   ]
     .filter(Boolean)
@@ -448,7 +475,7 @@ for (const file of sources) {
   );
 }
 
-// In the site's copies, links to sources open their pages
+// In the site's copies, links to sources open their pages, and links to the built examples go to examples/
 
 const sitePages = (await listFiles(SITE)).filter(
   (file) =>
@@ -468,7 +495,14 @@ for (const page of sitePages.filter((file) =>
       const target = posix(
         path.relative(SITE, path.resolve(path.dirname(page), link)),
       );
-      return sources.has(target) ? `href="${link}.html${rest}"` : all;
+      if (sources.has(target)) {
+        return `href="${link}.html${rest}"`;
+      }
+      if (target !== sitePath(target)) {
+        const moved = path.join(SITE, sitePath(target));
+        return `href="${posix(path.relative(path.dirname(page), moved))}${rest}"`;
+      }
+      return all;
     },
   );
   await writeFile(page, linked);
@@ -486,6 +520,7 @@ for (const [from, to] of [
     'const SOURCE = "https://github.com/sparkjsdev/radix/tree/main/src";',
     'const SOURCE = "../src/index.ts.html";',
   ],
+  ['"../build/examples/index.html"', '"../examples/index.html"'],
 ]) {
   if (!siteJsText.includes(from)) {
     throw new Error(`${DOCS}/site.js: no ${from} to rewrite for the site`);
@@ -495,30 +530,30 @@ for (const [from, to] of [
 await writeFile(siteJs, siteJsText);
 
 // The Spark list's "Radix source" links go to the .ts's source page, not the built JS
-const sparkIndex = path.join(SITE, "build/examples/spark/index.html");
+const sparkIndex = path.join(SITE, "examples/spark/index.html");
 const built = 'href="./${example.name}/main.js">Radix source</a>';
 const sparkHtml = await readFile(sparkIndex, "utf8");
 if (!sparkHtml.includes(built)) {
   throw new Error(
-    `build/examples/spark/index.html: no ${built} to point at the source pages`,
+    `examples/spark/index.html: no ${built} to point at the source pages`,
   );
 }
 await writeFile(
   sparkIndex,
   sparkHtml.replace(
     built,
-    'href="../../../examples/spark/${example.name}/main.ts.html">Radix source</a>',
+    'href="./${example.name}/main.ts.html">Radix source</a>',
   ),
 );
 
 // Doom's and Quake's data from GCS, or from --data
 const dataLine = /^export const DATA_ROOT =[^;]*;/m;
 for (const page of ["doom", "quake"]) {
-  const dataJs = path.join(SITE, `build/examples/${page}/data.js`);
+  const dataJs = path.join(SITE, `examples/${page}/data.js`);
   const dataJsText = await readFile(dataJs, "utf8");
   if (!dataLine.test(dataJsText)) {
     throw new Error(
-      `build/examples/${page}/data.js: no DATA_ROOT line to point at the hosted data`,
+      `examples/${page}/data.js: no DATA_ROOT line to point at the hosted data`,
     );
   }
   await writeFile(
@@ -531,6 +566,48 @@ for (const page of ["doom", "quake"]) {
 }
 
 const commit = git("rev-parse", "--short", "HEAD");
+
+// The README's Getting Started section as HTML (subheadings, paragraphs,
+// fenced code, inline code, bold and links)
+function gettingStarted() {
+  const readme = readFileSync(path.join(root, "README.md"), "utf8");
+  const section = readme.match(/^## Getting Started\n([\s\S]*?)(?=^## )/m);
+  if (!section) {
+    throw new Error(
+      "README.md: no Getting Started section for the landing page",
+    );
+  }
+  const inline = (text: string) =>
+    escapeHtml(text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+
+  const blocks: string[] = [];
+  for (const block of section[1].trim().split(/\n{2,}(?=[^\n])/)) {
+    // A fence holding blank lines was split: join it back up
+    const last = blocks.at(-1);
+    if (last && (last.match(/^```/gm) ?? []).length % 2 === 1) {
+      blocks[blocks.length - 1] = `${last}\n\n${block}`;
+    } else {
+      blocks.push(block);
+    }
+  }
+
+  return blocks
+    .map((block) => {
+      const fence = block.match(/^```(\w*)\n([\s\S]*?)\n```$/);
+      if (fence) {
+        return `<pre${fence[1] ? ` class="lang-${fence[1]}"` : ""}><code>${escapeHtml(fence[2])}</code></pre>`;
+      }
+      const heading = block.match(/^(#{3,6}) (.+)$/);
+      if (heading) {
+        return `<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;
+      }
+      return `<p>${inline(block.replace(/\n/g, " "))}</p>`;
+    })
+    .join("\n");
+}
 
 await writeFile(
   path.join(SITE, "index.html"),
@@ -558,6 +635,9 @@ ${ICON}
 <p class="meta">Built from ${commit || "a working copy"} on ${new Date().toISOString().slice(0, 10)}</p>
 
 <h2>Getting started</h2>
+${gettingStarted()}
+
+<h2>Develop</h2>
 <pre class="lang-sh"><code>git clone ${REPO}.git
 cd radix
 npm install
@@ -574,8 +654,8 @@ npm run preview      # http://localhost:8002/</code></pre>
 
 <h2>On this site</h2>
 <div class="next-cards">
-  <a href="build/examples/index.html"><b>Examples</b><span>The example pages (splat viewer, scenes, WebXR, games, fractals) and the ports of the SparkJS examples.</span></a>
-  <a href="build/examples/spark/index.html"><b>Spark ports</b><span>Every SparkJS 2.3.1 example: ported, partial or blocked, and why.</span></a>
+  <a href="examples/index.html"><b>Examples</b><span>The example pages (splat viewer, scenes, WebXR, games, fractals) and the ports of the SparkJS examples.</span></a>
+  <a href="examples/spark/index.html"><b>Spark ports</b><span>Every SparkJS 2.3.1 example: ported, partial or blocked, and why.</span></a>
   <a href="${DOCS}/index.html"><b>Documentation</b><span>How Radix works, the API reference, recipes, and the comparison with SparkJS.</span></a>
   <a href="src/index.ts.html"><b>Sources</b><span>The library and example sources, highlighted, with a file tree.</span></a>
 </div>
@@ -588,7 +668,7 @@ npm run preview      # http://localhost:8002/</code></pre>
 
 // The single-file builds are not checked: their inline code holds no links
 const single = (page: string) =>
-  /^build\/examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
+  /^examples\/([^/]+)\/\1\.html$/.test(posix(path.relative(SITE, page)));
 
 const broken = [];
 for (const page of (await listFiles(SITE)).filter(

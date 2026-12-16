@@ -166,6 +166,7 @@ On a pull request, the macOS job compares with the commit the pull request merge
 | `npm run build:examples` / `npm run build:bench` | the example pages alone / the benchmark page alone |
 | `npm run build:single-file` | each example page but the Spark ports as one HTML file, `build/examples/<name>/<name>.html` (runs `npm run build` first) |
 | `npm run build:site` / `npm run preview` | a static site of the examples, docs and highlighted sources in `build/site/`, with a landing page that links to them (runs `npm run build` and `npm run build:single-file` first), served on port 8002 |
+| `npm run publish:site` | builds the static site and pushes it to the `gh-pages` branch (`-- --no-push` commits only) |
 | `npm start` | http-server on the repo root, port 8000 |
 | `npm run start:lan` | `npm start` open to a network you trust, for phones (WebGL2 backend only, `.git` readable) |
 | `npm run lint:fix` | oxlint's fixes |

@@ -496,8 +496,10 @@ it does not always get a runner.
 - Static site: `npm run build:site` (`scripts/build-site.ts`)
   builds `build/site/` (gitignored), one folder to preview
   (`npm run preview`, :8002, `scripts/preview-mime.types` serves
-  sources as text) and copy to any static host: the bundle and built examples,
-  the docs, every `src/` and `examples/` `.ts` and each repo file the docs
+  sources as text) and copy to any static host: the bundle, the built
+  examples (in `examples/`, beside their sources, their links out of it
+  rewritten; the docs' links to them too), the docs, every `src/` and
+  `examples/` `.ts` and each repo file the docs
   link to (raw and as a highlighted `<file>.html` page with a file tree,
   styled by the docs' `site.css` / `site.js`; docs source links and the
   Spark list's "Radix source" point at those pages, and the top bar's Radix
@@ -505,14 +507,16 @@ it does not always get a runner.
   copies only), the `node_modules/` files the import maps load (of
   `three/examples/jsm`, only the files the pages import) with each
   package's license file, Radix's `LICENSE`, and a landing `index.html`
-  (the GitHub repo, getting started, links). Of
+  (the GitHub repo, the README's Getting Started section,
+  how to develop, links). Of
   `docs/`, `examples/` and `src/` it takes only the files git tracks and
-  what is built from them, so a new page needs a `git add` first. Repo paths
+  what is built from them, so a new page needs a `git add` first. Other repo paths
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
   `examples/{doom,quake}/data.js` at another address than
-  `RADIX_DATA_URL`. `RADIX_BASE=http://localhost:8002 npm run test:e2e`
-  checks the site's pages. `npm run build:single-file` (`scripts/build-single-file.ts`,
+  `RADIX_DATA_URL`. `RADIX_SITE=1 npm run test:e2e`
+  checks the site's pages, served by `npm run preview` (`RADIX_BASE` for
+  another address). `npm run build:single-file` (`scripts/build-single-file.ts`,
   run by the site build) writes each example page but the Spark ports
   as one HTML file, `build/examples/<name>/<name>.html` (linked as
   "one file" from the examples index when it exists): esbuild bundles
@@ -523,7 +527,10 @@ it does not always get a runner.
   license comments, and each page ends with both `THIRD_PARTY_NOTICES.txt`
   files, the root's and `examples/`'s, as a comment. The files need http(s):
   Chrome starts no module workers from a page opened from disk.
-  `RADIX_SINGLE=1 npm run test:e2e` checks them.
+  `RADIX_SINGLE=1 npm run test:e2e` checks them. `npm run publish:site`
+  (`scripts/publish-site.ts`) builds the site and copies it to the root of
+  the `gh-pages` branch through a temporary worktree, then commits and
+  pushes it (`-- --no-push` commits only; `--data` goes to the site build).
 
 ## Rendering
 
