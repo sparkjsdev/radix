@@ -29,8 +29,8 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
   {
     "imports": {
       "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.2/dist/radix.module.js",
-      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js"
     }
   }
 </script>
@@ -69,8 +69,8 @@ Copy the following code into an `index.html` file and serve it over http(s). It 
   {
     "imports": {
       "@sparkjsdev/radix": "https://cdn.jsdelivr.net/npm/@sparkjsdev/radix@0.0.2/dist/radix.module.js",
-      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.tsl.js",
-      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.webgpu.js"
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js"
     }
   }
 </script>
@@ -81,7 +81,7 @@ Radix imports `three/webgpu` and `three/tsl`, so the map names both. The workers
 ### NPM
 
 ```sh
-npm install three@0.186 @sparkjsdev/radix
+npm install three@0.187 @sparkjsdev/radix
 ```
 
 From a local checkout instead (npm builds `dist/` on install through the `prepare` script):
