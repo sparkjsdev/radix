@@ -6,7 +6,6 @@ import { BASE_DIR } from "./scripts/visual-global-setup.ts";
 
 const report = Boolean(process.env.VISUAL_REPORT);
 
-// The installed Chrome, whose WebGPU runs on the machine's GPU
 const provider = playwright({
   launchOptions: {
     channel: "chrome",
@@ -15,10 +14,8 @@ const provider = playwright({
 });
 
 export default defineConfig({
-  // The package's exports point at dist/: tsconfig.json's paths load src/ instead
   resolve: { tsconfigPaths: true },
   test: {
-    // Set only for the report, so that CI keeps Vitest's GitHub Actions reporter
     ...(report && {
       reporters: [
         "default",
@@ -41,14 +38,12 @@ export default defineConfig({
           name: "browser",
           include: ["test/browser/**/*.test.ts"],
           exclude: ["test/browser/visual/**"],
-          // The test files share one GPU
           fileParallelism: false,
           testTimeout: 30_000,
           browser: {
             enabled: true,
             provider,
             headless: true,
-            // The tests draw into render targets, so the page shows nothing
             screenshotFailures: false,
             instances: [
               {

@@ -125,11 +125,6 @@
         "prefer-spread": "error"
       }
     },
-    // The library's layers import downwards only. core/ runs anywhere (no
-    // three, no other layer); gpu/ and worker/ sit on core/ side by side,
-    // worker/ without three; wgpu/ (WebGPU only) sits on gpu/; render/ puts
-    // core/, gpu/, wgpu/ and worker/ together, and nothing imports it;
-    // controls/ needs three only
     {
       "files": ["src/gpu/**/*.ts"],
       "rules": {
@@ -298,7 +293,6 @@
         "node": true
       }
     },
-    // Functions these scripts pass to the page run in the browser
     {
       "files": ["scripts/bench-gpu.ts", "test/e2e/**/*.ts"],
       "globals": {
@@ -316,9 +310,6 @@
         "browser": true
       }
     },
-    // Rules that read types. three's renderer returns promises from
-    // setAnimationLoop, dispose and compute, which are called without waiting
-    // for them
     {
       "files": ["**/*.ts"],
       "rules": {

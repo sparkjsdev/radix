@@ -1,5 +1,4 @@
 {
-  // The GPU checks (run by Vitest) and the benchmark page (bundled by scripts/build-bench.ts)
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "incremental": true,
@@ -8,6 +7,5 @@
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.test.tsbuildinfo"
   },
   "include": ["test/**/*.ts", "src/worker/modules.d.ts"],
-  // tsconfig.core.json checks test/unit/, and tsconfig.scripts.json test/e2e/
   "exclude": ["test/unit/**", "test/e2e/**"]
 }

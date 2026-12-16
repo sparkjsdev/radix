@@ -18,7 +18,6 @@ const chrome = {
 
 export default defineConfig({
   testDir: "test/e2e",
-  // The pages share one GPU
   workers: 1,
   timeout: 240_000,
   reporter: "list",

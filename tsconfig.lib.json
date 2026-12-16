@@ -1,6 +1,4 @@
 {
-  // The library: typechecked as a whole, and the declarations in dist/types/
-  // (scripts/build.ts)
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,

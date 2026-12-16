@@ -1,6 +1,4 @@
 {
-  // The example pages: TypeScript that scripts/build-examples.ts turns into
-  // static JavaScript by stripping the types, file by file
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "incremental": true,
