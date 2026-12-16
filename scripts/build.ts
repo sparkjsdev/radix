@@ -52,7 +52,7 @@ function buildTypes() {
     [
       path.join(root, "node_modules/typescript/bin/tsc"),
       "-p",
-      "tsconfig.lib.json",
+      "tsconfig.build.json",
     ],
     { stdio: "inherit" },
   );
