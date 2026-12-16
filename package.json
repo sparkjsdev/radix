@@ -1,6 +1,6 @@
 {
   "name": "@sparkjsdev/radix",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "An advanced WebGPU 3D Gaussian Splatting renderer for THREE.js",
   "keywords": [
     "3d",
