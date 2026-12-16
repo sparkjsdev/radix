@@ -8,6 +8,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@webgpu/types", "webxr"],
+    "erasableSyntaxOnly": true,
     "paths": {
       "@sparkjsdev/radix": ["./src/index.ts"],
       "@sparkjsdev/radix/core": ["./src/core/index.ts"]
