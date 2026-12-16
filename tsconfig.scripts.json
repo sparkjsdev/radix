@@ -1,11 +1,7 @@
 {
-  // The scripts and the example page tests, which Node and Playwright run by
-  // stripping their types, and the visual tests' setup, which Vitest runs in
-  // Node
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "incremental": true,
-    // DOM: the functions passed to page.evaluate run in the page
     "lib": ["ES2022", "DOM"],
     "types": ["node"],
     "erasableSyntaxOnly": true,
