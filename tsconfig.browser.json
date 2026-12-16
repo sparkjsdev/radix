@@ -1,9 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["@webgpu/types", "webxr"],
-    "erasableSyntaxOnly": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.browser.tsbuildinfo"
   },
   "include": [

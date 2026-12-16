@@ -6,8 +6,6 @@
     "emitDeclarationOnly": true,
     "rootDir": "./src",
     "outDir": "./dist/types",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["@webgpu/types", "webxr"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.build.tsbuildinfo"
