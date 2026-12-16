@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { chromeOptions } from "./scripts/chrome-options.ts";
 
 const port = process.env.RADIX_PORT ?? "8010";
 const site = Boolean(process.env.RADIX_SITE);
@@ -6,13 +7,10 @@ const external =
   process.env.RADIX_BASE ?? (site ? "http://localhost:8002" : undefined);
 const base = external ?? `http://127.0.0.1:${port}`;
 const chrome = {
-  channel: "chrome",
   viewport: { width: 960, height: 600 },
   launchOptions: {
-    args: [
-      "--enable-unsafe-webgpu",
-      "--autoplay-policy=no-user-gesture-required",
-    ],
+    ...chromeOptions,
+    args: [...chromeOptions.args, "--autoplay-policy=no-user-gesture-required"],
   },
 };
 

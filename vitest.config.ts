@@ -1,17 +1,13 @@
 import { playwright } from "@vitest/browser-playwright";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
+import { chromeOptions } from "./scripts/chrome-options.ts";
 import { inlineWorkerVitePlugin } from "./scripts/inline-worker-plugin.ts";
 import { BASE_DIR } from "./scripts/visual-global-setup.ts";
 
 const report = Boolean(process.env.VISUAL_REPORT);
 
-const provider = playwright({
-  launchOptions: {
-    channel: "chrome",
-    args: ["--enable-unsafe-webgpu"],
-  },
-});
+const provider = playwright({ launchOptions: chromeOptions });
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

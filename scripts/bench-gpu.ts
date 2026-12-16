@@ -29,6 +29,7 @@ import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { extractBase, resolveBase } from "./base-commit.ts";
 import { buildBench } from "./build-bench.ts";
+import { chromeOptions } from "./chrome-options.ts";
 import { RADIX_DATA_URL, radixUrl } from "./hosted-data.ts";
 import {
   BASE_DIR,
@@ -516,10 +517,10 @@ async function main() {
     recursive: true,
   });
   const browser = await chromium.launch({
-    channel: "chrome",
+    ...chromeOptions,
     headless: !options.headed,
     args: [
-      "--enable-unsafe-webgpu",
+      ...chromeOptions.args,
       "--enable-webgpu-developer-features",
       "--disable-gpu-vsync",
       "--disable-frame-rate-limit",
