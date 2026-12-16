@@ -69,7 +69,7 @@
     "test:docs": "node scripts/build-docs.ts --check",
     "test:e2e": "playwright test",
     "test:visual": "vitest run --project visual-webgpu --project visual-webgpu-gl",
-    "typecheck": "tsc -p tsconfig.lib.json --noEmit --declaration false --emitDeclarationOnly false && tsc -p tsconfig.core.json && tsc -p tsconfig.examples.json && tsc -p tsconfig.test.json && tsc -p tsconfig.scripts.json",
+    "typecheck": "tsc -b --noEmit",
     "watch": "node scripts/build.ts --watch"
   },
   "devDependencies": {

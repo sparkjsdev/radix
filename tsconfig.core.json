@@ -1,7 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "incremental": true,
     "lib": ["ES2022", "WebWorker"],
     "types": [],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.core.tsbuildinfo"

@@ -1,7 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "incremental": true,
     "lib": ["ES2022", "DOM"],
     "types": ["node"],
     "erasableSyntaxOnly": true,

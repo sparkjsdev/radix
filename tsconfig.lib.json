@@ -9,7 +9,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["@webgpu/types", "webxr"],
     "module": "NodeNext",
-    "moduleResolution": "NodeNext"
+    "moduleResolution": "NodeNext",
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.lib.tsbuildinfo"
   },
   "include": ["src/**/*.ts"]
 }
