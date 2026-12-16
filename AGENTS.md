@@ -11,8 +11,8 @@ three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
 - `test/`: the GPU checks and the image comparison (`test/browser/`,
   Vitest in Chrome), the example page checks (`test/e2e/`, Playwright
-  Test), and the benchmark page and the benchmarks (`test/bench/`).
-- `scripts/`: builds and checks (`package.json` lists them).
+  Test), and the benchmark page (`test/bench/`).
+- `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
   `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
   from the root), `build/examples/`, `build/bench/`,

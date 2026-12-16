@@ -27,9 +27,9 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { extractBase, resolveBase } from "../../scripts/base-commit.ts";
-import { buildBench } from "../../scripts/build-bench.ts";
-import { RADIX_DATA_URL, radixUrl } from "../../scripts/hosted-data.ts";
+import { extractBase, resolveBase } from "./base-commit.ts";
+import { buildBench } from "./build-bench.ts";
+import { RADIX_DATA_URL, radixUrl } from "./hosted-data.ts";
 import {
   BASE_DIR,
   change,
@@ -40,7 +40,7 @@ import {
   type Change,
   type Verdict,
 } from "./bench-base.ts";
-import { machine, machineLine, type Machine } from "./machine.ts";
+import { machine, machineLine, type Machine } from "./bench-machine.ts";
 
 // What this script reads of the page's radixBench (test/bench/main.ts)
 interface Part {
@@ -215,7 +215,7 @@ const number = (name: "frames" | "valid" | "rounds" | "threshold") => {
   }
   return value;
 };
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(import.meta.dirname, "..");
 const only = options.only ? new RegExp(options.only) : undefined;
 const label =
   options.label ??

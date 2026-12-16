@@ -1,7 +1,7 @@
 // The folder the benchmarks build the base commit in, and the verdict on the head's times against it
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(import.meta.dirname, "..");
 export const BASE_DIR = path.join(root, "build/bench-base");
 
 export const mean = (values: number[]) =>

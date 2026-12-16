@@ -1,7 +1,7 @@
 {
-  // The scripts, the benchmarks and the example page tests, which Node and
-  // Playwright run by stripping their types, and the visual tests' setup,
-  // which Vitest runs in Node
+  // The scripts and the example page tests, which Node and Playwright run by
+  // stripping their types, and the visual tests' setup, which Vitest runs in
+  // Node
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "incremental": true,
@@ -13,15 +13,5 @@
     "allowImportingTsExtensions": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.scripts.tsbuildinfo"
   },
-  "include": [
-    "scripts/**/*.ts",
-    "test/bench/bench-base.ts",
-    "test/bench/bench-core.ts",
-    "test/bench/bench-core-compare.ts",
-    "test/bench/bench-gpu.ts",
-    "test/bench/machine.ts",
-    "test/browser/visual/global-setup.ts",
-    "test/e2e/**/*.ts",
-    "playwright.config.ts"
-  ]
+  "include": ["scripts/**/*.ts", "test/e2e/**/*.ts", "playwright.config.ts"]
 }
