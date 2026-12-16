@@ -1,4 +1,4 @@
-// Times the core bundle with test/bench/bench-core.ts on the working tree and
+// Times the core bundle with scripts/bench-core.ts on the working tree and
 // the base commit in turn, each run in a Node process of its own
 //
 //   npm run bench:core [-- options]
@@ -14,12 +14,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import esbuild from "esbuild";
-import { extractBase, resolveBase } from "../../scripts/base-commit.ts";
-import { libraryOptions } from "../../scripts/library-options.ts";
+import { extractBase, resolveBase } from "./base-commit.ts";
+import { libraryOptions } from "./library-options.ts";
 import { BASE_DIR, change, changeText, spread, verdict } from "./bench-base.ts";
-import { machine, machineLine } from "./machine.ts";
+import { machine, machineLine } from "./bench-machine.ts";
 
-// What this script reads of test/bench/bench-core.ts's results
+// What this script reads of scripts/bench-core.ts's results
 interface CoreResults {
   load: { file: string; layout: string; ms: number }[];
   encode: {
@@ -57,7 +57,7 @@ if (options.help) {
   process.exit(0);
 }
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(import.meta.dirname, "..");
 const cache = path.join(root, "node_modules/.cache");
 const WARMUP = 2;
 const rounds = Number(options.rounds);
@@ -73,7 +73,7 @@ function runSide(side: "head" | "base"): [string, number][] {
     process.execPath,
     [
       "--max-old-space-size=16384",
-      path.join(root, "test/bench/bench-core.ts"),
+      path.join(root, "scripts/bench-core.ts"),
       "--core",
       CORE[side],
       ...options.file.flatMap((file) => ["--file", file]),

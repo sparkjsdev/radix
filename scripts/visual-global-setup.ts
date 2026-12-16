@@ -1,8 +1,8 @@
 // Vitest's global setup for npm run test:visual: extracts the base commit's src/ into build/visual-base/
 import path from "node:path";
-import { extractBase, resolveBase } from "../../../scripts/base-commit.ts";
+import { extractBase, resolveBase } from "./base-commit.ts";
 
-const root = path.resolve(import.meta.dirname, "../../..");
+const root = path.resolve(import.meta.dirname, "..");
 export const BASE_DIR = path.join(root, "build/visual-base");
 
 export default function setup() {

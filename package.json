@@ -46,8 +46,8 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "bench:core": "node scripts/build.ts --lib-only && node test/bench/bench-core-compare.ts",
-    "bench:gpu": "node test/bench/bench-gpu.ts",
+    "bench:core": "node scripts/build.ts --lib-only && node scripts/bench-core-compare.ts",
+    "bench:gpu": "node scripts/bench-gpu.ts",
     "build": "node scripts/build.ts",
     "build:bench": "node scripts/build-bench.ts",
     "build:examples": "node scripts/build-examples.ts",

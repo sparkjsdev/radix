@@ -1,6 +1,6 @@
 // Times src/core in Node: decoding into each layout, encoding with each writer, sorting keys
 //
-//   node test/bench/bench-core.ts [options], which npm run bench:core runs on the working tree and the base commit
+//   node scripts/bench-core.ts [options], which npm run bench:core runs on the working tree and the base commit
 //   --core <path>   the core bundle to time (default the package's)
 //   --file <path>   a splat file, repeatable (default the samples in CORPUS)
 //   --only <part>   load | sort (default both)
@@ -19,7 +19,7 @@ import type {
   SplatLayout,
   Vec3,
 } from "@sparkjsdev/radix/core";
-import { machine, machineLine } from "./machine.ts";
+import { machine, machineLine } from "./bench-machine.ts";
 
 // Local copies of the hosted samples (scripts/hosted-data.ts); splats/ is gitignored
 const CORPUS = [
