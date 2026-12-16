@@ -26,7 +26,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, type Browser, type Page } from "playwright";
 import { extractBase, resolveBase } from "./base-commit.ts";
 import { buildBench } from "./build-bench.ts";
 import { chromeOptions } from "./chrome-options.ts";
