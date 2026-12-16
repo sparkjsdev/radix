@@ -16,9 +16,8 @@
   "files": [],
   "references": [
     { "path": "./tsconfig.core.json" },
-    { "path": "./tsconfig.lib.json" },
-    { "path": "./tsconfig.examples.json" },
-    { "path": "./tsconfig.test.json" },
-    { "path": "./tsconfig.scripts.json" }
+    { "path": "./tsconfig.build.json" },
+    { "path": "./tsconfig.browser.json" },
+    { "path": "./tsconfig.node.json" }
   ]
 }

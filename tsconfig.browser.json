@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@webgpu/types", "webxr"],
+    "erasableSyntaxOnly": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.browser.tsbuildinfo"
+  },
+  "include": [
+    "examples/**/*.ts",
+    "test/browser/**/*.ts",
+    "test/bench/**/*.ts",
+    "src/worker/modules.d.ts"
+  ]
+}

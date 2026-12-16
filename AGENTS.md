@@ -267,7 +267,7 @@ it does not always get a runner.
   (HTML with page-relative import maps; links name `index.html`, never a
   folder, since a bucket serves no folder index), served by `npm start` at
   `http://localhost:8000/build/examples/` (`index.html` lists the
-  pages, each with a WebGL2 link). `tsconfig.examples.json` checks
+  pages, each with a WebGL2 link). `tsconfig.browser.json` checks
   them (part of `npm run typecheck`) with `erasableSyntaxOnly`: no enums,
   namespaces or constructor parameter properties. Relative imports name the
   built file (`./objects.js` for `objects.ts`; the build rejects others).

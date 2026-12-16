@@ -10,7 +10,7 @@
     "types": ["@webgpu/types", "webxr"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.lib.tsbuildinfo"
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.build.tsbuildinfo"
   },
   "include": ["src/**/*.ts"]
 }
