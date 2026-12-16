@@ -22,9 +22,36 @@
 // steps; step-movetype entities (monsters) also blend their origin over 0.1 s.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrayReader, GpuArrays, GpuSplats, SplatCollection, TSL, defineBundle, type AnySplatObject, type SplatGenerator, type SplatObject } from "@sparkjsdev/radix";
-import type { AtlasModel, AtlasRange, EntityDraw, EntityState, ModelAtlas } from "./models.js";
-import { ENT, EntFlag, PARTICLE, bitsToFloat, readEntity, readView, type EntityView, type SimSnapshot, type ViewState } from "./sim/QuakeSim.js";
+import {
+  ArrayData,
+  GpuArrayReader,
+  GpuArrays,
+  GpuSplats,
+  SplatCollection,
+  TSL,
+  defineBundle,
+  type AnySplatObject,
+  type SplatGenerator,
+  type SplatObject,
+} from "@sparkjsdev/radix";
+import type {
+  AtlasModel,
+  AtlasRange,
+  EntityDraw,
+  EntityState,
+  ModelAtlas,
+} from "./models.js";
+import {
+  ENT,
+  EntFlag,
+  PARTICLE,
+  bitsToFloat,
+  readEntity,
+  readView,
+  type EntityView,
+  type SimSnapshot,
+  type ViewState,
+} from "./sim/QuakeSim.js";
 import { lerpAngle } from "./game.js";
 
 const { vec3, vec4 } = TSL;
@@ -56,8 +83,12 @@ const MAX_PARTICLES = 2048;
 const PARTICLE_RADIUS = 0.8;
 
 interface Pose {
-  x: number; y: number; z: number;
-  pitch: number; yaw: number; roll: number;
+  x: number;
+  y: number;
+  z: number;
+  pitch: number;
+  yaw: number;
+  roll: number;
 }
 
 interface Entity {
@@ -136,13 +167,21 @@ export class EntityManager {
   // Whether something moves without a matrix change (poses blending,
   // particles): the CPU sort needs requestSort for it
   get animating() {
-    return this.particles.count > 0 || [...this.byId.values()].some((entity) => entity.state.lerp < 1);
+    return (
+      this.particles.count > 0 ||
+      [...this.byId.values()].some((entity) => entity.state.lerp < 1)
+    );
   }
 
   private objectOf(entity: Entity, range: AtlasRange): SplatObject<EntityDraw> {
     let object = entity.objects.get(range.key);
     if (!object) {
-      object = SplatCollection.object({ generator: this.atlas.generator, data: { entity: entity.state, range }, count: range.count, matrixWorld: entity.state.matrixWorld });
+      object = SplatCollection.object({
+        generator: this.atlas.generator,
+        data: { entity: entity.state, range },
+        count: range.count,
+        matrixWorld: entity.state.matrixWorld,
+      });
       entity.objects.set(range.key, object);
     }
     return object;
@@ -151,9 +190,30 @@ export class EntityManager {
   private newEntity(id: number, model: AtlasModel): Entity {
     const zero = () => ({ x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 });
     return {
-      id, flags: 0, seen: false, objects: new Map(), prev: zero(), curr: zero(),
-      state: { model, poseA: 0, poseB: 0, lerp: 1, ambient: 255, shade: 0, lightDir: new THREE.Vector3(1, 0, 0), matrixWorld: new THREE.Matrix4() },
-      moveFrom: new THREE.Vector3(), moveTo: new THREE.Vector3(), moveTime: 0, pose: 0, poseFrom: 0, poseTime: 0, poseInterval: FRAME_INTERVAL, relative: new THREE.Matrix4(),
+      id,
+      flags: 0,
+      seen: false,
+      objects: new Map(),
+      prev: zero(),
+      curr: zero(),
+      state: {
+        model,
+        poseA: 0,
+        poseB: 0,
+        lerp: 1,
+        ambient: 255,
+        shade: 0,
+        lightDir: new THREE.Vector3(1, 0, 0),
+        matrixWorld: new THREE.Matrix4(),
+      },
+      moveFrom: new THREE.Vector3(),
+      moveTo: new THREE.Vector3(),
+      moveTime: 0,
+      pose: 0,
+      poseFrom: 0,
+      poseTime: 0,
+      poseInterval: FRAME_INTERVAL,
+      relative: new THREE.Matrix4(),
     };
   }
 
@@ -161,9 +221,15 @@ export class EntityManager {
     if (!lerpOptions.lerp || entity.poseFrom === entity.pose) {
       return 1;
     }
-    const t = Math.min(1, Math.max(0, (this.now - entity.poseTime) / entity.poseInterval));
+    const t = Math.min(
+      1,
+      Math.max(0, (this.now - entity.poseTime) / entity.poseInterval),
+    );
     if (lerpOptions.animHz > 0) {
-      const steps = Math.max(1, Math.round(lerpOptions.animHz * entity.poseInterval));
+      const steps = Math.max(
+        1,
+        Math.round(lerpOptions.animHz * entity.poseInterval),
+      );
       return Math.floor(t * steps) / steps;
     }
     return t;
@@ -171,7 +237,13 @@ export class EntityManager {
 
   // Every frame: the state is read again whenever a new tick arrived,
   // positions and poses are interpolated every frame (`now` in ms)
-  update(prev: SimSnapshot, curr: SimSnapshot, alpha: number, camera: THREE.Camera, now: number) {
+  update(
+    prev: SimSnapshot,
+    curr: SimSnapshot,
+    alpha: number,
+    camera: THREE.Camera,
+    now: number,
+  ) {
     this.now = now / 1000;
     if (curr.tick !== this.lastTick) {
       this.lastTick = curr.tick;
@@ -189,7 +261,10 @@ export class EntityManager {
     if (this.viewmodel) {
       this.viewmodel.seen = false;
     }
-    const sameLevel = prev.mapName === curr.mapName && prev.tick > 0 && curr.tick - prev.tick <= 5;
+    const sameLevel =
+      prev.mapName === curr.mapName &&
+      prev.tick > 0 &&
+      curr.tick - prev.tick <= 5;
     // The previous state comes from the previous snapshot, not this
     // entity's last read: with two ticks in one frame the camera lerps from
     // the snapshot before this one, and so must every entity
@@ -230,8 +305,13 @@ export class EntityManager {
       entity.seen = true;
       entity.flags = view.flags;
 
-      const frame = model.frames[Math.min(Math.max(0, view.frame), model.frames.length - 1)];
-      const pose = frame ? frame.firstPose + Math.min(view.subframe, frame.numPoses - 1) : 0;
+      const frame =
+        model.frames[
+          Math.min(Math.max(0, view.frame), model.frames.length - 1)
+        ];
+      const pose = frame
+        ? frame.firstPose + Math.min(view.subframe, frame.numPoses - 1)
+        : 0;
       if (fresh || !sameLevel) {
         entity.pose = pose;
         entity.poseFrom = pose;
@@ -239,7 +319,9 @@ export class EntityManager {
         entity.poseFrom = entity.pose;
         entity.pose = pose;
         entity.poseTime = this.now;
-        entity.poseInterval = frame?.intervals ? groupInterval(frame.intervals, view.subframe) : FRAME_INTERVAL;
+        entity.poseInterval = frame?.intervals
+          ? groupInterval(frame.intervals, view.subframe)
+          : FRAME_INTERVAL;
       }
       entity.range = this.atlas.range(model, model.kind === "spr" ? pose : 0);
       entity.state.ambient = view.ambient;
@@ -248,20 +330,41 @@ export class EntityManager {
       const c = entity.curr;
       const p = entity.prev;
       const [lastX, lastY, lastZ] = [c.x, c.y, c.z];
-      Object.assign(c, { x: view.x, y: view.y, z: view.z, pitch: view.pitch, yaw: view.yaw, roll: view.roll });
+      Object.assign(c, {
+        x: view.x,
+        y: view.y,
+        z: view.z,
+        pitch: view.pitch,
+        yaw: view.yaw,
+        roll: view.roll,
+      });
       const prevAt = prevIndex.get(view.id);
       if (prevAt !== undefined) {
         readEntity(prev, prevAt, prevScratch);
-        Object.assign(p, { x: prevScratch.x, y: prevScratch.y, z: prevScratch.z, pitch: prevScratch.pitch, yaw: prevScratch.yaw, roll: prevScratch.roll });
+        Object.assign(p, {
+          x: prevScratch.x,
+          y: prevScratch.y,
+          z: prevScratch.z,
+          pitch: prevScratch.pitch,
+          yaw: prevScratch.yaw,
+          roll: prevScratch.roll,
+        });
       } else {
         Object.assign(p, c);
       }
-      if (fresh || !sameLevel || Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) > SNAP_DISTANCE) {
+      if (
+        fresh ||
+        !sameLevel ||
+        Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) > SNAP_DISTANCE
+      ) {
         Object.assign(p, c);
         entity.moveFrom.set(c.x, c.y, c.z);
         entity.moveTo.set(c.x, c.y, c.z);
         entity.moveTime = 0;
-      } else if ((view.flags & EntFlag.STEP) && (c.x !== lastX || c.y !== lastY || c.z !== lastZ)) {
+      } else if (
+        view.flags & EntFlag.STEP &&
+        (c.x !== lastX || c.y !== lastY || c.z !== lastZ)
+      ) {
         entity.moveFrom.copy(entity.moveTo);
         entity.moveTo.set(c.x, c.y, c.z);
         entity.moveTime = this.now;
@@ -272,10 +375,32 @@ export class EntityManager {
         const s = 1 / this.unitsPerMeter;
         const gameView = readView(curr, viewScratch);
         viewPosition.set(gameView.x * s, gameView.z * s, -gameView.y * s);
-        viewEuler.set(THREE.MathUtils.degToRad(-gameView.pitch), THREE.MathUtils.degToRad(gameView.yaw - 90), THREE.MathUtils.degToRad(-gameView.roll), "YXZ");
-        viewMatrix.compose(viewPosition, viewRotation.setFromEuler(viewEuler), unitScale);
-        poseTransform(model, c.x, c.y, c.z, c.pitch, c.yaw, c.roll, s, position, rotation);
-        entity.relative.copy(viewMatrix.invert()).multiply(entityMatrix.compose(position, rotation, unitScale));
+        viewEuler.set(
+          THREE.MathUtils.degToRad(-gameView.pitch),
+          THREE.MathUtils.degToRad(gameView.yaw - 90),
+          THREE.MathUtils.degToRad(-gameView.roll),
+          "YXZ",
+        );
+        viewMatrix.compose(
+          viewPosition,
+          viewRotation.setFromEuler(viewEuler),
+          unitScale,
+        );
+        poseTransform(
+          model,
+          c.x,
+          c.y,
+          c.z,
+          c.pitch,
+          c.yaw,
+          c.roll,
+          s,
+          position,
+          rotation,
+        );
+        entity.relative
+          .copy(viewMatrix.invert())
+          .multiply(entityMatrix.compose(position, rotation, unitScale));
       }
     }
     for (const [id, entity] of this.byId) {
@@ -289,7 +414,9 @@ export class EntityManager {
   private place(alpha: number, camera: THREE.Camera) {
     const s = 1 / this.unitsPerMeter;
     const eye = camera.getWorldPosition(eyeScratch);
-    const entities = this.viewmodel ? [...this.byId.values(), this.viewmodel] : this.byId.values();
+    const entities = this.viewmodel
+      ? [...this.byId.values(), this.viewmodel]
+      : this.byId.values();
     for (const entity of entities) {
       if (!entity.seen) {
         continue;
@@ -300,16 +427,42 @@ export class EntityManager {
       state.poseB = entity.pose;
       state.lerp = this.poseLerp(entity);
       if (entity === this.viewmodel) {
-        poseTransform(model, b.x, b.y, b.z, b.pitch, b.yaw, b.roll, s, position, rotation);
-        const k = this.viewFrozen ? 1 : Math.max(0.01, Math.min(1, viewmodelOptions.depthScale));
-        state.matrixWorld.copy(this.viewPose).multiply(depthScaleMatrix.makeScale(k, k, k)).multiply(entity.relative);
-        rotation.setFromRotationMatrix(rotationScratch.extractRotation(state.matrixWorld));
+        poseTransform(
+          model,
+          b.x,
+          b.y,
+          b.z,
+          b.pitch,
+          b.yaw,
+          b.roll,
+          s,
+          position,
+          rotation,
+        );
+        const k = this.viewFrozen
+          ? 1
+          : Math.max(0.01, Math.min(1, viewmodelOptions.depthScale));
+        state.matrixWorld
+          .copy(this.viewPose)
+          .multiply(depthScaleMatrix.makeScale(k, k, k))
+          .multiply(entity.relative);
+        rotation.setFromRotationMatrix(
+          rotationScratch.extractRotation(state.matrixWorld),
+        );
       } else {
         let x = a.x + (b.x - a.x) * alpha;
         let y = a.y + (b.y - a.y) * alpha;
         let z = a.z + (b.z - a.z) * alpha;
-        if (lerpOptions.lerp && lerpOptions.lerpMove && (entity.flags & EntFlag.STEP) && entity.moveTime > 0) {
-          const t = Math.min(1, Math.max(0, (this.now - entity.moveTime) / FRAME_INTERVAL));
+        if (
+          lerpOptions.lerp &&
+          lerpOptions.lerpMove &&
+          entity.flags & EntFlag.STEP &&
+          entity.moveTime > 0
+        ) {
+          const t = Math.min(
+            1,
+            Math.max(0, (this.now - entity.moveTime) / FRAME_INTERVAL),
+          );
           x = entity.moveFrom.x + (entity.moveTo.x - entity.moveFrom.x) * t;
           y = entity.moveFrom.y + (entity.moveTo.y - entity.moveFrom.y) * t;
           z = entity.moveFrom.z + (entity.moveTo.z - entity.moveFrom.z) * t;
@@ -317,9 +470,23 @@ export class EntityManager {
         if (model.kind === "spr" && model.type !== SPR_ORIENTED) {
           // Billboard: face the camera around the vertical axis
           position.set(x * s, z * s, -y * s);
-          rotation.setFromAxisAngle(upAxis, Math.atan2(eye.x - position.x, eye.z - position.z));
+          rotation.setFromAxisAngle(
+            upAxis,
+            Math.atan2(eye.x - position.x, eye.z - position.z),
+          );
         } else {
-          poseTransform(model, x, y, z, lerpAngle(a.pitch, b.pitch, alpha), lerpAngle(a.yaw, b.yaw, alpha), lerpAngle(a.roll, b.roll, alpha), s, position, rotation);
+          poseTransform(
+            model,
+            x,
+            y,
+            z,
+            lerpAngle(a.pitch, b.pitch, alpha),
+            lerpAngle(a.yaw, b.yaw, alpha),
+            lerpAngle(a.roll, b.roll, alpha),
+            s,
+            position,
+            rotation,
+          );
         }
         state.matrixWorld.compose(position, rotation, unitScale);
       }
@@ -357,14 +524,25 @@ const PARTICLES = defineBundle({ center: "float32x4", color: "uint8x4" });
 class Particles {
   readonly object: SplatObject<GpuArrays>;
   count = 0;
-  private readonly data = new ArrayData({ count: 0, capacity: MAX_PARTICLES }).addBundle("particles", PARTICLES);
+  private readonly data = new ArrayData({
+    count: 0,
+    capacity: MAX_PARTICLES,
+  }).addBundle("particles", PARTICLES);
   private readonly arrays: GpuArrays;
   private readonly atlas: ModelAtlas;
 
   constructor(renderer: WebGPURenderer, atlas: ModelAtlas) {
     this.atlas = atlas;
-    this.arrays = new GpuArrays({ renderer, bundles: { particles: PARTICLES }, capacity: MAX_PARTICLES });
-    this.object = SplatCollection.object({ generator: particleGenerator(atlas.info.unitsPerMeter), data: this.arrays, count: MAX_PARTICLES });
+    this.arrays = new GpuArrays({
+      renderer,
+      bundles: { particles: PARTICLES },
+      capacity: MAX_PARTICLES,
+    });
+    this.object = SplatCollection.object({
+      generator: particleGenerator(atlas.info.unitsPerMeter),
+      data: this.arrays,
+      count: MAX_PARTICLES,
+    });
   }
 
   read(curr: SimSnapshot, unitsPerMeter: number) {
@@ -374,9 +552,25 @@ class Particles {
     const d = curr.particles;
     for (let i = 0; i < count; i += 1) {
       const o = i * PARTICLE.STRIDE;
-      center.data.set([bitsToFloat(d[o + PARTICLE.X]) * s, bitsToFloat(d[o + PARTICLE.Z]) * s, -bitsToFloat(d[o + PARTICLE.Y]) * s, 0], i * 4);
+      center.data.set(
+        [
+          bitsToFloat(d[o + PARTICLE.X]) * s,
+          bitsToFloat(d[o + PARTICLE.Z]) * s,
+          -bitsToFloat(d[o + PARTICLE.Y]) * s,
+          0,
+        ],
+        i * 4,
+      );
       this.atlas.color(d[o + PARTICLE.COLOR] & 255, particleColor);
-      color.data.set([particleColor.r * 255, particleColor.g * 255, particleColor.b * 255, 255], i * 4);
+      color.data.set(
+        [
+          particleColor.r * 255,
+          particleColor.g * 255,
+          particleColor.b * 255,
+          255,
+        ],
+        i * 4,
+      );
     }
     this.data.count = count;
     if (count > 0 || this.count > 0) {
@@ -400,7 +594,14 @@ function particleGenerator(unitsPerMeter: number): SplatGenerator<GpuArrays> {
   return {
     generateSplat: (i) => {
       const color = vec4(reader.load("color", i)).div(255.0).toVar();
-      return GpuSplats.Splat(reader.load("center", i).xyz, vec3(radius), vec4(0, 0, 0, 1), color.rgb, color.a, i);
+      return GpuSplats.Splat(
+        reader.load("center", i).xyz,
+        vec3(radius),
+        vec4(0, 0, 0, 1),
+        color.rgb,
+        color.a,
+        i,
+      );
     },
     bind: (arrays) => {
       reader.bind(arrays, "particles");
@@ -418,10 +619,26 @@ function groupInterval(intervals: number[], sub: number) {
 // Quake origin (units) and angles (degrees) -> three position and rotation
 // for a model: yaw about Y, pitch about -Z (alias models negate the pitch,
 // R_AliasSetUpTransform), roll about X
-function poseTransform(model: AtlasModel, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, s: number, outPosition: THREE.Vector3, outRotation: THREE.Quaternion) {
+function poseTransform(
+  model: AtlasModel,
+  x: number,
+  y: number,
+  z: number,
+  pitch: number,
+  yaw: number,
+  roll: number,
+  s: number,
+  outPosition: THREE.Vector3,
+  outRotation: THREE.Quaternion,
+) {
   outPosition.set(x * s, z * s, -y * s);
   const pitchQ = model.kind === "mdl" ? -pitch : pitch;
-  euler.set(THREE.MathUtils.degToRad(roll), THREE.MathUtils.degToRad(yaw), THREE.MathUtils.degToRad(-pitchQ), "YZX");
+  euler.set(
+    THREE.MathUtils.degToRad(roll),
+    THREE.MathUtils.degToRad(yaw),
+    THREE.MathUtils.degToRad(-pitchQ),
+    "YZX",
+  );
   outRotation.setFromEuler(euler);
 }
 

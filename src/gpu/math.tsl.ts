@@ -1,28 +1,44 @@
-// TSL twin of core/math.ts (SplatMath): quaternions, rotation matrices and
-// covariances of splats in shaders
-import { TSL, type TslNode } from "./tsl";
+import { TSL, type TslNode } from "./tsl.js";
 
-const { Break, Fn, If, Loop, abs, atan, cos, cross, dot, float, int, inverseSqrt, mat3, max, normalize, select, sin, struct, transpose, vec3, vec4 } = TSL;
+const {
+  Break,
+  Fn,
+  If,
+  Loop,
+  abs,
+  atan,
+  cos,
+  cross,
+  dot,
+  float,
+  inverseSqrt,
+  mat3,
+  max,
+  normalize,
+  select,
+  sin,
+  struct,
+  transpose,
+  vec3,
+  vec4,
+} = TSL;
 
 const Eigens = struct({ values: "vec3", basis: "mat3" }, "SplatEigens");
 
-const at = (m: TslNode, col: TslNode | number, row: TslNode | number) => m.element(col).element(row);
-
-// Rotate v by the unit quaternion q
 const quatRotate = Fn(([q, v]: [TslNode, TslNode]) => {
   const t = cross(q.xyz, v).mul(2.0).toVar();
   return v.add(q.w.mul(t)).add(cross(q.xyz, t));
 });
 
-// q1 applied after q2
-const quatMul = Fn(([q1, q2]: [TslNode, TslNode]) => vec4(
-  q1.w.mul(q2.x).add(q1.x.mul(q2.w)).add(q1.y.mul(q2.z)).sub(q1.z.mul(q2.y)),
-  q1.w.mul(q2.y).sub(q1.x.mul(q2.z)).add(q1.y.mul(q2.w)).add(q1.z.mul(q2.x)),
-  q1.w.mul(q2.z).add(q1.x.mul(q2.y)).sub(q1.y.mul(q2.x)).add(q1.z.mul(q2.w)),
-  q1.w.mul(q2.w).sub(q1.x.mul(q2.x)).sub(q1.y.mul(q2.y)).sub(q1.z.mul(q2.z)),
-));
+const quatMul = Fn(([q1, q2]: [TslNode, TslNode]) =>
+  vec4(
+    q1.w.mul(q2.x).add(q1.x.mul(q2.w)).add(q1.y.mul(q2.z)).sub(q1.z.mul(q2.y)),
+    q1.w.mul(q2.y).sub(q1.x.mul(q2.z)).add(q1.y.mul(q2.w)).add(q1.z.mul(q2.x)),
+    q1.w.mul(q2.z).add(q1.x.mul(q2.y)).sub(q1.y.mul(q2.x)).add(q1.z.mul(q2.w)),
+    q1.w.mul(q2.w).sub(q1.x.mul(q2.x)).sub(q1.y.mul(q2.y)).sub(q1.z.mul(q2.z)),
+  ),
+);
 
-// Columns: R(q) * diag(s)
 const scaleQuatMatrix = Fn(([s, q]: [TslNode, TslNode]) => {
   return mat3(
     vec3(
@@ -43,54 +59,81 @@ const scaleQuatMatrix = Fn(([s, q]: [TslNode, TslNode]) => {
   );
 });
 
-// Eigenvalues (descending) and eigenvectors (columns, right-handed) of the
-// symmetric matrix (xx, yy, zz | xy, xz, yz), by Jacobi rotations
+// Classic Jacobi, the largest pair first as on the CPU, its entries gathered and scattered by
+// selects: a runtime matrix index slows whole shaders on ANGLE Metal
 const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
-  const eps = float(1e-6).mul(abs(xxyyzz.x).add(abs(xxyyzz.y)).add(abs(xxyyzz.z))).toVar();
-  const a = mat3(vec3(xxyyzz.x, xyxzyz.x, xyxzyz.y), vec3(xyxzyz.x, xxyyzz.y, xyxzyz.z), vec3(xyxzyz.y, xyxzyz.z, xxyyzz.z)).toVar();
-  const v = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0)).toVar();
+  const a00 = xxyyzz.x.toVar();
+  const a11 = xxyyzz.y.toVar();
+  const a22 = xxyyzz.z.toVar();
+  const a01 = xyxzyz.x.toVar();
+  const a02 = xyxzyz.y.toVar();
+  const a12 = xyxzyz.z.toVar();
+  // The rows of the rotation, each one an eigenvector once the loop ends
+  const r0 = vec3(1.0, 0.0, 0.0).toVar();
+  const r1 = vec3(0.0, 1.0, 0.0).toVar();
+  const r2 = vec3(0.0, 0.0, 1.0).toVar();
 
   Loop(16, () => {
-    const p = int(0).toVar();
-    const q = int(1).toVar();
-    const maxValue = abs(at(a, 0, 1)).toVar();
-    If(abs(at(a, 0, 2)).greaterThan(maxValue), () => {
-      maxValue.assign(abs(at(a, 0, 2)));
-      q.assign(2);
-    });
-    If(abs(at(a, 1, 2)).greaterThan(maxValue), () => {
-      maxValue.assign(abs(at(a, 1, 2)));
-      p.assign(1);
-      q.assign(2);
-    });
-    If(maxValue.lessThanEqual(eps), () => {
+    // Each entry is tested against its own diagonal entries, so small axes converge too
+    const tol = float(1e-14);
+    const done = a01
+      .mul(a01)
+      .lessThanEqual(tol.mul(abs(a00.mul(a11))))
+      .and(a02.mul(a02).lessThanEqual(tol.mul(abs(a00.mul(a22)))))
+      .and(a12.mul(a12).lessThanEqual(tol.mul(abs(a11.mul(a22)))));
+    If(done, () => {
       Break();
     });
 
-    const phi = atan(at(a, p, q).mul(2.0), at(a, q, q).sub(at(a, p, p))).mul(0.5);
+    // The pair (p, q) with the largest entry and the third index k: 0 1 2, 0 2 1 or 1 2 0
+    const is12 = abs(a12)
+      .greaterThan(max(abs(a01), abs(a02)))
+      .toVar();
+    const is02 = abs(a02).greaterThan(abs(a01)).and(is12.not()).toVar();
+    const is01 = is12.or(is02).not().toVar();
+    const app = select(is12, a11, a00).toVar();
+    const aqq = select(is01, a11, a22).toVar();
+    const apq = select(is12, a12, select(is02, a02, a01)).toVar();
+    const akp = select(is01, a02, a01).toVar();
+    const akq = select(is12, a02, a12).toVar();
+    const rp = select(is12, r1, r0).toVar();
+    const rq = select(is01, r1, r2).toVar();
+
+    const phi = atan(apq.mul(2.0), aqq.sub(app)).mul(0.5);
     const c = cos(phi).toVar();
     const s = sin(phi).toVar();
-    const rotate = (m: TslNode, first: (r: TslNode) => TslNode, second: (r: TslNode) => TslNode) => {
-      Loop({ start: int(0), end: int(3), name: "r" }, ({ r }: { r: TslNode }) => {
-        const x = first(r).toVar();
-        const y = second(r).toVar();
-        first(r).assign(c.mul(x).sub(s.mul(y)));
-        second(r).assign(s.mul(x).add(c.mul(y)));
-      });
-    };
-    rotate(a, (r) => at(a, r, p), (r) => at(a, r, q));
-    rotate(a, (r) => at(a, p, r), (r) => at(a, q, r));
-    at(a, p, q).assign(0.0);
-    at(a, q, p).assign(0.0);
-    rotate(v, (r) => at(v, r, p), (r) => at(v, r, q));
+    // Rows p and q, then columns p and q, in the order of the CPU decomposition
+    const pp = c
+      .mul(c.mul(app).sub(s.mul(apq)))
+      .sub(s.mul(c.mul(apq).sub(s.mul(aqq))))
+      .toVar();
+    const qq = s
+      .mul(s.mul(app).add(c.mul(apq)))
+      .add(c.mul(s.mul(apq).add(c.mul(aqq))))
+      .toVar();
+    const kp = c.mul(akp).sub(s.mul(akq)).toVar();
+    const kq = s.mul(akp).add(c.mul(akq)).toVar();
+    const np = c.mul(rp).sub(s.mul(rq)).toVar();
+    const nq = s.mul(rp).add(c.mul(rq)).toVar();
+
+    const zero = float(0.0);
+    a00.assign(select(is12, a00, pp));
+    a11.assign(select(is01, qq, select(is12, pp, a11)));
+    a22.assign(select(is01, a22, qq));
+    a01.assign(select(is01, zero, kp));
+    a02.assign(select(is02, zero, select(is01, kp, kq)));
+    a12.assign(select(is12, zero, kq));
+    r0.assign(select(is12, r0, np));
+    r1.assign(select(is01, nq, select(is12, np, r1)));
+    r2.assign(select(is01, r2, nq));
   });
 
-  const l0 = at(a, 0, 0).toVar();
-  const l1 = at(a, 1, 1).toVar();
-  const l2 = at(a, 2, 2).toVar();
-  const v0 = normalize(vec3(at(v, 0, 0), at(v, 1, 0), at(v, 2, 0))).toVar();
-  const v1 = normalize(vec3(at(v, 0, 1), at(v, 1, 1), at(v, 2, 1))).toVar();
-  const v2 = normalize(vec3(at(v, 0, 2), at(v, 1, 2), at(v, 2, 2))).toVar();
+  const l0 = a00.toVar();
+  const l1 = a11.toVar();
+  const l2 = a22.toVar();
+  const v0 = normalize(r0).toVar();
+  const v1 = normalize(r1).toVar();
+  const v2 = normalize(r2).toVar();
 
   const swap = (la: TslNode, lb: TslNode, va: TslNode, vb: TslNode) => {
     If(la.lessThan(lb), () => {
@@ -112,8 +155,7 @@ const symEigens = Fn(([xxyyzz, xyxzyz]: [TslNode, TslNode]) => {
   return Eigens(vec3(l0, l1, l2), mat3(v0, v1, v2));
 });
 
-// Quaternion (w >= 0) of an orthonormal basis (columns), after glam's
-// Quat::from_rotation_axes (SplatMath.basisToQuat)
+// After glam's Quat::from_rotation_axes, as SplatMath.basisToQuat
 const basisToQuat = Fn(([basis]: [TslNode]) => {
   const x = basis.element(0).toVar();
   const y = basis.element(1).toVar();
@@ -129,20 +171,48 @@ const basisToQuat = Fn(([basis]: [TslNode]) => {
     const omm22 = float(1.0).sub(z.z).toVar();
     If(dif10.lessThanEqual(0.0), () => {
       const four = omm22.sub(dif10).toVar();
-      set(four, (inv) => vec4(four.mul(inv), x.y.add(y.x).mul(inv), x.z.add(z.x).mul(inv), y.z.sub(z.y).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          four.mul(inv),
+          x.y.add(y.x).mul(inv),
+          x.z.add(z.x).mul(inv),
+          y.z.sub(z.y).mul(inv),
+        ),
+      );
     }).Else(() => {
       const four = omm22.add(dif10).toVar();
-      set(four, (inv) => vec4(x.y.add(y.x).mul(inv), four.mul(inv), y.z.add(z.y).mul(inv), z.x.sub(x.z).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          x.y.add(y.x).mul(inv),
+          four.mul(inv),
+          y.z.add(z.y).mul(inv),
+          z.x.sub(x.z).mul(inv),
+        ),
+      );
     });
   }).Else(() => {
     const sum10 = y.y.add(x.x).toVar();
     const opm22 = float(1.0).add(z.z).toVar();
     If(sum10.lessThanEqual(0.0), () => {
       const four = opm22.sub(sum10).toVar();
-      set(four, (inv) => vec4(x.z.add(z.x).mul(inv), y.z.add(z.y).mul(inv), four.mul(inv), x.y.sub(y.x).mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          x.z.add(z.x).mul(inv),
+          y.z.add(z.y).mul(inv),
+          four.mul(inv),
+          x.y.sub(y.x).mul(inv),
+        ),
+      );
     }).Else(() => {
       const four = opm22.add(sum10).toVar();
-      set(four, (inv) => vec4(y.z.sub(z.y).mul(inv), z.x.sub(x.z).mul(inv), x.y.sub(y.x).mul(inv), four.mul(inv)));
+      set(four, (inv) =>
+        vec4(
+          y.z.sub(z.y).mul(inv),
+          z.x.sub(x.z).mul(inv),
+          x.y.sub(y.x).mul(inv),
+          four.mul(inv),
+        ),
+      );
     });
   });
 
@@ -150,42 +220,56 @@ const basisToQuat = Fn(([basis]: [TslNode]) => {
   return select(q.w.lessThan(0.0), q.negate(), q);
 });
 
+/** The TSL twin of SplatMath. */
 export class GpuSplatMath {
-  // Rotate v by the unit quaternion q
+  /** Rotates a vector by a unit quaternion. */
   static readonly quatRotate: (q: TslNode, v: TslNode) => TslNode = quatRotate;
-  // q1 applied after q2
+  /** Multiplies quaternions, q1 applied after q2. */
   static readonly quatMul: (q1: TslNode, q2: TslNode) => TslNode = quatMul;
 
   static quatConj(q: TslNode): TslNode {
     return vec4(q.xyz.negate(), q.w);
   }
 
-  // Upper-left 3x3 of a mat4 (WGSL has no mat3x3(mat4x4) constructor)
+  /** The upper-left 3x3 of a mat4, since WGSL has no mat3x3(mat4x4) constructor. */
   static mat3FromMat4(m: TslNode): TslNode {
     return mat3(m.element(0).xyz, m.element(1).xyz, m.element(2).xyz);
   }
 
-  // R(q) * diag(s), as columns
-  static readonly scaleQuatMatrix: (scales: TslNode, quat: TslNode) => TslNode = scaleQuatMatrix;
+  /**
+   * R(q) * diag(s), as columns.
+   *
+   * @param quat The unit quaternion.
+   */
+  static readonly scaleQuatMatrix: (scales: TslNode, quat: TslNode) => TslNode =
+    scaleQuatMatrix;
 
-  // Sigma = M M^T with M = R(q) diag(scales), as a mat3 (q normalized here)
+  /** The covariance M M^T with M = R(q) diag(scales), normalizing q. */
   static covFromScaleQuat(scales: TslNode, quat: TslNode): TslNode {
     const m = scaleQuatMatrix(scales, normalize(quat)).toVar();
     return m.mul(transpose(m));
   }
 
-  // The symmetric matrix of a covariance's diagonal (xx, yy, zz) and
-  // off-diagonal (xy, xz, yz)
+  /** The symmetric matrix of a covariance. */
   static covMatrix(xxyyzz: TslNode, xyxzyz: TslNode): TslNode {
     const d = xxyyzz.toVar();
     const o = xyxzyz.toVar();
     return mat3(vec3(d.x, o.x, o.y), vec3(o.x, d.y, o.z), vec3(o.y, o.z, d.z));
   }
 
-  // Eigenvalues (descending, .get("values")) and eigenvectors (columns,
-  // right-handed, .get("basis")) of a symmetric matrix
-  static readonly symEigens: (xxyyzz: TslNode, xyxzyz: TslNode) => TslNode = symEigens;
+  /**
+   * Diagonalizes a symmetric matrix by Jacobi rotations.
+   *
+   * @return A struct of descending eigenvalues in "values" and right-handed
+   *   eigenvector columns in "basis".
+   */
+  static readonly symEigens: (xxyyzz: TslNode, xyxzyz: TslNode) => TslNode =
+    symEigens;
 
-  // Quaternion (w >= 0) of an orthonormal basis (columns)
+  /**
+   * The quaternion of an orthonormal basis, with w >= 0.
+   *
+   * @param basis The basis, as columns.
+   */
   static readonly basisToQuat: (basis: TslNode) => TslNode = basisToQuat;
 }

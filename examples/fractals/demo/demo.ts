@@ -28,11 +28,23 @@
 import type { WebGPURenderer } from "three/webgpu";
 import { GpuScore } from "../../film/gpuAudio.js";
 import { buildScore, toWav, type ScoreData } from "../../film/score.js";
-import { Budget, tableBytes, type FramePace, type Quality, type Resolution } from "../device.js";
+import {
+  Budget,
+  tableBytes,
+  type FramePace,
+  type Quality,
+  type Resolution,
+} from "../device.js";
 import type { BakeUniforms, Kind } from "../kind.js";
 import { AirScore, type Mark } from "./airScore.js";
 import { Library } from "./library.js";
-import { FileMusic, GpuMusic, WallClock, type Clock, type Music } from "./music.js";
+import {
+  FileMusic,
+  GpuMusic,
+  WallClock,
+  type Clock,
+  type Music,
+} from "./music.js";
 import type { Tune } from "./tune.js";
 import type * as THREE from "three";
 import type { GpuArrays } from "@sparkjsdev/radix";
@@ -102,7 +114,8 @@ const AV_OFFSET = asked !== null && asked !== "" ? Number(asked) || 0 : 30;
 // Seconds of music rendered (or loaded) before the start
 const MUSIC_AHEAD = 3;
 
-const device = (renderer: WebGPURenderer) => (renderer.backend as unknown as { device: GPUDevice }).device;
+const device = (renderer: WebGPURenderer) =>
+  (renderer.backend as unknown as { device: GPUDevice }).device;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -143,8 +156,14 @@ class Steer implements Offsets {
         return;
       }
       canvas.setPointerCapture(event.pointerId);
-      this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      this.down = this.pointers.size === 1 ? { x: event.clientX, y: event.clientY, time: performance.now() } : undefined;
+      this.pointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      this.down =
+        this.pointers.size === 1
+          ? { x: event.clientX, y: event.clientY, time: performance.now() }
+          : undefined;
       this.spinYaw = this.spinPitch = 0;
       this.moves = [];
       if (this.pointers.size === 2) {
@@ -161,7 +180,10 @@ class Steer implements Offsets {
       const dy = (event.clientY - last.y) * sign;
       last.x = event.clientX;
       last.y = event.clientY;
-      if (this.down && Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y) > 8) {
+      if (
+        this.down &&
+        Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y) > 8
+      ) {
         this.down = undefined;
       }
       if (this.pointers.size === 1 && !this.down) {
@@ -170,7 +192,10 @@ class Steer implements Offsets {
         this.moves.push({ time: event.timeStamp, dx, dy });
       } else if (this.pointers.size === 2) {
         const d = spread();
-        this.zoomTo = Math.max(-1.2, Math.min(1.2, this.zoomTo - Math.log(d / Math.max(this.pinch, 1))));
+        this.zoomTo = Math.max(
+          -1.2,
+          Math.min(1.2, this.zoomTo - Math.log(d / Math.max(this.pinch, 1))),
+        );
         this.pinch = d;
         this.moves = [];
       }
@@ -180,17 +205,28 @@ class Steer implements Offsets {
       if (!this.pointers.delete(event.pointerId)) {
         return;
       }
-      if (this.down && performance.now() - this.down.time < 350 && event.type === "pointerup") {
+      if (
+        this.down &&
+        performance.now() - this.down.time < 350 &&
+        event.type === "pointerup"
+      ) {
         this.onTap?.();
       } else if (this.pointers.size === 0) {
         // The drag's speed over its last 150 ms (none after a pause), at
         // most MAX_SPIN
         const from = event.timeStamp - 150;
         const recent = this.moves.filter((move) => move.time > from);
-        const seconds = Math.max(event.timeStamp - (recent[0]?.time ?? event.timeStamp), 16) / 1000;
-        const yaw = -recent.reduce((sum, move) => sum + move.dx, 0) * TURN / seconds;
-        const pitch = recent.reduce((sum, move) => sum + move.dy, 0) * TURN / seconds;
-        const scale = Math.min(1, MAX_SPIN / Math.max(Math.hypot(yaw, pitch), 1e-6));
+        const seconds =
+          Math.max(event.timeStamp - (recent[0]?.time ?? event.timeStamp), 16) /
+          1000;
+        const yaw =
+          (-recent.reduce((sum, move) => sum + move.dx, 0) * TURN) / seconds;
+        const pitch =
+          (recent.reduce((sum, move) => sum + move.dy, 0) * TURN) / seconds;
+        const scale = Math.min(
+          1,
+          MAX_SPIN / Math.max(Math.hypot(yaw, pitch), 1e-6),
+        );
         this.spinYaw = yaw * scale;
         this.spinPitch = pitch * scale;
       }
@@ -199,21 +235,38 @@ class Steer implements Offsets {
     };
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
-    canvas.addEventListener("wheel", (event) => {
-      if (!this.enabled) {
-        return;
-      }
-      event.preventDefault();
-      this.zoomTo = Math.max(-1.2, Math.min(1.2, this.zoomTo + event.deltaY * (event.deltaMode === 1 ? 33 : 1) * 0.0012));
-      this.idle = 0;
-    }, { passive: false });
+    canvas.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.enabled) {
+          return;
+        }
+        event.preventDefault();
+        this.zoomTo = Math.max(
+          -1.2,
+          Math.min(
+            1.2,
+            this.zoomTo +
+              event.deltaY * (event.deltaMode === 1 ? 33 : 1) * 0.0012,
+          ),
+        );
+        this.idle = 0;
+      },
+      { passive: false },
+    );
   }
 
   update(seconds: number) {
     // The glide
-    if (this.pointers.size === 0 && (this.spinYaw !== 0 || this.spinPitch !== 0)) {
+    if (
+      this.pointers.size === 0 &&
+      (this.spinYaw !== 0 || this.spinPitch !== 0)
+    ) {
       this.yaw += this.spinYaw * seconds;
-      this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch + this.spinPitch * seconds));
+      this.pitch = Math.max(
+        -1.2,
+        Math.min(1.2, this.pitch + this.spinPitch * seconds),
+      );
       const k = Math.exp(-seconds / GLIDE);
       this.spinYaw *= k;
       this.spinPitch *= k;
@@ -265,21 +318,38 @@ interface Job {
 }
 
 const ICONS = {
-  pause: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>',
+  pause:
+    '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
-  restart: '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.75 10h2.1A6 6 0 1 0 12 6v3L7 5l5-4v3z"/></svg>',
-  sound: '<svg class="demo-sound-icon" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  restart:
+    '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.75 10h2.1A6 6 0 1 0 12 6v3L7 5l5-4v3z"/></svg>',
+  sound:
+    '<svg class="demo-sound-icon" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   soft: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  muted: '<svg class="demo-sound-icon" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  close: '<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
+  muted:
+    '<svg class="demo-sound-icon" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
 };
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, html = "") => Object.assign(document.createElement(tag), { className, innerHTML: html });
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  html = "",
+) => Object.assign(document.createElement(tag), { className, innerHTML: html });
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 export class DemoMode {
   // "film": a film for a frame-by-frame recorder (the gallery stays stopped)
-  state: "closed" | "menu" | "preparing" | "playing" | "paused" | "buffering" | "film" = "closed";
+  state:
+    | "closed"
+    | "menu"
+    | "preparing"
+    | "playing"
+    | "paused"
+    | "buffering"
+    | "film" = "closed";
   sound: boolean;
   // How the music plays: the rendered file, or synthesized on the GPU
   music: "file" | "gpu";
@@ -299,17 +369,42 @@ export class DemoMode {
   private needsPlay = false;
   private hintTimer = 0;
   private readonly ui: {
-    menu: HTMLElement; cards: Map<string, HTMLElement>; sound: HTMLButtonElement; music: HTMLButtonElement; hiDpi: HTMLButtonElement; quality: HTMLButtonElement; info: HTMLElement;
-    stage: HTMLElement; overlay: HTMLElement; flash: HTMLElement; fade: HTMLElement; dim: HTMLElement;
-    controls: HTMLElement; toggle: HTMLButtonElement; time: HTMLElement; bar: HTMLElement; hint: HTMLElement; buffering: HTMLElement;
-    volume: HTMLElement; mute: HTMLButtonElement; level: HTMLElement;
+    menu: HTMLElement;
+    cards: Map<string, HTMLElement>;
+    sound: HTMLButtonElement;
+    music: HTMLButtonElement;
+    hiDpi: HTMLButtonElement;
+    quality: HTMLButtonElement;
+    info: HTMLElement;
+    stage: HTMLElement;
+    overlay: HTMLElement;
+    flash: HTMLElement;
+    fade: HTMLElement;
+    dim: HTMLElement;
+    controls: HTMLElement;
+    toggle: HTMLButtonElement;
+    time: HTMLElement;
+    bar: HTMLElement;
+    hint: HTMLElement;
+    buffering: HTMLElement;
+    volume: HTMLElement;
+    mute: HTMLButtonElement;
+    level: HTMLElement;
   };
 
   constructor(host: DemoHost, { sound = true } = {}) {
     this.host = host;
     this.sound = sound;
-    this.music = host.webgpu && new URLSearchParams(location.search).get("music") === "gpu" ? "gpu" : "file";
-    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./demo.css", import.meta.url).href }));
+    this.music =
+      host.webgpu && new URLSearchParams(location.search).get("music") === "gpu"
+        ? "gpu"
+        : "file";
+    document.head.append(
+      Object.assign(document.createElement("link"), {
+        rel: "stylesheet",
+        href: new URL("./demo.css", import.meta.url).href,
+      }),
+    );
     this.steer = new Steer(host.canvas);
     this.steer.onTap = () => this.toggle();
 
@@ -319,7 +414,11 @@ export class DemoMode {
     panel.append(
       el("p", "demo-kicker", "Spark Radix demos"),
       el("h1", "demo-title", "FRACTALS"),
-      el("p", "demo-sub", "Three short music videos, rendered live from millions of Gaussian splats, with music made on the GPU."),
+      el(
+        "p",
+        "demo-sub",
+        "Three short music videos, rendered live from millions of Gaussian splats, with music made on the GPU.",
+      ),
     );
     const soundButton = el("button", "demo-sound") as HTMLButtonElement;
     soundButton.onclick = () => {
@@ -329,9 +428,12 @@ export class DemoMode {
     const cards = new Map<string, HTMLElement>();
     const row = el("div", "demo-cards");
     TUNES.forEach((tune, i) => {
-      const card = el("button", "demo-card",
+      const card = el(
+        "button",
+        "demo-card",
         `<span class="demo-letter">${"ABC"[i]}</span><span class="demo-name">${tune.title}</span><span class="demo-blurb">${tune.blurb}</span>` +
-        '<span class="demo-progress"><i></i></span><span class="demo-state">play</span>');
+          '<span class="demo-progress"><i></i></span><span class="demo-state">play</span>',
+      );
       card.style.setProperty("--a", tune.colors[0]);
       card.style.setProperty("--b", tune.colors[1]);
       card.onclick = () => this.pick(tune);
@@ -360,8 +462,11 @@ export class DemoMode {
       this.paint();
     };
     const info = el("p", "demo-info");
-    const explore = el("button", "demo-explore",
-      '<span class="demo-explore-name">Explore the fractals</span><span class="demo-explore-note">Pick fractals and tweak them yourself. No music.</span><small>esc</small>') as HTMLButtonElement;
+    const explore = el(
+      "button",
+      "demo-explore",
+      '<span class="demo-explore-name">Explore the fractals</span><span class="demo-explore-note">Pick fractals and tweak them yourself. No music.</span><small>esc</small>',
+    ) as HTMLButtonElement;
     explore.onclick = () => this.close();
     const options = el("div", "demo-options");
     options.append(music, quality, hiDpi, info);
@@ -376,7 +481,9 @@ export class DemoMode {
     // --- The frame's finish and type, over the canvas ---
     const stage = el("div", "demo-stage");
     const overlay = el("div", "demo-overlay");
-    const [flash, fade, dim] = ["demo-flash", "demo-fade", "demo-dim"].map((name) => el("div", name));
+    const [flash, fade, dim] = ["demo-flash", "demo-fade", "demo-dim"].map(
+      (name) => el("div", name),
+    );
     stage.append(dim, overlay, flash, fade, el("div", "demo-vignette"));
     stage.hidden = true;
 
@@ -398,7 +505,11 @@ export class DemoMode {
     const hint = el("div", "demo-hint", "Drag to look around. Tap to pause.");
 
     // --- The volume, on the right while a demo plays ---
-    const volume = el("div", "demo-volume", '<div class="demo-volume-track"><i></i><b></b><span></span></div>');
+    const volume = el(
+      "div",
+      "demo-volume",
+      '<div class="demo-volume-track"><i></i><b></b><span></span></div>',
+    );
     const track = volume.firstElementChild as HTMLElement;
     const level = track.querySelector("span")!;
     const mute = el("button", "demo-volume-button") as HTMLButtonElement;
@@ -415,19 +526,48 @@ export class DemoMode {
       volume.classList.add("dragging");
       fromPointer(event);
     });
-    track.addEventListener("pointermove", (event) => track.hasPointerCapture(event.pointerId) && fromPointer(event));
+    track.addEventListener(
+      "pointermove",
+      (event) => track.hasPointerCapture(event.pointerId) && fromPointer(event),
+    );
     const release = () => volume.classList.remove("dragging");
     track.addEventListener("pointerup", release);
     track.addEventListener("pointercancel", release);
-    volume.addEventListener("wheel", (event) => {
-      event.preventDefault();
-      this.setVolume(this.volume - event.deltaY * 0.0015, false);
-    }, { passive: false });
+    volume.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        this.setVolume(this.volume - event.deltaY * 0.0015, false);
+      },
+      { passive: false },
+    );
     const buffering = el("div", "demo-buffering", "buffering");
     buffering.hidden = true;
 
     document.body.append(stage, menu, controls, hint, buffering, volume);
-    this.ui = { menu, cards, sound: soundButton, music, hiDpi, quality, info, stage, overlay, flash, fade, dim, controls, toggle, time, bar, hint, buffering, volume, mute, level };
+    this.ui = {
+      menu,
+      cards,
+      sound: soundButton,
+      music,
+      hiDpi,
+      quality,
+      info,
+      stage,
+      overlay,
+      flash,
+      fade,
+      dim,
+      controls,
+      toggle,
+      time,
+      bar,
+      hint,
+      buffering,
+      volume,
+      mute,
+      level,
+    };
     this.setVolume(this.volume, false);
 
     addEventListener("keydown", (event) => {
@@ -440,17 +580,30 @@ export class DemoMode {
         } else {
           this.toMenu();
         }
-      } else if ((event.code === "Space" || event.code === "KeyK") && this.state !== "menu" && this.state !== "preparing") {
+      } else if (
+        (event.code === "Space" || event.code === "KeyK") &&
+        this.state !== "menu" &&
+        this.state !== "preparing"
+      ) {
         event.preventDefault();
         this.toggle();
       } else if (event.code === "KeyR" && this.state === "paused") {
         this.restart();
-      } else if (this.state !== "menu" && this.state !== "preparing" && (event.code === "KeyM" || event.code === "ArrowUp" || event.code === "ArrowDown")) {
+      } else if (
+        this.state !== "menu" &&
+        this.state !== "preparing" &&
+        (event.code === "KeyM" ||
+          event.code === "ArrowUp" ||
+          event.code === "ArrowDown")
+      ) {
         event.preventDefault();
         if (event.code === "KeyM") {
           this.setVolume(this.volume, !this.muted);
         } else {
-          this.setVolume(this.volume + (event.code === "ArrowUp" ? 0.1 : -0.1), false);
+          this.setVolume(
+            this.volume + (event.code === "ArrowUp" ? 0.1 : -0.1),
+            false,
+          );
         }
       }
     });
@@ -466,7 +619,9 @@ export class DemoMode {
   }
 
   private get share() {
-    return this.host.platform === "desktop" ? PLAY_SHARE.desktop : PLAY_SHARE.phone;
+    return this.host.platform === "desktop"
+      ? PLAY_SHARE.desktop
+      : PLAY_SHARE.phone;
   }
 
   private get margin() {
@@ -507,7 +662,12 @@ export class DemoMode {
     this.drop();
     this.state = "closed";
     this.steer.enabled = false;
-    for (const element of [this.ui.menu, this.ui.stage, this.ui.controls, this.ui.buffering]) {
+    for (const element of [
+      this.ui.menu,
+      this.ui.stage,
+      this.ui.controls,
+      this.ui.buffering,
+    ]) {
       element.hidden = true;
     }
     this.host.exit();
@@ -530,14 +690,45 @@ export class DemoMode {
     const count = this.count;
     const times = cueTimes(tune);
     // Phones keep only what is on screen and next on the GPU (3 tables)
-    const maxTables = this.phone ? 3 : Math.floor(this.host.memory / tableBytes(count));
+    const maxTables = this.phone
+      ? 3
+      : Math.floor(this.host.memory / tableBytes(count));
     // Phones bake the whole demo before it starts (all but the first fractals
     // kept in CPU memory)
-    const library = new Library(renderer, this.host.kinds, this.host.bakeU, tune.cues, times, count, maxTables, { stash: this.phone });
+    const library = new Library(
+      renderer,
+      this.host.kinds,
+      this.host.bakeU,
+      tune.cues,
+      times,
+      count,
+      maxTables,
+      { stash: this.phone },
+    );
     const score = new AirScore();
     const data = buildScore(tune.compose, tune.mix, score);
-    const video = new Video(renderer, library, tune, score.marks, this.ui.overlay);
-    return { tune, library, video, data, marks: score.marks, times, clock: new WallClock(), rate: 0, kinds: library.kinds(), warmed: 0, compiled: false, wantStart: false, played: false };
+    const video = new Video(
+      renderer,
+      library,
+      tune,
+      score.marks,
+      this.ui.overlay,
+    );
+    return {
+      tune,
+      library,
+      video,
+      data,
+      marks: score.marks,
+      times,
+      clock: new WallClock(),
+      rate: 0,
+      kinds: library.kinds(),
+      warmed: 0,
+      compiled: false,
+      wantStart: false,
+      played: false,
+    };
   }
 
   // Sound on: the music as asked (the file, or the GPU's), replacing music
@@ -550,7 +741,10 @@ export class DemoMode {
       job.clock = new WallClock();
     }
     if (this.sound && !job.audio) {
-      job.audio = kind === "gpu" ? new GpuMusic(this.host.renderer, job.video.duration, job.data) : new FileMusic(job.tune.name);
+      job.audio =
+        kind === "gpu"
+          ? new GpuMusic(this.host.renderer, job.video.duration, job.data)
+          : new FileMusic(job.tune.name);
       job.clock = job.audio;
     }
     job.audio?.setVolume(this.muted ? 0 : this.volume);
@@ -563,11 +757,15 @@ export class DemoMode {
     if (this.host.webgpu) {
       this.music = "gpu";
     }
-    job.audio = this.host.webgpu ? new GpuMusic(this.host.renderer, job.video.duration, job.data) : undefined;
+    job.audio = this.host.webgpu
+      ? new GpuMusic(this.host.renderer, job.video.duration, job.data)
+      : undefined;
     job.clock = job.audio ?? new WallClock();
     job.audio?.setVolume(this.muted ? 0 : this.volume);
     job.audio?.unlock();
-    console.warn(`No music file for ${job.tune.name}: ${job.audio ? "synthesizing it on the GPU" : "playing silent"}`);
+    console.warn(
+      `No music file for ${job.tune.name}: ${job.audio ? "synthesizing it on the GPU" : "playing silent"}`,
+    );
   }
 
   private pick(tune: Tune, start = true) {
@@ -611,7 +809,8 @@ export class DemoMode {
     let rows = 0;
     let seconds = 0;
 
-    const idle = () => (webgpu ? device(renderer).queue.onSubmittedWorkDone() : frame());
+    const idle = () =>
+      webgpu ? device(renderer).queue.onSubmittedWorkDone() : frame();
     let warmTurn = false;
 
     while (this.job === job && this.state === "preparing") {
@@ -635,7 +834,12 @@ export class DemoMode {
         rows += n;
         seconds += ms / 1000;
         job.rate = rows / Math.max(seconds, 1e-3);
-        chunk = ms < 25 ? Math.min(chunk * 1.5, maxChunk) : ms > 60 ? Math.max(chunk / 2, 4096) : chunk;
+        chunk =
+          ms < 25
+            ? Math.min(chunk * 1.5, maxChunk)
+            : ms > 60
+              ? Math.max(chunk / 2, 4096)
+              : chunk;
       } else {
         await sleep(30);
       }
@@ -647,12 +851,24 @@ export class DemoMode {
       }
       this.paint();
       const stuck = n === 0 && library.pending(0);
-      const baked = this.phone ? library.stocked() : !library.pending(0) || stuck || library.fits(job.rate * this.share, this.margin);
-      const enough = job.compiled && job.warmed >= job.kinds.length && library.ready(0, true) && baked;
+      const baked = this.phone
+        ? library.stocked()
+        : !library.pending(0) ||
+          stuck ||
+          library.fits(job.rate * this.share, this.margin);
+      const enough =
+        job.compiled &&
+        job.warmed >= job.kinds.length &&
+        library.ready(0, true) &&
+        baked;
       if (job.audio?.failed) {
         this.fallback(job);
       }
-      if (enough && job.wantStart && (!job.audio || job.audio.ready(MUSIC_AHEAD))) {
+      if (
+        enough &&
+        job.wantStart &&
+        (!job.audio || job.audio.ready(MUSIC_AHEAD))
+      ) {
         this.start(job);
         return;
       }
@@ -684,7 +900,10 @@ export class DemoMode {
     this.needsPlay = false;
     this.ui.hint.classList.add("on");
     clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => this.ui.hint.classList.remove("on"), 3500);
+    this.hintTimer = window.setTimeout(
+      () => this.ui.hint.classList.remove("on"),
+      3500,
+    );
     this.paint();
   }
 
@@ -729,7 +948,12 @@ export class DemoMode {
   // gallery behind it takes the fractal on screen
   private toMenu() {
     const job = this.job;
-    if (job && (this.state === "playing" || this.state === "buffering" || this.state === "paused")) {
+    if (
+      job &&
+      (this.state === "playing" ||
+        this.state === "buffering" ||
+        this.state === "paused")
+    ) {
       if (this.state === "playing") {
         job.clock.pause();
       }
@@ -743,14 +967,23 @@ export class DemoMode {
   private handOver(job: Job) {
     const name = job.tune.cues[job.library.cueAt(this.shownT)].preset;
     this.host.adopt({
-      preset: name, palette: job.video.paletteFor(this.shownT), arrays: job.library.take(name), count: job.library.count, camera: job.video.pose(),
+      preset: name,
+      palette: job.video.paletteFor(this.shownT),
+      arrays: job.library.take(name),
+      count: job.library.count,
+      camera: job.video.pose(),
     });
   }
 
   // Every animation frame while the demo is open
   frame(dt: number) {
     const job = this.job;
-    if (!job || this.state === "menu" || this.state === "preparing" || this.state === "closed") {
+    if (
+      !job ||
+      this.state === "menu" ||
+      this.state === "preparing" ||
+      this.state === "closed"
+    ) {
       return;
     }
     const { library, video } = job;
@@ -770,17 +1003,30 @@ export class DemoMode {
         return;
       }
       const music = !job.audio || job.audio.ready(0.4);
-      const fractals = library.canShow(Math.min(t + 0.35, video.duration - 0.05));
+      const fractals = library.canShow(
+        Math.min(t + 0.35, video.duration - 0.05),
+      );
       if (!fractals || !music) {
         job.clock.pause();
         this.state = "buffering";
-        this.stalls.push({ at: t, waitingFor: fractals ? "music" : "fractals" });
-        this.ui.buffering.textContent = fractals ? "loading music" : "baking ahead";
+        this.stalls.push({
+          at: t,
+          waitingFor: fractals ? "music" : "fractals",
+        });
+        this.ui.buffering.textContent = fractals
+          ? "loading music"
+          : "baking ahead";
       }
     }
     if (this.state === "buffering") {
       t = this.needsPlay ? 0 : this.shownT;
-      if (library.canShowThrough(t, Math.min(t + REFILL, video.duration - 0.05)) && (!job.audio || job.audio.ready(this.needsPlay ? MUSIC_AHEAD : 1))) {
+      if (
+        library.canShowThrough(
+          t,
+          Math.min(t + REFILL, video.duration - 0.05),
+        ) &&
+        (!job.audio || job.audio.ready(this.needsPlay ? MUSIC_AHEAD : 1))
+      ) {
         if (this.needsPlay) {
           job.clock.play();
           this.needsPlay = false;
@@ -795,7 +1041,8 @@ export class DemoMode {
     // late (or while buffering), frames may slow to about 30 fps instead.
     // Hold back while the music's lead is short: its readbacks queue
     // behind the frames' GPU work
-    const urgent = this.state === "buffering" || library.needed(t) > this.bakeRate * 0.9;
+    const urgent =
+      this.state === "buffering" || library.needed(t) > this.bakeRate * 0.9;
     const pace = this.host.pace;
     const musicLow = job.audio && !job.audio.ready(4);
     let baked = 0;
@@ -815,9 +1062,14 @@ export class DemoMode {
       this.shownT = t;
     }
     if (library.canShow(this.shownT)) {
-      this.applyFinish(video.draw(this.shownT, this.steer, innerWidth / innerHeight));
+      this.applyFinish(
+        video.draw(this.shownT, this.steer, innerWidth / innerHeight),
+      );
       video.render();
-      this.ui.volume.style.setProperty("--pulse", this.state === "playing" ? video.pulse(this.shownT).toFixed(3) : "0");
+      this.ui.volume.style.setProperty(
+        "--pulse",
+        this.state === "playing" ? video.pulse(this.shownT).toFixed(3) : "0",
+      );
     }
     this.host.resolution?.update(dt, baked > 0);
     this.paintPlayback();
@@ -830,7 +1082,10 @@ export class DemoMode {
     this.muted = muted || this.volume === 0;
     this.job?.audio?.setVolume(this.muted ? 0 : this.volume);
     const { volume: root, mute, level } = this.ui;
-    root.style.setProperty("--level", (this.muted ? 0 : this.volume).toFixed(3));
+    root.style.setProperty(
+      "--level",
+      (this.muted ? 0 : this.volume).toFixed(3),
+    );
     const wasMuted = root.classList.contains("muted");
     root.classList.toggle("muted", this.muted);
     if (this.muted && !wasMuted) {
@@ -839,11 +1094,17 @@ export class DemoMode {
       void mute.offsetWidth;
       mute.style.animation = "";
     }
-    const icon = this.muted ? ICONS.muted : this.volume < 0.5 ? ICONS.soft : ICONS.sound;
+    const icon = this.muted
+      ? ICONS.muted
+      : this.volume < 0.5
+        ? ICONS.soft
+        : ICONS.sound;
     if (mute.innerHTML !== icon) {
       mute.innerHTML = icon;
     }
-    level.textContent = this.muted ? "muted" : String(Math.round(this.volume * 100));
+    level.textContent = this.muted
+      ? "muted"
+      : String(Math.round(this.volume * 100));
   }
 
   private applyFinish(fx: Finish) {
@@ -855,14 +1116,17 @@ export class DemoMode {
   // The menu's and the controls' state
   private paint() {
     const { ui, job } = this;
-    const [icon, label, note] = this.sound ? [ICONS.sound, "Sound on", "Tap to mute"] : [ICONS.muted, "Sound off", "Tap for music"];
+    const [icon, label, note] = this.sound
+      ? [ICONS.sound, "Sound on", "Tap to mute"]
+      : [ICONS.muted, "Sound off", "Tap for music"];
     const sound = `${icon}<span class="demo-sound-label">${label}</span><span class="demo-sound-note">${note}</span>`;
     if (ui.sound.innerHTML !== sound) {
       ui.sound.innerHTML = sound;
     }
     ui.sound.classList.toggle("on", this.sound);
     const live = this.music === "gpu";
-    const music = !this.host.webgpu ? "Music <b>from a file</b><span>GPU music needs WebGPU</span>"
+    const music = !this.host.webgpu
+      ? "Music <b>from a file</b><span>GPU music needs WebGPU</span>"
       : `Music <b>${live ? "made on the GPU" : "from a file"}</b><span>tap to switch</span>`;
     if (ui.music.innerHTML !== music) {
       ui.music.innerHTML = music;
@@ -889,7 +1153,10 @@ export class DemoMode {
       const mine = job?.tune === tune;
       const preparing = mine && this.state === "preparing";
       card.classList.toggle("active", Boolean(mine));
-      card.classList.toggle("dim", Boolean(job && !mine && this.state === "preparing"));
+      card.classList.toggle(
+        "dim",
+        Boolean(job && !mine && this.state === "preparing"),
+      );
       const bar = card.querySelector<HTMLElement>(".demo-progress i")!;
       const label = card.querySelector<HTMLElement>(".demo-state")!;
       const readiness = mine ? this.readiness(job!) : undefined;
@@ -901,7 +1168,11 @@ export class DemoMode {
         label.textContent = `Couldn't prepare (${job!.error}). Tap to retry.`;
       } else if (preparing) {
         const { progress, waiting } = readiness!;
-        label.textContent = waiting ? `${Math.round(100 * progress)}%: ${waiting}` : job!.wantStart ? "Starting" : "Ready";
+        label.textContent = waiting
+          ? `${Math.round(100 * progress)}%: ${waiting}`
+          : job!.wantStart
+            ? "Starting"
+            : "Ready";
       } else {
         label.textContent = job!.played ? "Play again" : "Play";
       }
@@ -914,17 +1185,30 @@ export class DemoMode {
   private readiness(job: Job) {
     const library = job.library;
     const kinds = job.warmed / Math.max(1, job.kinds.length);
-    const bake = this.phone ? library.stockProgress() : library.startProgress(job.rate * this.share, this.margin);
+    const bake = this.phone
+      ? library.stockProgress()
+      : library.startProgress(job.rate * this.share, this.margin);
     const paired = library.ready(0, true) && job.compiled ? 1 : 0;
     const audio = job.audio;
-    const music = !audio || audio.ready(MUSIC_AHEAD) ? 1 : audio.kind === "gpu" ? Math.min(1, audio.ahead() / MUSIC_AHEAD) : 0;
+    const music =
+      !audio || audio.ready(MUSIC_AHEAD)
+        ? 1
+        : audio.kind === "gpu"
+          ? Math.min(1, audio.ahead() / MUSIC_AHEAD)
+          : 0;
     const waiting = [
       bake < 1 ? "baking" : "",
       kinds < 1 ? `shaders ${job.warmed}/${job.kinds.length}` : "",
       bake >= 1 && !paired ? "pairing" : "",
       music < 1 ? "music" : "",
-    ].filter(Boolean).join(", ");
-    return { progress: 0.15 * kinds + 0.6 * Math.min(bake, 1) + 0.1 * paired + 0.15 * music, waiting };
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      progress:
+        0.15 * kinds + 0.6 * Math.min(bake, 1) + 0.1 * paired + 0.15 * music,
+      waiting,
+    };
   }
 
   private painted = "";
@@ -934,7 +1218,9 @@ export class DemoMode {
     const { ui, job } = this;
     const playing = this.state === "playing" || this.state === "buffering";
     const paused = this.state === "paused";
-    const time = job ? `${clock(this.shownT)} / ${clock(job.video.duration)}` : "";
+    const time = job
+      ? `${clock(this.shownT)} / ${clock(job.video.duration)}`
+      : "";
     const key = `${this.state}|${time}`;
     if (key === this.painted) {
       return;
@@ -946,7 +1232,8 @@ export class DemoMode {
     ui.toggle.innerHTML = playing ? ICONS.pause : ICONS.play;
     if (job && (playing || paused)) {
       ui.time.textContent = time;
-      (ui.bar.firstElementChild as HTMLElement).style.width = `${(100 * this.shownT) / job.video.duration}%`;
+      (ui.bar.firstElementChild as HTMLElement).style.width =
+        `${(100 * this.shownT) / job.video.duration}%`;
     }
   }
 
@@ -958,16 +1245,33 @@ export class DemoMode {
     this.host.enter();
     this.host.yield();
     this.state = "film";
-    const count = Number(new URLSearchParams(location.search).get("splats")) || 900_000;
+    const count =
+      Number(new URLSearchParams(location.search).get("splats")) || 900_000;
     const times = cueTimes(tune);
     // A small GPU pool and the rest in CPU memory, uploaded as the frames
     // reach it (every fractal of a demo on the GPU at once fails silently
     // at a few million samples each)
-    const library = new Library(renderer, this.host.kinds, this.host.bakeU, tune.cues, times, count, 4, { stash: true });
+    const library = new Library(
+      renderer,
+      this.host.kinds,
+      this.host.bakeU,
+      tune.cues,
+      times,
+      count,
+      4,
+      { stash: true },
+    );
     const score = new AirScore();
     const data = buildScore(tune.compose, tune.mix, score);
-    const video = new Video(renderer, library, tune, score.marks, this.ui.overlay);
-    const idle = () => (this.host.webgpu ? device(renderer).queue.onSubmittedWorkDone() : frame());
+    const video = new Video(
+      renderer,
+      library,
+      tune,
+      score.marks,
+      this.ui.overlay,
+    );
+    const idle = () =>
+      this.host.webgpu ? device(renderer).queue.onSubmittedWorkDone() : frame();
     library.warm();
     while (!library.stocked()) {
       const n = library.bake(1 << 17, 0, true);
@@ -1004,7 +1308,21 @@ export class DemoMode {
       }
       return btoa(text);
     };
-    const shots = tune.cues.map((cue, i) => ({ name: `${String(i).padStart(2, "0")} ${cue.preset}`, from: times.starts[i], to: times.starts[i + 1] ?? video.duration }));
-    Object.assign(window, { film: { ready: true, duration: video.duration, seek, audio, shots, renderer, library } });
+    const shots = tune.cues.map((cue, i) => ({
+      name: `${String(i).padStart(2, "0")} ${cue.preset}`,
+      from: times.starts[i],
+      to: times.starts[i + 1] ?? video.duration,
+    }));
+    Object.assign(window, {
+      film: {
+        ready: true,
+        duration: video.duration,
+        seek,
+        audio,
+        shots,
+        renderer,
+        library,
+      },
+    });
   }
 }

@@ -107,7 +107,7 @@
     Pages built on the <code>@sparkjsdev/radix</code> library bundle: static HTML and JavaScript with an import map,
     no server code needed. Their sources are TypeScript in <code>examples/</code>;
     <code>npm run build</code> builds the bundle and these pages (types stripped, file by file) into
-    <code>dist/</code> and <code>build/examples/</code>, and <code>npm run serve</code> serves the repo. Each page runs on WebGPU; its WebGL2
+    <code>dist/</code> and <code>build/examples/</code>, and <code>npm start</code> serves the repo. Each page runs on WebGPU; its WebGL2
     link starts it on three's WebGL2 backend (<code>?gpu=webgpu-gl</code>), which sorts on the CPU. The MPM water
     simulation needs WebGPU's compute shaders.
   </p>
@@ -125,11 +125,10 @@
     <code>sutro-2m.rdx</code>, and in the splats viewer also <code>grace-interior-10m.rdx</code>,
     <code>bicycle.rdx</code> and <code>garden.rdx</code>. <code>?url=</code>
     opens any other file, its spherical harmonics included.
-    The SOG and LCC viewers have samples of their own. The Doom and Quake pages read their levels from the same hosted folder (built by the original Radix
-    repo's tools); <code>?data=&lt;url&gt;</code> reads a copy from elsewhere.
-    The GPU test and benchmark pages (<code>build/test/gpu/index.html</code>, <code>build/test/bench/index.html</code>,
-    from <code>test/</code>) are bundled from the library's sources by <code>npm run build:test</code>: the tests
-    reach into its internals, outside the bundle.
+    The SOG and LCC viewers have samples of their own. The Doom and Quake pages read their levels from the same hosted folder;
+    <code>?data=&lt;url&gt;</code> reads a copy from elsewhere.
+    The benchmark page (<code>build/bench/index.html</code>, from <code>test/bench/</code>) is bundled from
+    the library's sources by <code>npm run build:bench</code>.
   </p>
 
   <h2>Spark examples on Radix</h2>
@@ -143,17 +142,22 @@
   <script type="module">
     import { EXAMPLES, pagesOf } from "./spark/js/examples.js";
 
-    // [title, what it shows, [label, path, query, note?]..., { webgpu }?]; each link also gets a WebGL2
-    // one, unless the page needs WebGPU
+    // [title, what it shows, [[label, path, query, note?], ...], { webgpu }?]
     const PAGES = [
       ["Splat viewer", "One splat file at a time: open, drop or paste a URL of a .ply, .spz, .rad or .rdx file, or pick a sample. A quick bar for the projection method, sort and camera, and a panel for render params, depth of field, a transform gizmo, HDR display, stereo, presets and export to RDX, PLY or SPZ.",
         [["butterfly", "splats/index.html", ""], ["ceramic cave", "splats/index.html", "scan=ceramic"], ["Sutro", "splats/index.html", "scan=sutro"], ["Grace interior", "splats/index.html", "scan=grace"], ["bicycle", "splats/index.html", "scan=bicycle"], ["garden", "splats/index.html", "scan=garden"]]],
-      ["Multi-splat scenes", "Short uses of collections, renderers, views and modifiers, one scene at a time (the bar switches scenes and the sort live).",
+      ["Multi-splat scenes", "Short uses of collections, renderers, views, modifiers and projections, one scene at a time (the bar switches scenes and the sort live).",
         [["multi", "scenes/index.html", "scene=multi", "several objects with their own transforms and a TSL generator in one sort"],
           ["views", "scenes/index.html", "scene=views", "one renderer from two cameras, the second view with its own collection and modifier"],
           ["modifiers", "scenes/index.html", "scene=modifiers", "depth, normals, height and a wave as modifiers in each space, with thumbnails through views"],
           ["subset", "scenes/index.html", "scene=subset", "a generator remapped by index lists from a pool, released when no longer drawn"],
-          ["offline", "scenes/index.html", "scene=offline", "a still at a fixed size, sorted exactly for its camera and read back"]]],
+          ["offline", "scenes/index.html", "scene=offline", "a still at a fixed size, sorted exactly for its camera and read back"],
+          ["projection", "scenes/index.html", "scene=projection", "projections the page defines: a color part, a splat texture, additive blending"],
+          ["gbuffer", "scenes/index.html", "scene=gbuffer", "splats and a mesh write view depth and velocity in one pass, for depth of field and motion blur"]]],
+      ["Projection primer", "A primer on writing your own splat projection, on a page made only of splats: its text, chips and subjects fly from one short lesson to the next. Eight lessons go through every field of a definition, each with an example and most with a slider, a step at a time by the Next button: the three stages of a projection and the words between them, the fragment parts and the vertex parts swapped over ewa, words of its own from <code>project</code> to the pixel, a fragment stage of its own, a value per object, the sort and the blend, and a G-buffer for depth of field and motion blur. Then 71 short projections to step through, each with its source. For phones and desktops, with no data to load.",
+        [["primer", "projection-primer/index.html", ""], ["one splat", "projection-primer/index.html", "module=1", "the stages of a projection"],
+          ["fragment parts", "projection-primer/index.html", "module=2"], ["own words", "projection-primer/index.html", "module=4"],
+          ["data per object", "projection-primer/index.html", "module=6"], ["a G-buffer", "projection-primer/index.html", "module=8", "view depth and velocity"]]],
       ["WebXR", "One splat file in an immersive-vr session: WebGPU XR with the GPU sort, or WebGL2 XR with the worker sort through one view for the head. Without a headset the desktop view orbits; stereo previews both eyes side by side.",
         [["desktop", "xr/index.html", ""], ["stereo preview", "xr/index.html", "stereo=1"]]],
       ["SPZ reader / writer", "Reads and writes Niantic SPZ files: v2 and v3 (gzip) and SPZ 4 (NGSP header, zstd streams), with spherical harmonics up to degree 4. A panel shows what the reader found: container, version, SH degree, and records such as Adobe's safe orbit. Write the splats as v2, v3 or SPZ 4, download the file, and read it back. Open or drop any splat file to convert it to SPZ. CC0 samples from SharedTestModels.",
@@ -199,7 +203,7 @@
         `<div class="links"><a href="${url(path, query)}">${label}</a>${gl(path, query)}${note ? `<span class="muted">${note}</span>` : ""}</div>`).join("");
       row.innerHTML = `<div><b>${title}</b></div><div>${text}${items}</div>`;
       list.append(row);
-      // The single-file build beside the page (npm run build:single), when there is one
+      // The single-file build (npm run build:single-file), when there is one
       const folder = links[0][1].split("/")[0];
       const single = `./${folder}/${folder}.html`;
       fetch(single, { method: "HEAD" }).then((response) => {
@@ -209,7 +213,6 @@
       }, () => {});
     }
 
-    // Every ported page of the Spark examples, one per line
     const ported = EXAMPLES.filter((example) => example.status === "ported" || example.status === "partial");
     document.getElementById("sparkCount").textContent = `${ported.length} of the ${EXAMPLES.length} SparkJS 2.3.1 examples`;
     const spark = document.getElementById("spark");

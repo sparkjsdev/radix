@@ -59,9 +59,22 @@ function splitDelta(scene: Lcc2Scene, node: number) {
   return sum - scene.count[node];
 }
 
-export function selectCut(scene: Lcc2Scene, eye: Vec3Like, forward: Vec3Like, s: Lcc2SelectSettings, fov = 1, out?: Lcc2Cut): Lcc2Cut {
+export function selectCut(
+  scene: Lcc2Scene,
+  eye: Vec3Like,
+  forward: Vec3Like,
+  s: Lcc2SelectSettings,
+  fov = 1,
+  out?: Lcc2Cut,
+): Lcc2Cut {
   const n = scene.nodes;
-  const cut: Lcc2Cut = out ?? { nodes: [], splats: 0, logScale: 0, distance: new Float32Array(n), split: new Float64Array(n) };
+  const cut: Lcc2Cut = out ?? {
+    nodes: [],
+    splats: 0,
+    logScale: 0,
+    distance: new Float32Array(n),
+    split: new Float64Array(n),
+  };
   const { bounds, parent, level } = scene;
   const penalty = Math.max(0, s.behindPenalty - 1);
   const logBase = Math.log(Math.max(1e-6, s.lodDistance));
@@ -75,7 +88,8 @@ export function selectCut(scene: Lcc2Scene, eye: Vec3Like, forward: Vec3Like, s:
     const dz = Math.max(bounds[b + 2], Math.min(eye.z, bounds[b + 5])) - eye.z;
     let distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (penalty > 0 && distance > 0.01) {
-      const facing = (dx * forward.x + dy * forward.y + dz * forward.z) / distance;
+      const facing =
+        (dx * forward.x + dy * forward.y + dz * forward.z) / distance;
       if (facing < 0) {
         distance *= 1 - facing * penalty;
       }
@@ -87,11 +101,16 @@ export function selectCut(scene: Lcc2Scene, eye: Vec3Like, forward: Vec3Like, s:
       // The root holds no splats (always split); leaves never split
       x = node === 0 ? -Infinity : Infinity;
     } else if (fixed) {
-      x = level[node] > (s.level as number) ? Math.log(Math.max(distance, 1e-6)) - FIXED : Infinity;
+      x =
+        level[node] > (s.level as number)
+          ? Math.log(Math.max(distance, 1e-6)) - FIXED
+          : Infinity;
     } else {
-      x = Math.log(Math.max(distance, 1e-6)) - logBase - (level[node] - 1) * LN2;
+      x =
+        Math.log(Math.max(distance, 1e-6)) - logBase - (level[node] - 1) * LN2;
     }
-    cut.split[node] = parent[node] >= 0 ? Math.max(x, cut.split[parent[node]]) : x;
+    cut.split[node] =
+      parent[node] >= 0 ? Math.max(x, cut.split[parent[node]]) : x;
   }
 
   // The cut: limit mode starts at s = 1 (fixed levels below it), target at

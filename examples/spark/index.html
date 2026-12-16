@@ -87,7 +87,7 @@
     without changes to the renderer: what it can do today, and what it lacks. Each page runs on WebGPU, or on the
     WebGL2 backend with <code>?gpu=webgpu-gl</code> (the footer of each page switches). The sources are TypeScript
     in <code>examples/spark/</code>; <code>npm run build</code> builds the library and these
-    pages (types stripped) into <code>dist/</code> and <code>build/examples/</code>, and <code>npm run serve</code> serves the repo.
+    pages (types stripped) into <code>dist/</code> and <code>build/examples/</code>, and <code>npm start</code> serves the repo.
     Assets load from sparkjs.dev and the other original hosts.
   </p>
   <p class="summary" id="summary"></p>
@@ -95,7 +95,7 @@
 
   <h2>What Radix lacks for the rest</h2>
   <ul>
-    <li><b>LoD selection and LoD trees.</b> Radix loads trees from SPZ and RAD files but neither builds them nor
+    <li><b>LoD selection and LoD trees.</b> Radix loads trees from RAD and RDX files but neither builds them nor
       chooses which nodes to draw (the app passes index lists), so the LoD, streaming and foveation examples have no port.</li>
     <li><b>Paged RAD loading</b> over HTTP range requests, and a resident-page budget across objects.</li>
     <li><b>SOG / SOGS</b> (<code>.sog</code>, <code>.zip</code>): Radix reads PLY, SPZ, RAD and RDX.</li>
@@ -103,7 +103,9 @@
       (<code>js/objects.js</code>); an object param would remove the wrapper.</li>
     <li><b>Splat raycasting</b>: the ports test ellipsoids on the CPU from the loaded data (<code>js/raycast.js</code>).</li>
     <li><b>SDF edits</b>: written as a world-space TSL modifier (<code>js/sdf.js</code>).</li>
-    <li><b>Skinning, portals, and a custom splat fragment shader</b> (the portal examples).</li>
+    <li><b>Skinning and linked portal passes</b> (<code>SplatSkinning</code>, <code>SparkPortals</code>): the portal port
+      draws its characters at rest, and the multi-portal example has no port. A custom splat shader is a projection
+      an app defines (<code>SplatProjection.define</code>), as the portal and splat-texture ports do.</li>
   </ul>
 
   <h2>Small additions the ports suggest</h2>
@@ -168,7 +170,7 @@
       with optional unlit materials.</dd>
     <dt><a href="./js/examples.js">examples.js</a></dt>
     <dd>Every Spark example with its status, what it uses and what blocks it: this page and the smoke check
-      (<code>scripts/check-examples.mjs</code>) read it.</dd>
+      (<code>test/e2e/examples.spec.ts</code>) read it.</dd>
     <dt><a href="./js/example.css">example.css</a></dt>
     <dd>The status line, legend and footer styles.</dd>
   </dl>
@@ -187,7 +189,7 @@
       const ported = example.status === "ported" || example.status === "partial";
       const links = ported ? pagesOf(example).map((page) => `<a href="./${page}">${page.replace(/\/index\.html$/, "")}</a>`).join("") : "";
       const source = ported ? `<a class="muted" href="./${example.name}/main.ts.html">Radix source</a>` : "";
-      const original = example.status === "removed" ? "" : `<a class="muted" href="https://github.com/sparkjsdev/spark/tree/v2.3.1/examples/${example.name}">Spark source</a>`;
+      const original = example.status === "removed" || example.gone ? "" : `<a class="muted" href="https://github.com/sparkjsdev/spark/tree/v2.3.1/examples/${example.name}">Spark source</a>`;
       row.innerHTML = `
         <div><b>${example.title}</b>${example.listed ? "" : ' <span class="muted">(unlisted)</span>'}<div class="links">${links}${source}${original}</div></div>
         <div class="status ${example.status}">${example.status}</div>

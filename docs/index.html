@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="site.css">
 <style>
 .hero h1 { font-size: clamp(56px, 11vw, 132px); }
+.hero .notice { display: inline-block; margin: 4px 0 0; padding: 7px 16px; border: 1px solid #facc1599; border-radius: 999px; background: #1a160acc; color: var(--yellow); font-size: 15px; }
 .hero .ctas { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 28px; }
 .hero .ctas a { text-decoration: none; padding: 11px 16px; border-radius: 11px; font-weight: 600; font-size: 14px; border: 1px solid #3a4256; background: #121620cc; color: var(--text); }
 .hero .ctas a.primary { background: var(--text); color: #0a0c11; border-color: var(--text); }
@@ -63,8 +64,9 @@
   <canvas id="heroCanvas"></canvas>
   <div class="inner">
     <h1>Radix</h1>
+    <p class="notice"><b>Radix is experimental.</b> Its API may change completely in any version.</p>
     <p class="lead">Radix draws 3D Gaussian splats in three.js, on WebGPU or on WebGL2 from the same shaders. Each frame it projects the splats of all objects in a scene, sorts them together, and draws them in one draw call.</p>
-    <p class="small">Several objects in one sort · four projection methods · splats generated in shaders · stereo XR · one table format from files to the GPU</p>
+    <p class="small">Several objects in one sort · four projection methods and your own · splats generated in shaders · stereo XR · one table format from files to the GPU</p>
     <div class="ctas">
       <a class="primary" href="ref/quickstart.html">Quickstart</a>
       <a href="why.html">Comparison with Spark</a>
@@ -109,7 +111,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
   </div>
   <div class="next-cards reveal">
     <a href="data.html" style="--c: var(--core)"><em>In depth</em><b>The data</b><span>Tables, formats, texture layout, splat layouts, octahedral codes, writers, workers, and files, with interactive codecs.</span></a>
-    <a href="pipeline.html" style="--c: var(--wgpu)"><em>In depth</em><b>The pipeline</b><span>The four projection methods, stereo, sort keys, radix sort, compaction, the WebGL2 path, and how quads are built.</span></a>
+    <a href="pipeline.html" style="--c: var(--wgpu)"><em>In depth</em><b>The pipeline</b><span>The four projection methods and an app's own, stereo, sort keys, radix sort, compaction, the WebGL2 path, and how quads are built.</span></a>
     <a href="multi-splat.html" style="--c: var(--pink)"><em>In depth</em><b>Drawing many objects</b><span>How one sort draws many objects, and why that takes collections, views, versioned orders, and releases.</span></a>
     <a href="bench.html" style="--c: var(--yellow)"><em>Measured</em><b>Benchmarks</b><span>Radix, SparkJS, and PlayCanvas on the same five scans: frame times, vsync frame rates, and the full report.</span></a>
   </div>
@@ -123,7 +125,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
     <div class="stat" style="--c: var(--gpu)"><b>0 readbacks</b><span>on WebGPU: compaction, the radix sort, and the indirect draw run on the GPU in the same frame</span></div>
     <div class="stat" style="--c: var(--core)"><b>32 bytes</b><span>per splat with HDR color and PBR fields, or 16 bytes packed, with the same bits on the CPU, in files, and on the GPU</span></div>
     <div class="stat" style="--c: var(--wgpu)"><b>4 methods</b><span>ewa, 3dgut, htgs, and raygs: classic splatting or ray evaluation, set per renderer</span></div>
-    <div class="stat" style="--c: var(--worker)"><b>9.2 ms</b><span>per frame for a 10M-splat interior scan on WebGPU (Apple M3 Max, 1920x1080); SparkJS takes 16.5 ms</span></div>
+    <div class="stat" style="--c: var(--worker)"><b>9.2 ms</b><span>per frame for a 10M-splat interior scan on WebGPU (Apple M3 Max, 1920x1080); SparkJS on WebGL2 takes 16.5 ms</span></div>
     <div class="stat" style="--c: var(--yellow)"><b>2 backends</b><span>WebGPU and WebGL2, with the same TSL source and the same app code</span></div>
   </div>
   <p class="deeper">See also: <a href="why.html">The comparison</a> <a href="bench.html">Benchmarks</a> <a href="ref/performance.html">Performance</a></p>
@@ -169,7 +171,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
         <g class="box" data-layer="core"><rect x="60" y="360" width="640" height="80" rx="14" fill="#0d2422" stroke="#2dd4bf"/>
           <text x="80" y="392" fill="#2dd4bf" font-size="20" font-weight="700">core/</text><text x="80" y="418" fill="#9fd1c9" font-size="13">no three.js, no DOM: runs in browsers, workers, and Node</text></g>
       </svg>
-      <label class="ctl"><input type="checkbox" id="forbidToggle"> show the imports ESLint forbids</label>
+      <label class="ctl"><input type="checkbox" id="forbidToggle"> show the imports oxlint forbids</label>
     </div>
     <div class="panel" id="layerInfo" style="flex: 1 1 280px"></div>
   </div>
@@ -183,7 +185,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
     <div class="done"><b class="yes">✓ Tables</b>ArrayData, bundles, formats, transfers, and swaps, the same on the CPU and the GPU</div>
     <div class="done"><b class="yes">✓ Splat codecs</b>ext, cov, and packed layouts on the CPU and in TSL, with the same bits</div>
     <div class="done"><b class="yes">✓ Files and workers</b>PLY (also compressed), SPZ, RAD, and RDX (chunked, range reads); a worker pool made on demand</div>
-    <div class="done"><b class="yes">✓ Projection</b>ewa, 3dgut, htgs, and raygs; mono and stereo; packed words</div>
+    <div class="done"><b class="yes">✓ Projection</b>ewa, 3dgut, htgs, and raygs, and projections an app defines in TSL; mono and stereo; packed words</div>
     <div class="done"><b class="yes">✓ Sorting</b>GPU radix sort and compaction in the frame; a CPU sort on a worker for WebGL2</div>
     <div class="done"><b class="yes">✓ Scenes</b>collections of placed objects and generators, per-camera views, modifiers, and releases</div>
     <div class="done"><b class="yes">✓ Output</b>HDR canvases, headroom tone mapping, and GPU profiling</div>
@@ -195,7 +197,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
   <p class="deeper">See also: <a href="ref/overview.html">The reference</a> <a href="ref/checks.html">Checks</a></p>
 </section>
 
-<footer>Radix docs · source: <code>docs/</code> · <a href="ref/overview.html">reference</a> · pages to try after <code>npm run build</code> and <code>npm run serve</code>: <code>/build/examples/splats/index.html</code>, <code>/build/examples/scenes/index.html</code>, <code>/build/examples/xr/index.html</code></footer>
+<footer>Radix docs · source: <code>docs/</code> · <a href="ref/overview.html">reference</a> · pages to try after <code>npm run build</code> and <code>npm start</code>: <code>/build/examples/splats/index.html</code>, <code>/build/examples/scenes/index.html</code>, <code>/build/examples/xr/index.html</code></footer>
 
 <script src="site.js"></script>
 <script>
@@ -313,7 +315,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       items: ["loadSplats, writeSplats", "sortSplatKeys", "WorkerPool, WorkerLease"],
       pages: [["workers", "Workers"], ["files", "Files"]] },
     render: { color: "#f472b6", title: "render/", tag: "imports every layer but controls/", text: "The classes an app draws with: collections of objects, the renderer that projects, sorts, and draws them from any camera, and a view per viewpoint.",
-      items: ["SplatCollection (SplatObject)", "SplatRenderer", "SplatView (SplatOrder)", "SplatProjector: the program cache", "internal: the camera, params, transforms, and the four methods"],
+      items: ["SplatCollection (SplatObject)", "SplatRenderer", "SplatView (SplatOrder)", "SplatProjection: the four methods and the ones an app defines", "SplatProjector: the program cache", "internal: the camera, params, and transforms"],
       pages: [["rendering", "Rendering"], ["params", "Params"], ["views", "Views"], ["lifetimes", "Lifetimes"], ["xr", "WebXR"], ["projection", "Projection"]] },
   };
   const show = (k) => {

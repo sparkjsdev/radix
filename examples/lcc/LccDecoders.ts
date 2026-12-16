@@ -33,12 +33,21 @@ export class LccDecoders {
   // Totals since the pool was made
   readonly stats = { decoded: 0, bytes: 0, ms: 0, lastMs: 0 };
 
-  constructor({ workers = Math.max(2, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2))) }: { workers?: number } = {}) {
+  constructor({
+    workers = Math.max(
+      2,
+      Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)),
+    ),
+  }: { workers?: number } = {}) {
     const coreUrl = WorkerPool.coreUrl;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL("./lccWorker.js", import.meta.url), { type: "module" });
-      worker.onmessage = (event: MessageEvent<LccReply>) => this.receive(event.data);
-      worker.onerror = (event) => console.error("LCC decode worker:", event.message);
+      const worker = new Worker(new URL("./lccWorker.js", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = (event: MessageEvent<LccReply>) =>
+        this.receive(event.data);
+      worker.onerror = (event) =>
+        console.error("LCC decode worker:", event.message);
       worker.postMessage({ type: "init", coreUrl } satisfies LccRequest);
       this.busy.set(worker, 0);
       return worker;
@@ -60,41 +69,79 @@ export class LccDecoders {
 
   // The block decoded into ext splats (and extSh with `sh`); rejects with an
   // AbortError when `signal` aborts first
-  decode(source: LccSource, block: LccBlock, { sh, ranges, normal, signal }: DecodeOptions): Promise<ArrayData> {
-    return this.post({ type: "decode", id: 0, source, block, sh, ranges, normal }, signal) as Promise<ArrayData>;
+  decode(
+    source: LccSource,
+    block: LccBlock,
+    { sh, ranges, normal, signal }: DecodeOptions,
+  ): Promise<ArrayData> {
+    return this.post(
+      { type: "decode", id: 0, source, block, sh, ranges, normal },
+      signal,
+    ) as Promise<ArrayData>;
   }
 
   // environment.bin decoded likewise (with the scene's env ranges), or
   // undefined when the scene has none
-  environment(source: LccSource, { sh, ranges, normal, signal }: DecodeOptions): Promise<ArrayData | undefined> {
-    return this.post({ type: "environment", id: 0, source, sh, ranges, normal }, signal) as Promise<ArrayData | undefined>;
+  environment(
+    source: LccSource,
+    { sh, ranges, normal, signal }: DecodeOptions,
+  ): Promise<ArrayData | undefined> {
+    return this.post(
+      { type: "environment", id: 0, source, sh, ranges, normal },
+      signal,
+    ) as Promise<ArrayData | undefined>;
   }
 
   // An LCC2 .spz / .ply chunk file (the first of `paths` the source has) as
   // ext splats, with extSh and meta.lccSh when `sh` and it has SH
-  chunk(source: LccSource, paths: string[], { sh, signal }: { sh: boolean; signal?: AbortSignal }): Promise<ArrayData> {
-    return this.post({ type: "chunk", id: 0, source, paths, sh }, signal) as Promise<ArrayData>;
+  chunk(
+    source: LccSource,
+    paths: string[],
+    { sh, signal }: { sh: boolean; signal?: AbortSignal },
+  ): Promise<ArrayData> {
+    return this.post(
+      { type: "chunk", id: 0, source, paths, sh },
+      signal,
+    ) as Promise<ArrayData>;
   }
 
   // collision.lci's header, or undefined when the scene has none
   lciHeader(source: LccSource): Promise<LciHeader | undefined> {
-    return this.post({ type: "lciHeader", id: 0, source }) as Promise<LciHeader | undefined>;
+    return this.post({ type: "lciHeader", id: 0, source }) as Promise<
+      LciHeader | undefined
+    >;
   }
 
   // A collision chunk: a mesh of collision.lci, or an LCC2 node's mesh .ply
   // and .btree (the first of each list of paths the source has)
-  collision(source: LccSource, what: { mesh: LciMesh } | { node: string; ply: string[]; btree: string[] }, signal?: AbortSignal): Promise<CollisionChunk> {
-    const request: LccRequest = "mesh" in what ? { type: "lciMesh", id: 0, source, mesh: what.mesh } : { type: "lcc2Collision", id: 0, source, ...what };
+  collision(
+    source: LccSource,
+    what: { mesh: LciMesh } | { node: string; ply: string[]; btree: string[] },
+    signal?: AbortSignal,
+  ): Promise<CollisionChunk> {
+    const request: LccRequest =
+      "mesh" in what
+        ? { type: "lciMesh", id: 0, source, mesh: what.mesh }
+        : { type: "lcc2Collision", id: 0, source, ...what };
     return this.post(request, signal) as Promise<CollisionChunk>;
   }
 
-  private post(request: Exclude<LccRequest, { type: "init" | "cancel" }>, signal?: AbortSignal) {
-    const worker = this.workers.reduce((best, each) => (this.busy.get(each)! < this.busy.get(best)! ? each : best));
+  private post(
+    request: Exclude<LccRequest, { type: "init" | "cancel" }>,
+    signal?: AbortSignal,
+  ) {
+    const worker = this.workers.reduce((best, each) =>
+      this.busy.get(each)! < this.busy.get(best)! ? each : best,
+    );
     const id = this.nextId++;
     this.busy.set(worker, this.busy.get(worker)! + 1);
     return new Promise<unknown>((resolve, reject) => {
       this.jobs.set(id, { worker, resolve, reject });
-      signal?.addEventListener("abort", () => worker.postMessage({ type: "cancel", id } satisfies LccRequest), { once: true });
+      signal?.addEventListener(
+        "abort",
+        () => worker.postMessage({ type: "cancel", id } satisfies LccRequest),
+        { once: true },
+      );
       worker.postMessage({ ...request, id } satisfies LccRequest);
     });
   }
@@ -117,7 +164,11 @@ export class LccDecoders {
     } else if (reply.type === "value") {
       job.resolve(reply.value);
     } else {
-      job.reject(reply.message === "AbortError" ? new DOMException("Cancelled", "AbortError") : new Error(reply.message));
+      job.reject(
+        reply.message === "AbortError"
+          ? new DOMException("Cancelled", "AbortError")
+          : new Error(reply.message),
+      );
     }
   }
 

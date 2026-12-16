@@ -1,6 +1,6 @@
 # GPU arrays
 
-`GpuArrays` is an `ArrayData` table on the GPU: one 2D array texture per channel, with the same rows as the CPU table. `GpuArrayReader` reads a bundle in any shader stage, and `GpuArrayWriter` writes bundles from TSL as a fragment pass. All three work on WebGPU and WebGL2. On WebGPU, arrays made with `storage: true` can also be written from compute ([wgpu.md](wgpu.md)).
+`GpuArrays` is an `ArrayData` table on the GPU: one 2D array texture per channel, with the same rows as the CPU table. `GpuArrayReader` reads a bundle in any shader stage, and `GpuArrayWriter` writes bundles from TSL as a fragment pass. All three work on WebGPU and WebGL2. On WebGPU, arrays made with `storage: true` are written from compute instead ([wgpu.md](wgpu.md)).
 
 Code: `src/gpu/GpuArrays.ts`, `GpuArrayReader.ts`, `GpuArrayWriter.ts`, and `textureIo.ts`.
 
@@ -65,19 +65,19 @@ arrays.dispose();
 | `swap(other)` | exchange contents with arrays of the same renderer and storage setting |
 | `hasStorage()` | whether these are storage arrays; narrows the type to `GpuArrays<S, true>` |
 | `bundle(name)` | a `GpuBundle` by name: `def`, `layout` (its `TextureLayout`), `channels`, and `meta`; throws for an unknown name |
-| `renderTarget(outputs)` | a cached render target whose attachments are these channel textures (what fragment writers draw into) |
+| `renderTarget(outputs)` | a cached render target whose attachments are these channel textures (what fragment writers draw into). Throws for storage channels |
 | `dispose()` | frees the textures |
 | `count`, `capacity` | valid elements, and elements the textures hold (including the layout's padding) |
 | `version` | grows whenever these methods change the contents (upload, copy, write, swap, or a reallocation), so a consumer can tell when to redo its work |
 | `bundles`, `schema`, `storage`, `renderer` | the bundles by name, their definitions, the storage flag, and the renderer |
 
-Each channel (`GpuChannel`) has `format` (the element's format), `texelFormat` (the texel's: the format times the packing), `texture` (a `THREE.DataArrayTexture` named `radix_<bundle>_<channel>`, the name WebGPU errors and debuggers show), and `storage` (whether compute can write it).
+Each channel (`GpuChannel`) has `format` (the element's format), `texelFormat` (the texel's: the format times the packing), `texture` (a `THREE.DataArrayTexture`, or a `StorageArrayTexture` when compute can write it, named `radix_<bundle>_<channel>`, the name WebGPU errors and debuggers show), and `storage` (whether compute can write it).
 
 - Readback returns each channel as its own typed array on both backends. Only `snorm8` channels cannot be read back on WebGL2.
 - A range that starts at the beginning of a texture row is uploaded as whole rows, taking the rest of the last row from the table's spare capacity. Starts of packed bundles must be multiples of the packing.
 - After `swap`, `setCapacity`, or a growing upload, bind readers again.
 
-Types: `GpuBundle`, `GpuBundles`, `GpuChannel`, and `WriterFor<Storage>` (the writers arrays accept: compute writers only on storage arrays).
+Types: `GpuBundle`, `GpuBundles`, `GpuChannel`, and `WriterFor<Storage>` (the writers arrays accept: compute writers on storage arrays, fragment writers on the others).
 
 ## GpuArrayReader
 
@@ -128,7 +128,7 @@ arrays.writeBatch([
 - Limits (`GpuArrayWriter.MAX_CHANNELS`, `MAX_BYTES`): at most 4 channels and 64 bytes per texel (WebGPU counts `rgba8unorm` as 8), one packing for all outputs, and renderable formats only (not `snorm8`).
 - Each write sets `count = max(count, at + count)`.
 - `label` (default from the channels) names the render pipeline and its shaders in WebGPU errors and debuggers.
-- `arrays.write` and `writeBatch` take any `ArrayWriter`: the fragment `GpuArrayWriter`, or the compute `WgpuArrayWriter` on storage arrays, which has the same arguments and gives the same texels ([wgpu.md](wgpu.md)). A batch runs the writers of each kind together.
+- `arrays.write` and `writeBatch` take the compute `WgpuArrayWriter` on storage arrays and the fragment `GpuArrayWriter` on the others. The two have the same arguments and give the same texels ([wgpu.md](wgpu.md)).
 
 | Type | What it is |
 |---|---|

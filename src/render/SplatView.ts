@@ -1,100 +1,118 @@
-import * as THREE from "three";
-import { ArrayData } from "../core/ArrayData";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { isWebGPUBackend } from "../gpu/backend";
-import { GpuArrays } from "../gpu/GpuArrays";
-import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator";
-import { SplatCamera } from "./splatCamera";
-import { SplatCollection } from "./SplatCollection";
-import type { SplatObjectParams, SplatViewParams } from "./splatParams";
-import { projectCollection, readSortKeys, type ProjectSettings } from "./SplatProjector";
-import type { SplatRenderer } from "./SplatRenderer";
-import type { ModifierSpace } from "./splatTransform.tsl";
+import * as THREE from "three/webgpu";
+import { ArrayData } from "../core/ArrayData.js";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import { GpuArrays } from "../gpu/GpuArrays.js";
+import type { CovSplatModifier, SplatModifier } from "../gpu/splatGenerator.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatCollection } from "./SplatCollection.js";
+import type { SplatObjectParams, SplatViewParams } from "./splatParams.js";
+import { SplatProjectionProgram } from "./SplatProjectionProgram.js";
+import {
+  projectCollection,
+  readSortKeys,
+  type ProjectSettings,
+} from "./SplatProjector.js";
+import type { SplatRenderer } from "./SplatRenderer.js";
+import type { ModifierSpace } from "./splatTransform.tsl.js";
 
-// A draw order for a collection (SplatView.sort): `ordering` lists the
-// first `visible` of its splats back to front; `version` counts the view's
-// sorts, in the order they started
+/** A draw order of a collection, made by SplatView.sort. */
 export interface SplatOrder {
+  /** The collection it was sorted for. */
   readonly collection: SplatCollection;
+  /** Counts the view's sorts, in the order they started. */
   readonly version: number;
+  /** Splat indices back to front. */
   readonly ordering: Uint32Array<ArrayBuffer>;
+  /** How many of the indices are drawn. */
   readonly visible: number;
-  // Wall ms of the keys (GPU pass and readback) and of the worker sort
+  /** The key pass and readback, in wall milliseconds. */
   readonly keysMs: number;
+  /** The worker sort, in wall milliseconds. */
   readonly sortMs: number;
 }
 
-// When autoSort re-sorts: the camera moved more than `distance` (world
-// units) or, when a sortGuard is set, turned more than `angle` (radians)
-// or changed its lens since the last sort started; any change of the
-// collection or of an object's world transform also re-sorts, and so does
-// view.requestSort()
+/**
+ * How far the camera may move or turn since the last sort before autoSort
+ * re-sorts. A new collection, a moved object or a requested sort re-sorts too.
+ */
 export interface AutoSort {
+  /** The movement, in world units. */
   distance: number;
+  /** The turn, in radians, checked with a sortGuard set or a sort that is not by radial distance. */
   angle: number;
 }
 
-// What a view sets over its renderer's settings (SplatRenderer.viewFor);
-// a modifier of null draws without the renderer's
+/** The settings SplatRenderer.viewFor sets on a view. */
 export interface SplatViewOptions {
+  /** What the view draws instead of the renderer's collection. */
   collection?: SplatCollection;
   params?: Partial<SplatViewParams>;
   objectParams?: Partial<SplatObjectParams>;
+  /** A modifier over the renderer's, or null for none. */
   modifier?: SplatModifier | null;
+  /** A covariance modifier over the renderer's, or null for none. */
   covModifier?: CovSplatModifier | null;
   modifierSpace?: ModifierSpace;
+  /** The sort key width, in bits. */
   sortBits?: SortKeyBits;
+  /** Whether splats sort by their distance from the head, or by depth. */
+  sortRadial?: boolean;
+  /** What the depth sort adds to each depth. */
+  sortDepthBias?: number;
+  /** When the CPU sort re-sorts, or false for only on request. */
   autoSort?: AutoSort | false;
 }
 
-// The settings a view resolves to: its own over its renderer's
 export interface ViewSettings extends ProjectSettings {
   collection: SplatCollection;
   autoSort: AutoSort | false;
 }
 
-// One viewpoint of a SplatRenderer (renderer.viewFor(key), keyed by a
-// camera or any value): settings over the renderer's, unset ones following
-// it, and on the CPU-sort path the order being drawn. In sortMode "gpu"
-// nothing here depends on the camera, so a renderer needs views only to
-// draw some viewpoint differently. In "cpu" (the WebGL2 fallback) the
-// renderer draws `order`, made by sort(camera) (keys on the GPU, read back
-// and sorted on a worker) and shown with apply(order): until a newer order
-// lands it keeps drawing the collection that order was sorted for, so every
-// camera gets a view of its own (the renderer makes one per view key it
-// renders). An order can be applied until one of a later sort lands or is
-// applied; switching the renderer to "gpu" drops them all. autoSort does
-// that loop: one sort in flight, re-sorted when the camera or the
-// collection changed or a sort was requested, each order applied as it
-// lands.
+/**
+ * One viewpoint of a SplatRenderer, whose unset settings follow the renderer's.
+ * With the CPU sort it draws its applied order, from sort and apply or from
+ * autoSort, until its collection is set to an empty one, which drops the order.
+ */
 export class SplatView {
+  /** The renderer this view belongs to. */
   readonly splats: SplatRenderer;
   readonly key: unknown;
-  // Over the renderer's, field by field
   params: Partial<SplatViewParams> = {};
   objectParams: Partial<SplatObjectParams> = {};
-  // Unset: the renderer's
+  /** A modifier over the renderer's, or null for none. */
   modifier?: SplatModifier | null;
+  /** A covariance modifier over the renderer's, or null for none. */
   covModifier?: CovSplatModifier | null;
   modifierSpace?: ModifierSpace;
+  /** The sort key width in bits, over the renderer's. */
   sortBits?: SortKeyBits;
+  /** Whether splats sort by their distance from the head, over the renderer's. */
+  sortRadial?: boolean;
+  /** What the depth sort adds to each depth, over the renderer's. */
+  sortDepthBias?: number;
+  /** When the CPU sort re-sorts, over the renderer's, or false for only on request. */
   autoSort?: AutoSort | false;
 
   private _collection?: SplatCollection;
   private _order?: SplatOrder;
-  // The applied order's indices (ArrayData.INDICES)
   private orderArrays?: GpuArrays;
   private sorts = 0;
-  // In cpu mode, collections of sorts in flight and of the newest landed
-  // order not yet applied (`landed`), by version
+  // cpu mode: collections of sorts in flight and of the newest unapplied order, by version
   private pending = new Map<number, SplatCollection>();
   private landed = 0;
   private keyArrays: GpuArrays[] = [];
   private disposed = false;
   private autoSorting = false;
   private sortRequested = false;
+  // sort is what the keys depend on beside the camera: the key width, the sort settings and the projection's keys program
   private sortedFrom?: {
-    collection: SplatCollection; bits: SortKeyBits; position: THREE.Vector3; quaternion: THREE.Quaternion; projection: number[]; matrices: number[][];
+    collection: SplatCollection;
+    sort: string;
+    position: THREE.Vector3;
+    quaternion: THREE.Quaternion;
+    projection: number[];
+    matrices: number[][];
   };
 
   /** @internal Made by SplatRenderer.viewFor */
@@ -103,26 +121,23 @@ export class SplatView {
     this.key = key;
   }
 
-  // The collection this view draws instead of its renderer's
+  /** What this view draws instead of the renderer's collection. */
   get collection(): SplatCollection | undefined {
     return this._collection;
   }
 
   set collection(collection: SplatCollection | undefined) {
     this._collection = collection;
+    this.collectionSet();
     this.splats.updateLive();
   }
 
-  // The applied order (cpu mode draws its collection)
+  /** The applied order, whose collection is drawn. */
   get order(): SplatOrder | undefined {
     return this._order;
   }
 
-  // Sort again at the next render, for changes autoSort can't see (a
-  // generator's splats moved, a uniform of it changed), also with autoSort
-  // off. With a sort in flight, the next one starts when it finishes, since
-  // its sort keys may predate the change. Calls the renderer's onInvalidate
-  // unless a sort in flight will.
+  /** Sorts again at the next render, for changes autoSort can't see. */
   requestSort() {
     this.wantSort();
     if (!this.autoSorting) {
@@ -130,14 +145,16 @@ export class SplatView {
     }
   }
 
-  // Sort this view's collection (as of this call) from `camera`: its keys
-  // are computed on the GPU now, then read back and sorted on a worker. In
-  // gpu mode only with the renderer's sortWorker, and its orders cannot be
-  // applied.
+  /**
+   * Sorts the view's collection from a camera, on a worker. In gpu mode it needs
+   * the renderer's sortWorker.
+   */
   async sort(camera: THREE.Camera): Promise<SplatOrder> {
     this.checkDisposed();
     if (this.splats.sortMode === "gpu" && !this.splats.sortWorker) {
-      throw new Error("SplatView.sort: a CPU sort needs sortMode \"cpu\" or a sortWorker");
+      throw new Error(
+        'SplatView.sort: a CPU sort needs sortMode "cpu" or a sortWorker',
+      );
     }
     const settings = this.splats.settingsOf(this);
     const { collection, sortBits: bits } = settings;
@@ -152,12 +169,24 @@ export class SplatView {
       const timing = { keysMs: 0, sortMs: 0 };
       if (collection.count > 0) {
         const renderer = this.splats.renderer;
-        const keys = this.keyArrays.pop() ?? new GpuArrays({ renderer, bundles: { sortKeys: SortKeys.KEYS }, storage: isWebGPUBackend(renderer) });
+        const keys =
+          this.keyArrays.pop() ??
+          new GpuArrays({
+            renderer,
+            bundles: { sortKeys: SortKeys.KEYS },
+            storage: isWebGPUBackend(renderer),
+          });
         const start = performance.now();
         let read: Uint32Array<ArrayBuffer>;
         try {
           SplatCamera.set(renderer, camera);
-          projectCollection({ renderer, settings, collection, arrays: keys, pass: "keys" });
+          projectCollection({
+            renderer,
+            settings,
+            collection,
+            arrays: keys,
+            pass: "keys",
+          });
           this.checkDisposed();
           read = await readSortKeys(keys, collection.count);
         } finally {
@@ -184,14 +213,31 @@ export class SplatView {
     }
   }
 
-  // Draw `order` from now on (cpu mode); whether it was applied. Not once
-  // an order of a later sort has landed or been applied, nor in gpu mode.
+  /**
+   * Draws an order from now on, in cpu mode.
+   *
+   * @param order An order from this view's sort.
+   * @return Whether it was applied, false once a later sort's order landed or was
+   *   applied, or the view's collection was set to an empty one after its sort started.
+   */
   apply(order: SplatOrder): boolean {
-    if (this.disposed || this.splats.sortMode !== "cpu" || !this.pending.has(order.version)) {
+    if (
+      this.disposed ||
+      this.splats.sortMode !== "cpu" ||
+      !this.pending.has(order.version)
+    ) {
       return false;
     }
-    const data = new ArrayData({ count: order.visible }).addBundle("indices", ArrayData.INDICES, { data: { index: order.ordering } });
-    this.orderArrays ??= new GpuArrays({ renderer: this.splats.renderer, bundles: { indices: ArrayData.INDICES }, capacity: 1 });
+    const data = new ArrayData({ count: order.visible }).addBundle(
+      "indices",
+      ArrayData.INDICES,
+      { data: { index: order.ordering } },
+    );
+    this.orderArrays ??= new GpuArrays({
+      renderer: this.splats.renderer,
+      bundles: { indices: ArrayData.INDICES },
+      capacity: 1,
+    });
     this.orderArrays.upload(data);
     this._order = order;
     for (const version of [...this.pending.keys()]) {
@@ -204,8 +250,7 @@ export class SplatView {
     return true;
   }
 
-  // Free the view's arrays and take it off its renderer (its orders no
-  // longer hold their objects)
+  /** Frees the view and takes it off its renderer. */
   dispose() {
     if (this.disposed) {
       return;
@@ -223,9 +268,20 @@ export class SplatView {
    * @internal SplatRenderer's, before a render in cpu mode, after
    * autoSort's step: the applied order's collection, with its indices
    */
-  drawn(camera: THREE.Camera): { collection: SplatCollection; arrays: GpuArrays; visible: number } | undefined {
+  drawn(
+    camera: THREE.Camera,
+  ):
+    | { collection: SplatCollection; arrays: GpuArrays; visible: number }
+    | undefined {
     this.autoSortStep(camera);
-    return this._order && this.orderArrays && { collection: this._order.collection, arrays: this.orderArrays, visible: this._order.visible };
+    return (
+      this._order &&
+      this.orderArrays && {
+        collection: this._order.collection,
+        arrays: this.orderArrays,
+        visible: this._order.visible,
+      }
+    );
   }
 
   /** @internal The collections this view holds live: its own, and in cpu mode its orders' */
@@ -247,19 +303,36 @@ export class SplatView {
 
   /** @internal The renderer switched to gpu: the orders go */
   dropOrders() {
-    this._order = undefined;
-    this.pending.clear();
-    this.landed = 0;
+    this.forgetOrders();
     this.sortRequested = false;
   }
 
-  // An order of version `version` landed: older landed ones can no longer
-  // be applied, nor this one if a later one landed or was applied
+  /**
+   * @internal The view's collection or the renderer's was set: an empty one
+   * has no sort to wait for, so the orders of earlier collections go
+   */
+  collectionSet() {
+    if (this.splats.settingsOf(this).collection.count === 0) {
+      this.forgetOrders();
+    }
+  }
+
+  // The orders of sorts in flight can then no longer be applied
+  private forgetOrders() {
+    this._order = undefined;
+    this.pending.clear();
+    this.landed = 0;
+  }
+
+  // Older landed orders, or this one after a later one, can no longer be applied
   private land(version: number) {
     if (!this.pending.has(version)) {
       return;
     }
-    if (version < this.landed || (this._order && version <= this._order.version)) {
+    if (
+      version < this.landed ||
+      (this._order && version <= this._order.version)
+    ) {
       this.pending.delete(version);
     } else {
       this.pending.delete(this.landed);
@@ -279,7 +352,14 @@ export class SplatView {
       return;
     }
     const settings = this.splats.settingsOf(this);
-    if (settings.collection.count === 0 || !(this.sortRequested || (settings.autoSort && this.needsSort(camera, settings, settings.autoSort)))) {
+    if (
+      settings.collection.count === 0 ||
+      !(
+        this.sortRequested ||
+        (settings.autoSort &&
+          this.needsSort(camera, settings, settings.autoSort))
+      )
+    ) {
       return;
     }
     this.sortRequested = false;
@@ -288,14 +368,19 @@ export class SplatView {
     const quaternion = new THREE.Quaternion();
     camera.matrixWorld.decompose(position, quaternion, new THREE.Vector3());
     this.sortedFrom = {
-      collection: settings.collection, bits: settings.sortBits, position, quaternion,
-      projection: [...lensOf(camera).elements], matrices: matrices(settings.collection),
+      collection: settings.collection,
+      sort: sortOf(settings),
+      position,
+      quaternion,
+      projection: [...lensOf(camera).elements],
+      matrices: matrices(settings.collection),
     };
     this.autoSorting = true;
     this.sort(camera)
       .then((order) => {
         this.autoSorting = false;
-        if (this.apply(order)) {
+        // A refused order shows nothing, but the collection set since needs a render to start its sort
+        if (this.apply(order) || this.unsorted()) {
           this.splats.onInvalidate?.(this);
         }
       })
@@ -307,9 +392,28 @@ export class SplatView {
       });
   }
 
-  private needsSort(camera: THREE.Camera, { collection, sortBits, objectParams }: ViewSettings, auto: AutoSort) {
+  private unsorted() {
+    return (
+      !this.disposed &&
+      !this._order &&
+      this.splats.sortMode === "cpu" &&
+      this.splats.settingsOf(this).collection.count > 0
+    );
+  }
+
+  private needsSort(
+    camera: THREE.Camera,
+    settings: ViewSettings,
+    auto: AutoSort,
+  ) {
+    const { collection, objectParams } = settings;
     const from = this.sortedFrom;
-    if (!this._order || !from || from.collection !== collection || from.bits !== sortBits) {
+    if (
+      !this._order ||
+      !from ||
+      from.collection !== collection ||
+      from.sort !== sortOf(settings)
+    ) {
       return true;
     }
     camera.updateMatrixWorld();
@@ -319,22 +423,50 @@ export class SplatView {
     if (position.distanceTo(from.position) > auto.distance) {
       return true;
     }
-    const guarded = objectParams.sortGuard > 0 || collection.objects.some(({ object }) => (object.params?.sortGuard ?? 0) > 0);
-    if (guarded && (quaternion.angleTo(from.quaternion) > auto.angle || lensOf(camera).elements.some((value, k) => value !== from.projection[k]))) {
+    // A radial order holds for every direction from one position, unless a guard drops what is out of view
+    const turns =
+      !settings.sortRadial ||
+      !SplatProjectionProgram.of(settings.method).hasDefaultSort ||
+      objectParams.sortGuard > 0 ||
+      collection.objects.some(
+        ({ object }) => (object.params?.sortGuard ?? 0) > 0,
+      );
+    if (
+      turns &&
+      (quaternion.angleTo(from.quaternion) > auto.angle ||
+        lensOf(camera).elements.some(
+          (value, k) => value !== from.projection[k],
+        ))
+    ) {
       return true;
     }
-    return collection.objects.some(({ object }, i) => SplatCollection.matrixWorldOf(object).elements.some((value, k) => value !== from.matrices[i][k]));
+    return collection.objects.some(({ object }, i) =>
+      SplatCollection.matrixWorldOf(object).elements.some(
+        (value, k) => value !== from.matrices[i][k],
+      ),
+    );
   }
 }
 
-function matrices(collection: SplatCollection) {
-  return collection.objects.map(({ object }) => [...SplatCollection.matrixWorldOf(object).elements]);
+function sortOf({ method, sortBits, sortRadial, sortDepthBias }: ViewSettings) {
+  return `${SplatProjectionProgram.of(method).keysId}:${sortBits}:${sortRadial}:${sortDepthBias}`;
 }
 
-// A camera's lens: its first eye's projection
+function matrices(collection: SplatCollection) {
+  return collection.objects.map(({ object }) => [
+    ...SplatCollection.matrixWorldOf(object).elements,
+  ]);
+}
+
 function lensOf(camera: THREE.Camera): THREE.Matrix4 {
   const array = camera as THREE.ArrayCamera;
-  return (array.isArrayCamera && array.cameras.length > 0 ? array.cameras[0] : camera).projectionMatrix;
+  return (
+    array.isArrayCamera && array.cameras.length > 0 ? array.cameras[0] : camera
+  ).projectionMatrix;
 }
 
-const scratch = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3() };
+const scratch = {
+  position: new THREE.Vector3(),
+  quaternion: new THREE.Quaternion(),
+  scale: new THREE.Vector3(),
+};

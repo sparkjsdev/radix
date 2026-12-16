@@ -200,14 +200,14 @@ In the world and frame paths, world coordinates far from the origin lose float32
 
 ## The program cache
 
-`SplatProjector` keeps one program per generator, modifier, cov modifier, method, eye count, pass (`full`, or `keys` for the CPU sort), and backend, shared by every renderer and view. A program's inputs are uniforms set before each dispatch (the camera, the params, the object's transforms) and the inputs that `bind(data)` sets.
+`SplatProjector` keeps one program per generator, modifier, cov modifier, method's program, eye count, pass (`full`, or `keys` for the CPU sort), and backend, shared by every renderer and view. A method's program is its `project` and `sortDistance` functions, its input form, and its word counts, so projections an app defines that differ only in the draw share one ([projection.md](projection.md#writing-a-projection)), and every method with the default sort distance shares one keys program. A program's inputs are uniforms set before each dispatch (the camera, the params, the object's transforms) and the inputs that `bind(data)` sets.
 
 | Member | What it does |
 |---|---|
 | `SplatProjector.programs` | the number of programs compiled so far (for stats and tests) |
 | `SplatProjector.dispose(generator)` | frees a generator's programs. Garbage collection does not free GPU pipelines; call this once a generator you stop using has no live objects (an object's `release` can) |
 
-Changing data, matrices, params, the modifier space, or a frame compiles nothing. A new generator or modifier compiles once per method and eye count.
+Changing data, matrices, params, the sort settings, the modifier space, or a frame compiles nothing. A new generator or modifier compiles once per method's program and eye count. Defining a projection again, or removing it, frees the programs no other registered projection shares.
 
 ## Gotchas
 

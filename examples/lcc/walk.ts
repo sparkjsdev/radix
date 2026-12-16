@@ -34,7 +34,14 @@ export interface WalkSettings {
   jumpSpeed: number;
 }
 
-export const DEFAULT_WALK: WalkSettings = { eyeHeight: 1.6, radius: 0.25, stepHeight: 0.35, speed: 1.4, gravity: 9.8, jumpSpeed: 4 };
+export const DEFAULT_WALK: WalkSettings = {
+  eyeHeight: 1.6,
+  radius: 0.25,
+  stepHeight: 0.35,
+  speed: 1.4,
+  gravity: 9.8,
+  jumpSpeed: 4,
+};
 
 const SUBSTEP = 1 / 120;
 const MAX_SUBSTEPS = 8;
@@ -69,17 +76,35 @@ export class Walker {
   private readonly inverse = new THREE.Matrix4();
   private readonly abort = new AbortController();
 
-  constructor({ camera, controls, model, settings }: { camera: THREE.PerspectiveCamera; controls: CameraControls; model: THREE.Object3D; settings: WalkSettings }) {
+  constructor({
+    camera,
+    controls,
+    model,
+    settings,
+  }: {
+    camera: THREE.PerspectiveCamera;
+    controls: CameraControls;
+    model: THREE.Object3D;
+    settings: WalkSettings;
+  }) {
     this.camera = camera;
     this.controls = controls;
     this.model = model;
     this.settings = settings;
-    addEventListener("keydown", (event) => {
-      if (this.active && event.code === "Space" && !(event.target instanceof HTMLInputElement)) {
-        this.jump = true;
-        event.preventDefault();
-      }
-    }, { signal: this.abort.signal });
+    addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          this.active &&
+          event.code === "Space" &&
+          !(event.target instanceof HTMLInputElement)
+        ) {
+          this.jump = true;
+          event.preventDefault();
+        }
+      },
+      { signal: this.abort.signal },
+    );
   }
 
   setCollision(collision: CollisionStream | undefined) {
@@ -129,7 +154,10 @@ export class Walker {
     for (const ring of SEARCH) {
       for (let k = 0; k < (ring === 0 ? 1 : 8) && !found; k += 1) {
         const angle = (k / 8) * Math.PI * 2;
-        origin.copy(eye).addScaledVector(s, (Math.cos(angle) * ring) / this.scale).addScaledVector(t, (Math.sin(angle) * ring) / this.scale);
+        origin
+          .copy(eye)
+          .addScaledVector(s, (Math.cos(angle) * ring) / this.scale)
+          .addScaledVector(t, (Math.sin(angle) * ring) / this.scale);
         const hit = collision.set.raycast(origin, down, 1e4 / this.scale);
         found = hit && origin.clone().addScaledVector(down, hit.t);
       }
@@ -139,7 +167,10 @@ export class Walker {
     }
     if (!found) {
       this.state = "off";
-      return { ok: false, message: "No ground below the camera: fly over the floor, then walk" };
+      return {
+        ok: false,
+        message: "No ground below the camera: fly over the floor, then walk",
+      };
     }
     this.feet.copy(found);
     this.lastGround.copy(this.feet);
@@ -160,7 +191,10 @@ export class Walker {
 
   // Walk at `velocity` (world, horizontal, scene units per second) for `seconds` (checks)
   driveFor(velocity: THREE.Vector3, seconds: number) {
-    this.drive = { velocity: velocity.clone(), until: performance.now() + seconds * 1000 };
+    this.drive = {
+      velocity: velocity.clone(),
+      until: performance.now() + seconds * 1000,
+    };
   }
 
   // After controls.update(): `before` is the camera's position before it
@@ -179,15 +213,28 @@ export class Walker {
 
     // The controls' move in the camera's own axes, walked along its heading
     const moved = this.camera.position.clone().sub(before);
-    const local = moved.clone().applyQuaternion(this.camera.quaternion.clone().invert());
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).setY(0);
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).setY(0);
+    const local = moved
+      .clone()
+      .applyQuaternion(this.camera.quaternion.clone().invert());
+    const forward = new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(this.camera.quaternion)
+      .setY(0);
+    const right = new THREE.Vector3(1, 0, 0)
+      .applyQuaternion(this.camera.quaternion)
+      .setY(0);
     if (forward.lengthSq() < 1e-8) {
-      forward.set(0, 1, 0).applyQuaternion(this.camera.quaternion).setY(0).negate();
+      forward
+        .set(0, 1, 0)
+        .applyQuaternion(this.camera.quaternion)
+        .setY(0)
+        .negate();
     }
     forward.normalize();
     right.normalize();
-    const wish = right.multiplyScalar(local.x).addScaledVector(forward, -local.z).multiplyScalar(s.speed);
+    const wish = right
+      .multiplyScalar(local.x)
+      .addScaledVector(forward, -local.z)
+      .multiplyScalar(s.speed);
     if (this.drive) {
       if (performance.now() < this.drive.until) {
         wish.addScaledVector(this.drive.velocity, dt);
@@ -197,14 +244,23 @@ export class Walker {
     }
     // In the file's frame, per second
     const distance = wish.length();
-    const wishFile = distance > 0 ? wish.transformDirection(this.inverse).multiplyScalar(distance / scale / Math.max(dt, 1e-6)) : wish;
+    const wishFile =
+      distance > 0
+        ? wish
+            .transformDirection(this.inverse)
+            .multiplyScalar(distance / scale / Math.max(dt, 1e-6))
+        : wish;
 
     const eye = s.eyeHeight / scale;
     const radius = s.radius / scale;
     const stepHeight = s.stepHeight / scale;
     const gravity = s.gravity / scale;
     const loaded = collision.loadedAt(this.feet, eye * 2);
-    this.state = loaded ? this.state === "waiting" ? "grounded" : this.state : "waiting";
+    this.state = loaded
+      ? this.state === "waiting"
+        ? "grounded"
+        : this.state
+      : "waiting";
 
     const steps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(dt / SUBSTEP)));
     const h = Math.min(dt, MAX_SUBSTEPS * SUBSTEP) / steps;
@@ -221,7 +277,9 @@ export class Walker {
       } else {
         this.vertical = 0;
       }
-      this.feet.addScaledVector(wishFile, h).addScaledVector(up, this.vertical * h);
+      this.feet
+        .addScaledVector(wishFile, h)
+        .addScaledVector(up, this.vertical * h);
       this.pushOut(radius, stepHeight, eye);
       if (loaded) {
         this.ground(radius, stepHeight, h);
@@ -230,7 +288,10 @@ export class Walker {
     this.jump = false;
 
     // Fell out of the scene: back to the last ground
-    if (this.state === "falling" && this.feet.clone().sub(this.lastGround).dot(up) < -1000 / scale) {
+    if (
+      this.state === "falling" &&
+      this.feet.clone().sub(this.lastGround).dot(up) < -1000 / scale
+    ) {
       this.feet.copy(this.lastGround);
       this.vertical = 0;
       this.state = "grounded";
@@ -295,13 +356,20 @@ export class Walker {
     const reach = knee + (grounded ? stepHeight : 0) + fall + SKIN;
     const hit = collision.set.raycast(origin, down, reach);
     // Floors only: slopes up to 60 degrees
-    if (hit && this.vertical <= 0 && hit.normal.x * up.x + hit.normal.y * up.y + hit.normal.z * up.z > 0.5) {
+    if (
+      hit &&
+      this.vertical <= 0 &&
+      hit.normal.x * up.x + hit.normal.y * up.y + hit.normal.z * up.z > 0.5
+    ) {
       this.feet.copy(origin).addScaledVector(down, hit.t);
       this.vertical = 0;
       this.state = "grounded";
       this.lastGround.copy(this.feet);
       this.hit = this.feet.clone();
-    } else if (this.vertical <= 0 && !collision.set.raycast(origin, down, FAR / this.scale)) {
+    } else if (
+      this.vertical <= 0 &&
+      !collision.set.raycast(origin, down, FAR / this.scale)
+    ) {
       // A hole in the mesh (scanned meshes have them): hold the height
       this.vertical = 0;
       this.state = "grounded";
@@ -311,14 +379,22 @@ export class Walker {
   }
 
   private place() {
-    const eye = this.feet.clone().addScaledVector(this.up, this.settings.eyeHeight / this.scale);
+    const eye = this.feet
+      .clone()
+      .addScaledVector(this.up, this.settings.eyeHeight / this.scale);
     this.camera.position.copy(eye.applyMatrix4(this.model.matrixWorld));
   }
 
   // For the overlay: feet, up, radius and height in the file's frame
   get capsule() {
     const scale = this.scale;
-    return { feet: this.feet, up: this.up, radius: this.settings.radius / scale, height: this.settings.eyeHeight / scale, hit: this.hit };
+    return {
+      feet: this.feet,
+      up: this.up,
+      radius: this.settings.radius / scale,
+      height: this.settings.eyeHeight / scale,
+      hit: this.hit,
+    };
   }
 
   dispose() {

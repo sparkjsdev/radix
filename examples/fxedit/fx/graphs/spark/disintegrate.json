@@ -2,13 +2,17 @@
   "version": 1,
   "name": "disintegrate",
   "description": "A band sweeps up and down; behind it the splats scatter into a swirling cloud of tiny dots, and they reform as it passes back. Three groups: Sweep band (where the band is), Scatter cloud (a random push per splat) and Swirl and settle (spin the cloud by height, then mix back to the scan).",
-  "source": { "name": "Spark examples: splat-shader-effects (Disintegrate)", "url": "https://github.com/sparkjsdev/spark/tree/main/examples/splat-shader-effects", "license": "MIT" },
+  "source": {
+    "name": "Spark examples: splat-shader-effects (Disintegrate)",
+    "url": "https://github.com/sparkjsdev/spark/tree/main/examples/splat-shader-effects",
+    "license": "MIT"
+  },
   "nodes": {
     "center": { "type": "input.center" },
-    "out": { "type": "splat.write", "inputs": {"size": 0.004} },
+    "out": { "type": "splat.write", "inputs": { "size": 0.004 } },
     "sweep": { "type": "group.sweep" },
-    "cloud": { "type": "group.cloud", "inputs": {"amount": 0.5} },
-    "swirl": { "type": "group.swirl", "inputs": {"twist": 5} }
+    "cloud": { "type": "group.cloud", "inputs": { "amount": 0.5 } },
+    "swirl": { "type": "group.swirl", "inputs": { "twist": 5 } }
   },
   "links": [
     { "from": "center.value", "to": "sweep.position" },
@@ -35,9 +39,19 @@
       "nodes": {
         "time": { "type": "input.time" },
         "height": { "type": "math.vec3Split" },
-        "sweep": { "type": "math.add", "note": "Time plus height: a band moving up" },
-        "band": { "type": "math.sine", "inputs": {"frequency": 0.159, "amplitude": -1} },
-        "whole": { "type": "math.smoothstep", "inputs": {"low": -1, "high": 0.5}, "note": "1 = in one piece, 0 = scattered" },
+        "sweep": {
+          "type": "math.add",
+          "note": "Time plus height: a band moving up"
+        },
+        "band": {
+          "type": "math.sine",
+          "inputs": { "frequency": 0.159, "amplitude": -1 }
+        },
+        "whole": {
+          "type": "math.smoothstep",
+          "inputs": { "low": -1, "high": 0.5 },
+          "note": "1 = in one piece, 0 = scattered"
+        },
         "inputs": { "type": "group.input" },
         "outputs": { "type": "group.output" }
       },
@@ -60,7 +74,11 @@
       "outputs": { "cloud": "vec3" },
       "nodes": {
         "random": { "type": "field.hash3" },
-        "scatter": { "type": "math.vec3Scale", "inputs": {"s": 0.5}, "note": "A random push per splat" },
+        "scatter": {
+          "type": "math.vec3Scale",
+          "inputs": { "s": 0.5 },
+          "note": "A random push per splat"
+        },
         "cloud": { "type": "math.vec3Add" },
         "inputs": { "type": "group.input" },
         "outputs": { "type": "group.output" }
@@ -86,10 +104,10 @@
       "outputs": { "center": "vec3", "dots": "float" },
       "nodes": {
         "cloudHeight": { "type": "math.vec3Split" },
-        "twist": { "type": "math.mul", "inputs": {"b": 5} },
-        "turns": { "type": "math.add", "inputs": {"b": 2} },
+        "twist": { "type": "math.mul", "inputs": { "b": 5 } },
+        "turns": { "type": "math.add", "inputs": { "b": 2 } },
         "swirl": { "type": "math.mul" },
-        "spin": { "type": "math.rotate", "inputs": {"axis": [0, 1, 0]} },
+        "spin": { "type": "math.rotate", "inputs": { "axis": [0, 1, 0] } },
         "settle": { "type": "math.vec3Mix" },
         "dots": { "type": "math.oneMinus" },
         "inputs": { "type": "group.input" },

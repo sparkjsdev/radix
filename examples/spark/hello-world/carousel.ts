@@ -1,6 +1,4 @@
-// Spark's hello-world/carousel.html: three scans fading into one another
-// every 5 seconds, orbited by the camera controls. The fades set each
-// model's opacity (js/objects.js); only the shown scan is visible.
+// Spark's hello-world/carousel.html: three scans fading into one another every 5 seconds
 import * as THREE from "three";
 import { CameraControls } from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
@@ -11,17 +9,21 @@ const page = examplePage("hello-world");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  1000,
+);
 
-// createRenderer, sized to the window and added to the page; it follows
-// window resizes, the camera's aspect too (js/page.ts)
 const renderer = await windowRenderer(camera);
 const controls = new CameraControls({
-  canvas: renderer.domElement, object: camera, storageKey: "spark-hello-world", settings: { mode: "orbit", minDistance: 2, maxDistance: 3 },
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit", minDistance: 2, maxDistance: 3 },
 });
 controls.lookAt(new THREE.Vector3(0, 0, -3));
 
-// One renderer drawing the visible models; their SH seen from the camera
 const splats = new SplatSet({ renderer, scene });
 
 const SCANS = [
@@ -29,13 +31,17 @@ const SCANS = [
   { file: "furry-logo-pedestal.spz", scale: 0.45 },
   { file: "forge.spz", scale: 1 },
 ];
-const models = await Promise.all(SCANS.map(async ({ file, scale }) => {
-  const model = await splats.load(asset(file), { onProgress: page.progress(file) });
-  model.rotation.x = Math.PI;
-  model.position.set(0, 0, -3);
-  model.scale.setScalar(scale);
-  return model;
-}));
+const models = await Promise.all(
+  SCANS.map(async ({ file, scale }) => {
+    const model = await splats.load(asset(file), {
+      onProgress: page.progress(file),
+    });
+    model.rotation.x = Math.PI;
+    model.position.set(0, 0, -3);
+    model.scale.setScalar(scale);
+    return model;
+  }),
+);
 
 let current = 0;
 models.forEach((model, i) => (model.visible = i === current));

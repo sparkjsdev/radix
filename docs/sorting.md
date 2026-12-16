@@ -11,11 +11,13 @@ splatRenderer.sortMode = "cpu";
 splatRenderer.sortBits = 32;
 // The CPU sort drops splats well outside the view
 splatRenderer.objectParams.sortGuard = 0.5;
+// By depth along the view direction, as most scenes were trained
+splatRenderer.sortRadial = false;
 ```
 
 ## Sort keys
 
-Each splat's key is its distance from the head as bits, arranged so that ascending keys run back to front. Distances are measured from the head, not along the view direction, so one order stays valid for every view direction from the same position, and both eyes of an XR pair share one sort.
+Each splat's key is its sort distance as bits, arranged so that ascending keys run back to front. By default the sort distance is the splat's distance from the head. It is measured from the head, and by default radially, so one order stays valid for every view direction from the same position, and both eyes of an XR pair share one sort.
 
 | `sortBits` | GPU radix passes | CPU sort | Orders splats apart by | Use it for |
 |---|---|---|---|---|
@@ -28,6 +30,21 @@ Each splat's key is its distance from the head as bits, arranged so that ascendi
 - The **invalid key** is all ones (`SortKeys.invalid(bits)`). Splats that are not drawn get it, sort last, and are dropped. Non-finite distances give it too.
 - `SortKeys.compute` (CPU) and `GpuSortKeys.compute` (TSL) give the same key bit for bit.
 - Keys are stored as the 4 bytes of an RGBA8 texel (the `sortKeys` bundle, `SortKeys.KEYS`), read back as a `Uint32Array`.
+
+## Radial and depth sorting
+
+| Setting | Default | What it does |
+|---|---|---|
+| `sortRadial` | `true` | `true` sorts by distance from the head; `false` sorts by depth along the head's viewing direction |
+| `sortDepthBias` | 1 | what the depth sort adds to each depth |
+
+Both are settings of renderers and views, beside `sortBits`: `new SplatRenderer({ sortRadial: false })`, `splatRenderer.sortDepthBias = 2`, `splatRenderer.viewFor(camera, { sortRadial: true })`. They are uniforms, so changing them compiles nothing, and they apply to every method.
+
+- Most 3DGS scenes are trained with the depth order, which can match the capture more closely at some viewpoints. The radial order holds as the view turns.
+- The depth sort's key is `-z + sortDepthBias` in head space. Keys cover 0 and up, and every method culls centers behind the eye, so the bias matters only for splats the CPU sort keeps for a later frame: with the default of 1, splats up to 1 unit behind the head keep their order.
+- A larger bias costs precision, since keys are float bits: at a bias of 100, 16-bit keys order splats near the camera only to within about 6 cm.
+- A depth order changes when the view turns. With the CPU sort, `autoSort` then re-sorts on turns too, using its `angle` ([views.md](views.md#autosort)), and it re-sorts when `sortRadial` or `sortDepthBias` change.
+- A projection can give its own sort distance (`sortDistance`), which replaces both ([projection.md](projection.md#sortdistance-sortradial-and-sortdepthbias)). `autoSort` treats it as a depth sort: it re-sorts on turns.
 
 ## The GPU sort
 

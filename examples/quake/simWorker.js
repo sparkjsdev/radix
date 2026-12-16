@@ -18,7 +18,15 @@ import { QuakeSim, TIC_MS,                  } from "./sim/QuakeSim.js";
  
 
                            
-                                                                                                                                 
+     
+                   
+                        
+                      
+                      
+                     
+                         
+                         
+     
                                                   
                                              
                                      
@@ -90,7 +98,10 @@ function postTick(ticks        ) {
     info: curr.info.slice(),
     mapName: curr.mapName,
     // The names only change with the level; structured clone is cheap anyway
-    modelNames: curr.modelNames === lastModelNames ? [] : (lastModelNames = curr.modelNames),
+    modelNames:
+      curr.modelNames === lastModelNames
+        ? []
+        : (lastModelNames = curr.modelNames),
     entityCount: curr.entityCount,
     entities: curr.entities.slice(),
     dlightCount: curr.dlightCount,
@@ -103,8 +114,12 @@ function postTick(ticks        ) {
     height: sim.height,
   };
   post(message, [
-    message.info.buffer, message.entities.buffer, message.dlights.buffer, message.lightstyles.buffer,
-    message.particles.buffer, frame.buffer,
+    message.info.buffer,
+    message.entities.buffer,
+    message.dlights.buffer,
+    message.lightstyles.buffer,
+    message.particles.buffer,
+    frame.buffer,
   ]);
 }
 
@@ -181,7 +196,9 @@ function loop() {
   }
   // Wake at the next tick boundary; update() itself enforces the rate if the
   // timer fires early
-  const wait = sim.paused ? TIC_MS : Math.max(0, Math.min(TIC_MS, sim.nextTickTime - performance.now()));
+  const wait = sim.paused
+    ? TIC_MS
+    : Math.max(0, Math.min(TIC_MS, sim.nextTickTime - performance.now()));
   setTimeout(loop, wait);
 }
 
@@ -212,7 +229,13 @@ self.onmessage = (event                             ) => {
   switch (message.type) {
     case "init":
       init(message).catch((error         ) => {
-        post({ type: "error", message: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) });
+        post({
+          type: "error",
+          message:
+            error instanceof Error
+              ? `${error.message}\n${error.stack ?? ""}`
+              : String(error),
+        });
       });
       break;
     case "key":

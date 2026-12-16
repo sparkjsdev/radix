@@ -10,7 +10,14 @@
 // shared by several nodes): a table of examples/sogs/sh.ts's RANGES_BUNDLE,
 // looked up per splat by rangeLookup.
 import * as THREE from "three";
-import { GpuArrayReader, SplatGenerator, TSL, type GpuArrays, type SplatGenerator as Generator, type TslNode } from "@sparkjsdev/radix";
+import {
+  GpuArrayReader,
+  SplatGenerator,
+  TSL,
+  type GpuArrays,
+  type SplatGenerator as Generator,
+  type TslNode,
+} from "@sparkjsdev/radix";
 import { RANGES_BUNDLE, rangeLookup } from "../sogs/sh.js";
 
 const { uniform } = TSL;
@@ -27,7 +34,13 @@ const generators = new Map<string, Generator<LccBlockData>>();
 
 // The shared generator of a kind: with or without SH (extSh), whole or
 // remapped
-export function lccGenerator({ sh = false, remap = false }: { sh?: boolean; remap?: boolean }): Generator<LccBlockData> {
+export function lccGenerator({
+  sh = false,
+  remap = false,
+}: {
+  sh?: boolean;
+  remap?: boolean;
+}): Generator<LccBlockData> {
   const key = `${sh}|${remap}`;
   if (!generators.has(key)) {
     generators.set(key, makeGenerator(sh, remap));
@@ -49,7 +62,8 @@ function makeGenerator(sh: boolean, remap: boolean): Generator<LccBlockData> {
   };
   return {
     generateSplat: (i, context) => tinted(base.generateSplat!(i, context)),
-    generateCovSplat: (i, context) => tinted(base.generateCovSplat!(i, context)),
+    generateCovSplat: (i, context) =>
+      tinted(base.generateCovSplat!(i, context)),
     bind(data, context) {
       base.bind!({ splats: data.splats }, context);
       rows?.bind(data.rows, "ranges");

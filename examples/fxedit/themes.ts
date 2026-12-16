@@ -1,5 +1,3 @@
-// The three looks of the editor: the same behavior with a different skin
-// (fxedit.css under body[data-theme]) and different motion and effects.
 export type ThemeName = "neon" | "toybox" | "glass";
 
 export interface MotionPreset {
@@ -8,9 +6,9 @@ export interface MotionPreset {
   damping: number;
   // Degrees of tilt per px/s of horizontal speed while a node moves
   tilt: number;
-  // Squash on drop (scale velocity kick)
+  // Scale velocity kick on drop
   squash: number;
-  // Delay per world px of x when nodes fly to a new layout (ms)
+  // Layout delay in ms per world px of x
   stagger: number;
 }
 
@@ -18,7 +16,7 @@ export interface Theme {
   name: ThemeName;
   label: string;
   motion: MotionPreset;
-  // Rope wires sag and swing (Verlet); bezier wires are drawn exactly
+  // Rope wires sag and swing
   wire: "bezier" | "rope";
   burst: "sparks" | "confetti" | "ripple";
   // Render full-bleed behind a translucent editor instead of side by side
@@ -30,7 +28,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   neon: {
     name: "neon",
     label: "Neon Circuit",
-    motion: { stiffness: 340, damping: 0.7, tilt: 0.012, squash: 3, stagger: 0.25 },
+    motion: {
+      stiffness: 340,
+      damping: 0.7,
+      tilt: 0.012,
+      squash: 3,
+      stagger: 0.25,
+    },
     wire: "bezier",
     burst: "sparks",
     overlay: false,
@@ -39,7 +43,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   toybox: {
     name: "toybox",
     label: "Toybox",
-    motion: { stiffness: 230, damping: 0.45, tilt: 0.025, squash: 6, stagger: 0.6 },
+    motion: {
+      stiffness: 230,
+      damping: 0.45,
+      tilt: 0.025,
+      squash: 6,
+      stagger: 0.6,
+    },
     wire: "rope",
     burst: "confetti",
     overlay: false,
@@ -56,6 +66,8 @@ export const THEMES: Record<ThemeName, Theme> = {
   },
 };
 
-export function themeByName(name: string | null | undefined): Theme | undefined {
+export function themeByName(
+  name: string | null | undefined,
+): Theme | undefined {
   return name && name in THEMES ? THEMES[name as ThemeName] : undefined;
 }

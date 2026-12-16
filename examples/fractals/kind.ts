@@ -57,5 +57,7 @@ export function makeBakeUniforms() {
 export type BakeUniforms = ReturnType<typeof makeBakeUniforms>;
 
 export function paramUniforms(params: Record<string, Param>) {
-  return Object.fromEntries(Object.entries(params).map(([key, param]) => [key, uniform(param.value)])) as Record<string, TslNode>;
+  return Object.fromEntries(
+    Object.entries(params).map(([key, param]) => [key, uniform(param.value)]),
+  ) as Record<string, TslNode>;
 }

@@ -13,11 +13,20 @@ import * as THREE from "three";
 import type { CameraControls } from "@sparkjsdev/radix";
 import type { Motion } from "./motion.js";
 
-export const SHOTS = ["hold", "spin", "zoom", "orbit", "truck", "crane", "push"] as const;
+export const SHOTS = [
+  "hold",
+  "spin",
+  "zoom",
+  "orbit",
+  "truck",
+  "crane",
+  "push",
+] as const;
 export type ShotName = (typeof SHOTS)[number];
 
 const smoother = (x: number) => THREE.MathUtils.smootherstep(x, 0, 1);
-const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const easeInOut = (x: number) =>
+  x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
 
 export class Director {
   name: ShotName = "hold";
@@ -51,7 +60,12 @@ export class Director {
     return this.running && this.name !== "spin";
   }
 
-  update(seconds: number, camera: THREE.PerspectiveCamera, controls: CameraControls, motion: Motion) {
+  update(
+    seconds: number,
+    camera: THREE.PerspectiveCamera,
+    controls: CameraControls,
+    motion: Motion,
+  ) {
     if (!this.running) {
       return;
     }
@@ -79,7 +93,11 @@ export class Director {
     if (this.name === "zoom" || this.name === "push") {
       // Log of the distance scale: in, hold, out (zoom) or in to stay (push)
       const depth = this.name === "zoom" ? Math.log(0.5) : Math.log(0.72);
-      const curve = this.name === "zoom" ? smoother(Math.min(t / 3, 1)) - smoother(THREE.MathUtils.clamp((t - 6.5) / 3, 0, 1)) : smoother(Math.min(t / 12, 1));
+      const curve =
+        this.name === "zoom"
+          ? smoother(Math.min(t / 3, 1)) -
+            smoother(THREE.MathUtils.clamp((t - 6.5) / 3, 0, 1))
+          : smoother(Math.min(t / 12, 1));
       this.offset.multiplyScalar(Math.exp(advance(depth * curve)));
       this.running = this.name === "zoom" ? t < 9.5 : t < 12;
     } else if (this.name === "orbit") {
@@ -87,15 +105,31 @@ export class Director {
       const angle = this.direction * 0.11 * (t - 2 + 2 * Math.exp(-t / 2));
       this.offset.applyAxisAngle(this.up, advance(angle));
       this.axis.crossVectors(this.up, this.offset).normalize();
-      this.offset.applyAxisAngle(this.axis, -0.04 * 0.2 * Math.cos(t * 0.2) * seconds * Math.min(t / 2, 1));
+      this.offset.applyAxisAngle(
+        this.axis,
+        -0.04 * 0.2 * Math.cos(t * 0.2) * seconds * Math.min(t / 2, 1),
+      );
     } else if (this.name === "truck") {
       // Out to one side and back over 16 s, turning a little toward it
-      const side = this.direction * 0.22 * Math.min(this.offset.length() / 3.4, 1.4) * (1 - Math.cos((Math.PI * 2 * Math.min(t, 16)) / 16)) / 2;
-      this.target.add(this.axis.crossVectors(this.offset, this.up).normalize().multiplyScalar(advance(side)));
+      const side =
+        (this.direction *
+          0.22 *
+          Math.min(this.offset.length() / 3.4, 1.4) *
+          (1 - Math.cos((Math.PI * 2 * Math.min(t, 16)) / 16))) /
+        2;
+      this.target.add(
+        this.axis
+          .crossVectors(this.offset, this.up)
+          .normalize()
+          .multiplyScalar(advance(side)),
+      );
       this.running = t < 16;
     } else if (this.name === "crane") {
-      const angle = THREE.MathUtils.degToRad(28) * smoother(Math.min(t / 12, 1));
-      const elevation = Math.asin(THREE.MathUtils.clamp(this.offset.y / this.offset.length(), -1, 1));
+      const angle =
+        THREE.MathUtils.degToRad(28) * smoother(Math.min(t / 12, 1));
+      const elevation = Math.asin(
+        THREE.MathUtils.clamp(this.offset.y / this.offset.length(), -1, 1),
+      );
       const delta = advance(angle);
       if (elevation + delta < 1.25) {
         this.axis.crossVectors(this.up, this.offset).normalize();

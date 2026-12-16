@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cellipse cx='6' cy='8' rx='5' ry='3' fill='%23f472b6' transform='rotate(-30 6 8)'/%3E%3Cellipse cx='10' cy='8' rx='5' ry='3' fill='%232dd4bf' fill-opacity='.8' transform='rotate(30 10 8)'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../site.css">
 </head>
-<!-- Generated from docs/projection.md by scripts/build-docs.mjs; edit the .md -->
+<!-- Generated from docs/projection.md by scripts/build-docs.ts; edit the .md -->
 <body data-root="../" data-page="ref/projection.html">
 <div class="ref">
 <nav class="ref-side">
@@ -20,32 +20,18 @@
 </nav>
 <main class="doc">
 <h1 id="projection">Projection<a class="anchor" href="#projection">#</a></h1>
-<p>This page explains how a <code>SplatRenderer</code> turns splats into what it draws: the methods, their costs, and the code. All of it is internal to <code>render/</code>. Apps choose a <code>method</code> and params on a renderer, its views, and its objects (<a href="rendering.html">Rendering</a>, <a href="params.html">Params</a>).</p>
-<p>Code: <a href="../../src/render/SplatProjection.ts.html"><code>src/render/SplatProjection.ts</code></a> (one object per method), <code>projections.tsl.ts</code> (the four methods), <code>projection.tsl.ts</code> (their shared parts), <code>splatCamera.ts</code> (the camera as uniforms), <code>splatTransform.tsl.ts</code> (each object's transforms), <code>splatParams.ts</code>, <code>SplatProjector.ts</code> (the programs and the dispatch), <code>splatDraw.ts</code> (the draw material), and <a href="../../src/gpu/sortKey.tsl.ts.html"><code>gpu/sortKey.tsl.ts</code></a> (<code>GpuSortKeys</code>, in <code>gpu/</code> because <code>wgpu/</code> reads the keys too). All of it is TSL, so it runs on both backends.</p>
-<p>The projection turns each splat into a few uint32 <strong>words</strong>, holding what the draw needs to place and shade a quad for every eye, plus one <strong>sort key</strong>. It is a writer body like any other, so <code>GpuArrayWriter</code> (a fragment pass, both backends) and <code>WgpuArrayWriter</code> (compute, WebGPU) can both run it, with the same bits. <code>SplatProjector</code> builds one program per generator; the program generates each splat, transforms it to head space (applying the modifier), and projects it.</p>
-<pre class="lang-ts"><code>// What SplatRenderer does on each render (internal functions)
+<p>This page explains how a <code>SplatRenderer</code> turns splats into what it draws: the four built-in methods, their costs, how an app defines a projection of its own with <code>SplatProjection</code>, and the code behind both. Apps choose a <code>method</code> and params on a renderer, its views, and its objects (<a href="rendering.html">Rendering</a>, <a href="params.html">Params</a>).</p>
+<p>Code: <a href="../../src/render/SplatProjection.ts.html"><code>src/render/SplatProjection.ts</code></a> (the public registry and helpers), <code>projections.tsl.ts</code> (the definition types and the four methods), <code>projection.tsl.ts</code> (their shared parts), <code>SplatProjectionProgram.ts</code> (one registered projection: its words, writer bodies, and draw stages), <code>splatCamera.ts</code> (the camera as uniforms), <code>splatTransform.tsl.ts</code> (each object&#39;s transforms), <code>splatParams.ts</code>, <code>SplatProjector.ts</code> (the programs and the dispatch), <code>splatDraw.ts</code> (the draw material), and <a href="../../src/gpu/sortKey.tsl.ts.html"><code>gpu/sortKey.tsl.ts</code></a> (<code>GpuSortKeys</code>, in <code>gpu/</code> because <code>wgpu/</code> reads the keys too). All of it is TSL, so it runs on both backends.</p>
+<p>A projection turns each splat into a few uint32 <strong>words</strong>, holding what the draw needs to place and shade a quad for every eye, plus one <strong>sort key</strong>. It is a writer body like any other, so <code>GpuArrayWriter</code> (a fragment pass, both backends) and <code>WgpuArrayWriter</code> (compute, WebGPU) can both run it, with the same bits. <code>SplatProjector</code> builds one program per generator; the program generates each splat, transforms it to head space (applying the modifier), and projects it.</p>
+<pre class="lang-ts"><code>// A built-in method, or a projection the app registers under a name
+const splatRenderer = new SplatRenderer({ renderer, method: &quot;3dgut&quot; });
 
-// Its settings, with the render's view's over them
-const settings = splatRenderer.settingsOf(view);
-
-// The head plus 1 eye, or 2 eyes from an XR ArrayCamera
-SplatCamera.set(renderer, camera);
-
-const projection = SplatProjection.get(settings.method);
-const arrays = new GpuArrays({
-  renderer,
-  bundles: projection.outputs(SplatCamera.eyes),
-  storage: true,
+const tint = uniform(new THREE.Color(1, 0.6, 0.3));
+SplatProjection.define(&quot;tinted&quot;, {
+  extends: &quot;ewa&quot;,
+  fragment: { color: ({ rgb, alpha }) =&gt; ({ rgb: rgb.mul(tint), alpha }) },
 });
-
-projectCollection({
-  renderer,
-  settings,
-  collection: settings.collection,
-  arrays,
-  pass: &quot;full&quot;,
-  cullKeys: true,
-});</code></pre>
+splatRenderer.method = &quot;tinted&quot;;</code></pre>
 <h2 id="generate-and-project-in-one-pass">Generate and project in one pass<a class="anchor" href="#generate-and-project-in-one-pass">#</a></h2>
 <p>A generator is a splat reader or a TSL function that computes splat <code>index</code> in the shader (<a href="generators.html">Generators and modifiers</a>). Generation and projection run in one kernel, with no intermediate splat arrays:</p>
 <pre class="lang-ts"><code>const ring: SplatGenerator = {
@@ -63,58 +49,617 @@ projectCollection({
 splatRenderer.collection = new SplatCollection([
   { generator: ring, count, matrixWorld: ringObject.matrixWorld },
 ]);</code></pre>
-<p>Each method reads one splat form (<code>projection.input</code>, <code>&quot;cov&quot;</code> or <code>&quot;splat&quot;</code>): ewa reads a covariance, and the others read scales and a rotation. When the generator's form differs, the program converts (<code>GpuSplats.toCov</code> / <code>fromCov</code>), so a projection only sees one kind of splat node.</p>
+<p>Each projection reads one splat form (its <code>input</code>, <code>&quot;cov&quot;</code> or <code>&quot;splat&quot;</code>): ewa reads a covariance, and the others read scales and a rotation. When the generator&#39;s form differs, the program converts (<code>GpuSplats.toCov</code> / <code>fromCov</code>), so a projection only sees one kind of splat node.</p>
 <h2 id="methods">Methods<a class="anchor" href="#methods">#</a></h2>
-<table><thead><tr><th>Method</th><th>How it rasterizes a splat</th><th>Cost</th><th>Choose it for</th></tr></thead><tbody><tr><td><code>ewa</code> (default)</td><td>classic 3DGS / EWA splatting: each eye gets a 2D Gaussian from the projection's Jacobian at the splat's center</td><td>the cheapest</td><td>most scenes; the look 3DGS captures were trained for</td></tr><tr><td><code>3dgut</code></td><td>a 2D bound from the unscented transform of 7 sigma points, then the 3D Gaussian evaluated at its maximum along each pixel's ray</td><td>within 25% of ewa from outside an object; 4-25x slower inside a scene</td><td>large or close splats and wide fields of view, where ewa's linearization at the center is inaccurate</td></tr><tr><td><code>htgs</code></td><td>the exact outline of the ellipsoid (a dual quadric), then the same ray evaluation</td><td>like 3dgut, slower inside scenes</td><td>the tightest exact bounds</td></tr><tr><td><code>raygs</code></td><td>a 3D quad facing the eye in the splat's whitened frame, with the density interpolated across it</td><td>within 10% of ewa</td><td>ray-evaluated look at nearly ewa's cost</td></tr></tbody></table>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>How it rasterizes a splat</th>
+<th>Cost</th>
+<th>Choose it for</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ewa</code> (default)</td>
+<td>classic 3DGS / EWA splatting: each eye gets a 2D Gaussian from the projection&#39;s Jacobian at the splat&#39;s center</td>
+<td>the cheapest</td>
+<td>most scenes; the look 3DGS captures were trained for</td>
+</tr>
+<tr>
+<td><code>3dgut</code></td>
+<td>a 2D bound from the unscented transform of 7 sigma points, then the 3D Gaussian evaluated at its maximum along each pixel&#39;s ray</td>
+<td>within 25% of ewa from outside an object; 4-25x slower inside a scene</td>
+<td>large or close splats and wide fields of view, where ewa&#39;s linearization at the center is inaccurate</td>
+</tr>
+<tr>
+<td><code>htgs</code></td>
+<td>the exact outline of the ellipsoid (a dual quadric), then the same ray evaluation</td>
+<td>like 3dgut, slower inside scenes</td>
+<td>the tightest exact bounds</td>
+</tr>
+<tr>
+<td><code>raygs</code></td>
+<td>a 3D quad facing the eye in the splat&#39;s whitened frame, with the density interpolated across it</td>
+<td>within 10% of ewa</td>
+<td>ray-evaluated look at nearly ewa&#39;s cost</td>
+</tr>
+</tbody></table>
 <ul>
-<li>The ray methods (3dgut, htgs, raygs) use their outline only to place the quad. Each pixel then finds where its ray passes closest to the splat's center in 3D, so the shading stays exact even where the outline is approximate.</li>
-<li>In the splat's whitened frame the ray is <code>o + t d</code>, and the density uses <code>|o × d|² / |d|²</code>, with <code>o × d</code> interpolated across the quad. The mathematically equal <code>|o|² - (o·d)² / |d|²</code> loses all precision to float32 rounding once a splat is thousands of times its own size away.</li>
-<li>Inside a scene, a ray-method splat whose ellipsoid contains or crosses the camera correctly covers the whole screen. In the benchmarks that meant 800 to 4,500 fragments per pixel, against ewa's 30 to 250.</li>
+<li>The ray methods (3dgut, htgs, raygs) use their outline only to place the quad. Each pixel then finds where its ray passes closest to the splat&#39;s center in 3D, so the shading stays exact even where the outline is approximate.</li>
+<li>In the splat&#39;s whitened frame the ray is <code>o + t d</code>, and the density uses <code>|o × d|² / |d|²</code>, with <code>o × d</code> interpolated across the quad. The mathematically equal <code>|o|² - (o·d)² / |d|²</code> loses all precision to float32 rounding once a splat is thousands of times its own size away.</li>
+<li>Inside a scene, a ray-method splat whose ellipsoid contains or crosses the camera correctly covers the whole screen. In the benchmarks that meant 800 to 4,500 fragments per pixel, against ewa&#39;s 30 to 250.</li>
 </ul>
-<p>Each method has four steps: <code>project</code> (the words of one splat), <code>look</code> (rgb, opacity, and whether it is culled), <code>vertex</code> (one quad corner from the words), and <code>density</code> (per fragment). They share the LoD opacity stretch, depth of field, culling, <code>boundFromCov</code>, the anti-aliasing filter, and screen clipping. ewa projects covariances directly; the ray methods need a rotation and scales, so they diagonalize each cov splat once.</p>
-<h2 id="splatprojection-one-object-per-method">SplatProjection: one object per method<a class="anchor" href="#splatprojection-one-object-per-method">#</a></h2>
-<p><code>SplatProjection.get(method)</code> returns the object for a method (<code>SplatProjection.METHODS</code> lists them):</p>
+<p>The methods share the LoD opacity stretch, depth of field, culling, <code>boundFromCov</code>, the anti-aliasing filter, and screen clipping. ewa projects covariances directly; the ray methods need a rotation and scales, so they diagonalize each cov splat once. All four are in the same registry as an app&#39;s projections, registered without <code>define</code>&#39;s checks, and <code>SplatProjection.get</code> returns their definitions.</p>
+<h2 id="writing-a-projection">Writing a projection<a class="anchor" href="#writing-a-projection">#</a></h2>
+<p>A projection has three stages, and an app sets only what differs from the projection it extends.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Runs</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>project</code></td>
+<td>once per splat, in the projection program</td>
+<td>makes the splat&#39;s words, and with <code>sortDistance</code> its sort key</td>
+</tr>
+<tr>
+<td><code>vertex</code></td>
+<td>once per quad corner, in the draw</td>
+<td>reads the words and places the corner</td>
+</tr>
+<tr>
+<td><code>fragment</code></td>
+<td>once per fragment, in the draw</td>
+<td>gives the fragment&#39;s premultiplied color</td>
+</tr>
+</tbody></table>
+<p>The <code>vertex</code> and <code>fragment</code> stages are each a function (the whole stage&#39;s TSL) or an object of <strong>parts</strong>, where an unset part keeps the base&#39;s part or its default. Uniforms, textures, and readers reach every stage by closure, so changing their values compiles nothing.</p>
+<pre class="lang-ts"><code>// A splat texture: ewa's placement on a quad that never shrinks, and a whole fragment stage
+const image = texture(map);
+
+SplatProjection.define(&quot;textured&quot;, {
+  extends: &quot;ewa&quot;,
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const texel = image.sample(v.uv.div(v.cutoff).mul(0.5).add(0.5));
+    return SplatProjection.output(v.rgb.mul(texel.rgb), v.opacity.mul(texel.a));
+  },
+});</code></pre>
+<p>The scenes <code>projection</code> and <code>gbuffer</code> of <code>/build/examples/scenes/index.html</code> (<a href="../../examples/scenes/projections.ts.html"><code>examples/scenes/projections.ts</code></a>) define four projections, and the Spark ports <code>splat-texture</code> and <code>portal</code> one each. The page <code>/build/examples/projection-primer/index.html</code> teaches this API in eight short lessons that show every field of a definition with an example and a control, a step at a time; <a href="../../examples/projection-primer/projections.ts.html"><code>examples/projection-primer/projections.ts</code></a> defines eleven projections, among them the one that draws the page&#39;s own text and <code>fixed</code>, which writes raygs&#39;s eye words again so that a quad keeps to its splat&#39;s axes, and <code>remixes/kept.ts</code> 71 short ones over ewa, each shown as the source it runs.</p>
+<h3 id="names-define-get-names-remove">Names: define, get, names, remove<a class="anchor" href="#names-define-get-names-remove">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SplatProjection.define(name, def)</code></td>
+<td>registers a projection and returns its resolved definition. A built-in name throws. A name already registered is replaced: renderers using it rebuild at their next render, and the replaced definition&#39;s programs are freed unless another registered projection shares them</td>
+</tr>
+<tr>
+<td><code>SplatProjection.get(name)</code></td>
+<td>the resolved definition (<code>ResolvedSplatProjection</code>): after <code>extends</code>, frozen, with its <code>name</code> and every default part set. An unknown name throws, listing the registered ones</td>
+</tr>
+<tr>
+<td><code>SplatProjection.names()</code></td>
+<td>every registered name, the built-in methods first</td>
+</tr>
+<tr>
+<td><code>SplatProjection.remove(name)</code></td>
+<td>unregisters a projection and frees its programs, unless another registered projection shares them. A built-in or unknown name throws. A renderer still set to the name throws at its next render</td>
+</tr>
+<tr>
+<td><code>SplatProjection.METHODS</code></td>
+<td>the four built-in names</td>
+</tr>
+</tbody></table>
+<p><code>splatRenderer.method</code> takes any registered name, and assigning an unregistered one throws at the assignment. <code>ProjectionMethod</code> is the four built-in names or any string.</p>
+<p><code>extends: &quot;&lt;name&gt;&quot;</code> takes every unset member from a registered projection. Three members merge with the base&#39;s: <code>varyings</code> (the projection&#39;s are added), and <code>vertex</code> or <code>fragment</code> when given as parts (part by part; a function replaces the stage). To wrap a base&#39;s part, call it: <code>SplatProjection.get(&quot;ewa&quot;).vertex.placeCorner(ctx)</code>. A base&#39;s words are uint nodes that may be expressions, so a <code>project</code> that changes one copies it to a var of its own (<code>word.toVar()</code>) and returns that.</p>
+<h3 id="the-definitions-members">The definition&#39;s members<a class="anchor" href="#the-definitions-members">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Default</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>extends</code></td>
+<td>none</td>
+<td>the registered projection that unset members come from</td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td>the base&#39;s</td>
+<td><code>&quot;splat&quot;</code> (scales and a quaternion) or <code>&quot;cov&quot;</code> (a covariance): the form <code>project</code> gets</td>
+</tr>
+<tr>
+<td><code>headWords</code></td>
+<td>the base&#39;s</td>
+<td>uint32 words per splat that every eye shares</td>
+</tr>
+<tr>
+<td><code>eyeWords</code></td>
+<td>the base&#39;s</td>
+<td>uint32 words per splat for each eye</td>
+</tr>
+<tr>
+<td><code>varyings</code></td>
+<td>the base&#39;s, plus these</td>
+<td>name to type: what the vertex stage writes and the fragment stage reads. A name is letters, digits, and <code>_</code>, starts with a letter, and has no <code>__</code></td>
+</tr>
+<tr>
+<td><code>project(ctx)</code></td>
+<td>the base&#39;s</td>
+<td>makes one splat&#39;s words</td>
+</tr>
+<tr>
+<td><code>sortDistance(ctx)</code></td>
+<td>the base&#39;s, else <code>SplatProjection.sortDistance</code></td>
+<td>the value the sort key is made from</td>
+</tr>
+<tr>
+<td><code>bind(data, context)</code></td>
+<td>the base&#39;s</td>
+<td>called before each object&#39;s dispatch, to set the uniforms <code>project</code> reads</td>
+</tr>
+<tr>
+<td><code>vertex</code></td>
+<td>the base&#39;s</td>
+<td>a function, or the parts <code>decode</code>, <code>quadSize</code>, <code>center</code>, <code>placeCorner</code></td>
+</tr>
+<tr>
+<td><code>fragment</code></td>
+<td>the base&#39;s</td>
+<td>a function, or the parts <code>distanceSquared</code>, <code>alpha</code>, <code>color</code>, <code>outputs</code></td>
+</tr>
+<tr>
+<td><code>material(material)</code></td>
+<td>the base&#39;s</td>
+<td>sets the draw material&#39;s state, once each time a renderer starts drawing with the projection</td>
+</tr>
+</tbody></table>
 <ul>
-<li><code>input</code>, <code>headWords</code>, <code>eyeWords</code>, and <code>words(eyes)</code>.</li>
-<li><code>bundle(eyes)</code> / <code>outputs(eyes)</code>: the <code>projected</code> bundle (<code>w0</code>, <code>w1</code>, ...) and a projection writer's outputs (<code>projected</code> and <code>sortKeys</code>).</li>
-<li><code>project(splatNode, eyes)</code>: the TSL that projects one head-space splat; returns its words, whether any eye shows it, whether it is invisible regardless of the view (zero opacity or size), and its distance from the head.</li>
-<li><code>write(splat, eyes)</code>: the writer body that projects <code>splat(index)</code> and writes its sort key.</li>
-<li><code>SplatProjection.writeKeys(splat, form)</code>: a body that writes only the sort key, for any method (the CPU sort's pass). <code>SplatProjection.setKeys(bits, cull)</code>: the key width and culling uniforms.</li>
-<li>For the draw: <code>reader(eyes)</code>, <code>loadWords(reader, eyes, index)</code>, <code>look</code>, <code>vertex</code>, and <code>density</code>.</li>
+<li><code>headWords + eyeWords × eyes</code> is at most 12 (<code>SplatProjection.MAX_WORDS</code>) for the eye count in use: 3 word channels beside the sort keys in the writers&#39; 4. <code>define</code> checks one eye, and a stereo render throws when two eyes pass the limit.</li>
+<li>Varying types: <code>float</code>, <code>vec2</code>, <code>vec3</code>, <code>vec4</code> are interpolated, and <code>uint</code>, <code>int</code>, <code>uvec2</code> to <code>uvec4</code>, <code>ivec2</code> to <code>ivec4</code> are flat. Every projection also has <code>rgb</code> (vec3), <code>opacity</code> (float), and <code>cutoff</code> (float), so those names and <code>position</code> cannot be declared.</li>
+</ul>
+<h3 id="project-one-splats-words">project: one splat&#39;s words<a class="anchor" href="#project-one-splats-words">#</a></h3>
+<p><code>project(ctx)</code> gets:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>splat</code></td>
+<td>the head-space splat (<code>PreparedSplat</code>): <code>form</code>, the <code>splat</code> struct var, <code>opacity</code> after the LoD stretch (0 to 5), and <code>stdDev</code>, the cutoff that opacity implies</td>
+</tr>
+<tr>
+<td><code>head</code></td>
+<td>the splat in the head&#39;s view (<code>SplatInView</code>): <code>frame</code>, and the <code>center</code> in view space, <code>clip</code>, <code>ndc</code>, and the depth of field <code>blur</code></td>
+</tr>
+<tr>
+<td><code>eyes</code></td>
+<td>a JavaScript number, 1 or 2, so the loop over the eyes unrolls when the program is built</td>
+</tr>
+<tr>
+<td><code>params</code></td>
+<td>the param uniforms (<code>SplatParamNodes</code>)</td>
+</tr>
+</tbody></table>
+<p>It returns <code>{ head, eyes, visible }</code>: <code>head</code> is <code>headWords</code> uint nodes, <code>eyes</code> one list of <code>eyeWords</code> uint nodes per eye, and <code>visible</code> a bool node that is true when any eye shows the splat (the GPU sort drops the rest). <code>SplatProjection.splatInView(splat, SplatProjection.eyeFrame(v), params)</code> gives the splat in eye <code>v</code>.</p>
+<p>A projection that extends another appends its words after the base&#39;s (head words after the base&#39;s head words, each eye&#39;s after the base&#39;s eye words), so the base&#39;s parts keep reading the indices they know.</p>
+<h3 id="sortdistance-sortradial-and-sortdepthbias">sortDistance, sortRadial, and sortDepthBias<a class="anchor" href="#sortdistance-sortradial-and-sortdepthbias">#</a></h3>
+<p><code>sortDistance(ctx)</code> returns a float of 0 or more, where larger draws first; a non-finite value gives the invalid key. It gets <code>head</code>, <code>params</code>, and the nodes <code>sortRadial</code> and <code>sortDepthBias</code>, which are the renderer&#39;s or view&#39;s settings of those names. It does not get the splat struct, so the CPU sort&#39;s keys program keeps reading each generator in its cheapest form.</p>
+<table>
+<thead>
+<tr>
+<th>Sort distance</th>
+<th>The value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SplatProjection.sortDistance</code> (default)</td>
+<td>the radial one when <code>sortRadial</code> is true, else the depth one, switched without compiling</td>
+</tr>
+<tr>
+<td><code>SplatProjection.radialSortDistance</code></td>
+<td>the distance from the head, <code>length(head.center)</code></td>
+</tr>
+<tr>
+<td><code>SplatProjection.depthSortDistance</code></td>
+<td>the depth along the head&#39;s viewing direction plus the bias, <code>-head.center.z + sortDepthBias</code></td>
+</tr>
+</tbody></table>
+<p>Every projection with the default shares one keys program per generator. More: <a href="sorting.html#radial-and-depth-sorting">Sorting</a>.</p>
+<h3 id="bind-values-per-object">bind: values per object<a class="anchor" href="#bind-values-per-object">#</a></h3>
+<p><code>bind(data, context)</code> is plain JavaScript. It runs before each object&#39;s dispatch, in the projection program and in the keys program, with that object&#39;s <code>projectionData</code> (a field of <code>SplatObject</code>, read every render; <code>undefined</code> when the object has none) and the object&#39;s <code>SplatBindContext</code> (its matrices to world and head, and the view origin and direction), as a generator&#39;s <code>bind</code> gets. It sets the projection&#39;s own uniforms and readers, which <code>project</code> and <code>sortDistance</code> read.</p>
+<p>The draw is one call for every object, so a per-object value reaches the vertex and fragment stages through a word:</p>
+<pre class="lang-ts"><code>const ewa = SplatProjection.get(&quot;ewa&quot;);
+const layer = uniform(0, &quot;uint&quot;);
+const images = texture(arrayMap);
+
+SplatProjection.define(&quot;decals&quot;, {
+  extends: &quot;ewa&quot;,
+  headWords: ewa.headWords + 1,
+  varyings: { layer: &quot;uint&quot; },
+  bind: (data?: { layer: number }) =&gt; {
+    layer.value = data?.layer ?? 0;
+  },
+  project(ctx) {
+    const base = ewa.project(ctx);
+    return { ...base, head: [...base.head, layer] };
+  },
+  vertex: {
+    quadSize: SplatProjection.fixedQuadSize,
+    placeCorner(ctx) {
+      ewa.vertex.placeCorner(ctx);
+      ctx.out.get(&quot;layer&quot;).assign(ctx.head[ewa.headWords]);
+    },
+  },
+  fragment({ varyings: v }) {
+    const texel = images.sample(v.uv.div(v.cutoff).mul(0.5).add(0.5)).depth(v.layer);
+    return SplatProjection.output(v.rgb.mul(texel.rgb), v.opacity.mul(texel.a));
+  },
+});
+
+new SplatCollection([
+  { generator, data: a, count: a.splats.count, projectionData: { layer: 0 } },
+  { generator, data: b, count: b.splats.count, projectionData: { layer: 3 } },
+]);</code></pre>
+<h3 id="the-vertex-stage">The vertex stage<a class="anchor" href="#the-vertex-stage">#</a></h3>
+<p>A whole stage is <code>vertex(ctx)</code>, called for one corner of a splat&#39;s quad with <code>head</code> and <code>eye</code> (the splat&#39;s head words and the drawn eye&#39;s words), <code>view</code> (the eye, <code>EyeNodes</code>: <code>fromHead</code>, <code>fromHeadQuat</code>, <code>projection</code>, <code>isOrtho</code>, <code>renderSize</code>, <code>ndcZMin</code>), <code>corner</code> (a vec2 in [-1, 1]²), <code>params</code>, and <code>out</code> (<code>VertexOutputs</code>), whose <code>get(name)</code> returns the node of one output to assign or read. It assigns <code>out.get(&quot;position&quot;)</code> in clip space and the varyings the fragment stage reads, <code>rgb</code>, <code>opacity</code>, and <code>cutoff</code> included. A splat that assigns no position is not drawn. <code>get</code> throws for any other name. A varying may have any name, also a keyword of WGSL or GLSL such as <code>type</code> or <code>sample</code>: the shaders hold it as <code>vSplat_&lt;name&gt;</code>. After either kind of stage, Radix clamps <code>rgb</code> to 0 or more.</p>
+<p>As parts, the stage runs in this order:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Gets</th>
+<th>Returns</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>decode</code></td>
+<td><code>{ head, eye }</code></td>
+<td><code>{ visible, rgb, opacity }</code>: whether this eye draws the splat, its color and its stored opacity</td>
+<td>required</td>
+</tr>
+<tr>
+<td><code>quadSize</code></td>
+<td><code>{ opacity, params }</code></td>
+<td><code>{ opacity, boundStdDev, cutoffStdDev }</code>: the opacity to draw with, the standard deviations the projected bound covers, and how many the quad should cover</td>
+<td><code>SplatProjection.gaussianQuadSize</code></td>
+</tr>
+<tr>
+<td><code>center</code></td>
+<td><code>{ head, eye, view }</code></td>
+<td>the splat&#39;s center in the eye&#39;s view space, a vec3</td>
+<td>none: the built-in methods have it</td>
+</tr>
+<tr>
+<td><code>placeCorner</code></td>
+<td>the whole stage&#39;s context, <code>boundStdDev</code>, <code>cutoffStdDev</code></td>
+<td>nothing: it assigns <code>position</code> and the declared varyings on <code>out</code></td>
+<td>required</td>
+</tr>
+</tbody></table>
+<p>Before <code>placeCorner</code> runs, Radix writes <code>rgb</code>, <code>opacity</code>, and <code>cutoff</code> from what <code>decode</code> and <code>quadSize</code> returned, so <code>placeCorner</code> may assign any of them again, such as a color per corner. <code>gaussianQuadSize</code> undoes the LoD stretch and shrinks the quad to where a Gaussian of that opacity falls below <code>minAlpha</code>; <code>SplatProjection.fixedQuadSize</code> undoes the stretch and never shrinks, for fragments that are not Gaussians.</p>
+<p>The stage does not call <code>center</code>. It is for a <code>placeCorner</code> that moves the base&#39;s quad by where its splat is, or makes a quad of its own about the splat:</p>
+<pre class="lang-ts"><code>const ewa = SplatProjection.get(&quot;ewa&quot;).vertex;
+const size = uniform(0.02);
+
+// Every splat as a round Gaussian of one size in view space
+SplatProjection.define(&quot;beads&quot;, {
+  extends: &quot;ewa&quot;,
+  vertex: {
+    placeCorner(ctx) {
+      // The base's varyings: uv is the corner in standard deviations
+      ewa.placeCorner(ctx);
+      const corner = ewa.center(ctx).add(vec3(ctx.corner.mul(size), 0));
+      ctx.out.get(&quot;position&quot;).assign(ctx.view.projection.mul(vec4(corner, 1)));
+    },
+  },
+});</code></pre>
+<h3 id="the-fragment-stage">The fragment stage<a class="anchor" href="#the-fragment-stage">#</a></h3>
+<p>Every fragment context has <code>varyings</code> (the declared ones and <code>rgb</code>, <code>opacity</code>, <code>cutoff</code>), <code>params</code>, and <code>view</code> (the eye being drawn). A whole stage is <code>fragment(ctx)</code>, which returns the premultiplied color as a vec4, or <code>{ output, ...named }</code> with that color as <code>output</code> beside named values. <code>SplatProjection.output(rgb, alpha)</code> is the usual tail: the <code>minAlpha</code> discard, the linear encoding where the target stores linear color, and the premultiply. It draws an alpha above 1 as 1, so a stage may multiply <code>opacity</code>, which is above 1 for a LoD-stretched splat, by a texel or a shape.</p>
+<p>As parts, the stage runs in this order:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Gets, beside the context</th>
+<th>Returns</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>distanceSquared</code></td>
+<td></td>
+<td>the fragment&#39;s squared Mahalanobis distance from the splat&#39;s center</td>
+<td>none: the default <code>alpha</code> needs it</td>
+</tr>
+<tr>
+<td><code>alpha</code></td>
+<td><code>distanceSquared</code></td>
+<td>the fragment&#39;s alpha; it may discard</td>
+<td><code>SplatProjection.gaussianAlpha</code>: discards past <code>cutoff</code>, then the Gaussian falloff with the LoD shaping</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td><code>rgb</code>, <code>alpha</code></td>
+<td><code>{ rgb, alpha }</code>, the final sRGB color and alpha</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>outputs</code></td>
+<td>the final <code>rgb</code>, <code>alpha</code></td>
+<td>named values for a multiple-render-target pass</td>
+<td>none</td>
+</tr>
+</tbody></table>
+<p>Radix applies <code>SplatProjection.output</code> between <code>color</code> and <code>outputs</code>, and <code>outputs</code> gets the alpha it drew with, at most 1.</p>
+<h3 id="named-outputs-and-multiple-render-targets">Named outputs and multiple render targets<a class="anchor" href="#named-outputs-and-multiple-render-targets">#</a></h3>
+<p>A render to the canvas or to one target writes only the color. Inside a three <code>pass()</code> with an MRT, the color goes to the texture named <code>output</code> and each named value to the texture of its name, so splats write a G-buffer in the same draw:</p>
+<pre class="lang-ts"><code>const ewa = SplatProjection.get(&quot;ewa&quot;);
+
+SplatProjection.define(&quot;depthOut&quot;, {
+  extends: &quot;ewa&quot;,
+  varyings: { viewDepth: &quot;float&quot; },
+  vertex: {
+    placeCorner(ctx) {
+      ewa.vertex.placeCorner(ctx);
+      // A quad's corners share one w, the splat's view depth
+      ctx.out.get(&quot;viewDepth&quot;).assign(ctx.out.get(&quot;position&quot;).w);
+    },
+  },
+  fragment: {
+    outputs: ({ varyings: v, alpha }) =&gt; ({ viewDepth: SplatProjection.weighted(v.viewDepth, alpha) }),
+  },
+});
+
+const scenePass = pass(scene, camera);
+// What meshes write to each target, every target blending as its material does,
+// and the weighted one cleared to no coverage
+scenePass.setMRT(
+  SplatRenderer.blendOutputs(mrt({ output, viewDepth: vec4(positionView.z.negate(), 0, 0, 1) }))
+    .setClearColor(&quot;viewDepth&quot;, 0x000000, 0),
+);
+const depth = scenePass.getTextureNode(&quot;viewDepth&quot;);  // .r / .a is the expected view depth</code></pre>
+<ul>
+<li>Names the pass lacks are dropped. Targets the projection does not name get zero. An MRT with no texture named <code>output</code> gets no color from splats, and Radix warns once.</li>
+<li>The color is encoded for the texture named <code>output</code> (linear, or sRGB for an 8-bit texture without an sRGB color space), wherever it is among the targets.</li>
+<li>Every built-in method draws inside an MRT pass too; without named outputs it writes its color and zeros.</li>
+<li><strong>Blend modes.</strong> three blends only <code>output</code> by default, and a target that does not blend is overwritten by each splat fragment: a named target keeps only the frontmost splat&#39;s premultiplied value, and a target the projection does not name is zeroed under every splat. <code>SplatRenderer.blendOutputs(mrtNode)</code> sets every output without a blend mode to blend as each material does (<code>new BlendMode(MaterialBlending)</code>), under which a zero leaves a target as it was. Opaque materials do not blend either way.</li>
+<li><strong>Weighted values.</strong> Splats blend, so a target holds what its blend makes of them. With the draw&#39;s premultiplied &quot;over&quot; blend, <code>SplatProjection.weighted(value, alpha)</code> (<code>vec4(value × alpha, alpha)</code>; a float fills r, g, and b) makes a float target hold the alpha-weighted sum and the coverage, and the reader divides by alpha. Writing alpha as 0 or 1 by a threshold keeps the frontmost splat past it. A per-pixel median needs front-to-back accumulation, which this draw does not do.</li>
+<li><strong>Clear colors.</strong> On both backends three clears every target after the first to opaque black, and the first to the renderer&#39;s clear color. For a weighted target whose coverage matters, set <code>mrtNode.setClearColor(name, 0x000000, 0)</code>.</li>
+<li><strong>The name <code>depth</code></strong> is three&#39;s: every standard material takes an MRT output of that name as its fragment depth, and a pass&#39;s <code>depth</code> texture is its depth buffer. <code>define</code> rejects it, and <code>output</code>, as an output name.</li>
+<li>Splats blend into half-float and 8-bit targets. A format that cannot blend (an integer format, or 32-bit float without the device&#39;s <code>float32-blendable</code> feature) can take no blend mode, so such a target is overwritten under every splat fragment like any target without one.</li>
+<li>On WebGPU, three reuses a pipeline when only an MRT&#39;s blend modes differ, so set them before the first render. On WebGL2 without <code>OES_draw_buffers_indexed</code>, every target takes the material&#39;s blend.</li>
+<li>A pass draws its scene once per frame of three&#39;s: a second <code>pipeline.render()</code> in the same frame reuses the pass&#39;s textures.</li>
+</ul>
+<p>The <code>gbuffer</code> scene writes view depth and velocity this way and feeds a motion blur and a depth of field (<a href="recipes.html#depth-of-field-and-motion-blur-from-a-g-buffer">Recipes</a>).</p>
+<h3 id="material-blend-and-depth-state">material: blend and depth state<a class="anchor" href="#material-blend-and-depth-state">#</a></h3>
+<p><code>material(material)</code> sets the state of the renderer&#39;s <code>NodeMaterial</code>. Radix calls it once each time a renderer starts drawing with the projection: when the renderer is made with it, and at the next render after its <code>method</code> changes or the name is defined again. Before the call, Radix sets the material back to a new <code>NodeMaterial</code>&#39;s state and then to its own blend, depth, and side, so nothing set under one projection reaches the next. The callback is for the blend factors, <code>depthTest</code>, <code>depthWrite</code>, <code>depthNode</code>, <code>alphaToCoverage</code>, and <code>side</code>. Radix builds <code>vertexNode</code> and <code>fragmentNode</code> from the stages, and a callback that replaces either throws: a change to the position or the color goes in the vertex or fragment stage. three ignores <code>mrtNode</code> and <code>alphaHash</code> on a material with its own <code>fragmentNode</code>: several targets go through named outputs, and hashed alpha is a discard in the fragment stage.</p>
+<pre class="lang-ts"><code>SplatProjection.define(&quot;glow&quot;, {
+  extends: &quot;ewa&quot;,
+  material(material) {
+    material.blendDst = THREE.OneFactor;
+    material.blendDstAlpha = THREE.OneFactor;
+  },
+});</code></pre>
+<p>An app may also set properties of <code>splatRenderer.material</code> itself, such as <code>depthTest = false</code>. They last until the renderer&#39;s projection changes, which resets the material as above.</p>
+<h3 id="what-define-checks">What define checks<a class="anchor" href="#what-define-checks">#</a></h3>
+<p><code>define</code> throws for an empty name, an unknown base, a built-in name, a missing <code>input</code>, word counts, <code>project</code>, or stage, a varying with a reserved name, a name that is not allowed, or an unknown type, parts without <code>decode</code> or <code>placeCorner</code>, a <code>center</code> that is not a function, and fragment parts with neither <code>distanceSquared</code> nor an <code>alpha</code> of their own. It also calls <code>project</code> (for 1 and 2 eyes) and the fragment stage once on placeholder nodes, so a <code>project</code> that returns the wrong number of words, a fragment stage that returns no color, and a reserved output name throw where the projection is defined. Those functions should only build nodes. The vertex stage first runs when a renderer draws with the projection, and <code>material</code> when a renderer is made with it or changes to it, so a mistake in them throws there.</p>
+<h3 id="helpers">Helpers<a class="anchor" href="#helpers">#</a></h3>
+<p>The statics of <code>SplatProjection</code> are what the built-in methods are made of. The word codecs follow the built-in methods&#39; word layouts, which may change between versions.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Statics</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>default parts</td>
+<td><code>gaussianQuadSize</code>, <code>fixedQuadSize</code>, <code>gaussianAlpha</code>, <code>output(rgb, alpha)</code>, <code>weighted(value, alpha)</code></td>
+</tr>
+<tr>
+<td>sort distances</td>
+<td><code>sortDistance</code>, <code>radialSortDistance</code>, <code>depthSortDistance</code></td>
+</tr>
+<tr>
+<td>frames</td>
+<td><code>eyeFrame(v)</code> (an eye&#39;s matrix from head space and its lens, <code>ViewFrame</code>), <code>splatInView(splat, frame, params)</code>, <code>frameQuat(frame, quaternion)</code></td>
+</tr>
+<tr>
+<td>culls (bool nodes, true to cull)</td>
+<td><code>cullInvisible(splat, params)</code>, <code>cullDepth(inView)</code>, <code>cullClipXY(inView, params)</code></td>
+</tr>
+<tr>
+<td>splat shape in a frame</td>
+<td><code>viewCov(splat, frame)</code>, <code>viewBasis(splat, frame)</code>, <code>mipInflate(inView, quat, scales, opacity, params)</code></td>
+</tr>
+<tr>
+<td>2D bounds (<code>Bound</code>: <code>ndc</code>, <code>angle</code>, <code>scales</code> in pixels)</td>
+<td><code>makeBound()</code>, <code>boundFromCov(a, b, d, stdDev, params, bound)</code>, <code>screenBound(frame, params, bound)</code>, <code>clipBoundToScreen(renderSize, bound)</code>, <code>boundCorner(bound, center, corner, projection, renderSize, out)</code></td>
+</tr>
+<tr>
+<td>word codecs</td>
+<td><code>encodeNdc</code> / <code>decodeNdc</code>, <code>encodeDepth20</code> / <code>decodeDepth20</code>, <code>encodeAngle12</code> / <code>decodeAngle12</code>, <code>encodeLogScale</code> / <code>decodeLogScale</code>, <code>encodeOpacity</code> / <code>decodeOpacity</code>, <code>storedOpacity</code>, <code>encodeCenter</code> / <code>decodeCenter</code>, <code>encodeBound</code> / <code>decodeBound</code></td>
+</tr>
+<tr>
+<td>rays</td>
+<td><code>rayVertex</code>, <code>rayDensity(varyings)</code>, <code>mahalanobis2(center, quat, scales)</code>, <code>unproject(ndc, viewZ, projection)</code></td>
+</tr>
+<tr>
+<td>falloff</td>
+<td><code>fragmentAlpha(distanceSquared, opacity, falloff)</code></td>
+</tr>
+</tbody></table>
+<p><code>GpuEncoding</code> and <code>GpuSplatMath</code> hold the general codecs and quaternion math (<a href="encoding.html">Encodings</a>).</p>
+<h3 id="types">Types<a class="anchor" href="#types">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SplatProjectionDef</code></td>
+<td>what <code>define</code> takes</td>
+</tr>
+<tr>
+<td><code>ResolvedSplatProjection</code>, <code>BuiltinSplatProjection</code></td>
+<td>what <code>define</code> and <code>get</code> return; a built-in&#39;s stages are parts</td>
+</tr>
+<tr>
+<td><code>BuiltinProjection</code>, <code>ProjectionMethod</code></td>
+<td>the four names; those or any registered name</td>
+</tr>
+<tr>
+<td><code>SplatForm</code>, <code>PreparedSplat</code>, <code>SplatInView</code>, <code>ViewFrame</code>, <code>Bound</code></td>
+<td><code>&quot;splat&quot;</code> or <code>&quot;cov&quot;</code>; the splat <code>project</code> gets; a splat in a frame; a head or eye frame; a 2D bound</td>
+</tr>
+<tr>
+<td><code>ProjectContext</code>, <code>ProjectedWords</code>, <code>SortDistanceContext</code></td>
+<td>what <code>project</code> gets and returns; what <code>sortDistance</code> gets</td>
+</tr>
+<tr>
+<td><code>VertexContext</code>, <code>VertexOutputs</code>, <code>VertexParts</code>, <code>ResolvedVertexParts</code>, <code>SplatLook</code>, <code>QuadSizeContext</code>, <code>QuadSize</code>, <code>PlaceCornerContext</code></td>
+<td>the vertex stage&#39;s context, its <code>out</code>, and its parts (with defaults set), and what <code>decode</code>, <code>quadSize</code>, and <code>placeCorner</code> get or return</td>
+</tr>
+<tr>
+<td><code>FragmentContext</code>, <code>FragmentParts</code>, <code>ResolvedFragmentParts</code>, <code>AlphaContext</code>, <code>ShadeContext</code>, <code>FragmentResult</code></td>
+<td>the fragment stage&#39;s context and parts (with defaults set), what <code>alpha</code> gets, what <code>color</code> and <code>outputs</code> get, and what a whole stage returns</td>
+</tr>
+<tr>
+<td><code>SplatVaryings</code>, <code>SplatVaryingType</code></td>
+<td>the varying nodes by name; a varying&#39;s type</td>
+</tr>
+<tr>
+<td><code>EyeNodes</code>, <code>SplatParamNodes</code></td>
+<td>an eye&#39;s uniforms; the param uniforms</td>
+</tr>
+</tbody></table>
+<h3 id="gotchas">Gotchas<a class="anchor" href="#gotchas">#</a></h3>
+<ul>
+<li><strong>Opacity above 1 is a LoD stretch.</strong> <code>project</code> gets it stretched (1 to 5), <code>storedOpacity</code> squashes it to 1 to 2 for <code>encodeOpacity</code>, and <code>quadSize</code> gets the stored value back and undoes the squash, so the <code>opacity</code> varying is above 1 for such a splat. <code>gaussianAlpha</code> shapes it, and <code>SplatProjection.output</code> draws an alpha above 1 as 1. With <code>lodInflate</code> the splat is grown instead and the opacity is 1.</li>
+<li><strong>A culled eye.</strong> <code>decode</code>&#39;s <code>visible</code> is how an eye skips a splat. The built-ins mark it with a zero word, which <code>encodeOpacity</code> and <code>encodeBound</code> never write for a drawn splat.</li>
+<li><strong>Stereo.</strong> <code>project</code> runs once for both eyes and writes each eye&#39;s words. <code>ewa</code>&#39;s uv follows the screen-space ellipse, whose angle is on [0, π), so an image on it may turn by half a turn. The fragment stage&#39;s <code>view</code> is checked with three&#39;s sub-camera stereo, and is untested with WebXR multiview.</li>
+<li><strong>Programs.</strong> A projection&#39;s program is keyed on its <code>project</code> and <code>sortDistance</code> functions, its <code>input</code>, and its word counts, so projections that differ only in the draw share programs and switching between them compiles only the draw. Defining a projection again with new functions compiles again.</li>
+<li><strong><code>extends</code> reads the base when the projection is defined.</strong> Redefining a base does not change projections already made from it.</li>
 </ul>
 <h2 id="the-camera-head-and-eyes">The camera: head and eyes<a class="anchor" href="#the-camera-head-and-eyes">#</a></h2>
 <p>Every splat is read once and projected for all eyes; the loop over the eyes unrolls in JavaScript when the shader is built.</p>
 <ul>
-<li>The <strong>head</strong> is the camera in mono and the XR rig's pose in stereo. Splats reach the projection in head space. Words the eyes share are computed once, in head space: the center, color, opacity, rotation and scales, and the filter inflation.</li>
+<li>The <strong>head</strong> is the camera in mono and the XR rig&#39;s pose in stereo. Splats reach the projection in head space. Words the eyes share are computed once, in head space: the center, color, opacity, rotation and scales, and the filter inflation.</li>
 <li>Each <strong>eye</strong> computes only what differs, through <code>fromHead</code> (a uniform per eye; the identity in mono): its 2D bound or, for raygs, its quad frame.</li>
-<li>The draw rebuilds eye-space data from the head words with the same <code>fromHead</code>. In the draw's shaders, <code>SplatCamera.viewIndex</code> is the eye being drawn.</li>
-<li><code>SplatCamera.set(renderer, camera)</code> (or <code>setViews({ head, eyes, size, ndcZMin })</code>) sets the uniforms. The size comes from an <code>ArrayCamera</code>'s viewport, the render target, or the canvas. It never modifies the camera: when an eye's projection uses the other clip-space convention (a camera made for WebGL used on WebGPU), the uniforms hold a converted projection.</li>
-<li>The ray methods inflate splats by the head's pixel footprint, exact in mono and nearly exact for each eye in stereo.</li>
+<li>The draw rebuilds eye-space data from the head words with the same <code>fromHead</code>. In the draw&#39;s shaders, <code>SplatCamera.viewIndex</code> is the eye being drawn.</li>
+<li><code>SplatCamera.set(renderer, camera)</code> (or <code>setViews({ head, eyes, size, ndcZMin })</code>) sets the uniforms. The size comes from an <code>ArrayCamera</code>&#39;s viewport, the render target, or the canvas. It never modifies the camera: when an eye&#39;s projection uses the other clip-space convention (a camera made for WebGL used on WebGPU), the uniforms hold a converted projection.</li>
+<li>The ray methods inflate splats by the head&#39;s pixel footprint, exact in mono and nearly exact for each eye in stereo.</li>
 </ul>
 <h2 id="words">Words<a class="anchor" href="#words">#</a></h2>
-<p>The words of one splat (the head words, then each eye's) fill the <code>uint32x4</code> channels <code>w0</code>, <code>w1</code>, and <code>w2</code> of the bundle <code>projected</code>; the last channel is <code>uint32x2</code> when only 1 or 2 words remain. In the table, semicolons separate words:</p>
-<table><thead><tr><th>Method</th><th>Head words</th><th>Words per eye</th><th>Mono</th><th>Stereo</th></tr></thead><tbody><tr><td>ewa</td><td>none</td><td>ndc 2x16; depth20 and angle12; rgb; opacity8 and 2x12 log2 scales</td><td>4 words, 16 B</td><td>8 words, 32 B</td></tr><tr><td>3dgut, htgs</td><td>center direction; center distance; rgb; quat; 3 half log scales, opacity8 and the center direction's low bits</td><td>bound ndc 2x16; angle10 and 2x11 log2 scales</td><td>8 words, 32 B</td><td>10 words, 40 B</td></tr><tr><td>raygs</td><td>center direction; center distance; rgb; opacity8 and the center direction's low bits</td><td>frame quat; float32 c²; 2 half log axis lengths</td><td>7 words, 32 B</td><td>10 words, 40 B</td></tr></tbody></table>
+<p>The words of one splat (the head words, then each eye&#39;s) fill the <code>uint32x4</code> channels <code>w0</code>, <code>w1</code>, and <code>w2</code> of the bundle <code>projected</code>; the last channel is <code>uint32x2</code> when only 1 or 2 words remain. In the table, semicolons separate words:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Head words</th>
+<th>Words per eye</th>
+<th>Mono</th>
+<th>Stereo</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ewa</td>
+<td>none</td>
+<td>ndc 2x16; depth20 and angle12; rgb; opacity8 and 2x12 log2 scales</td>
+<td>4 words, 16 B</td>
+<td>8 words, 32 B</td>
+</tr>
+<tr>
+<td>3dgut, htgs</td>
+<td>center direction; center distance; rgb; quat; 2 half log scales; 1 half log scale, opacity8 and the center direction&#39;s low bits</td>
+<td>bound ndc 2x16; angle10 and 2x11 log2 scales</td>
+<td>8 words, 32 B</td>
+<td>10 words, 40 B</td>
+</tr>
+<tr>
+<td>raygs</td>
+<td>center direction; center distance; rgb; opacity8 and the center direction&#39;s low bits</td>
+<td>frame quat; float32 c²; 2 half log axis lengths</td>
+<td>7 words, 32 B</td>
+<td>10 words, 40 B</td>
+</tr>
+</tbody></table>
 <ul>
 <li><code>center</code> is an octahedral direction of 20 + 20 bits (the top 16 + 16 in the first head word, the low 4 + 4 in bits 24 to 31 of the last head word) and a float32 distance from the head. The direction is within 4e-6 rad, 0.3 px at 4K through a 0.5° lens. The distance is the only depth value, and it is precise enough for ray evaluation and the sort.</li>
-<li>ewa's <code>depth20</code> is the view depth's float32 bits above 2^-14, rounded to 20: 5 exponent bits (2^-14 to 2^18 units) and 15 mantissa bits, so steps of 1.5e-5 to 3e-5 of the distance (1.5 to 3 cm at 1 km). Its <code>angle12</code> is the bound's angle on [0, π) in steps of π / 4096. The depth only places the quad for the depth test: the sort keys come from the unquantized distance.</li>
+<li>ewa&#39;s <code>depth20</code> is the view depth&#39;s float32 bits above 2^-14, rounded to 20: 5 exponent bits (2^-14 to 2^18 units) and 15 mantissa bits, so steps of 1.5e-5 to 3e-5 of the distance (1.5 to 3 cm at 1 km). Its <code>angle12</code> is the bound&#39;s angle on [0, π) in steps of π / 4096. The depth only places the quad for the depth test: the sort keys come from the unquantized distance.</li>
 <li>Quaternions in words are <code>QuatOct32</code> codes.</li>
-<li>The ray methods' bounds are rounded outward, since their quads only need to cover the splat.</li>
+<li>The ray methods&#39; bounds are rounded outward, since their quads only need to cover the splat.</li>
 <li>An eye is culled when its opacity byte (ewa) or its second word (the others) is zero.</li>
-<li>The sort key adds 4 B per splat: 20 / 36 B (mono / stereo) for ewa and 36 / 44 B for the ray methods. Every layout fits both writers' limits of 4 channels and 64 B.</li>
+<li>The sort key adds 4 B per splat: 20 / 36 B (mono / stereo) for ewa and 36 / 44 B for the ray methods. Every layout fits both writers&#39; limits of 4 channels and 64 B.</li>
 </ul>
 <h2 id="sort-keys">Sort keys<a class="anchor" href="#sort-keys">#</a></h2>
-<p>The bundle <code>sortKeys</code> (<code>SortKeys.KEYS</code>) holds one RGBA8 texel per splat: a back-to-front key from the splat's distance to the head (<code>GpuSortKeys.compute</code>, then <code>pack</code>). The width (16, 24, or 32 bits) is a uniform. <code>cullKeys</code> (a uniform) chooses which splats get the invalid key. For the GPU sort, which compacts invalid keys away, these are the splats culled in every eye. For the CPU sort, whose order arrives late, they are only invisible splats and splats outside <code>sortGuard</code>, and the draw culls per eye. More: <a href="sorting.html#sort-keys">Sorting</a>.</p>
+<p>The bundle <code>sortKeys</code> (<code>SortKeys.KEYS</code>) holds one RGBA8 texel per splat: a back-to-front key from the projection&#39;s sort distance, by default the splat&#39;s distance to the head (<code>GpuSortKeys.compute</code>, then <code>pack</code>). The width (16, 24, or 32 bits), <code>sortRadial</code>, and <code>sortDepthBias</code> are uniforms. <code>cullKeys</code> (a uniform) chooses which splats get the invalid key. For the GPU sort, which compacts invalid keys away, these are the splats culled in every eye. For the CPU sort, whose order arrives late, they are only invisible splats and splats outside <code>sortGuard</code>, and the draw culls per eye. More: <a href="sorting.html#sort-keys">Sorting</a>.</p>
 <h2 id="the-draw">The draw<a class="anchor" href="#the-draw">#</a></h2>
 <ul>
 <li>The draw has no vertex attributes, only an index buffer of 1024 quads (<code>quadIndices</code>: <code>4q + [0, 1, 2, 2, 1, 3]</code>). It is a single draw call, and each instance draws 1024 splats (<code>WgpuSplatSorter.QUADS_PER_INSTANCE</code>): splat <code>instanceIndex × 1024 + vertexIndex / 4</code>, with the corner in bits 0 and 1 of <code>vertexIndex</code>. GPUs run vertex shaders in batches, and an instance per quad left most of each batch idle (10-15% of the draw).</li>
-<li>Because the draw is indexed, each quad's 2 shared corners are shaded once: 4 vertex shader invocations per splat, not 6.</li>
-<li>The order comes from the GPU sorter's values (an indirect draw) or from the applied CPU order's index list. The vertex stage loads the splat's words, rebuilds its eye-space data, and places the corner; the varyings each method's density reads are written explicitly, so the fragment stage repeats none of the vertex work.</li>
-<li>There is one material, built against real (empty) projected arrays from the start, and rebuilt in place when the method, the eye count, or the order source changes.</li>
-<li>Splats blend premultiplied &quot;over&quot; (one, one minus source alpha), back to front, in sRGB-encoded color as they were trained; they test depth but do not write it, so opaque meshes drawn first hide them.</li>
+<li>Because the draw is indexed, each quad&#39;s 2 shared corners are shaded once: 4 vertex shader invocations per splat, not 6.</li>
+<li>The order comes from the GPU sorter&#39;s values (an indirect draw) or from the applied CPU order&#39;s index list. The vertex stage loads the splat&#39;s words, rebuilds its eye-space data, and places the corner; the varyings a projection declares are written explicitly, so the fragment stage repeats none of the vertex work.</li>
+<li>There is one material, built against real (empty) projected arrays from the start, and rebuilt in place when the method, its definition, the eye count, or the order source changes.</li>
+<li>The material&#39;s <code>fragmentNode</code> is an output struct made for each render context: the color alone, or one member per texture of an MRT pass&#39;s target. A draw with fewer outputs than its pass has targets is rejected by WebGPU and by WebGL2.</li>
+<li>Splats blend premultiplied &quot;over&quot; (one, one minus source alpha), back to front, in sRGB-encoded color as they were trained; they test depth but do not write it, so opaque meshes drawn first hide them. A projection&#39;s <code>material</code> callback may change this.</li>
 </ul>
 <h2 id="params">Params<a class="anchor" href="#params">#</a></h2>
 <p><code>SplatParams</code> holds the defaults and the uniform nodes every program and draw reads (<code>SplatParams.nodes</code>, set before each dispatch and draw). <code>SplatViewParams</code> (<code>maxStdDev</code>, <code>minAlpha</code>, <code>falloff</code>) are read by the draw too, so there is one set per render. <code>SplatObjectParams</code> (<code>lodInflate</code>, <code>blurAmount</code>, <code>preBlurAmount</code>, <code>clipXY</code>, <code>minPixelRadius</code>, <code>maxPixelRadius</code>, <code>minContribution</code>, <code>focalDistance</code>, <code>apertureTan</code>, and <code>sortGuard</code>) are set per object. Renderers, views, and objects hold plain values. Every param and its default: <a href="params.html">Params</a>.</p>
 <p>With <code>lodInflate</code>, the projection grows a stretched splat (an opacity above 1) and stores opacity 1; without it, the stretched opacity is stored as is, and the draw treats any stored opacity above 1 as a stretch.</p>
+<h2 id="inside-splatprojectionprogram-and-the-dispatch">Inside: SplatProjectionProgram and the dispatch<a class="anchor" href="#inside-splatprojectionprogram-and-the-dispatch">#</a></h2>
+<p>These are internal to <code>render/</code>; the tests import them by path.</p>
+<pre class="lang-ts"><code>// What SplatRenderer does on each render
+
+// Its settings, with the render's view's over them
+const settings = splatRenderer.settingsOf(view);
+
+// The head plus 1 eye, or 2 eyes from an XR ArrayCamera
+SplatCamera.set(renderer, camera);
+
+const projection = SplatProjectionProgram.of(settings.method);
+const arrays = new GpuArrays({
+  renderer,
+  bundles: projection.outputs(SplatCamera.eyes),
+  storage: true,
+});
+
+projectCollection({
+  renderer,
+  settings,
+  collection: settings.collection,
+  arrays,
+  pass: &quot;full&quot;,
+  cullKeys: true,
+});</code></pre>
+<p><code>SplatProjectionProgram.of(name)</code> returns the object of a registered projection:</p>
+<ul>
+<li><code>def</code> (the resolved definition), <code>input</code>, <code>headWords</code>, <code>eyeWords</code>, and <code>words(eyes)</code>.</li>
+<li><code>programId</code> and <code>keysId</code>: projections with the same one share their projection programs or their keys programs.</li>
+<li><code>bundle(eyes)</code> / <code>outputs(eyes)</code>: the <code>projected</code> bundle (<code>w0</code>, <code>w1</code>, ...) and a projection writer&#39;s outputs (<code>projected</code> and <code>sortKeys</code>).</li>
+<li><code>project(splatNode, eyes)</code>: the TSL that projects one head-space splat; returns its words, whether any eye shows it, whether it is invisible regardless of the view (zero opacity or size), and its sort distance.</li>
+<li><code>write(splat, eyes)</code>: the writer body that projects <code>splat(index)</code> and writes its sort key. <code>writeKeys(splat, form)</code>: a body that writes only the sort key (the CPU sort&#39;s pass). <code>SplatProjectionProgram.setKeys(bits, cull, radial, depthBias)</code>: the key and sort uniforms.</li>
+<li>For the draw: <code>reader(eyes)</code>, <code>loadWords(reader, eyes, index)</code>, <code>vertexFields()</code>, <code>vertexStruct()</code>, <code>vertexOutputs(vertex)</code>, <code>varyingNodes()</code>, <code>vertexStage(ctx)</code>, and <code>fragmentStage(ctx)</code>.</li>
+</ul>
+
 <div class="pager"><a class="prev" href="wgpu.html"><small>Previous</small>WebGPU compute</a><a class="next" href="multi-splat.html"><small>Next</small>Multi-splat design</a></div>
 <p class="source">Source: <a href="../projection.md.html">docs/projection.md</a></p>
 </main>
@@ -122,12 +667,26 @@ splatRenderer.collection = new SplatCollection([
 <h4>On this page</h4>
 <a class="h2" href="#generate-and-project-in-one-pass">Generate and project in one pass</a>
 <a class="h2" href="#methods">Methods</a>
-<a class="h2" href="#splatprojection-one-object-per-method">SplatProjection: one object per method</a>
+<a class="h2" href="#writing-a-projection">Writing a projection</a>
+<a class="h3" href="#names-define-get-names-remove">Names: define, get, names, remove</a>
+<a class="h3" href="#the-definitions-members">The definition's members</a>
+<a class="h3" href="#project-one-splats-words">project: one splat's words</a>
+<a class="h3" href="#sortdistance-sortradial-and-sortdepthbias">sortDistance, sortRadial, and sortDepthBias</a>
+<a class="h3" href="#bind-values-per-object">bind: values per object</a>
+<a class="h3" href="#the-vertex-stage">The vertex stage</a>
+<a class="h3" href="#the-fragment-stage">The fragment stage</a>
+<a class="h3" href="#named-outputs-and-multiple-render-targets">Named outputs and multiple render targets</a>
+<a class="h3" href="#material-blend-and-depth-state">material: blend and depth state</a>
+<a class="h3" href="#what-define-checks">What define checks</a>
+<a class="h3" href="#helpers">Helpers</a>
+<a class="h3" href="#types">Types</a>
+<a class="h3" href="#gotchas">Gotchas</a>
 <a class="h2" href="#the-camera-head-and-eyes">The camera: head and eyes</a>
 <a class="h2" href="#words">Words</a>
 <a class="h2" href="#sort-keys">Sort keys</a>
 <a class="h2" href="#the-draw">The draw</a>
 <a class="h2" href="#params">Params</a>
+<a class="h2" href="#inside-splatprojectionprogram-and-the-dispatch">Inside: SplatProjectionProgram and the dispatch</a>
 </nav>
 </div>
 <script src="../site.js"></script>

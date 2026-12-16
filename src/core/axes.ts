@@ -1,30 +1,56 @@
-// Coordinate systems of splat data, as nianticlabs/spz numbers them (SPZ 4's
-// coordinate-system record): three letters for where +x, +y and +z point,
-// Right / Left, Up / Down, Back / Front, in any order. Converting from one
-// to another is one signed permutation M, a rotation perhaps with a mirror:
-// centers and normals p' = M p, rotations R' = M R M^T (the quaternion's
-// vector part times det(M) M) with the scales permuted alike, covariances
-// M S M^T, and the SH of band l
-// by a (2l + 1)^2 matrix fitted once from the basis (least squares of
-// c' . Y(d) = c . Y(M^T d) over spread directions d, exact as the band is
-// closed under M). Flips, quarter turns and mirrors take the same path.
-import type { ArrayData } from "./ArrayData";
-import type { Cov, Quat, Vec3 } from "./math";
-import { counter, type Progress } from "./progress";
-import { Sh, type ShDegree, type ShPalette } from "./sh";
-import { Splats, type ExtSplat, type Splat } from "./splats";
+// Coordinate systems, named and numbered as in nianticlabs/spz
+import type { ArrayData } from "./ArrayData.js";
+import type { Cov, Quat, Vec3 } from "./math.js";
+import { counter, type Progress } from "./progress.js";
+import { Sh, type ShDegree, type ShPalette } from "./sh.js";
+import { Splats, type ExtSplat, type Splat } from "./splats.js";
 
-export type CoordinateSystem = "LDB" | "RDB" | "LUB" | "RUB" | "LDF" | "RDF" | "LUF" | "RUF"
-  | "LFD" | "RFD" | "LFU" | "RFU" | "LBD" | "RBD" | "LBU" | "RBU";
+/** Where +x, +y and +z point, each R or L, U or D, B or F. */
+export type CoordinateSystem =
+  | "LDB"
+  | "RDB"
+  | "LUB"
+  | "RUB"
+  | "LDF"
+  | "RDF"
+  | "LUF"
+  | "RUF"
+  | "LFD"
+  | "RFD"
+  | "LFU"
+  | "RFU"
+  | "LBD"
+  | "RBD"
+  | "LBU"
+  | "RBU";
 
-// Index + 1 = SPZ's code
+// SPZ's code is the index plus 1
 const SYSTEMS: readonly CoordinateSystem[] = [
-  "LDB", "RDB", "LUB", "RUB", "LDF", "RDF", "LUF", "RUF",
-  "LFD", "RFD", "LFU", "RFU", "LBD", "RBD", "LBU", "RBU",
+  "LDB",
+  "RDB",
+  "LUB",
+  "RUB",
+  "LDF",
+  "RDF",
+  "LUF",
+  "RUF",
+  "LFD",
+  "RFD",
+  "LFU",
+  "RFU",
+  "LBD",
+  "RBD",
+  "LBU",
+  "RBU",
 ];
 
 const DIRECTIONS: Record<string, readonly number[]> = {
-  R: [1, 0, 0], L: [-1, 0, 0], U: [0, 1, 0], D: [0, -1, 0], B: [0, 0, 1], F: [0, 0, -1],
+  R: [1, 0, 0],
+  L: [-1, 0, 0],
+  U: [0, 1, 0],
+  D: [0, -1, 0],
+  B: [0, 0, 1],
+  F: [0, 0, -1],
 };
 
 // Where the system's x, y and z point, in RUB
@@ -35,25 +61,33 @@ function axesOf(system: CoordinateSystem): (readonly number[])[] {
   return [...system].map((letter) => DIRECTIONS[letter]);
 }
 
+/** Converts values between two coordinate systems, in place. */
 export interface AxesConverter {
-  // 3x3 row-major, from -> to
+  /** The 3x3 row-major matrix from one system's coordinates to the other's. */
   readonly matrix: number[];
   readonly identity: boolean;
-  // In place, returning the argument
+  /** Converts a position or direction in place. */
   vec(v: Vec3): Vec3;
-  // M R M^T: the splat's own axes turn with the scene, so its scales move
-  // with them (`scales`)
+  /**
+   * Converts a rotation in place. Convert the scales with it, since the splat's
+   * axes turn.
+   */
   quat(q: Quat): Quat;
-  // Scales along the splat's axes, permuted as M permutes them
+  /** Permutes scales in place as the splat's axes turn. */
   scales(s: Vec3): Vec3;
+  /** Converts a covariance in place. */
   cov(c: Cov): Cov;
-  // Center, quaternion, scales, and normal when the splat has one
+  /** Converts a splat's center, rotation, scales and normal in place. */
   splat<S extends Splat | ExtSplat>(s: S): S;
-  // Bands 1 to `degree` of coefficient-major RGB values
+  /**
+   * Converts SH in place.
+   *
+   * @param coeffs Coefficient-major RGB values of bands 1 to degree.
+   */
   sh(coeffs: Float32Array, degree: ShDegree): Float32Array;
 }
 
-// Spread unit directions (a golden-angle spiral) for fitting band matrices
+// Golden-angle spiral directions for fitting band matrices
 const FIT = Array.from({ length: 32 }, (_, k) => {
   const z = 1 - (2 * k + 1) / 32;
   const r = Math.sqrt(1 - z * z);
@@ -61,7 +95,8 @@ const FIT = Array.from({ length: 32 }, (_, k) => {
   return { x: r * Math.cos(phi), y: r * Math.sin(phi), z };
 });
 
-// The band-l matrix T (row-major) with c' = T c for SH seen through M
+// Row-major T with c' = T c for band l seen through M, fitted by least squares
+// over FIT. Exact, since the band is closed under M.
 function bandMatrix(m: number[], l: number): Float64Array {
   const size = 2 * l + 1;
   const start = Sh.COEFFICIENTS[l - 1];
@@ -71,11 +106,14 @@ function bandMatrix(m: number[], l: number): Float64Array {
   const b = new Float64Array(Sh.COEFFICIENTS[Sh.MAX_DEGREE]);
   for (const d of FIT) {
     Sh.basis(d, a);
-    Sh.basis({
-      x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
-      y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
-      z: m[2] * d.x + m[5] * d.y + m[8] * d.z,
-    }, b);
+    Sh.basis(
+      {
+        x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
+        y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
+        z: m[2] * d.x + m[5] * d.y + m[8] * d.z,
+      },
+      b,
+    );
     for (let i = 0; i < size; i += 1) {
       for (let j = 0; j < size; j += 1) {
         normal[i * size + j] += a[start + i] * a[start + j];
@@ -83,17 +121,26 @@ function bandMatrix(m: number[], l: number): Float64Array {
       }
     }
   }
-  // Gauss-Jordan with partial pivoting: normal T = right
+  // Gauss-Jordan solve of normal T = right
   for (let col = 0; col < size; col += 1) {
     let pivot = col;
     for (let row = col + 1; row < size; row += 1) {
-      if (Math.abs(normal[row * size + col]) > Math.abs(normal[pivot * size + col])) {
+      if (
+        Math.abs(normal[row * size + col]) >
+        Math.abs(normal[pivot * size + col])
+      ) {
         pivot = row;
       }
     }
     for (let j = 0; j < size; j += 1) {
-      [normal[col * size + j], normal[pivot * size + j]] = [normal[pivot * size + j], normal[col * size + j]];
-      [right[col * size + j], right[pivot * size + j]] = [right[pivot * size + j], right[col * size + j]];
+      [normal[col * size + j], normal[pivot * size + j]] = [
+        normal[pivot * size + j],
+        normal[col * size + j],
+      ];
+      [right[col * size + j], right[pivot * size + j]] = [
+        right[pivot * size + j],
+        right[col * size + j],
+      ];
     }
     const inv = 1 / normal[col * size + col];
     for (let row = 0; row < size; row += 1) {
@@ -112,8 +159,10 @@ function bandMatrix(m: number[], l: number): Float64Array {
       right[row * size + j] *= inv;
     }
   }
-  // Near-integers made exact, so flips copy values bit for bit
-  return right.map((v) => (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v));
+  // Exact integers, so flips copy values bit for bit
+  return right.map((v) =>
+    Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v,
+  );
 }
 
 class Converter implements AxesConverter {
@@ -139,6 +188,7 @@ class Converter implements AxesConverter {
     return v;
   }
 
+  // The vector part times det(M) M
   quat(q: Quat): Quat {
     const m = this.matrix;
     const d = this.det;
@@ -165,10 +215,14 @@ class Converter implements AxesConverter {
     const ms = this.scratch;
     for (let i = 0; i < 3; i += 1) {
       for (let j = 0; j < 3; j += 1) {
-        ms[i * 3 + j] = m[i * 3] * s[j] + m[i * 3 + 1] * s[3 + j] + m[i * 3 + 2] * s[6 + j];
+        ms[i * 3 + j] =
+          m[i * 3] * s[j] + m[i * 3 + 1] * s[3 + j] + m[i * 3 + 2] * s[6 + j];
       }
     }
-    const at = (i: number, j: number) => ms[i * 3] * m[j * 3] + ms[i * 3 + 1] * m[j * 3 + 1] + ms[i * 3 + 2] * m[j * 3 + 2];
+    const at = (i: number, j: number) =>
+      ms[i * 3] * m[j * 3] +
+      ms[i * 3 + 1] * m[j * 3 + 1] +
+      ms[i * 3 + 2] * m[j * 3 + 2];
     c.xx = at(0, 0);
     c.yy = at(1, 1);
     c.zz = at(2, 2);
@@ -214,10 +268,12 @@ class Converter implements AxesConverter {
   }
 }
 
+/** Converts splats, tables and SH between SPZ's 16 coordinate systems. */
 export class Axes {
+  /** All 16 systems, in SPZ's numbering. */
   static readonly SYSTEMS = SYSTEMS;
 
-  // 3x3 row-major: coordinates in `from` to coordinates in `to`
+  /** The 3x3 row-major matrix from one system's coordinates to another's. */
   static matrix(from: CoordinateSystem, to: CoordinateSystem): number[] {
     const a = axesOf(from);
     const b = axesOf(to);
@@ -230,18 +286,37 @@ export class Axes {
     return m;
   }
 
-  static converter(from: CoordinateSystem, to: CoordinateSystem): AxesConverter {
+  static converter(
+    from: CoordinateSystem,
+    to: CoordinateSystem,
+  ): AxesConverter {
     return new Converter(Axes.matrix(from, to));
   }
 
-  // A splat table in place: its splat bundle (any layout; cov through its
-  // covariance), its per-splat SH, and `shPalette`'s entries when given;
-  // sets meta.coordinateSystem to `to`. Other bundles are left as they are.
-  static convert(data: ArrayData, to: CoordinateSystem, {
-    from = data.meta.coordinateSystem as CoordinateSystem | undefined, shPalette, progress,
-  }: { from?: CoordinateSystem; shPalette?: ShPalette; progress?: Progress } = {}): ArrayData {
+  /**
+   * Converts a table's splat bundle and per-splat SH in place, and sets
+   * meta.coordinateSystem.
+   *
+   * @param [options.from=data.meta.coordinateSystem] The system the data is in.
+   * @param [options.shPalette] An SH palette to convert as well.
+   */
+  static convert(
+    data: ArrayData,
+    to: CoordinateSystem,
+    {
+      from = data.meta.coordinateSystem as CoordinateSystem | undefined,
+      shPalette,
+      progress,
+    }: {
+      from?: CoordinateSystem;
+      shPalette?: ShPalette;
+      progress?: Progress;
+    } = {},
+  ): ArrayData {
     if (!from) {
-      throw new Error("Axes.convert: the data's coordinate system is unknown (pass `from`)");
+      throw new Error(
+        "Axes.convert: the data's coordinate system is unknown (pass `from`)",
+      );
     }
     const c = Axes.converter(from, to);
     if (!c.identity) {

@@ -1,27 +1,12 @@
-// Graphs of fx nodes as plain JSON, and what can be known about them without
-// a GPU: validation, evaluation order, the params, the structure key. No
-// three.js here (types only), so an editor or a worker can use it.
-//
-//   { version: 1, name?, description?,
-//     nodes: { id: { type, inputs?: { name: value }, options?: { name: value }, position?, note? } },
-//     links: [{ from: "node.output", to: "node.input" }],
-//     params?: { "Label": "node.input" },
-//     groups?: { name: { label?, description?, inputs: { port: InputDef }, outputs: { port: type },
-//                        nodes, links } } }
-//
-// Node ids are letters, digits, _ and -. Every input that is not linked is a
-// param (writable without rebuilding), except optional inputs without a value,
-// which are absent. `params` names the knobs a UI should show.
-//
-// Groups are nodes made of nodes. A node of type "group.<name>" is an
-// instance of groups[name]: its ports are the group's inputs and outputs.
-// Inside, one "group.input" node gives the instance's inputs as outputs and
-// one "group.output" node takes its outputs. Groups may use other groups (not
-// themselves). Instances share their group; per-instance values are the
-// instance's inputs. flattenGraph() expands every instance into plain nodes
-// named "instance/inner", keeping the instance's id for a pass-through of
-// its inputs, so the params of the top level keep their names.
-import { PORT_COMPONENTS, type InputDef, type NodeDef, type NodeSource, type PortType, type Value } from "./types.js";
+// Graph validation, order, params and key, without three.js so an editor or a worker can use it
+import {
+  PORT_COMPONENTS,
+  type InputDef,
+  type NodeDef,
+  type NodeSource,
+  type PortType,
+  type Value,
+} from "./types.js";
 
 export interface GraphNode {
   type: string;
@@ -37,7 +22,7 @@ export interface GraphLink {
   to: string;
 }
 
-// Nodes and links: the top of a graph or the inside of a group
+// The top of a graph or the inside of a group
 export interface GraphLevel {
   nodes: Record<string, GraphNode>;
   links: GraphLink[];
@@ -95,7 +80,9 @@ export function canLink(from: PortType, to: PortType) {
   if (from === "float") {
     return to === "vec2" || to === "vec3" || to === "vec4" || to === "color";
   }
-  return (from === "color" || from === "vec3") && (to === "color" || to === "vec3");
+  return (
+    (from === "color" || from === "vec3") && (to === "color" || to === "vec3")
+  );
 }
 
 export function valueFits(type: PortType, value: Value) {
@@ -105,38 +92,59 @@ export function valueFits(type: PortType, value: Value) {
   if (type === "float") {
     return typeof value === "number" && Number.isFinite(value);
   }
-  return Array.isArray(value) && value.length === PORT_COMPONENTS[type] && value.every((v) => Number.isFinite(v));
+  return (
+    Array.isArray(value) &&
+    value.length === PORT_COMPONENTS[type] &&
+    value.every((v) => Number.isFinite(v))
+  );
 }
 
 export function zeroValue(type: PortType): Value {
-  return type === "bool" ? false : type === "float" ? 0 : new Array<number>(PORT_COMPONENTS[type]).fill(0);
+  return type === "bool"
+    ? false
+    : type === "float"
+      ? 0
+      : new Array<number>(PORT_COMPONENTS[type]).fill(0);
 }
-
-// --- Groups ---
 
 // The group an instance type names ("group.ripple" -> "ripple")
 export function groupOf(type: string): string | undefined {
-  return type.startsWith(GROUP_PREFIX) && type !== GROUP_INPUT && type !== GROUP_OUTPUT ? type.slice(GROUP_PREFIX.length).split(":")[0] : undefined;
+  return type.startsWith(GROUP_PREFIX) &&
+    type !== GROUP_INPUT &&
+    type !== GROUP_OUTPUT
+    ? type.slice(GROUP_PREFIX.length).split(":")[0]
+    : undefined;
 }
 
-// Whether a group uses a flag (time, click, camera) somewhere inside
-function groupUses(registry: NodeLookup, groups: Record<string, GraphGroup>, name: string, flag: "time" | "click" | "camera", seen = new Set<string>()): boolean {
+function groupUses(
+  registry: NodeLookup,
+  groups: Record<string, GraphGroup>,
+  name: string,
+  flag: "time" | "click" | "camera",
+  seen = new Set<string>(),
+): boolean {
   if (seen.has(name) || !groups[name]) {
     return false;
   }
   seen.add(name);
   return Object.values(groups[name].nodes).some((node) => {
     const inner = groupOf(node.type);
-    return inner ? groupUses(registry, groups, inner, flag, seen) : Boolean(registry.get(node.type)?.[flag]);
+    return inner
+      ? groupUses(registry, groups, inner, flag, seen)
+      : Boolean(registry.get(node.type)?.[flag]);
   });
 }
 
-const passThrough = (inputs: Record<string, unknown>) => ({ ...inputs }) as Record<string, never>;
+const passThrough = (inputs: Record<string, unknown>) =>
+  ({ ...inputs }) as Record<string, never>;
 
-// `registry` plus the node types groups make: instances ("group.<name>"),
-// and inside group `scope` its boundary nodes. flattenGraph() adds the
-// pass-throughs "group.<name>:in" and ":out".
-export function withGroups<T extends NodeLookup>(registry: T, groups: Record<string, GraphGroup> | undefined, scope?: string): NodeLookup & { base: T } {
+// registry plus group instances, the boundary nodes inside scope, and the
+// ":in" and ":out" pass-throughs of flattenGraph()
+export function withGroups<T extends NodeLookup>(
+  registry: T,
+  groups: Record<string, GraphGroup> | undefined,
+  scope?: string,
+): NodeLookup & { base: T } {
   const cache = new Map<string, NodeDef | undefined>();
   const make = (type: string): NodeDef | undefined => {
     const all = groups ?? {};
@@ -149,10 +157,26 @@ export function withGroups<T extends NodeLookup>(registry: T, groups: Record<str
       return {
         id: type,
         label: input ? "Group inputs" : "Group outputs",
-        description: input ? "What the group is given: its inputs, as outputs to wire inside" : "What the group gives back: wire results into its outputs",
+        description: input
+          ? "What the group is given: its inputs, as outputs to wire inside"
+          : "What the group gives back: wire results into its outputs",
         category: "group",
-        inputs: input ? {} : Object.fromEntries(Object.entries(scoped.outputs).map(([name, portType]) => [name, { type: portType, default: zeroValue(portType) }])),
-        outputs: input ? Object.fromEntries(Object.entries(scoped.inputs).map(([name, def]) => [name, def.type])) : {},
+        inputs: input
+          ? {}
+          : Object.fromEntries(
+              Object.entries(scoped.outputs).map(([name, portType]) => [
+                name,
+                { type: portType, default: zeroValue(portType) },
+              ]),
+            ),
+        outputs: input
+          ? Object.fromEntries(
+              Object.entries(scoped.inputs).map(([name, def]) => [
+                name,
+                def.type,
+              ]),
+            )
+          : {},
         build: () => ({}),
       };
     }
@@ -165,7 +189,12 @@ export function withGroups<T extends NodeLookup>(registry: T, groups: Record<str
       return undefined;
     }
     const suffix = type.slice(GROUP_PREFIX.length + name.length);
-    const outputInputs = Object.fromEntries(Object.entries(group.outputs).map(([port, portType]) => [port, { type: portType, default: zeroValue(portType) }]));
+    const outputInputs = Object.fromEntries(
+      Object.entries(group.outputs).map(([port, portType]) => [
+        port,
+        { type: portType, default: zeroValue(portType) },
+      ]),
+    );
     const flags = {
       time: groupUses(registry, all, name, "time"),
       click: groupUses(registry, all, name, "click"),
@@ -174,8 +203,13 @@ export function withGroups<T extends NodeLookup>(registry: T, groups: Record<str
     if (suffix === ":in" || suffix === ":out") {
       const inputs = suffix === ":in" ? group.inputs : outputInputs;
       return {
-        id: type, label: group.label ?? name, category: "group", inputs,
-        outputs: Object.fromEntries(Object.entries(inputs).map(([port, def]) => [port, def.type])),
+        id: type,
+        label: group.label ?? name,
+        category: "group",
+        inputs,
+        outputs: Object.fromEntries(
+          Object.entries(inputs).map(([port, def]) => [port, def.type]),
+        ),
         build: passThrough,
       };
     }
@@ -191,7 +225,9 @@ export function withGroups<T extends NodeLookup>(registry: T, groups: Record<str
       outputs: group.outputs,
       ...flags,
       build: () => {
-        throw new Error(`fx group ${name}: flatten the graph before building it`);
+        throw new Error(
+          `fx group ${name}: flatten the graph before building it`,
+        );
       },
     };
   };
@@ -206,13 +242,20 @@ export function withGroups<T extends NodeLookup>(registry: T, groups: Record<str
   };
 }
 
-// The id of a group's boundary node of `type` (group.input or group.output)
-export function boundaryNode(group: GraphGroup, type: string): string | undefined {
+// The id of a group's boundary node of type (group.input or group.output)
+export function boundaryNode(
+  group: GraphGroup,
+  type: string,
+): string | undefined {
   return Object.keys(group.nodes).find((id) => group.nodes[id].type === type);
 }
 
-// Group `name` uses these groups, directly or deeper (itself only in a cycle)
-export function groupsInside(groups: Record<string, GraphGroup>, name: string, found = new Set<string>()): Set<string> {
+// The groups that group name uses at any depth, itself only in a cycle
+export function groupsInside(
+  groups: Record<string, GraphGroup>,
+  name: string,
+  found = new Set<string>(),
+): Set<string> {
   for (const node of Object.values(groups[name]?.nodes ?? {})) {
     const inner = groupOf(node.type);
     if (inner !== undefined && !found.has(inner)) {
@@ -223,7 +266,7 @@ export function groupsInside(groups: Record<string, GraphGroup>, name: string, f
   return found;
 }
 
-// Every instance of group `name` as its flat id ("a/b"), through nested groups
+// Every instance of group name as its flat id ("a/b"), through nested groups
 export function instancePaths(graph: Graph, name: string): string[] {
   const paths: string[] = [];
   const visit = (level: GraphLevel, prefix: string, depth: number) => {
@@ -245,18 +288,24 @@ export function instancePaths(graph: Graph, name: string): string[] {
   return paths;
 }
 
-// The graph with every group instance expanded (the graph must be valid).
-// Instance m of group G becomes node m (type "group.G:in", m's inputs passed
-// through), G's inner nodes as "m/inner" and G's output node as
-// "m/<its id>" (type "group.G:out"); links into and out of m follow.
+// The valid graph with every group instance expanded. Instance m of group G
+// becomes node m ("group.G:in", passing m's inputs through) and G's nodes
+// "m/<id>", its output node typed "group.G:out".
 export function flattenGraph(graph: Graph): Graph {
   const groups = graph.groups ?? {};
-  if (!Object.values(graph.nodes).some((node) => groupOf(node.type) !== undefined)) {
+  if (
+    !Object.values(graph.nodes).some((node) => groupOf(node.type) !== undefined)
+  ) {
     return graph;
   }
   const nodes: Record<string, GraphNode> = {};
   const links: GraphLink[] = [];
-  const expand = (level: GraphLevel, prefix: string, instance: string | undefined, groupName: string | undefined) => {
+  const expand = (
+    level: GraphLevel,
+    prefix: string,
+    instance: string | undefined,
+    groupName: string | undefined,
+  ) => {
     for (const [id, node] of Object.entries(level.nodes)) {
       if (node.type === GROUP_INPUT) {
         continue;
@@ -264,9 +313,15 @@ export function flattenGraph(graph: Graph): Graph {
       const inner = groupOf(node.type);
       const flatId = prefix + id;
       if (node.type === GROUP_OUTPUT) {
-        nodes[flatId] = { ...structuredClone(node), type: `${GROUP_PREFIX}${groupName}:out` };
+        nodes[flatId] = {
+          ...structuredClone(node),
+          type: `${GROUP_PREFIX}${groupName}:out`,
+        };
       } else if (inner !== undefined) {
-        nodes[flatId] = { ...structuredClone(node), type: `${GROUP_PREFIX}${inner}:in` };
+        nodes[flatId] = {
+          ...structuredClone(node),
+          type: `${GROUP_PREFIX}${inner}:in`,
+        };
         expand(groups[inner], `${flatId}/`, flatId, inner);
       } else {
         nodes[flatId] = structuredClone(node);
@@ -291,9 +346,7 @@ export function flattenGraph(graph: Graph): Graph {
   return { ...graph, nodes, links };
 }
 
-// "node.port" at the level reached through `path` (instance ids from the
-// top) as a port of the flat graph: prefixed, and an instance's output read
-// from its group's output node
+// A port at the level path reaches (instance ids from the top) as a port of the flat graph
 export function flatPort(graph: Graph, path: string[], port: string): string {
   let level: GraphLevel = graph;
   for (const id of path) {
@@ -309,10 +362,7 @@ export function flatPort(graph: Graph, path: string[], port: string): string {
   return prefix + port;
 }
 
-// --- Validation ---
-
-// Every problem with the graph, as messages (empty: valid). Messages about
-// a group's inside start with "Group <name>: ".
+// Empty for a valid graph. Messages about a group's inside start with "Group <name>: ".
 export function validate(graph: Graph, registry: NodeLookup): string[] {
   const errors: string[] = [];
   if (graph.version !== 1) {
@@ -329,7 +379,11 @@ export function validate(graph: Graph, registry: NodeLookup): string[] {
       continue;
     }
     for (const [port, def] of Object.entries(group.inputs ?? {})) {
-      if (!NODE_ID.test(port) || !(def.type in PORT_COMPONENTS) || !valueFits(def.type, def.default)) {
+      if (
+        !NODE_ID.test(port) ||
+        !(def.type in PORT_COMPONENTS) ||
+        !valueFits(def.type, def.default)
+      ) {
         say(`bad input ${port}`);
       }
     }
@@ -339,20 +393,27 @@ export function validate(graph: Graph, registry: NodeLookup): string[] {
       }
     }
     for (const type of [GROUP_INPUT, GROUP_OUTPUT]) {
-      const count = Object.values(group.nodes ?? {}).filter((node) => node.type === type).length;
+      const count = Object.values(group.nodes ?? {}).filter(
+        (node) => node.type === type,
+      ).length;
       if (count !== 1) {
         say(`needs one ${type} node (found ${count})`);
       }
     }
-    validateLevel(group, withGroups(registry, groups, name), false).forEach(say);
+    validateLevel(group, withGroups(registry, groups, name), false).forEach(
+      say,
+    );
   }
   errors.push(...validateLevel(graph, withGroups(registry, groups), true));
   return errors;
 }
 
-// One level: the top (one output node, params) or a group's inside (no
-// output node; its boundary nodes resolve through `lookup`)
-function validateLevel(level: GraphLevel, lookup: NodeLookup, top: boolean): string[] {
+// The top, or a group's inside whose boundary nodes resolve through lookup
+function validateLevel(
+  level: GraphLevel,
+  lookup: NodeLookup,
+  top: boolean,
+): string[] {
   const errors: string[] = [];
   const defs = new Map<string, NodeDef>();
   for (const [id, node] of Object.entries(level.nodes ?? {})) {
@@ -369,8 +430,13 @@ function validateLevel(level: GraphLevel, lookup: NodeLookup, top: boolean): str
       const option = def.options?.[name];
       if (!option) {
         errors.push(`Node ${id}: unknown option ${name}`);
-      } else if (typeof value !== typeof option.default || (option.choices && !option.choices.includes(String(value)))) {
-        errors.push(`Node ${id}: bad value ${String(value)} for option ${name}`);
+      } else if (
+        typeof value !== typeof option.default ||
+        (option.choices && !option.choices.includes(String(value)))
+      ) {
+        errors.push(
+          `Node ${id}: bad value ${String(value)} for option ${name}`,
+        );
       }
     }
     for (const [name, value] of Object.entries(node.inputs ?? {})) {
@@ -378,16 +444,22 @@ function validateLevel(level: GraphLevel, lookup: NodeLookup, top: boolean): str
       if (!input) {
         errors.push(`Node ${id}: unknown input ${name}`);
       } else if (!valueFits(input.type, value)) {
-        errors.push(`Node ${id}: value ${JSON.stringify(value)} does not fit input ${name} (${input.type})`);
+        errors.push(
+          `Node ${id}: value ${JSON.stringify(value)} does not fit input ${name} (${input.type})`,
+        );
       }
     }
   }
 
   const outputs = [...defs].filter(([, def]) => def.output).map(([id]) => id);
   if (top && outputs.length !== 1) {
-    errors.push(`A graph needs exactly one output node (found ${outputs.length})`);
+    errors.push(
+      `A graph needs exactly one output node (found ${outputs.length})`,
+    );
   } else if (!top && outputs.length > 0) {
-    errors.push(`Node ${outputs[0]}: the output node belongs at the top, not in a group`);
+    errors.push(
+      `Node ${outputs[0]}: the output node belongs at the top, not in a group`,
+    );
   }
 
   const linked = new Set<string>();
@@ -401,7 +473,9 @@ function validateLevel(level: GraphLevel, lookup: NodeLookup, top: boolean): str
     } else if (!toType) {
       errors.push(`Link ${link.from} -> ${link.to}: no input ${link.to}`);
     } else if (!canLink(fromType, toType)) {
-      errors.push(`Link ${link.from} -> ${link.to}: ${fromType} does not connect to ${toType}`);
+      errors.push(
+        `Link ${link.from} -> ${link.to}: ${fromType} does not connect to ${toType}`,
+      );
     }
     if (linked.has(link.to)) {
       errors.push(`Input ${link.to} has more than one link`);
@@ -423,8 +497,13 @@ function validateLevel(level: GraphLevel, lookup: NodeLookup, top: boolean): str
       errors.push(`Param "${label}": no input ${port}`);
     } else if (linked.has(port)) {
       errors.push(`Param "${label}": ${port} is linked`);
-    } else if (def.optional && level.nodes[node].inputs?.[input] === undefined) {
-      errors.push(`Param "${label}": optional input ${port} needs a value in the graph`);
+    } else if (
+      def.optional &&
+      level.nodes[node].inputs?.[input] === undefined
+    ) {
+      errors.push(
+        `Param "${label}": optional input ${port} needs a value in the graph`,
+      );
     }
   }
   return errors;
@@ -467,8 +546,6 @@ function findCycle(level: GraphLevel): string[] | undefined {
   return undefined;
 }
 
-// --- The built program (valid graphs; groups are flattened first) ---
-
 // Link feeding each linked input: "node.input" -> "node.output"
 export function linkSources(level: GraphLevel): Map<string, string> {
   return new Map(level.links.map((link) => [link.to, link.from]));
@@ -499,12 +576,24 @@ export function evaluationOrder(graph: Graph, registry: NodeLookup): string[] {
 }
 
 export function outputNode(graph: GraphLevel, registry: NodeLookup): string {
-  return Object.keys(graph.nodes).find((id) => registry.get(graph.nodes[id].type)?.output)!;
+  return Object.keys(graph.nodes).find(
+    (id) => registry.get(graph.nodes[id].type)?.output,
+  )!;
 }
 
 // Whether an input of a reachable node is absent: optional, unlinked, no value
-export function isAbsent(graph: GraphLevel, def: NodeDef, node: string, input: string, sources = linkSources(graph)) {
-  return def.inputs[input].optional === true && !sources.has(`${node}.${input}`) && graph.nodes[node].inputs?.[input] === undefined;
+export function isAbsent(
+  graph: GraphLevel,
+  def: NodeDef,
+  node: string,
+  input: string,
+  sources = linkSources(graph),
+) {
+  return (
+    def.inputs[input].optional === true &&
+    !sources.has(`${node}.${input}`) &&
+    graph.nodes[node].inputs?.[input] === undefined
+  );
 }
 
 // The params of a valid graph (flat names), in evaluation order
@@ -516,32 +605,54 @@ export function graphParams(graph: Graph, registry: NodeLookup): GraphParam[] {
   for (const node of evaluationOrder(graph, registry)) {
     const def = lookup.get(flat.nodes[node].type)!;
     for (const [input, inputDef] of Object.entries(def.inputs)) {
-      if (sources.has(`${node}.${input}`) || isAbsent(flat, def, node, input, sources)) {
+      if (
+        sources.has(`${node}.${input}`) ||
+        isAbsent(flat, def, node, input, sources)
+      ) {
         continue;
       }
       const value = flat.nodes[node].inputs?.[input] ?? inputDef.default;
-      params.push({ node, input, name: `${node}.${input}`, type: inputDef.type, value: structuredClone(value), def: inputDef });
+      params.push({
+        node,
+        input,
+        name: `${node}.${input}`,
+        type: inputDef.type,
+        value: structuredClone(value),
+        def: inputDef,
+      });
     }
   }
   return params;
 }
 
-// Structure of a valid graph as a short string: reachable nodes, their types
-// and options, links and which inputs are absent (of the flat graph). Values
-// are left out, so every instance of a graph shares one program; node ids
-// are in, because the params are named after them.
+// A valid graph's structure as a hash. Values are left out so graphs that differ
+// only in values share a program, and node ids are in since params use them.
 export function graphKey(graph: Graph, registry: NodeLookup): string {
   const flat = flattenGraph(graph);
   const lookup = withGroups(registry, graph.groups);
   const sources = linkSources(flat);
   const parts = evaluationOrder(graph, registry).map((node) => {
     const def = lookup.get(flat.nodes[node].type)!;
-    const options = Object.keys(def.options ?? {}).sort().map((name) => `${name}=${flat.nodes[node].options?.[name] ?? def.options![name].default}`);
+    const options = Object.keys(def.options ?? {})
+      .sort()
+      .map(
+        (name) =>
+          `${name}=${flat.nodes[node].options?.[name] ?? def.options![name].default}`,
+      );
     const inputs = Object.keys(def.inputs).map((input) => {
       const from = sources.get(`${node}.${input}`);
-      return from ? `${input}<${from}` : isAbsent(flat, def, node, input, sources) ? `${input}-` : input;
+      return from
+        ? `${input}<${from}`
+        : isAbsent(flat, def, node, input, sources)
+          ? `${input}-`
+          : input;
     });
-    const ports = def.category === "group" ? `{${Object.entries(def.inputs).map(([p, d]) => `${p}:${d.type}`).join(",")}}` : "";
+    const ports =
+      def.category === "group"
+        ? `{${Object.entries(def.inputs)
+            .map(([p, d]) => `${p}:${d.type}`)
+            .join(",")}}`
+        : "";
     return `${node}:${def.id}${ports}(${options.join(",")})[${inputs.join(",")}]`;
   });
   return hash53(parts.join(";"));
@@ -556,7 +667,11 @@ function hash53(text: string) {
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }

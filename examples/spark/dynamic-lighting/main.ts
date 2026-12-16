@@ -1,9 +1,11 @@
 // Spark's dynamic-lighting: a fireplace lit by flickering colored light
-// volumes. Spark's SplatEdit layers (ADD_RGBA embers and fire light, and a
-// darkening ambient layer) are js/sdf.js's SdfEdits in one world-space
-// modifier; the flicker changes uniforms only.
+// volumes, Spark's SplatEdit layers as SdfEdits of js/sdf.ts
 import * as THREE from "three";
-import { CameraControls, SplatCollection, SplatRenderer } from "@sparkjsdev/radix";
+import {
+  CameraControls,
+  SplatCollection,
+  SplatRenderer,
+} from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { SdfBlend, SdfEdit, SdfSphere, sdfModifier } from "../js/sdf.js";
@@ -17,17 +19,38 @@ const debug = legend.querySelector<HTMLInputElement>("#debug")!;
 const lighting = legend.querySelector<HTMLInputElement>("#lighting")!;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  100,
+);
 camera.position.set(0, 0.3, -2.5);
 
-// createRenderer, sized to the window and added to the page; it follows
-// window resizes, the camera's aspect too (js/page.ts)
 const renderer = await windowRenderer(camera);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "spark-dynamic-lighting" });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+});
 
-const emberLayer = new SdfEdit({ rgbaBlendMode: SdfBlend.ADD_RGBA, sdfSmooth: 0.1, softEdge: 0.8, maxSdfs: 1 });
-const fireLayer = new SdfEdit({ rgbaBlendMode: SdfBlend.ADD_RGBA, sdfSmooth: 0.1, softEdge: 1.4, maxSdfs: 1 });
-const ambientLayer = new SdfEdit({ rgbaBlendMode: SdfBlend.DARKEN, sdfSmooth: 0.1, softEdge: 0.05, maxSdfs: 1 });
+const emberLayer = new SdfEdit({
+  rgbaBlendMode: SdfBlend.ADD_RGBA,
+  sdfSmooth: 0.1,
+  softEdge: 0.8,
+  maxSdfs: 1,
+});
+const fireLayer = new SdfEdit({
+  rgbaBlendMode: SdfBlend.ADD_RGBA,
+  sdfSmooth: 0.1,
+  softEdge: 1.4,
+  maxSdfs: 1,
+});
+const ambientLayer = new SdfEdit({
+  rgbaBlendMode: SdfBlend.DARKEN,
+  sdfSmooth: 0.1,
+  softEdge: 0.05,
+  maxSdfs: 1,
+});
 const layers = [emberLayer, fireLayer, ambientLayer];
 scene.add(...layers);
 
@@ -36,20 +59,35 @@ fireplace.rotation.x = Math.PI;
 fireplace.position.set(0, -1, -10);
 scene.add(fireplace);
 
-// The edits are the renderer's modifier, applied in world space
-const file = await loadSplatFile(renderer, asset("fireplace.spz"), { onProgress: page.progress("fireplace") });
-const splats = new SplatRenderer({ renderer, modifier: sdfModifier(layers), modifierSpace: "world" });
-splats.collection = new SplatCollection([fileObject(file, { matrixWorld: fireplace.matrixWorld })]);
+const file = await loadSplatFile(renderer, asset("fireplace.spz"), {
+  onProgress: page.progress("fireplace"),
+});
+const splats = new SplatRenderer({
+  renderer,
+  modifier: sdfModifier(layers),
+  modifierSpace: "world",
+});
+splats.collection = new SplatCollection([
+  fileObject(file, { matrixWorld: fireplace.matrixWorld }),
+]);
 scene.add(splats);
 
-// A light sphere in `layer`, with a wireframe helper for "Debug Light SDFs"
 const helpers: THREE.Mesh[] = [];
-function light(layer: SdfEdit, position: THREE.Vector3, color: THREE.Color, radius: number, opacity: number) {
+function light(
+  layer: SdfEdit,
+  position: THREE.Vector3,
+  color: THREE.Color,
+  radius: number,
+  opacity: number,
+) {
   const sphere = new SdfSphere({ color, radius, opacity });
   sphere.position.copy(position);
   layer.add(sphere);
 
-  const helper = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 16), new THREE.MeshBasicMaterial({ wireframe: true, color }));
+  const helper = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 16, 16),
+    new THREE.MeshBasicMaterial({ wireframe: true, color }),
+  );
   helper.position.copy(position);
   helper.visible = false;
   scene.add(helper);
@@ -58,11 +96,31 @@ function light(layer: SdfEdit, position: THREE.Vector3, color: THREE.Color, radi
 }
 
 const fireLights = [
-  light(emberLayer, new THREE.Vector3(0.5, -1, -10.5), new THREE.Color(1, 0.6, 0.4), 0.75, 1),
-  light(fireLayer, new THREE.Vector3(0.3, -1.1, -10.6), new THREE.Color(1, 0.95, 0.2), 1.6, 0),
+  light(
+    emberLayer,
+    new THREE.Vector3(0.5, -1, -10.5),
+    new THREE.Color(1, 0.6, 0.4),
+    0.75,
+    1,
+  ),
+  light(
+    fireLayer,
+    new THREE.Vector3(0.3, -1.1, -10.6),
+    new THREE.Color(1, 0.95, 0.2),
+    1.6,
+    0,
+  ),
 ];
-const ambient = light(ambientLayer, new THREE.Vector3(0, 1, -11), new THREE.Color(1, 0.8, 0.6), 6, 0.8);
-debug.addEventListener("change", () => helpers.forEach((helper) => (helper.visible = debug.checked)));
+const ambient = light(
+  ambientLayer,
+  new THREE.Vector3(0, 1, -11),
+  new THREE.Color(1, 0.8, 0.6),
+  6,
+  0.8,
+);
+debug.addEventListener("change", () =>
+  helpers.forEach((helper) => (helper.visible = debug.checked)),
+);
 page.ready(renderer);
 
 const BASE_HUE = 0.04;
@@ -78,7 +136,11 @@ renderer.setAnimationLoop((time) => {
   const slowFlicker = Math.sin(t * 6) * 0.04 + 0.5;
   const flicker = (slowFlicker + mediumFlicker + fastFlicker) / 3;
   for (const sphere of fireLights) {
-    sphere.color.setHSL(BASE_HUE + flicker * HUE_VARIATION, 0.5 + randomFlicker * 0.3, 0.5 + flicker * 0.2);
+    sphere.color.setHSL(
+      BASE_HUE + flicker * HUE_VARIATION,
+      0.5 + randomFlicker * 0.3,
+      0.5 + flicker * 0.2,
+    );
     sphere.visible = lighting.checked;
   }
   ambient.color.setHSL(BASE_HUE, 0.5, flicker);

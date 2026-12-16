@@ -19,7 +19,9 @@ canvas {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.6);
   color: #ddd;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
   white-space: pre-wrap;
   pointer-events: none;
 }
@@ -72,4 +74,19 @@ canvas {
 #example-footer span {
   margin-left: 8px;
   color: #999;
+}
+
+#example-credit {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #bbb;
+  font-size: 12px;
+}
+
+#example-credit a {
+  color: #8cf;
 }

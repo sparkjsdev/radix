@@ -20,35 +20,85 @@ const at4 = (bar: number) => ((Math.floor(bar) % 4) + 4) % 4;
 const chordAt = (bar: number) => CHORDS[at4(bar)];
 
 const HOOK: [number, number][][] = [
-  [[0, 71], [0.75, 74], [1.5, 76], [3, 74]],
-  [[0, 71], [0.75, 69], [1.5, 67], [3, 69]],
-  [[0, 74], [0.75, 76], [1.5, 79], [3, 78]],
-  [[0, 76], [1, 74], [2, 71], [3, 69]],
+  [
+    [0, 71],
+    [0.75, 74],
+    [1.5, 76],
+    [3, 74],
+  ],
+  [
+    [0, 71],
+    [0.75, 69],
+    [1.5, 67],
+    [3, 69],
+  ],
+  [
+    [0, 74],
+    [0.75, 76],
+    [1.5, 79],
+    [3, 78],
+  ],
+  [
+    [0, 76],
+    [1, 74],
+    [2, 71],
+    [3, 69],
+  ],
 ];
 
-function hook(s: AirScore, bar: number, level: number, { octave = 0, slow = false } = {}) {
-  HOOK[at4(bar)].forEach(([beat, note], i) => s.glass(bars(bar) + beats(slow ? beat * 2 : beat), note + octave, level, { decay: slow ? 4 : 2.8, pan: i % 2 ? 0.3 : -0.3 }));
+function hook(
+  s: AirScore,
+  bar: number,
+  level: number,
+  { octave = 0, slow = false } = {},
+) {
+  HOOK[at4(bar)].forEach(([beat, note], i) =>
+    s.glass(bars(bar) + beats(slow ? beat * 2 : beat), note + octave, level, {
+      decay: slow ? 4 : 2.8,
+      pan: i % 2 ? 0.3 : -0.3,
+    }),
+  );
 }
 
 // Dotted eighths from `from` to `to`, up and down the chord under each
-function arp(s: AirScore, from: number, to: number, level: (bar: number) => number) {
+function arp(
+  s: AirScore,
+  from: number,
+  to: number,
+  level: (bar: number) => number,
+) {
   for (let k = 0; bars(from) + beats(k * 0.75) < bars(to) - 1e-6; k += 1) {
     const t = bars(from) + beats(k * 0.75);
     const bar = from + Math.floor((t - bars(from)) / bars(1));
     const notes = chordAt(bar).notes;
     const climb = [0, 1, 2, 3, 2, 1][k % 6];
-    s.kalimba(t, notes[climb] + 12 + (k % 12 >= 6 ? 12 : 0), level(bar), { pan: Math.sin(k * 0.9) * 0.55, mark: 0.3 });
+    s.kalimba(t, notes[climb] + 12 + (k % 12 >= 6 ? 12 : 0), level(bar), {
+      pan: Math.sin(k * 0.9) * 0.55,
+      mark: 0.3,
+    });
   }
 }
 
 function bassline(s: AirScore, bar: number, cutoff: number, level = 0.1) {
   const root = chordAt(bar).root;
   for (let b = 0; b < 4; b += 1) {
-    [0, 12, 7, 12].forEach((step, i) => s.bass(bars(bar) + beats(b + i / 4), root + step, beats(0.2), level * (i === 0 ? 1.2 : 0.8), cutoff));
+    [0, 12, 7, 12].forEach((step, i) =>
+      s.bass(
+        bars(bar) + beats(b + i / 4),
+        root + step,
+        beats(0.2),
+        level * (i === 0 ? 1.2 : 0.8),
+        cutoff,
+      ),
+    );
   }
 }
 
-function drums(s: AirScore, bar: number, { kick = 0.44, snaps = true, hats = true } = {}) {
+function drums(
+  s: AirScore,
+  bar: number,
+  { kick = 0.44, snaps = true, hats = true } = {},
+) {
   const start = bars(bar);
   for (let b = 0; b < 4; b += 1) {
     s.thump(start + beats(b), kick);
@@ -60,7 +110,11 @@ function drums(s: AirScore, bar: number, { kick = 0.44, snaps = true, hats = tru
     }
   }
   for (let i = 0; i < 16; i += 1) {
-    s.shaker(start + beats(i / 4), i % 4 === 2 ? 0.026 : 0.013, i % 2 ? 0.3 : -0.25);
+    s.shaker(
+      start + beats(i / 4),
+      i % 4 === 2 ? 0.026 : 0.013,
+      i % 2 ? 0.3 : -0.25,
+    );
   }
 }
 
@@ -84,8 +138,14 @@ function compose(s: AirScore) {
   arp(s, 4, 12, () => 0.03);
   for (let bar = 4; bar < 12; bar += 1) {
     const chord = chordAt(bar);
-    s.air(bars(bar), bars(1), chord.notes, 0.02, 1400 + (bar - 4) * 150, { ducked: true });
-    drums(s, bar, { kick: bar < 6 ? 0.32 : 0.4, snaps: bar >= 8, hats: bar >= 6 });
+    s.air(bars(bar), bars(1), chord.notes, 0.02, 1400 + (bar - 4) * 150, {
+      ducked: true,
+    });
+    drums(s, bar, {
+      kick: bar < 6 ? 0.32 : 0.4,
+      snaps: bar >= 8,
+      hats: bar >= 6,
+    });
     if (bar >= 6) {
       bassline(s, bar, 500 + (bar - 6) * 110);
     }
@@ -121,7 +181,13 @@ function compose(s: AirScore) {
   for (let bar = 20; bar < 22; bar += 1) {
     s.air(bars(bar), bars(1), chordAt(bar).notes, 0.03, 2200);
     s.choir(bars(bar), bars(1), chordAt(bar).notes, 0.05);
-    s.sub(bars(bar), chordAt(bar).root, bars(1) - 0.05, 0.1, chordAt(bar + 1).root);
+    s.sub(
+      bars(bar),
+      chordAt(bar).root,
+      bars(1) - 0.05,
+      0.1,
+      chordAt(bar + 1).root,
+    );
   }
   hook(s, 20, 0.045, { octave: 12, slow: true });
   arp(s, 20, 22, () => 0.018);
@@ -151,7 +217,15 @@ function compose(s: AirScore) {
   s.choir(bars(26), bars(1.5), [59, 62, 66, 69], 0.045);
   s.drone(bars(26), bars(28), 31, 0.08);
   s.sub(bars(26), 43, bars(1.6), 0.12);
-  [[0, 79], [0.75, 78], [1.5, 74], [3, 71], [4.5, 74]].forEach(([beat, note], i) => s.glass(bars(26) + beats(beat), note, 0.05 - i * 0.005, { decay: 5 }));
+  [
+    [0, 79],
+    [0.75, 78],
+    [1.5, 74],
+    [3, 71],
+    [4.5, 74],
+  ].forEach(([beat, note], i) =>
+    s.glass(bars(26) + beats(beat), note, 0.05 - i * 0.005, { decay: 5 }),
+  );
 }
 
 export const LUMEN: Tune = {
@@ -165,31 +239,174 @@ export const LUMEN: Tune = {
   compose,
   mix: { delay: BEAT * 0.75, feedback: 0.42, reverb: 0.46, output: 1.35 },
   cues: [
-    { bar: 0, preset: "Sierpinski Spire", style: "stardust", beats: 8, move: { distance: 3.6, orbit: 6, push: 0.04 } },
-    { bar: 2, preset: "Julia Bowl", style: "swirl", beats: 4, move: { orbit: -7 } },
-    { bar: 4, preset: "Golden Hour Bulb", style: "orb", beats: 4, move: { orbit: 8 } },
+    {
+      bar: 0,
+      preset: "Sierpinski Spire",
+      style: "stardust",
+      beats: 8,
+      move: { distance: 3.6, orbit: 6, push: 0.04 },
+    },
+    {
+      bar: 2,
+      preset: "Julia Bowl",
+      style: "swirl",
+      beats: 4,
+      move: { orbit: -7 },
+    },
+    {
+      bar: 4,
+      preset: "Golden Hour Bulb",
+      style: "orb",
+      beats: 4,
+      move: { orbit: 8 },
+    },
     { bar: 6, preset: "Totem", style: "swirl", beats: 4, move: { orbit: -8 } },
-    { bar: 8, preset: "Candy Sponge", style: "ripple", beats: 4, move: { orbit: 9 }, palettes: { from: 0, names: ["sunset"] } },
-    { bar: 10, preset: "Sandstone Ruins", style: "fountain", beats: 4, move: { orbit: -9, rise: 3 } },
-    { bar: 12, preset: "Spectral Flame", style: "burst", beats: 2, move: { distance: 2.8, orbit: 14 } },
-    { bar: 14, preset: "Halvorsen Bloom", style: "galaxy", beats: 4, move: { orbit: -14 } },
-    { bar: 16, preset: "Candy Sponge", style: "swirl", beats: 3, move: { orbit: 14 }, palettes: { from: 1, names: ["sunset", "aurora", "vaporwave", "psychedelic", "opal", "ice", "gold", "sunset"] } },
-    { bar: 18, preset: "Menger Dust", style: "burst", beats: 2, move: { orbit: -14 } },
-    { bar: 20, preset: "Sakura", style: "fountain", beats: 6, move: { orbit: 5, push: 0.02 } },
-    { bar: 22, preset: "Neon Grove", style: "burst", beats: 2, move: { orbit: 14 } },
-    { bar: 24, preset: "Ninefold Pearl", style: "orb", beats: 3, move: { orbit: -14 } },
-    { bar: 26, preset: "Golden Hour Bulb", style: "galaxy", beats: 4, move: { distance: 5.2, elevation: 14, orbit: 6, push: 0.03 } },
+    {
+      bar: 8,
+      preset: "Candy Sponge",
+      style: "ripple",
+      beats: 4,
+      move: { orbit: 9 },
+      palettes: { from: 0, names: ["sunset"] },
+    },
+    {
+      bar: 10,
+      preset: "Sandstone Ruins",
+      style: "fountain",
+      beats: 4,
+      move: { orbit: -9, rise: 3 },
+    },
+    {
+      bar: 12,
+      preset: "Spectral Flame",
+      style: "burst",
+      beats: 2,
+      move: { distance: 2.8, orbit: 14 },
+    },
+    {
+      bar: 14,
+      preset: "Halvorsen Bloom",
+      style: "galaxy",
+      beats: 4,
+      move: { orbit: -14 },
+    },
+    {
+      bar: 16,
+      preset: "Candy Sponge",
+      style: "swirl",
+      beats: 3,
+      move: { orbit: 14 },
+      palettes: {
+        from: 1,
+        names: [
+          "sunset",
+          "aurora",
+          "vaporwave",
+          "psychedelic",
+          "opal",
+          "ice",
+          "gold",
+          "sunset",
+        ],
+      },
+    },
+    {
+      bar: 18,
+      preset: "Menger Dust",
+      style: "burst",
+      beats: 2,
+      move: { orbit: -14 },
+    },
+    {
+      bar: 20,
+      preset: "Sakura",
+      style: "fountain",
+      beats: 6,
+      move: { orbit: 5, push: 0.02 },
+    },
+    {
+      bar: 22,
+      preset: "Neon Grove",
+      style: "burst",
+      beats: 2,
+      move: { orbit: 14 },
+    },
+    {
+      bar: 24,
+      preset: "Ninefold Pearl",
+      style: "orb",
+      beats: 3,
+      move: { orbit: -14 },
+    },
+    {
+      bar: 26,
+      preset: "Golden Hour Bulb",
+      style: "galaxy",
+      beats: 4,
+      move: { distance: 5.2, elevation: 14, orbit: 6, push: 0.03 },
+    },
   ],
   lines: [
-    { at: 0.4, until: 1.9, html: "every point of light is a Gaussian splat", className: "lower" },
-    { at: 2.2, until: 3.9, html: "millions of them, baked on the GPU", className: "lower" },
-    { at: 8.2, until: 9.9, html: "lit every frame: the light can move", className: "lower" },
-    { at: 12, until: 13.8, html: "FRACTALS", className: "title", anim: "slam", enter: 0.25 },
-    { at: 12.35, until: 13.8, html: "in Gaussian splats", className: "subtitle", anim: "rise" },
-    { at: 14.2, until: 15.9, html: "strange attractors, as threads of light", className: "lower" },
+    {
+      at: 0.4,
+      until: 1.9,
+      html: "every point of light is a Gaussian splat",
+      className: "lower",
+    },
+    {
+      at: 2.2,
+      until: 3.9,
+      html: "millions of them, baked on the GPU",
+      className: "lower",
+    },
+    {
+      at: 8.2,
+      until: 9.9,
+      html: "lit every frame: the light can move",
+      className: "lower",
+    },
+    {
+      at: 12,
+      until: 13.8,
+      html: "FRACTALS",
+      className: "title",
+      anim: "slam",
+      enter: 0.25,
+    },
+    {
+      at: 12.35,
+      until: 13.8,
+      html: "in Gaussian splats",
+      className: "subtitle",
+      anim: "rise",
+    },
+    {
+      at: 14.2,
+      until: 15.9,
+      html: "strange attractors, as threads of light",
+      className: "lower",
+    },
     { at: 17, until: 17.9, html: "twenty palettes, live", className: "lower" },
-    { at: 20.2, until: 21.9, html: "a tree in blossom, in the wind", className: "lower" },
-    { at: 26.3, until: 27.7, html: "SPARK RADIX", className: "title brand", enter: 0.9 },
-    { at: 26.7, until: 27.7, html: "3D fractals in splats", className: "subtitle", anim: "rise", enter: 0.8 },
+    {
+      at: 20.2,
+      until: 21.9,
+      html: "a tree in blossom, in the wind",
+      className: "lower",
+    },
+    {
+      at: 26.3,
+      until: 27.7,
+      html: "SPARK RADIX",
+      className: "title brand",
+      enter: 0.9,
+    },
+    {
+      at: 26.7,
+      until: 27.7,
+      html: "3D fractals in splats",
+      className: "subtitle",
+      anim: "rise",
+      enter: 0.8,
+    },
   ],
 };

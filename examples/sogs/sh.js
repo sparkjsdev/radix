@@ -1,30 +1,55 @@
-// Drawing SOG splats with their spherical harmonics: each splat's label
-// (bundle shLabel, beside the splats) picks an entry of the file's palette
-// (an ext ShPalette's table), through Radix's built-in SH
-// (SplatGenerator.fromSplats with a palette; the color is seen from each
-// view's origin in the object's space). One generator per (layout, codec,
-// degree, remap) serves every object of that kind; an object's degree is
-// objectParams.maxShDegree, so changing it compiles nothing. bind() points it
-// at an object's arrays, ranges, palette and tint before the object's
-// dispatch.
+/*!
+ * The PlayCanvas engine, https://github.com/playcanvas/engine
+ *
+ * MIT License
+ *
+ * Copyright (c) 2011-2026 PlayCanvas Ltd.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+// Splat objects of SOG files, each splat's label picking its SH from the file's palette
 import * as THREE from "three";
 import {
-  GpuArrayReader, Sh, SplatGenerator, TSL, defineBundle,
-                                                                                                                          
+  GpuArrayReader,
+  Sh,
+  SplatGenerator,
+  TSL,
+  defineBundle,
+                      
+                 
+                   
+                
+                   
+                    
+               
 } from "@sparkjsdev/radix";
 
 const { If, Loop, uint, uniform } = TSL;
 
-// An object drawing ranges of a file's splats: one row per range, x the
-// object's first index in it (rows in increasing x, the first 0), y the
+// One row per range: x the object's first index in it, increasing from 0, y the
 // range's first stored splat
 export const RANGES_BUNDLE = defineBundle({ range: "uint32x2" });
-// Ranges a table may hold: 2^RANGE_STEPS
+// Binary search steps, so a table holds at most 2^RANGE_STEPS ranges
 const RANGE_STEPS = 12;
 export const MAX_RANGES = 1 << RANGE_STEPS;
 
-// The stored splat of object index `index`: a binary search for the last
-// range starting at or before it (a reader of RANGES_BUNDLE)
+// The stored splat of an object index, in the last range starting at or before it
 export function rangeLookup(ranges                , index         )          {
   const base = uint(0).toVar();
   const n = ranges.count.toVar();
@@ -41,13 +66,12 @@ export function rangeLookup(ranges                , index         )          {
   return range.y.add(index.sub(range.x));
 }
 
-// What a SOG generator binds per object
                           
                                                      
                     
-                                                                  
+                                                                 
                      
-                                                     
+                                    
                       
                                                          
                      
@@ -55,10 +79,16 @@ export function rangeLookup(ranges                , index         )          {
 
 const WHITE = new THREE.Color(1, 1, 1);
 
-function makeGenerator(layout             , sh                                                      , remap         )                          {
+function makeGenerator(
+  layout             ,
+  sh                                                      ,
+  remap         ,
+)                          {
   const ranges = remap ? new GpuArrayReader(RANGES_BUNDLE) : undefined;
   const base = SplatGenerator.fromSplats({
-    layout, remap: ranges ? (i) => rangeLookup(ranges, i) : undefined, sh: sh && { ...sh, palette: true },
+    layout,
+    remap: ranges ? (i) => rangeLookup(ranges, i) : undefined,
+    sh: sh && { ...sh, palette: true },
   });
   const tint = uniform(new THREE.Color(1, 1, 1));
   const tinted = (splat         ) => {
@@ -67,10 +97,15 @@ function makeGenerator(layout             , sh                                  
     return out;
   };
   return {
-    generateSplat: (index, context) => tinted(base.generateSplat (index, context)),
-    generateCovSplat: (index, context) => tinted(base.generateCovSplat (index, context)),
+    generateSplat: (index, context) =>
+      tinted(base.generateSplat (index, context)),
+    generateCovSplat: (index, context) =>
+      tinted(base.generateCovSplat (index, context)),
     bind(data, context) {
-      const stored               = { splats: data.splats, shPalette: data.palette };
+      const stored               = {
+        splats: data.splats,
+        shPalette: data.palette,
+      };
       base.bind (stored, context);
       ranges?.bind(data.ranges, "ranges");
       tint.value.copy(data.tint ?? WHITE);
@@ -80,9 +115,16 @@ function makeGenerator(layout             , sh                                  
 
 const generators = new Map                                 ();
 
-// The shared generator of objects of `layout`, with a palette of `sh`
-// (none: base colors), whole or through a table of ranges
-export function sogGenerator({ layout = "extSplats", sh, remap = false }                                                                                           = {}) {
+// Shared by every object of the same layout, palette (none: base colors) and remap
+export function sogGenerator({
+  layout = "extSplats",
+  sh,
+  remap = false,
+}   
+                       
+                                                
+                  
+  = {}) {
   const key = `${layout}|${sh ? `${sh.codec}|${sh.degree}` : ""}|${remap}`;
   if (!generators.has(key)) {
     generators.set(key, makeGenerator(layout, sh, remap));
@@ -90,7 +132,6 @@ export function sogGenerator({ layout = "extSplats", sh, remap = false }        
   return generators.get(key) ;
 }
 
-// A SOG file on the GPU
                             
                     
                                                        
@@ -99,27 +140,50 @@ export function sogGenerator({ layout = "extSplats", sh, remap = false }        
                       
  
 
-// The codec and degree of a file's palette
-export function paletteOf(file           )                                                       {
+export function paletteOf(
+  file           ,
+)                                                       {
   const meta = file.palette?.bundle("shPalette").meta;
-  return meta && { codec: Sh.codec(meta.codec          ).name, degree: meta.degree             };
+  return (
+    meta && {
+      codec: Sh.codec(meta.codec          ).name,
+      degree: meta.degree            ,
+    }
+  );
 }
 
-// A splat object drawing `file` (all of it, or the `count` splats of a
-// RANGES_BUNDLE table `ranges`) through SH degree min(degree, the file's),
-// placed by `matrixWorld`
-export function sogObject(file           , { degree = 3, matrixWorld, ranges, count, tint, release }   
-                  
-                              
-                     
-                 
-                     
+// Draws through SH degree min(degree, the file's), set as a param so changing it compiles nothing
+export function sogObject(
+  file           ,
+  {
+    degree = 3,
+    matrixWorld,
+    ranges,
+    count,
+    tint,
+    release,
+  }   
+                    
+                                
                        
-  = {})                 {
+                   
+                       
+                         
+    = {},
+)                 {
   const sh = paletteOf(file);
-  const data          = { splats: file.arrays, ranges, palette: file.palette, tint };
+  const data          = {
+    splats: file.arrays,
+    ranges,
+    palette: file.palette,
+    tint,
+  };
   return {
-    generator: sogGenerator({ layout: file.layout, sh, remap: ranges !== undefined }),
+    generator: sogGenerator({
+      layout: file.layout,
+      sh,
+      remap: ranges !== undefined,
+    }),
     data,
     count: count ?? file.arrays.count,
     matrixWorld,

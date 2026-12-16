@@ -20,7 +20,8 @@ const SPLATS                                     = {
   android: [500_000, 1_000_000],
 };
 
-export const splatsOf = (p          , webgpu         , quality         ) => SPLATS[p][quality === "high" ? 1 : 0] / (webgpu ? 1 : 2);
+export const splatsOf = (p          , webgpu         , quality         ) =>
+  SPLATS[p][quality === "high" ? 1 : 0] / (webgpu ? 1 : 2);
 
                        
                      
@@ -36,7 +37,10 @@ export const splatsOf = (p          , webgpu         , quality         ) => SPLA
 
 export function platform()           {
   const agent = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
+  if (
+    /iPhone|iPad|iPod/.test(agent) ||
+    (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)
+  ) {
     return "ios";
   }
   return /Android/.test(agent) ? "android" : "desktop";
@@ -63,17 +67,22 @@ function save(key        , value        ) {
 
 export const saveQuality = (quality         ) => save(QUALITY_KEY, quality);
 
-export const pixelRatioOf = (hiDpi         ) => (hiDpi ? Math.min(devicePixelRatio || 1, 2) : 1);
+export const pixelRatioOf = (hiDpi         ) =>
+  hiDpi ? Math.min(devicePixelRatio || 1, 2) : 1;
 
 export const saveHiDpi = (on         ) => save(HIDPI_KEY, on ? "1" : "0");
 
 function hiDpiFor(p          ) {
-  const choice = new URLSearchParams(location.search).get("hidpi") ?? load(HIDPI_KEY);
+  const choice =
+    new URLSearchParams(location.search).get("hidpi") ?? load(HIDPI_KEY);
   return choice === null ? p === "desktop" : choice === "1";
 }
 
 function qualityFor()          {
-  return (new URLSearchParams(location.search).get("quality") ?? load(QUALITY_KEY)) === "high" ? "high" : "standard";
+  return (new URLSearchParams(location.search).get("quality") ??
+    load(QUALITY_KEY)) === "high"
+    ? "high"
+    : "standard";
 }
 
 export function deviceTier(webgpu         )       {
@@ -81,8 +90,16 @@ export function deviceTier(webgpu         )       {
   const hiDpi = hiDpiFor(p);
   const quality = qualityFor();
   // iOS reloads a tab past roughly 300 MB of GPU memory
-  const memory = p === "ios" ? 200e6 : p === "android" ? 260e6 : webgpu ? 900e6 : 360e6;
-  return { platform: p, quality, splats: splatsOf(p, webgpu, quality), hiDpi, pixelRatio: pixelRatioOf(hiDpi), memory };
+  const memory =
+    p === "ios" ? 200e6 : p === "android" ? 260e6 : webgpu ? 900e6 : 360e6;
+  return {
+    platform: p,
+    quality,
+    splats: splatsOf(p, webgpu, quality),
+    hiDpi,
+    pixelRatio: pixelRatioOf(hiDpi),
+    memory,
+  };
 }
 
 // Bytes a table of `splats` samples takes (sample.ts: 40 per sample) with

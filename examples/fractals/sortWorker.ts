@@ -58,14 +58,17 @@ function hilbert(x: number, y: number, z: number) {
   z ^= t;
   let h = 0;
   for (let b = BITS - 1; b >= 0; b -= 1) {
-    h = (h << 3) | (((x >> b) & 1) << 2) | (((y >> b) & 1) << 1) | ((z >> b) & 1);
+    h =
+      (h << 3) | (((x >> b) & 1) << 2) | (((y >> b) & 1) << 1) | ((z >> b) & 1);
   }
   return h >>> 0;
 }
 
 function hash(v: number) {
   const state = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
-  const word = Math.imul(((state >>> ((state >>> 28) + 4)) ^ state) >>> 0, 277803737) >>> 0;
+  const word =
+    Math.imul(((state >>> ((state >>> 28) + 4)) ^ state) >>> 0, 277803737) >>>
+    0;
   return ((word >>> 22) ^ word) >>> 0;
 }
 
@@ -83,17 +86,28 @@ function keyOf(code: number, index: number, pairing: Pairing) {
   const dz = z - 512;
   const angle = Math.floor(((Math.atan2(dz, dx) / Math.PI + 1) / 2) * 1023.99);
   if (pairing === "radial") {
-    const r = Math.min(1023, Math.floor(Math.sqrt(dx * dx + (y - 512) * (y - 512) + dz * dz) * 1.15));
+    const r = Math.min(
+      1023,
+      Math.floor(Math.sqrt(dx * dx + (y - 512) * (y - 512) + dz * dz) * 1.15),
+    );
     return ((r << 20) | (angle << 10) | y) >>> 0;
   }
   if (pairing === "spiral") {
-    return ((angle << 20) | (y << 10) | Math.min(1023, Math.floor(Math.sqrt(dx * dx + dz * dz) * 1.4))) >>> 0;
+    return (
+      ((angle << 20) |
+        (y << 10) |
+        Math.min(1023, Math.floor(Math.sqrt(dx * dx + dz * dz) * 1.4))) >>>
+      0
+    );
   }
   return hash(index) >>> 2;
 }
 
 // LSD radix sort of (key, value) pairs, 11 bits a pass
-function sortPairs(keys: Uint32Array<ArrayBuffer>, values: Uint32Array<ArrayBuffer>) {
+function sortPairs(
+  keys: Uint32Array<ArrayBuffer>,
+  values: Uint32Array<ArrayBuffer>,
+) {
   const n = keys.length;
   let k0 = keys;
   let v0 = values;

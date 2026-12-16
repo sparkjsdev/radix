@@ -21,28 +21,75 @@ const chordAt = (bar: number) => CHORDS[at4(bar)];
 
 // [beat, note] per bar of the progression
 const HOOK: [number, number][][] = [
-  [[0, 76], [0.5, 73], [1, 69], [1.5, 73], [2.5, 71], [3, 69]],
-  [[0, 66], [0.5, 69], [1, 73], [2, 76], [2.5, 78], [3.5, 76]],
-  [[0, 74], [0.5, 71], [1, 69], [1.5, 71], [2.5, 73], [3, 71]],
-  [[0, 69], [1, 71], [1.5, 69], [2, 66], [3, 64]],
+  [
+    [0, 76],
+    [0.5, 73],
+    [1, 69],
+    [1.5, 73],
+    [2.5, 71],
+    [3, 69],
+  ],
+  [
+    [0, 66],
+    [0.5, 69],
+    [1, 73],
+    [2, 76],
+    [2.5, 78],
+    [3.5, 76],
+  ],
+  [
+    [0, 74],
+    [0.5, 71],
+    [1, 69],
+    [1.5, 71],
+    [2.5, 73],
+    [3, 71],
+  ],
+  [
+    [0, 69],
+    [1, 71],
+    [1.5, 69],
+    [2, 66],
+    [3, 64],
+  ],
 ];
 const ARP = [0, 2, 4, 2, 1, 3, 4, 3];
 
-function hook(s: AirScore, bar: number, level: number, { octave = 0, sparse = false, decay = 3.2 } = {}) {
+function hook(
+  s: AirScore,
+  bar: number,
+  level: number,
+  { octave = 0, sparse = false, decay = 3.2 } = {},
+) {
   HOOK[at4(bar)].forEach(([beat, note], i) => {
     if (!sparse || i % 2 === 0) {
-      s.glass(bars(bar) + beats(beat), note + octave, level, { decay, pan: i % 2 ? 0.35 : -0.35 });
+      s.glass(bars(bar) + beats(beat), note + octave, level, {
+        decay,
+        pan: i % 2 ? 0.35 : -0.35,
+      });
     }
   });
 }
 
 // The verse and chorus bed: pads, the sub, a laid-back kick, a snap on
 // three, swung shakers and a kalimba in eighths
-function groove(s: AirScore, from: number, to: number, { chorus = false, arps = 0.03, double = false } = {}) {
+function groove(
+  s: AirScore,
+  from: number,
+  to: number,
+  { chorus = false, arps = 0.03, double = false } = {},
+) {
   for (let bar = from; bar < to; bar += 1) {
     const chord = chordAt(bar);
     const start = bars(bar);
-    s.air(start, bars(1), chord.notes, chorus ? 0.018 : 0.022, chorus ? 2000 : 1500, { ducked: true });
+    s.air(
+      start,
+      bars(1),
+      chord.notes,
+      chorus ? 0.018 : 0.022,
+      chorus ? 2000 : 1500,
+      { ducked: true },
+    );
     s.sub(start, chord.root, bars(1) - 0.05, 0.13, chordAt(bar + 1).root);
     s.thump(start, chorus ? 0.42 : 0.36);
     s.thump(start + beats(2.5), chorus ? 0.3 : 0.24);
@@ -51,15 +98,27 @@ function groove(s: AirScore, from: number, to: number, { chorus = false, arps = 
     }
     s.snap(start + beats(2), chorus ? 0.11 : 0.085);
     for (let i = 0; i < 16; i += 1) {
-      s.shaker(start + beats(i / 4 + (i % 2 ? 0.06 : 0)), i % 4 === 2 ? 0.03 : 0.015, i % 2 ? 0.3 : -0.2);
+      s.shaker(
+        start + beats(i / 4 + (i % 2 ? 0.06 : 0)),
+        i % 4 === 2 ? 0.03 : 0.015,
+        i % 2 ? 0.3 : -0.2,
+      );
     }
     if (chorus) {
       s.hat(start + beats(3.5), 0.028, true, 0.25);
     }
     const steps = double ? 16 : 8;
     for (let j = 0; j < steps; j += 1) {
-      const note = chord.notes[ARP[j % 8] % chord.notes.length] + 12 + (double && j >= 8 ? 12 : 0);
-      s.kalimba(start + beats((j * 4) / steps), note, arps * (double ? 0.8 : 1), { pan: j % 2 ? 0.5 : -0.5, mark: 0.25 });
+      const note =
+        chord.notes[ARP[j % 8] % chord.notes.length] +
+        12 +
+        (double && j >= 8 ? 12 : 0);
+      s.kalimba(
+        start + beats((j * 4) / steps),
+        note,
+        arps * (double ? 0.8 : 1),
+        { pan: j % 2 ? 0.5 : -0.5, mark: 0.25 },
+      );
     }
   }
 }
@@ -108,9 +167,14 @@ function compose(s: AirScore) {
     s.choir(bars(bar), bars(1), chordAt(bar).notes.slice(1), 0.05);
   }
   s.drone(bars(12), bars(14.2), 26, 0.07);
-  HOOK[0].concat(HOOK[1].map(([beat, note]) => [beat + 4, note] as [number, number])).forEach(([beat, note], i) => {
-    s.glass(bars(12) + beats(beat), note + 12, 0.04, { decay: 4.5, pan: i % 2 ? 0.4 : -0.4 });
-  });
+  HOOK[0]
+    .concat(HOOK[1].map(([beat, note]) => [beat + 4, note] as [number, number]))
+    .forEach(([beat, note], i) => {
+      s.glass(bars(12) + beats(beat), note + 12, 0.04, {
+        decay: 4.5,
+        pan: i % 2 ? 0.4 : -0.4,
+      });
+    });
   s.breath(bars(12), bars(14.2), 0.035, { from: 500, to: 2400, pan: 0.2 });
   for (let i = 0; i < 16; i += 1) {
     s.shaker(bars(13) + beats(i / 4), 0.006 + i * 0.0015, i % 2 ? 0.3 : -0.3);
@@ -127,7 +191,13 @@ function compose(s: AirScore) {
     s.choir(bars(bar), bars(1), chordAt(bar).notes.slice(0, 4), 0.05);
     hook(s, bar, 0.05);
     hook(s, bar, 0.022, { octave: 12, sparse: true });
-    s.vox(bars(bar) + beats(3.5), chordAt(bar).notes[4] + 12, 0.3, 0.034, bar % 2 ? 0.4 : -0.4);
+    s.vox(
+      bars(bar) + beats(3.5),
+      chordAt(bar).notes[4] + 12,
+      0.3,
+      0.034,
+      bar % 2 ? 0.4 : -0.4,
+    );
   }
 
   // --- 18-20: home, under the title ---
@@ -136,7 +206,15 @@ function compose(s: AirScore) {
   s.choir(bars(18), bars(1.4), [57, 61, 64, 69], 0.045);
   s.drone(bars(18), bars(20), 26, 0.08);
   s.sub(bars(18), 38, bars(1.5), 0.1);
-  [[0, 76], [1, 73], [2, 69], [3, 66], [5, 69]].forEach(([beat, note], i) => s.glass(bars(18) + beats(beat), note, 0.05 - i * 0.005, { decay: 5 }));
+  [
+    [0, 76],
+    [1, 73],
+    [2, 69],
+    [3, 66],
+    [5, 69],
+  ].forEach(([beat, note], i) =>
+    s.glass(bars(18) + beats(beat), note, 0.05 - i * 0.005, { decay: 5 }),
+  );
 }
 
 export const AURORA: Tune = {
@@ -150,26 +228,132 @@ export const AURORA: Tune = {
   compose,
   mix: { delay: BEAT * 0.75, feedback: 0.45, reverb: 0.5, output: 1.75 },
   cues: [
-    { bar: 0, preset: "Ninefold Pearl", style: "stardust", beats: 8, move: { distance: 4.4, azimuth: 40, elevation: 30, orbit: 5, push: 0.04 } },
-    { bar: 2, preset: "Quaternion Bloom", style: "swirl", beats: 4, move: { orbit: -6, push: 0.03 } },
-    { bar: 4, preset: "Apollonian Pearl", style: "orb", beats: 4, move: { orbit: 8 } },
-    { bar: 6, preset: "Aizawa Silk", style: "swirl", beats: 4, move: { orbit: -8, rise: 3 } },
-    { bar: 8, preset: "Kleinian Forest", style: "burst", beats: 2, move: { orbit: 10, push: 0.03 } },
-    { bar: 10, preset: "Crystal Lattice", style: "galaxy", beats: 4, move: { orbit: -10 } },
-    { bar: 12, preset: "Buddha in 4D", style: "dissolve", beats: 6, move: { orbit: 3, push: 0.03 } },
-    { bar: 14, preset: "Sakura", style: "fountain", beats: 4, move: { orbit: 6 } },
-    { bar: 16, preset: "Halvorsen Bloom", style: "swirl", beats: 4, move: { orbit: -10, rise: 4 } },
-    { bar: 18, preset: "Ninefold Pearl", style: "orb", beats: 4, move: { distance: 5, orbit: 5 } },
+    {
+      bar: 0,
+      preset: "Ninefold Pearl",
+      style: "stardust",
+      beats: 8,
+      move: { distance: 4.4, azimuth: 40, elevation: 30, orbit: 5, push: 0.04 },
+    },
+    {
+      bar: 2,
+      preset: "Quaternion Bloom",
+      style: "swirl",
+      beats: 4,
+      move: { orbit: -6, push: 0.03 },
+    },
+    {
+      bar: 4,
+      preset: "Apollonian Pearl",
+      style: "orb",
+      beats: 4,
+      move: { orbit: 8 },
+    },
+    {
+      bar: 6,
+      preset: "Aizawa Silk",
+      style: "swirl",
+      beats: 4,
+      move: { orbit: -8, rise: 3 },
+    },
+    {
+      bar: 8,
+      preset: "Kleinian Forest",
+      style: "burst",
+      beats: 2,
+      move: { orbit: 10, push: 0.03 },
+    },
+    {
+      bar: 10,
+      preset: "Crystal Lattice",
+      style: "galaxy",
+      beats: 4,
+      move: { orbit: -10 },
+    },
+    {
+      bar: 12,
+      preset: "Buddha in 4D",
+      style: "dissolve",
+      beats: 6,
+      move: { orbit: 3, push: 0.03 },
+    },
+    {
+      bar: 14,
+      preset: "Sakura",
+      style: "fountain",
+      beats: 4,
+      move: { orbit: 6 },
+    },
+    {
+      bar: 16,
+      preset: "Halvorsen Bloom",
+      style: "swirl",
+      beats: 4,
+      move: { orbit: -10, rise: 4 },
+    },
+    {
+      bar: 18,
+      preset: "Ninefold Pearl",
+      style: "orb",
+      beats: 4,
+      move: { distance: 5, orbit: 5 },
+    },
   ],
   lines: [
-    { at: 0.4, until: 1.9, html: "every point of light is a Gaussian splat", className: "lower" },
-    { at: 2.2, until: 3.9, html: "millions of them, baked on the GPU", className: "lower" },
-    { at: 8, until: 9.8, html: "FRACTALS", className: "title", anim: "slam", enter: 0.3 },
-    { at: 8.35, until: 9.8, html: "in Gaussian splats", className: "subtitle", anim: "rise" },
-    { at: 12.2, until: 13.9, html: "a Buddhabrot, turned through four dimensions", className: "lower" },
+    {
+      at: 0.4,
+      until: 1.9,
+      html: "every point of light is a Gaussian splat",
+      className: "lower",
+    },
+    {
+      at: 2.2,
+      until: 3.9,
+      html: "millions of them, baked on the GPU",
+      className: "lower",
+    },
+    {
+      at: 8,
+      until: 9.8,
+      html: "FRACTALS",
+      className: "title",
+      anim: "slam",
+      enter: 0.3,
+    },
+    {
+      at: 8.35,
+      until: 9.8,
+      html: "in Gaussian splats",
+      className: "subtitle",
+      anim: "rise",
+    },
+    {
+      at: 12.2,
+      until: 13.9,
+      html: "a Buddhabrot, turned through four dimensions",
+      className: "lower",
+    },
     { at: 14.2, until: 15.9, html: "a tree in blossom", className: "lower" },
-    { at: 16.2, until: 17.8, html: "strange attractors, as threads of light", className: "lower" },
-    { at: 18.3, until: 19.7, html: "SPARK RADIX", className: "title brand", enter: 0.9 },
-    { at: 18.7, until: 19.7, html: "3D fractals in splats", className: "subtitle", anim: "rise", enter: 0.8 },
+    {
+      at: 16.2,
+      until: 17.8,
+      html: "strange attractors, as threads of light",
+      className: "lower",
+    },
+    {
+      at: 18.3,
+      until: 19.7,
+      html: "SPARK RADIX",
+      className: "title brand",
+      enter: 0.9,
+    },
+    {
+      at: 18.7,
+      until: 19.7,
+      html: "3D fractals in splats",
+      className: "subtitle",
+      anim: "rise",
+      enter: 0.8,
+    },
   ],
 };

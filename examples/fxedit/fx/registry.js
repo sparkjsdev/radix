@@ -1,5 +1,3 @@
-// Node definitions by id. `fxNodes` (nodes/index.ts) holds the built-in set;
-// make your own registry to add or replace nodes.
                                                         
 
 export class NodeRegistry {
@@ -20,7 +18,9 @@ export class NodeRegistry {
   }
 
   list(category               )            {
-    return [...this.defs.values()].filter((def) => !category || def.category === category);
+    return [...this.defs.values()].filter(
+      (def) => !category || def.category === category,
+    );
   }
 }
 

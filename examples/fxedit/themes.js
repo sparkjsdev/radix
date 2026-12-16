@@ -1,5 +1,3 @@
-// The three looks of the editor: the same behavior with a different skin
-// (fxedit.css under body[data-theme]) and different motion and effects.
                                                     
 
                                
@@ -8,9 +6,9 @@
                   
                                                                     
                
-                                         
+                                
                  
-                                                                
+                                         
                   
  
 
@@ -18,7 +16,7 @@
                   
                 
                        
-                                                                      
+                             
                           
                                           
                                                                           
@@ -30,7 +28,13 @@ export const THEMES                           = {
   neon: {
     name: "neon",
     label: "Neon Circuit",
-    motion: { stiffness: 340, damping: 0.7, tilt: 0.012, squash: 3, stagger: 0.25 },
+    motion: {
+      stiffness: 340,
+      damping: 0.7,
+      tilt: 0.012,
+      squash: 3,
+      stagger: 0.25,
+    },
     wire: "bezier",
     burst: "sparks",
     overlay: false,
@@ -39,7 +43,13 @@ export const THEMES                           = {
   toybox: {
     name: "toybox",
     label: "Toybox",
-    motion: { stiffness: 230, damping: 0.45, tilt: 0.025, squash: 6, stagger: 0.6 },
+    motion: {
+      stiffness: 230,
+      damping: 0.45,
+      tilt: 0.025,
+      squash: 6,
+      stagger: 0.6,
+    },
     wire: "rope",
     burst: "confetti",
     overlay: false,
@@ -56,7 +66,9 @@ export const THEMES                           = {
   },
 };
 
-export function themeByName(name                           )                    {
+export function themeByName(
+  name                           ,
+)                    {
   return name && name in THEMES ? THEMES[name             ] : undefined;
 }
 

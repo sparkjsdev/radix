@@ -13,11 +13,26 @@
 // collection draws them.
 import * as THREE from "three";
                                                    
-import { GpuArrays, SplatCollection, loadSplats,                     } from "@sparkjsdev/radix";
+import {
+  GpuArrays,
+  SplatCollection,
+  loadSplats,
+                      
+} from "@sparkjsdev/radix";
 import { fetchData } from "./data.js";
                                                                    
-                                                                                           
-import { EntFlag, readEntity,                                   } from "./sim/QuakeSim.js";
+             
+            
+                
+                
+               
+                       
+import {
+  EntFlag,
+  readEntity,
+                  
+                   
+} from "./sim/QuakeSim.js";
 
                               
              
@@ -34,7 +49,13 @@ import { EntFlag, readEntity,                                   } from "./sim/Qu
                     
                                                                             
              
-                                                                                                   
+          
+                 
+                  
+                  
+                       
+                          
+    
                                                               
  
 
@@ -72,9 +93,18 @@ export class WorldObject {
   constructor(info             , url        ) {
     this.info = info;
     this.url = url;
-    const effect                = info.kind === "sky" ? "sky" : info.liquid ? "liquid" : "none";
-    this.light = { mode: info.mode, styles: info.styles ?? [0, -1], effect, matrixWorld: new THREE.Matrix4().fromArray(info.matrixWorld) };
-    this.bounds = new THREE.Box3(new THREE.Vector3().fromArray(info.bounds.min), new THREE.Vector3().fromArray(info.bounds.max));
+    const effect                =
+      info.kind === "sky" ? "sky" : info.liquid ? "liquid" : "none";
+    this.light = {
+      mode: info.mode,
+      styles: info.styles ?? [0, -1],
+      effect,
+      matrixWorld: new THREE.Matrix4().fromArray(info.matrixWorld),
+    };
+    this.bounds = new THREE.Box3(
+      new THREE.Vector3().fromArray(info.bounds.min),
+      new THREE.Vector3().fromArray(info.bounds.max),
+    );
   }
 
   get matrixWorld() {
@@ -82,7 +112,12 @@ export class WorldObject {
   }
 }
 
-                                                                       
+                      
+            
+            
+            
+                
+ 
 
 export class World {
            file           ;
@@ -99,37 +134,73 @@ export class World {
           residencyAt = new THREE.Vector3(Infinity, 0, 0);
           disposed = false;
 
-          constructor(url        , file           , renderer                , selector             , lighting               , residentNodes        ) {
+          constructor(
+    url        ,
+    file           ,
+    renderer                ,
+    selector             ,
+    lighting               ,
+    residentNodes        ,
+  ) {
     this.url = url;
     this.file = file;
     this.renderer = renderer;
     this.selector = selector;
     this.lighting = lighting;
     this.residentNodes = residentNodes;
-    this.objects = file.objects.map((info) => new WorldObject(info, new URL(info.file, url).href));
+    this.objects = file.objects.map(
+      (info) => new WorldObject(info, new URL(info.file, url).href),
+    );
   }
 
   // scene.json and every object; trees go to the selector, splats to the
   // GPU nearest `from` first while they fit in `residentNodes`
-  static async load(url        , { renderer, selector, lighting, residentNodes, onProgress }   
-                                                                                                                                                          
-   )                 {
+  static async load(
+    url        ,
+    {
+      renderer,
+      selector,
+      lighting,
+      residentNodes,
+      onProgress,
+    }   
+                               
+                            
+                              
+                            
+                                                           
+     ,
+  )                 {
     const start = performance.now();
-    const file = await (await fetchData(url)).json()             ;
+    const file = (await (await fetchData(url)).json())             ;
     if (file.game !== "quake") {
       throw new Error(`${url} is not a Quake scene.json`);
     }
-    const world = new World(url, file, renderer, selector, lighting, residentNodes);
+    const world = new World(
+      url,
+      file,
+      renderer,
+      selector,
+      lighting,
+      residentNodes,
+    );
     const from = new THREE.Vector3().fromArray(file.player.position);
     const queue = world.byDistance(from);
     let budget = residentNodes;
-    const resident = new Set(queue.filter((object) => (budget -= object.info.lodCount) >= 0 || object.info.kind === "sky"));
+    const resident = new Set(
+      queue.filter(
+        (object) =>
+          (budget -= object.info.lodCount) >= 0 || object.info.kind === "sky",
+      ),
+    );
     let loaded = 0;
     const loadOne = async () => {
       for (let object = queue.shift(); object; object = queue.shift()) {
         const data = await loadSplats(object.url);
         if (resident.has(object)) {
-          object.splats = GpuArrays.fromData(renderer, data, { bundles: ["extSplats"] });
+          object.splats = GpuArrays.fromData(renderer, data, {
+            bundles: ["extSplats"],
+          });
         }
         // add() hands the data's arrays to the worker: upload first
         object.lod = selector.add({ data, matrixWorld: object.matrixWorld });
@@ -147,7 +218,10 @@ export class World {
   }
 
   get resident() {
-    return this.objects.reduce((sum, object) => sum + (object.splats ? object.info.lodCount : 0), 0);
+    return this.objects.reduce(
+      (sum, object) => sum + (object.splats ? object.info.lodCount : 0),
+      0,
+    );
   }
 
   get limited() {
@@ -155,7 +229,10 @@ export class World {
   }
 
           byDistance(point               ) {
-    return [...this.objects].sort((a, b) => a.bounds.distanceToPoint(point) - b.bounds.distanceToPoint(point));
+    return [...this.objects].sort(
+      (a, b) =>
+        a.bounds.distanceToPoint(point) - b.bounds.distanceToPoint(point),
+    );
   }
 
   // Under a residency limit: after the camera moved 4 m, keeps the nearest
@@ -169,7 +246,8 @@ export class World {
     this.residencyAt.copy(position);
     let budget = this.residentNodes;
     for (const object of this.byDistance(position)) {
-      const keep = (budget -= object.info.lodCount) >= 0 || object.info.kind === "sky";
+      const keep =
+        (budget -= object.info.lodCount) >= 0 || object.info.kind === "sky";
       if (keep && object.evicted) {
         object.evicted = false;
         object.lod.visible = object.present;
@@ -178,7 +256,9 @@ export class World {
         void loadSplats(object.url).then((data) => {
           object.loading = false;
           if (!this.disposed && !object.evicted) {
-            object.splats = GpuArrays.fromData(this.renderer, data, { bundles: ["extSplats"] });
+            object.splats = GpuArrays.fromData(this.renderer, data, {
+              bundles: ["extSplats"],
+            });
             object.lod.visible = object.present;
           }
         });
@@ -202,7 +282,12 @@ export class World {
   // entities only translate), animated texture frames (R_TextureAnimation:
   // 10 Hz, the alternate sequence while the entity's frame is nonzero) and
   // submodel presence; whether what is drawn changed
-  update(game                                                                                      , alpha        )          {
+  update(
+    game 
+                                                                                
+                 ,
+    alpha        ,
+  )          {
     const inLevel = !!game?.inLevel;
     if (game && inLevel && game.curr.tick !== this.brushTick) {
       this.brushTick = game.curr.tick;
@@ -210,16 +295,24 @@ export class World {
       readBrushes(game.curr, this.brushCurr);
     }
     const s = 1 / this.file.unitsPerMeter;
-    const animFrame = Math.floor((inLevel ? game .time : performance.now() / 1000) * 10);
+    const animFrame = Math.floor(
+      (inLevel ? game .time : performance.now() / 1000) * 10,
+    );
     let changed = false;
     for (const object of this.objects) {
       const { info } = object;
-      const brush = info.submodel !== undefined && inLevel ? this.brushCurr.get(info.submodel) : undefined;
-      const present = info.submodel === undefined || !inLevel || brush !== undefined;
+      const brush =
+        info.submodel !== undefined && inLevel
+          ? this.brushCurr.get(info.submodel)
+          : undefined;
+      const present =
+        info.submodel === undefined || !inLevel || brush !== undefined;
       let shown = true;
       if (info.anim) {
         const alternate = (brush?.frame ?? 0) !== 0 && info.anim.hasAlternate;
-        shown = info.anim.alternate === alternate && animFrame % info.anim.total === info.anim.index;
+        shown =
+          info.anim.alternate === alternate &&
+          animFrame % info.anim.total === info.anim.index;
       }
       if (shown !== object.shown || present !== object.present) {
         changed = true;
@@ -235,7 +328,11 @@ export class World {
         const y = from.y + (brush.y - from.y) * alpha;
         const z = from.z + (brush.z - from.z) * alpha;
         object.matrixWorld.fromArray(info.matrixWorld);
-        object.matrixWorld.setPosition(info.matrixWorld[12] + x * s, info.matrixWorld[13] + z * s, info.matrixWorld[14] - y * s);
+        object.matrixWorld.setPosition(
+          info.matrixWorld[12] + x * s,
+          info.matrixWorld[13] + z * s,
+          info.matrixWorld[14] - y * s,
+        );
       }
     }
     return changed;
@@ -245,13 +342,22 @@ export class World {
   splatObjects()                   {
     const generator = this.lighting.generator;
     return this.objects.flatMap((object)                   => {
-      if (!object.splats || object.evicted || !object.shown || !object.present || !object.lod) {
+      if (
+        !object.splats ||
+        object.evicted ||
+        !object.shown ||
+        !object.present ||
+        !object.lod
+      ) {
         return [];
       }
       const made = this.selector.splatObject(object.lod, (list) => {
         object.drawn += 1;
         return SplatCollection.object({
-          generator, data: { source: object, indices: list.indices }, count: list.count, matrixWorld: object.matrixWorld,
+          generator,
+          data: { source: object, indices: list.indices },
+          count: list.count,
+          matrixWorld: object.matrixWorld,
           release: () => {
             object.drawn -= 1;
             this.free(object);
@@ -283,7 +389,12 @@ function readBrushes(snapshot             , into                         ) {
     const e = readEntity(snapshot, i, entityScratch);
     const name = snapshot.modelNames[e.model];
     if (e.flags & EntFlag.BRUSH && name?.[0] === "*") {
-      into.set(Number(name.slice(1)), { x: e.x, y: e.y, z: e.z, frame: e.frame });
+      into.set(Number(name.slice(1)), {
+        x: e.x,
+        y: e.y,
+        z: e.z,
+        frame: e.frame,
+      });
     }
   }
 }

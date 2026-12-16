@@ -157,7 +157,7 @@ splatRenderer.collection = new SplatCollection([/* other objects */]);</pre>
     <div class="cachegrid" id="cacheGrid"></div>
     <div id="compileLog"></div>
   </div>
-  <p>Programs are cached by generator, modifier, projection method, eye count, and backend. Only changes to these build new programs. Loading another file, using a new index list, moving an object, or changing blur, depth of field, or the drawn SH degree does not.</p>
+  <p>Programs are cached by generator, modifier, the projection method's program, eye count, and backend. Only changes to these build new programs. Methods an app defines that differ only in the draw share a program. Loading another file, using a new index list, moving an object, or changing blur, depth of field, or the drawn SH degree does not.</p>
   <p>Before each object's pass the renderer sets that object's uniforms: its transform, its params, and the generator context (the view origin and the object's transforms in its own space), which every generator receives as an argument. Three.js writes each pass's uniforms when the pass is encoded, so one program draws any number of objects, each with its own values: this is how spherical harmonics are seen from the right place for every object and every camera.</p>
   <p>Objects are not combined into one pass because each object binds its own textures, and a shader stage can bind at most 16. Combining many objects into one pass would require storing their data together in shared arrays (a splat atlas, like a texture atlas), which a generator could read in the future.</p>
   <p class="takeaway reveal"><b>Create generators once.</b> A generator is a program; its data is bound before each pass. A single <code>fromSplats({ remap: "indices" })</code> generator can draw every file of a layout through any index list. A new LoD subset is new data, not a new program.</p>
@@ -243,6 +243,7 @@ view.requestSort();</pre>
     <li>An order is applied as soon as it finishes, even if the collection has changed again during the sort. Waiting for an order that matches the current collection would never succeed while the collection changes faster than a sort completes.</li>
     <li>Newer means started later: <code>order.version</code> counts the view's sorts in the order they start.</li>
     <li>With more than one sort in flight (manual <code>view.sort()</code> calls on a pool of several workers), sorts can finish out of order. An order that finishes after the order of a later sort was applied is discarded. At most one finished order waits to be applied.</li>
+    <li>An empty collection has no sort to wait for. Setting one drops the view's applied order and the orders of its sorts in flight, so the view draws nothing from the next render on, and an order whose sort started earlier can no longer be applied.</li>
     <li><code>autoSort</code> keeps one sort in flight. Each new sort uses the latest collection and camera, so no worker time goes to orders that would be discarded.</li>
     <li><code>requestSort()</code> (on a view, or on the renderer for every view) asks for a new sort when something changed that <code>autoSort</code> can't detect, such as splats produced by a generator moving or a generator's uniform changing. With <code>autoSort: false</code> it is the only trigger. If a sort is in flight, the new sort starts when it finishes, because the running sort may have read its sort keys before the change.</li>
     <li>An app that renders on demand passes <code>onInvalidate</code>: it is called when an order is applied (and on <code>requestSort()</code>), so the app renders the frame that shows it.</li>
@@ -288,7 +289,7 @@ splatRenderer.collection = new SplatCollection([subset]);</pre>
     <li>To share an object's lifetime between collections, views, or renderers, use the same object in each. Its release runs after the last of them stops using it.</li>
     <li>Dispose renderers that are no longer needed (their views go with them). If a renderer is garbage-collected without <code>dispose()</code>, a warning is logged and its objects are released.</li>
   </ul>
-  <p class="takeaway reveal"><b>Backend difference:</b> on WebGPU only the current collections are live, so a release runs as soon as a collection is replaced. On WebGL2 the same code releases a few frames later, and a pool needs a few more index lists.</p>
+  <p class="takeaway reveal"><b>Backend difference:</b> on WebGPU only the current collections are live, so a release runs as soon as a collection is replaced. On WebGL2 the same code releases a few frames later, and a pool needs a few more index lists. Setting an empty collection releases at once on both, since nothing is left to draw or sort.</p>
   <p class="deeper">See also: <a href="ref/lifetimes.html#object-releases">Object releases</a></p>
 </section>
 

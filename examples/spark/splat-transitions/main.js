@@ -1,8 +1,5 @@
-// Spark's splat-transitions: four transition effects picked from a menu
-// (Spherical, Explosion, Flow, Morph), each a module in effects/ whose init
-// builds the effect in a group of its own. Spark's per-mesh world modifiers
-// become one generator per effect (js/worldEffect.js); scans load once and
-// are shared between effects.
+// Spark's splat-transitions: four transition effects picked from a menu. Spark's
+// per-mesh world modifiers become one generator per effect, from js/worldEffect.ts.
 import GUI from "lil-gui";
 import * as THREE from "three";
                                                    
@@ -11,22 +8,29 @@ import { asset } from "../js/assets.js";
 import { SplatModel, SplatSet } from "../js/objects.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { loadSplatFile,                 } from "../js/files.js";
-import { effectModel, worldEffectGenerator,                    } from "../js/worldEffect.js";
+import {
+  effectModel,
+  worldEffectGenerator,
+                     
+} from "../js/worldEffect.js";
 
                                                               
 
-// What an effect's init gets
                                 
                            
-                                                                
+                                                              
                                   
-                                                     
+                                          
                            
                                                                   
                      
-                                                                             
-                                                                                                                
-                                                   
+                                                                           
+        
+                    
+                        
+                                              
+                           
+                                         
                                               
  
 
@@ -40,14 +44,24 @@ const page = examplePage("splat-transitions");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 2000);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.01,
+  2000,
+);
 
-// createRenderer, sized to the window and added to the page; it follows
-// window resizes, the camera's aspect too (js/page.ts)
-const renderer = await windowRenderer(camera, { antialias: true, directCanvas: false, pixelRatio: devicePixelRatio });
+const renderer = await windowRenderer(camera, {
+  antialias: true,
+  directCanvas: false,
+  pixelRatio: devicePixelRatio,
+});
 
-// Only the Explosion effect enables them
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "spark-splat-transitions", settings: { moveSpeed: 3 } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { moveSpeed: 3 },
+});
 controls.enabled = false;
 
 const splats = new SplatSet({ renderer, scene, animate: true });
@@ -55,14 +69,21 @@ const splats = new SplatSet({ renderer, scene, animate: true });
 const loaded = new Map                             ();
 function loadScan(file        ) {
   if (!loaded.has(file)) {
-    loaded.set(file, loadSplatFile(renderer, asset(file), { onProgress: page.progress(file) }));
+    loaded.set(
+      file,
+      loadSplatFile(renderer, asset(file), { onProgress: page.progress(file) }),
+    );
   }
   return loaded.get(file) ;
 }
 
 function contextFor(group             )                {
   return {
-    renderer, camera, controls, group, loadScan,
+    renderer,
+    camera,
+    controls,
+    group,
+    loadScan,
     async scans(files, effect, perObject) {
       const generator = worldEffectGenerator(effect, { perObject });
       const scans = await Promise.all(files.map(loadScan));
@@ -115,7 +136,9 @@ async function show(name            ) {
   page.status("");
 }
 
-gui.add({ Effect: "Spherical" }, "Effect", Object.keys(EFFECTS)).onChange((name            ) => show(name));
+gui
+  .add({ Effect: "Spherical" }, "Effect", Object.keys(EFFECTS))
+  .onChange((name            ) => show(name));
 await show("Spherical");
 page.ready(renderer);
 

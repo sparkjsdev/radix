@@ -1,14 +1,20 @@
 // Time in the film: seconds, and the bars of the score (100 BPM, 4/4), so
 // cuts, captions and music line up. A shot is a span of bars with its own
-// scene and camera; the film draws the one under the playhead. The other
-// films (film2/, film3/) take their own tempo from tempo().
+// scene and camera; the film draws the one under the playhead. Other
+// scores, such as the fractal demo's tunes, take their tempo from tempo().
                                     
 
 // Beats and 4/4 bars at `bpm`, in seconds
 export function tempo(bpm        ) {
   const BEAT = 60 / bpm;
   const BAR = BEAT * 4;
-  return { BPM: bpm, BEAT, BAR, bars: (n        ) => n * BAR, beats: (n        ) => n * BEAT };
+  return {
+    BPM: bpm,
+    BEAT,
+    BAR,
+    bars: (n        ) => n * BAR,
+    beats: (n        ) => n * BEAT,
+  };
 }
 
 export const { BPM, BEAT, BAR, bars, beats } = tempo(100);
@@ -25,11 +31,14 @@ export const easeInOut = (t        ) => {
 };
 export const easeOut = (t        ) => 1 - (1 - clamp01(t)) ** 3;
 export const easeIn = (t        ) => clamp01(t) ** 3;
-export const expoOut = (t        ) => (t >= 1 ? 1 : 1 - 2 ** (-10 * clamp01(t)));
+export const expoOut = (t        ) =>
+  t >= 1 ? 1 : 1 - 2 ** (-10 * clamp01(t));
 // 0 -> 1 over [a, b]
-export const span = (t        , a        , b        ) => clamp01((t - a) / (b - a));
+export const span = (t        , a        , b        ) =>
+  clamp01((t - a) / (b - a));
 // Rises over [a, a + fade], holds, falls over [b - fade, b]
-export const window = (t        , a        , b        , fade        ) => Math.min(smooth((t - a) / fade), smooth((b - t) / fade));
+export const window = (t        , a        , b        , fade        ) =>
+  Math.min(smooth((t - a) / fade), smooth((b - t) / fade));
 
 // Deterministic randomness: one stream per seed
 export function random(seed        ) {

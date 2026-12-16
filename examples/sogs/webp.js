@@ -1,8 +1,4 @@
-// SOG images: WebP bytes into ImageBitmaps (decoded off the main thread),
-// and their exact RGBA bytes. A 2D canvas would premultiply alpha (SOG keeps
-// data there: the quaternion mode, 252 to 255), so the bytes are read back
-// through WebGL2, which uploads an ImageBitmap made without premultiplying
-// or color conversion as it is.
+// Pixels are read through WebGL2, as a 2D canvas would premultiply the alpha SOG uses for data
 
                          
                                 
@@ -10,8 +6,13 @@
                  
  
 
-export function decodeBitmap(bytes                         )                       {
-  return createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+export function decodeBitmap(
+  bytes                         ,
+)                       {
+  return createImageBitmap(new Blob([bytes], { type: "image/webp" }), {
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
 }
 
 let gl                                    ;
@@ -33,15 +34,33 @@ export function readPixels(bitmap             )         {
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.COLOR_ATTACHMENT0,
+    gl.TEXTURE_2D,
+    texture,
+    0,
+  );
   const rgba = new Uint8Array(width * height * 4);
   gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
   // Drop the image's storage until the next one
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA8,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    null,
+  );
   return { rgba, width, height };
 }
 
-export async function decodePixels(bytes                         )                  {
+export async function decodePixels(
+  bytes                         ,
+)                  {
   const bitmap = await decodeBitmap(bytes);
   try {
     return readPixels(bitmap);

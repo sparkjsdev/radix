@@ -1,7 +1,8 @@
-import * as THREE from "three";
-import { type CovSplatNode, type SplatNode } from "../gpu/splats.tsl";
-import { type TslNode } from "../gpu/tsl";
-import type { SplatForm } from "./projection.tsl";
+import * as THREE from "three/webgpu";
+import { type CovSplatNode, type SplatNode } from "../gpu/splats.tsl.js";
+import { type TslNode } from "../gpu/tsl.js";
+import type { SplatForm } from "./projection.tsl.js";
+/** Where a modifier runs: head space for "view", or the frame of a matrix read every render. */
 export type ModifierSpace = "view" | "world" | "object" | THREE.Matrix4;
 export interface TransformNodes {
     matrix: TslNode;

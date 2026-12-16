@@ -1,16 +1,16 @@
-import { type TransferableArrayData } from "../core/ArrayData";
-import type { CoordinateSystem } from "../core/axes";
-import { type SplatFormat, type SplatRequestInit, type SplatWriteOptions } from "../core/files";
-import type { Progress } from "../core/progress";
-import { type SortKeyBits } from "../core/sort";
-import { type ShTarget } from "../core/sh";
-import type { SplatTarget } from "../core/splats";
+import { type TransferableArrayData } from "../core/ArrayData.js";
+import type { CoordinateSystem } from "../core/axes.js";
+import { type SplatFormat, type SplatRequestInit, type SplatWriteOptions } from "../core/files.js";
+import type { Progress } from "../core/progress.js";
+import { type SortKeyBits } from "../core/sort.js";
+import { type ShTarget } from "../core/sh.js";
+import type { SplatTarget } from "../core/splats.js";
 interface Context {
     progress: Progress;
     signal: AbortSignal;
 }
 declare const handlers: {
-    loadSplats({ url, bytes, name, layout, encoding, sh, coordinateSystem, palette, request }: SplatTarget & {
+    loadSplats({ url, bytes, name, layout, encoding, sh, coordinateSystem, palette, request, }: SplatTarget & {
         url?: string;
         bytes?: Uint8Array<ArrayBuffer>;
         name?: string;
@@ -25,7 +25,7 @@ declare const handlers: {
         splats: TransferableArrayData;
         shPalette: TransferableArrayData | undefined;
     }>;
-    writeSplats({ data, shPalette, format, options }: {
+    writeSplats({ data, shPalette, format, options, }: {
         data: TransferableArrayData;
         shPalette?: TransferableArrayData;
         format: SplatFormat;
@@ -41,15 +41,15 @@ declare const handlers: {
         bytes: undefined;
         error: string;
     }>;
-    sortKeys({ keys, count, bits, ordering }: {
+    sortKeys({ keys, count, bits, ordering, }: {
         keys: Uint32Array<ArrayBuffer>;
         count: number;
         bits: SortKeyBits;
         ordering?: Uint32Array<ArrayBuffer>;
     }): {
-        keys: Uint32Array<ArrayBuffer>;
         ordering: Uint32Array<ArrayBuffer>;
         visible: number;
+        keys: Uint32Array<ArrayBuffer>;
     };
 };
 export type WorkerHandlers = typeof handlers;

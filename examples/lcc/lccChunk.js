@@ -12,8 +12,15 @@
               
  
 
-export async function decodeChunk(core             , bytes                         , name        , wantSh         )                        {
-  const data = (await core.SplatFiles.decode(bytes, { name, sh: wantSh ? "ext" : false })).splats                             ;
+export async function decodeChunk(
+  core             ,
+  bytes                         ,
+  name        ,
+  wantSh         ,
+)                        {
+  const data = (
+    await core.SplatFiles.decode(bytes, { name, sh: wantSh ? "ext" : false })
+  ).splats                             ;
   return { data, sh: core.Sh.find(data.bundles) !== undefined };
 }
 

@@ -1,10 +1,16 @@
-// What flows where: depths for the flow preview, the nodes an output depends
-// on, and probe graphs, which show one port's value as the splats' color.
+// The flow preview's depths and probe graphs, which show a port's value as color
 import {
-  boundaryNode, GROUP_OUTPUT, groupOf, splitPort, withGroups, type Graph, type GraphLevel, type NodeLookup,
+  boundaryNode,
+  GROUP_OUTPUT,
+  groupOf,
+  splitPort,
+  withGroups,
+  type Graph,
+  type GraphLevel,
+  type NodeLookup,
 } from "./fx/index.js";
 
-// Nodes feeding `ids`, themselves included
+// Nodes feeding ids, themselves included
 export function upstreamOf(level: GraphLevel, ids: string[]) {
   const into = new Map<string, string[]>();
   for (const link of level.links) {
@@ -23,8 +29,7 @@ export function upstreamOf(level: GraphLevel, ids: string[]) {
   return seen;
 }
 
-// Longest chain of links from a source to each node (0 for nodes nothing
-// feeds); a cycle stops counting where it closes
+// Longest chain of links into each node, 0 for sources. A cycle stops where it closes.
 export function depths(level: GraphLevel) {
   const into = new Map<string, string[]>();
   for (const link of level.links) {
@@ -42,7 +47,11 @@ export function depths(level: GraphLevel) {
       return 0;
     }
     visiting.add(id);
-    const d = Math.max(-1, ...(into.get(id) ?? []).filter((from) => level.nodes[from]).map(visit)) + 1;
+    const d =
+      Math.max(
+        -1,
+        ...(into.get(id) ?? []).filter((from) => level.nodes[from]).map(visit),
+      ) + 1;
     visiting.delete(id);
     depth.set(id, d);
     return d;
@@ -52,18 +61,28 @@ export function depths(level: GraphLevel) {
 }
 
 export function outputNodes(level: GraphLevel, registry: NodeLookup) {
-  return Object.keys(level.nodes).filter((id) => registry.get(level.nodes[id].type)?.output);
+  return Object.keys(level.nodes).filter(
+    (id) => registry.get(level.nodes[id].type)?.output,
+  );
 }
 
 // Where values end up at a level: the output node, or a group's outputs
 export function flowRoots(level: GraphLevel, registry: NodeLookup) {
-  return Object.keys(level.nodes).filter((id) => level.nodes[id].type === GROUP_OUTPUT || registry.get(level.nodes[id].type)?.output);
+  return Object.keys(level.nodes).filter(
+    (id) =>
+      level.nodes[id].type === GROUP_OUTPUT ||
+      registry.get(level.nodes[id].type)?.output,
+  );
 }
 
-// A port inside a group (reached through `path`, instance ids from the top)
-// wired out through every group on the way as a new output, so a probe can
-// read it at the top. The copy of the graph and the port there.
-export function exposePort(graph: Graph, registry: NodeLookup, path: string[], port: string): { graph: Graph; port: string } | undefined {
+// A copy of the graph with a port inside a group (path: instance ids from the
+// top) wired out through every group as a new output, so a probe can read it
+export function exposePort(
+  graph: Graph,
+  registry: NodeLookup,
+  path: string[],
+  port: string,
+): { graph: Graph; port: string } | undefined {
   if (path.length === 0) {
     return { graph, port };
   }
@@ -80,7 +99,9 @@ export function exposePort(graph: Graph, registry: NodeLookup, path: string[], p
     level = group;
   }
   const [node, output] = splitPort(port);
-  const type = withGroups(registry, copy.groups, names[names.length - 1]).get(level.nodes[node]?.type ?? "")?.outputs[output];
+  const type = withGroups(registry, copy.groups, names[names.length - 1]).get(
+    level.nodes[node]?.type ?? "",
+  )?.outputs[output];
   if (!type) {
     return undefined;
   }
@@ -92,23 +113,34 @@ export function exposePort(graph: Graph, registry: NodeLookup, path: string[], p
       name = `__probe${n}`;
     }
     group.outputs[name] = type;
-    group.links.push({ from: current, to: `${boundaryNode(group, GROUP_OUTPUT)}.${name}` });
+    group.links.push({
+      from: current,
+      to: `${boundaryNode(group, GROUP_OUTPUT)}.${name}`,
+    });
     current = `${path[i]}.${name}`;
   }
   return { graph: copy, port: current };
 }
 
-// Probe viewer: floats through a blue-purple-orange ramp (period 2, so
-// -1 and 1 match), vectors from [-1, 1] to [0, 1], bools green (true) or
-// red, colors as they are
-const RAMP = { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [0.5, 0.5, 0.5], d: [0.5, 0.25, 0] };
+// The float probe's ramp, of period 2 so -1 and 1 match
+const RAMP = {
+  a: [0.5, 0.5, 0.5],
+  b: [0.5, 0.5, 0.5],
+  c: [0.5, 0.5, 0.5],
+  d: [0.5, 0.25, 0],
+};
 
-// `graph` with `port` ("node.output" at the top) driving the output's rgb
-// instead; offset, scale and keep stay (a probed bool shows every splat)
-export function probeGraph(graph: Graph, registry: NodeLookup, port: string): Graph | undefined {
+// graph with port ("node.output" at the top) as the output's rgb. A probed bool
+// also shows every splat.
+export function probeGraph(
+  graph: Graph,
+  registry: NodeLookup,
+  port: string,
+): Graph | undefined {
   const lookup = withGroups(registry, graph.groups);
   const [node, output] = splitPort(port);
-  const type = graph.nodes[node] && lookup.get(graph.nodes[node].type)?.outputs[output];
+  const type =
+    graph.nodes[node] && lookup.get(graph.nodes[node].type)?.outputs[output];
   const outs = outputNodes(graph, lookup);
   if (!type || outs.length !== 1) {
     return undefined;
@@ -117,22 +149,35 @@ export function probeGraph(graph: Graph, registry: NodeLookup, port: string): Gr
   const probe = structuredClone(graph);
   probe.name = `${graph.name ?? "graph"} probe ${port}`;
   delete probe.params;
-  probe.links = probe.links.filter((link) => link.to !== `${out}.rgb` && !(type === "bool" && link.to === `${out}.keep`));
+  probe.links = probe.links.filter(
+    (link) =>
+      link.to !== `${out}.rgb` &&
+      !(type === "bool" && link.to === `${out}.keep`),
+  );
   const link = (from: string, to: string) => probe.links.push({ from, to });
   switch (type) {
     case "float":
-      probe.nodes.__probe = { type: "color.cosinePalette", inputs: structuredClone(RAMP) };
+      probe.nodes.__probe = {
+        type: "color.cosinePalette",
+        inputs: structuredClone(RAMP),
+      };
       link(port, "__probe.t");
       break;
     case "bool":
       probe.nodes.__probePick = { type: "math.select", inputs: { a: 0, b: 1 } };
-      probe.nodes.__probe = { type: "color.tint", inputs: { rgb: [1, 0.12, 0.18], color: [0.2, 1, 0.4], intensity: 1 } };
+      probe.nodes.__probe = {
+        type: "color.tint",
+        inputs: { rgb: [1, 0.12, 0.18], color: [0.2, 1, 0.4], intensity: 1 },
+      };
       link(port, "__probePick.condition");
       link("__probePick.value", "__probe.amount");
       break;
     case "vec3":
       probe.nodes.__probeHalf = { type: "math.vec3Scale", inputs: { s: 0.5 } };
-      probe.nodes.__probe = { type: "math.vec3Add", inputs: { b: [0.5, 0.5, 0.5] } };
+      probe.nodes.__probe = {
+        type: "math.vec3Add",
+        inputs: { b: [0.5, 0.5, 0.5] },
+      };
       link(port, "__probeHalf.v");
       link("__probeHalf.value", "__probe.a");
       break;

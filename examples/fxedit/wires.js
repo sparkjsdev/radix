@@ -1,17 +1,20 @@
-// Wire shapes: an exact bezier, or a rope (Verlet chain with gravity) that
-// sags and swings when its nodes move.
-
 export function bezierPath(x1        , y1        , x2        , y2        ) {
   // Backward wires (to a wrapped row) get short handles instead of wide loops
   const dy = Math.abs(y2 - y1);
-  const dx = x2 < x1 ? Math.min(140, 50 + dy * 0.2) : Math.max(36, Math.min(Math.abs(x2 - x1) * 0.5, 260), Math.min(120, dy * 0.4));
+  const dx =
+    x2 < x1
+      ? Math.min(140, 50 + dy * 0.2)
+      : Math.max(
+          36,
+          Math.min(Math.abs(x2 - x1) * 0.5, 260),
+          Math.min(120, dy * 0.4),
+        );
   return `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + dx).toFixed(1)} ${y1.toFixed(1)} ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
                           
 
-// A right-angle route drawn with rounded corners (the corner is the curve's
-// control point, so it bends toward the inside)
+// A right-angle route with rounded corners, each corner its curve's control point
 export function orthoPath(points     , radius = 12) {
   const f = (v        ) => v.toFixed(1);
   let d = `M${f(points[0][0])} ${f(points[0][1])}`;
@@ -42,8 +45,8 @@ export function orthoPath(points     , radius = 12) {
             
  
 
-// Drop repeated points and middle points of straight runs (a run that
-// doubles back keeps its turn, so a port's stub never merges into it)
+// Drops repeated points and the middles of straight runs. A run that doubles
+// back keeps its turn, so a port's stub never merges into it.
 function simplify(points     ) {
   const out      = [];
   for (const p of points) {
@@ -52,8 +55,15 @@ function simplify(points     ) {
       continue;
     }
     const o = out[out.length - 2];
-    const straight = o && q && ((Math.abs(o[0] - q[0]) < 0.5 && Math.abs(q[0] - p[0]) < 0.5) || (Math.abs(o[1] - q[1]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5));
-    if (straight && (q[0] - o[0]) * (p[0] - q[0]) + (q[1] - o[1]) * (p[1] - q[1]) > 0) {
+    const straight =
+      o &&
+      q &&
+      ((Math.abs(o[0] - q[0]) < 0.5 && Math.abs(q[0] - p[0]) < 0.5) ||
+        (Math.abs(o[1] - q[1]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5));
+    if (
+      straight &&
+      (q[0] - o[0]) * (p[0] - q[0]) + (q[1] - o[1]) * (p[1] - q[1]) > 0
+    ) {
       out[out.length - 1] = p;
       continue;
     }
@@ -74,8 +84,7 @@ function reversals(route     ) {
   return count;
 }
 
-// Whether a route leaves output a to the right and enters input b from the
-// left, level, before its first and after its last turn
+// Whether a route leaves a rightward and enters b from the left, level, without doubling back
 export function routeOk(route     , a   , b   , stub = 6) {
   const n = route.length;
   if (n < 2) {
@@ -86,15 +95,24 @@ export function routeOk(route     , a   , b   , stub = 6) {
   }
   const first = route[1];
   const last = route[n - 2];
-  return Math.abs(first[1] - a[1]) < 1 && first[0] >= a[0] + stub && Math.abs(last[1] - b[1]) < 1 && last[0] <= b[0] - stub && reversals(route) === 0;
+  return (
+    Math.abs(first[1] - a[1]) < 1 &&
+    first[0] >= a[0] + stub &&
+    Math.abs(last[1] - b[1]) < 1 &&
+    last[0] <= b[0] - stub &&
+    reversals(route) === 0
+  );
 }
 
-// A right-angle route from output a (leaving right) to input b (entering
-// from the left) around the nodes: a few candidates (through a gap between
-// columns, or out, along a clear row channel and back), scored by nodes
-// crossed, then bends, then length. Cheap enough to run per wire as nodes
-// come to rest.
-export function orthoRoute(a   , b   , obstacles            , ends                  , stub = 16)      {
+// A right-angle route from a to b around the nodes: the best of a few
+// candidates by nodes crossed, then bends, then length
+export function orthoRoute(
+  a   ,
+  b   ,
+  obstacles            ,
+  ends                  ,
+  stub = 16,
+)      {
   const out = a[0] + stub;
   const into = b[0] - stub;
   const candidates        = [];
@@ -114,10 +132,11 @@ export function orthoRoute(a   , b   , obstacles            , ends              
     ys.add(o.y - stub);
     ys.add(o.y + o.h + stub);
   }
-  ys.forEach((y) => candidates.push([a, [out, a[1]], [out, y], [into, y], [into, b[1]], b]));
+  ys.forEach((y) =>
+    candidates.push([a, [out, a[1]], [out, y], [into, y], [into, b[1]], b]),
+  );
 
-  // Axis-aligned segment against the nodes (the first and last segments,
-  // which head away from their ports, may touch their own node)
+  // Nodes crossed. The first and last segments may touch their own node.
   const hits = (route     ) => {
     let count = 0;
     for (let i = 0; i < route.length - 1; i += 1) {
@@ -127,10 +146,18 @@ export function orthoRoute(a   , b   , obstacles            , ends              
       const y0 = Math.min(p[1], q[1]);
       const y1 = Math.max(p[1], q[1]);
       for (const o of obstacles) {
-        if ((i === 0 && o.id === ends[0]) || (i === route.length - 2 && o.id === ends[1])) {
+        if (
+          (i === 0 && o.id === ends[0]) ||
+          (i === route.length - 2 && o.id === ends[1])
+        ) {
           continue;
         }
-        if (x1 > o.x - 2 && x0 < o.x + o.w + 2 && y1 > o.y - 2 && y0 < o.y + o.h + 2) {
+        if (
+          x1 > o.x - 2 &&
+          x0 < o.x + o.w + 2 &&
+          y1 > o.y - 2 &&
+          y0 < o.y + o.h + 2
+        ) {
           count += 1;
         }
       }
@@ -143,9 +170,15 @@ export function orthoRoute(a   , b   , obstacles            , ends              
     const route = simplify(candidate);
     let length = 0;
     for (let i = 0; i < route.length - 1; i += 1) {
-      length += Math.abs(route[i + 1][0] - route[i][0]) + Math.abs(route[i + 1][1] - route[i][1]);
+      length +=
+        Math.abs(route[i + 1][0] - route[i][0]) +
+        Math.abs(route[i + 1][1] - route[i][1]);
     }
-    const score = hits(route) * 10000 + reversals(route) * 5000 + (route.length - 2) * 60 + length;
+    const score =
+      hits(route) * 10000 +
+      reversals(route) * 5000 +
+      (route.length - 2) * 60 +
+      length;
     if (score < bestScore) {
       best = route;
       bestScore = score;
@@ -154,8 +187,7 @@ export function orthoRoute(a   , b   , obstacles            , ends              
   return best;
 }
 
-// A stored route with its ends moved onto the ports' current positions,
-// keeping the first and last segments level
+// A stored route with its ends moved to the ports, its first and last segments kept level
 export function fitRoute(route     , a   , b   )      {
   const points = route.map((p) => [p[0], p[1]]     );
   if (points.length > 2 && Math.abs(points[1][1] - points[0][1]) < 1) {
@@ -193,8 +225,8 @@ export class Rope {
     }
   }
 
-  // Ends at the ports, the second and second-last points just outside them
-  // so the rope leaves and enters sideways; true while it still moves
+  // The second and second-last points sit just outside the ports so the rope
+  // leaves and enters sideways. True while it moves.
   step(dt        , x1        , y1        , x2        , y2        ) {
     const p = this.points;
     const n = SEGMENTS;
@@ -219,7 +251,8 @@ export class Rope {
       pin(p[1], x1 + reach, y1);
       pin(p[n - 1], x2 - reach, y2);
       pin(p[n], x2, y2);
-      const length = (Math.hypot(x2 - x1 - 2 * reach, y2 - y1) * SLACK + 12) / (n - 2);
+      const length =
+        (Math.hypot(x2 - x1 - 2 * reach, y2 - y1) * SLACK + 12) / (n - 2);
       for (let iteration = 0; iteration < 10; iteration += 1) {
         for (let i = 1; i < n - 1; i += 1) {
           const a = p[i];

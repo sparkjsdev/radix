@@ -16,7 +16,14 @@ export const NODE_STRIDE = 5;
 // Half floats: native Float16Array where it exists, else a truncating JS path
 const f32 = new Float32Array(1);
 const u32 = new Uint32Array(f32.buffer);
-const Float16 = (globalThis                                                                                               ).Float16Array;
+const Float16 = (
+  globalThis     
+                                            
+                              
+                          
+      
+   
+).Float16Array;
 const f16 = Float16 ? new Float16(1) : undefined;
 const u16 = new Uint16Array(f16?.buffer ?? new ArrayBuffer(2));
 
@@ -77,14 +84,27 @@ function fromHalf(h        )         {
 // relative to an opaque one, against the reference sqrt(8) std devs
 const LOD_REFERENCE_STD_DEV = Math.sqrt(8);
 
-function lodSize(scaleX        , scaleY        , scaleZ        , opacity        ) {
-  const expansion = opacity <= 1 ? 1 : 1 + (0.7 * (Math.min(opacity * 4 - 3, 5) - 1)) / LOD_REFERENCE_STD_DEV;
+function lodSize(
+  scaleX        ,
+  scaleY        ,
+  scaleZ        ,
+  opacity        ,
+) {
+  const expansion =
+    opacity <= 1
+      ? 1
+      : 1 + (0.7 * (Math.min(opacity * 4 - 3, 5) - 1)) / LOD_REFERENCE_STD_DEV;
   return 2 * expansion * ((scaleX + scaleY + scaleZ) / 3);
 }
 
 // The node array of `count` splats from Radix's ext words (extA, extB:
 // uint32x4) and tree (node: uint32x2, child count and first child)
-export function buildNodes(extA             , extB             , tree             , count        )                           {
+export function buildNodes(
+  extA             ,
+  extB             ,
+  tree             ,
+  count        ,
+)                           {
   const nodes = new Uint32Array(count * NODE_STRIDE);
   for (let i = 0; i < count; i += 1) {
     const i4 = i * 4;
@@ -98,7 +118,8 @@ export function buildNodes(extA             , extB             , tree           
       Math.exp(fromHalf(extB[i4 + 2] & 0xffff)),
       (extA[i4 + 3] >>> 24) / 128,
     );
-    nodes[i5 + 3] = ((tree[i * 2] & 0xffff) | (toHalf(Math.log(size)) << 16)) >>> 0;
+    nodes[i5 + 3] =
+      ((tree[i * 2] & 0xffff) | (toHalf(Math.log(size)) << 16)) >>> 0;
     nodes[i5 + 4] = tree[i * 2 + 1];
   }
   return nodes;
@@ -135,7 +156,11 @@ let stack = new Uint32Array(1024);
 // The selection of one tree, appended to `out` (traverseLodData); returns
 // the nodes whose size was considered (the root and every expanded node's
 // children)
-export function selectLod(nodes             , { origin, facing, minDot, sizeLimit }               , out           )         {
+export function selectLod(
+  nodes             ,
+  { origin, facing, minDot, sizeLimit }               ,
+  out           ,
+)         {
   const f = new Float32Array(nodes.buffer, nodes.byteOffset, nodes.length);
   const [ox, oy, oz] = origin;
   const [fx, fy, fz] = facing;
@@ -191,7 +216,15 @@ export function selectLod(nodes             , { origin, facing, minDot, sizeLimi
 // size * max(cos, minDot) / distance, the measure selectLod compares, or -1
 // when the node is within sizeLimit (decided by selectLod's own test, so a
 // budget that is not reached selects exactly what selectLod does)
-function weightedSize(nodes             , f              , index        , origin      , facing      , dotFloor        , sizeLimit        ) {
+function weightedSize(
+  nodes             ,
+  f              ,
+  index        ,
+  origin      ,
+  facing      ,
+  dotFloor        ,
+  sizeLimit        ,
+) {
   const offset = index * NODE_STRIDE;
   const x = f[offset] - origin[0];
   const y = f[offset + 1] - origin[1];
@@ -201,7 +234,9 @@ function weightedSize(nodes             , f              , index        , origin
   const size = Math.exp(fromHalf(nodes[offset + 3] >>> 16));
   const floored = dot <= 0 || dot * dot <= dotFloor * dotFloor * d2;
   const weighted = size * dotFloor;
-  const within = floored ? weighted * weighted <= sizeLimit * sizeLimit * d2 : size * dot <= sizeLimit * d2;
+  const within = floored
+    ? weighted * weighted <= sizeLimit * sizeLimit * d2
+    : size * dot <= sizeLimit * d2;
   if (within) {
     return -1;
   }
@@ -287,9 +322,20 @@ const pair = new Uint32Array(2);
 // every node is within sizeLimit (then each tree's selection is exactly
 // selectLod's) or refining the next one would take the total past
 // `budget`. Appends to outs[i] for tree i and returns the nodes considered.
-export function selectLodBudget(trees                       , { minDot, sizeLimit, budget }                                                       , outs             )         {
+export function selectLodBudget(
+  trees                       ,
+  {
+    minDot,
+    sizeLimit,
+    budget,
+  }                                                       ,
+  outs             ,
+)         {
   const dotFloor = Math.max(minDot, 0);
-  const floats = trees.map(({ nodes }) => new Float32Array(nodes.buffer, nodes.byteOffset, nodes.length));
+  const floats = trees.map(
+    ({ nodes }) =>
+      new Float32Array(nodes.buffer, nodes.byteOffset, nodes.length),
+  );
   queue.clear();
   let total = 0;
   let visited = 0;
@@ -302,11 +348,21 @@ export function selectLodBudget(trees                       , { minDot, sizeLimi
       outs[t].push(index);
       return;
     }
-    const key = weightedSize(nodes, floats[t], index, origin, facing, dotFloor, sizeLimit);
+    const key = weightedSize(
+      nodes,
+      floats[t],
+      index,
+      origin,
+      facing,
+      dotFloor,
+      sizeLimit,
+    );
     if (key < 0) {
       outs[t].push(index);
     } else {
-      const bucket = Math.floor(Math.log2(key / sizeLimit) * BUCKETS_PER_OCTAVE);
+      const bucket = Math.floor(
+        Math.log2(key / sizeLimit) * BUCKETS_PER_OCTAVE,
+      );
       queue.push(Math.max(0, Math.min(BUCKETS - 1, bucket)), t, index);
     }
   };

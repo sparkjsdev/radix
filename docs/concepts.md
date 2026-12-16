@@ -31,11 +31,11 @@ Definitions of the terms the other pages use, in the order they come up. Each en
 - **Viewpoint** and **view** (`SplatView`): one place a renderer is drawn from, usually one camera. A view holds the settings that differ for that viewpoint and, with the CPU sort, that viewpoint's order. [views.md](views.md)
 - **View key**: the key a renderer stores a view under: the camera by default, or any value from `viewKey(camera)`. [views.md](views.md#view-keys)
 - **Head** and **eyes**: the head is the camera in mono, or the XR rig's pose in stereo; each eye is one image drawn. Splats are projected once from the head, with a small part per eye. [xr.md](xr.md)
-- **Method** (`ProjectionMethod`): one of four ways to rasterize a splat: `ewa`, `3dgut`, `htgs`, and `raygs`. [projection.md](projection.md#methods)
+- **Method** (`ProjectionMethod`): the way a renderer rasterizes splats: one of the four built in (`ewa`, `3dgut`, `htgs`, and `raygs`), or a projection the app registers under a name with `SplatProjection.define`. [projection.md](projection.md#methods)
 - **Projection**: the pass that turns each splat into a few 32-bit **words** (what the draw needs to place and shade its quad) plus a sort key. It runs in compute on WebGPU and as a fragment pass on WebGL2. [projection.md](projection.md)
 - **Params**: plain values that tune the projection and the draw (`blurAmount`, `maxStdDev`, ...). View params are shared by everything one render draws; object params can differ per object. [params.md](params.md)
 - **Modifier**: a TSL function applied to every splat a renderer draws, in view, world, or object space, or in the frame of a matrix. [generators.md](generators.md#modifiers)
-- **Program cache**: compiled projection programs, one per generator, modifier, method, eye count, and backend, shared by every renderer. [generators.md](generators.md#the-program-cache)
+- **Program cache**: compiled projection programs, one per generator, modifier, method's program, eye count, and backend, shared by every renderer. [generators.md](generators.md#the-program-cache)
 
 ## Sorting
 

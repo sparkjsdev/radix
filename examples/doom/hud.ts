@@ -13,7 +13,18 @@
 // into the world renderer, posed at the view following ended at.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { ArrayData, GpuArrayReader, GpuArrays, GpuSplats, SplatCollection, SplatRenderer, TSL, defineBundle, type AnySplatObject, type SplatGenerator } from "@sparkjsdev/radix";
+import {
+  ArrayData,
+  GpuArrayReader,
+  GpuArrays,
+  GpuSplats,
+  SplatCollection,
+  SplatRenderer,
+  TSL,
+  defineBundle,
+  type AnySplatObject,
+  type SplatGenerator,
+} from "@sparkjsdev/radix";
 import type { DoomGame } from "./game.js";
 import type { DoomLighting } from "./lighting.js";
 import { FF_FRAMEMASK, FF_FULLBRIGHT, PLAYER } from "./sim/DoomSim.js";
@@ -64,20 +75,35 @@ const PW_IRONFEET = 3;
 class FrameSplats {
   readonly generator: SplatGenerator<{ rgba: GpuArrays }>;
   readonly rgba: GpuArrays;
-  private readonly data = new ArrayData({ count: SCREEN_WIDTH * SCREEN_HEIGHT }).addBundle("rgba", RGBA);
+  private readonly data = new ArrayData({
+    count: SCREEN_WIDTH * SCREEN_HEIGHT,
+  }).addBundle("rgba", RGBA);
   private made = new Map<THREE.Matrix4, AnySplatObject>();
   private mask = 0;
 
   constructor(renderer: WebGPURenderer) {
-    this.rgba = new GpuArrays({ renderer, bundles: { rgba: RGBA }, capacity: SCREEN_WIDTH * SCREEN_HEIGHT });
+    this.rgba = new GpuArrays({
+      renderer,
+      bundles: { rgba: RGBA },
+      capacity: SCREEN_WIDTH * SCREEN_HEIGHT,
+    });
     const reader = new GpuArrayReader(RGBA);
     const width = uniform(SCREEN_WIDTH, "uint");
     this.generator = {
       generateSplat: (i) => {
         const color = reader.load("rgba", i).toVar();
         const col = float(i.mod(width)).add(0.5);
-        const row = float(SCREEN_HEIGHT).sub(float(i.div(width))).sub(0.5);
-        return GpuSplats.Splat(vec3(col, row, 0), vec3(PIXEL_RADIUS, PIXEL_RADIUS, PIXEL_RADIUS * 0.1), vec4(0, 0, 0, 1), color.xyz, color.w, uint(i));
+        const row = float(SCREEN_HEIGHT)
+          .sub(float(i.div(width)))
+          .sub(0.5);
+        return GpuSplats.Splat(
+          vec3(col, row, 0),
+          vec3(PIXEL_RADIUS, PIXEL_RADIUS, PIXEL_RADIUS * 0.1),
+          vec4(0, 0, 0, 1),
+          color.xyz,
+          color.w,
+          uint(i),
+        );
       },
       bind: ({ rgba }) => reader.bind(rgba, "rgba"),
     };
@@ -101,7 +127,12 @@ class FrameSplats {
   object(matrixWorld: THREE.Matrix4) {
     let object = this.made.get(matrixWorld);
     if (!object) {
-      object = SplatCollection.object({ generator: this.generator, data: { rgba: this.rgba }, count: SCREEN_WIDTH * SCREEN_HEIGHT, matrixWorld });
+      object = SplatCollection.object({
+        generator: this.generator,
+        data: { rgba: this.rgba },
+        count: SCREEN_WIDTH * SCREEN_HEIGHT,
+        matrixWorld,
+      });
       this.made.set(matrixWorld, object);
     }
     return object;
@@ -135,12 +166,26 @@ export class DoomHud {
   private readonly hint: HTMLDivElement;
   private hintText?: string;
 
-  constructor(game: DoomGame, renderer: WebGPURenderer, lighting: DoomLighting, atlas: SpriteAtlas, sortMode: "gpu" | "cpu") {
+  constructor(
+    game: DoomGame,
+    renderer: WebGPURenderer,
+    lighting: DoomLighting,
+    atlas: SpriteAtlas,
+    sortMode: "gpu" | "cpu",
+  ) {
     this.game = game;
     this.renderer = renderer;
     this.frameSplats = new FrameSplats(renderer);
-    this.weapon = [new SpriteObject(lighting, atlas), new SpriteObject(lighting, atlas)];
-    this.splatRenderer = new SplatRenderer({ renderer, sortMode, autoSort: false, viewKey: () => "hud" });
+    this.weapon = [
+      new SpriteObject(lighting, atlas),
+      new SpriteObject(lighting, atlas),
+    ];
+    this.splatRenderer = new SplatRenderer({
+      renderer,
+      sortMode,
+      autoSort: false,
+      viewKey: () => "hud",
+    });
     // Made now: with autoSort off a view made at its first render never sorts
     // unless asked, and requestSort() only reaches views that exist
     this.splatRenderer.viewFor("hud");
@@ -153,12 +198,15 @@ export class DoomHud {
     this.frameCanvas.width = SCREEN_WIDTH;
     this.frameCanvas.height = SCREEN_HEIGHT;
     this.tint = document.createElement("div");
-    this.tint.style.cssText = "position:absolute;inset:0;background:transparent;";
+    this.tint.style.cssText =
+      "position:absolute;inset:0;background:transparent;";
     this.overlay = document.createElement("canvas");
-    this.overlay.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;";
+    this.overlay.style.cssText =
+      "position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;";
     this.hint = document.createElement("div");
-    this.hint.style.cssText = "position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:6px 12px;"
-      + "background:rgba(0,0,0,0.6);border-radius:3px;color:white;font:15px monospace;text-shadow:0 1px 2px black;white-space:pre;";
+    this.hint.style.cssText =
+      "position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:6px 12px;" +
+      "background:rgba(0,0,0,0.6);border-radius:3px;color:white;font:15px monospace;text-shadow:0 1px 2px black;white-space:pre;";
     this.root.append(this.tint, this.overlay, this.hint);
     addEventListener("resize", () => this.resize());
     this.resize();
@@ -177,7 +225,12 @@ export class DoomHud {
   // Per frame, after the game update: `alpha` interpolates the weapon bob,
   // `view` is the frozen view in free fly (undefined while following),
   // `projection` the main camera (copied for the overlay camera)
-  update(alpha: number, view: THREE.Matrix4 | undefined, rect: ViewRect, projection: THREE.PerspectiveCamera) {
+  update(
+    alpha: number,
+    view: THREE.Matrix4 | undefined,
+    rect: ViewRect,
+    projection: THREE.PerspectiveCamera,
+  ) {
     const { game } = this;
     if (game.frame && game.frameVersion !== this.drawnVersion) {
       this.drawnVersion = game.frameVersion;
@@ -194,13 +247,22 @@ export class DoomHud {
     this.following = !view;
     const distance = view ? FRAME_DISTANCE_WORLD : FRAME_DISTANCE_OVERLAY;
     const pixel = (2 * distance * TAN_HALF_FOV) / rect.width;
-    this.frameLocal.makeTranslation(0, 0, -distance)
+    this.frameLocal
+      .makeTranslation(0, 0, -distance)
       .multiply(scratch.makeScale(pixel, pixel, pixel))
-      .multiply(scratch2.makeTranslation(-(rect.x + rect.width / 2), -(SCREEN_HEIGHT - (rect.y + rect.height / 2)), 0));
+      .multiply(
+        scratch2.makeTranslation(
+          -(rect.x + rect.width / 2),
+          -(SCREEN_HEIGHT - (rect.y + rect.height / 2)),
+          0,
+        ),
+      );
     this.updateWeapon(alpha);
     if (view) {
       this.frameWorld.multiplyMatrices(view, this.frameLocal);
-      this.weapon.forEach((sprite, i) => this.weaponWorld[i].multiplyMatrices(view, sprite.matrix));
+      this.weapon.forEach((sprite, i) =>
+        this.weaponWorld[i].multiplyMatrices(view, sprite.matrix),
+      );
     }
     this.updateTint();
     this.updateHint();
@@ -227,10 +289,16 @@ export class DoomHud {
   private objects(): AnySplatObject[] {
     const out: AnySplatObject[] = [];
     if (this.frameMode === "splats" && this.game.frame) {
-      out.push(this.frameSplats.object(this.following ? this.frameLocal : this.frameWorld));
+      out.push(
+        this.frameSplats.object(
+          this.following ? this.frameLocal : this.frameWorld,
+        ),
+      );
     }
     this.weapon.forEach((sprite, i) => {
-      const object = sprite.object(this.following ? sprite.matrix : this.weaponWorld[i]);
+      const object = sprite.object(
+        this.following ? sprite.matrix : this.weaponWorld[i],
+      );
       if (object) {
         out.push(object);
       }
@@ -241,12 +309,17 @@ export class DoomHud {
   // A new collection (and a sort) only when the objects change
   private updateCollection() {
     const objects = this.objects();
-    if (objects.length === this.shown.length && objects.every((object, i) => object === this.shown[i])) {
+    if (
+      objects.length === this.shown.length &&
+      objects.every((object, i) => object === this.shown[i])
+    ) {
       return;
     }
     this.shown = objects;
     this.version += 1;
-    this.splatRenderer.collection = this.following ? new SplatCollection(objects) : SplatCollection.EMPTY;
+    this.splatRenderer.collection = this.following
+      ? new SplatCollection(objects)
+      : SplatCollection.EMPTY;
     this.splatRenderer.requestSort();
   }
 
@@ -268,7 +341,10 @@ export class DoomHud {
       const rawFrame = p[base + 1];
       const atlas = sprite.atlas;
       const name = atlas.spriteNames[index];
-      const view = show && index >= 0 && rawFrame >= 0 && name ? atlas.view(name, rawFrame & FF_FRAMEMASK, 0) : undefined;
+      const view =
+        show && index >= 0 && rawFrame >= 0 && name
+          ? atlas.view(name, rawFrame & FF_FRAMEMASK, 0)
+          : undefined;
       sprite.view = view;
       if (!view) {
         return;
@@ -279,14 +355,22 @@ export class DoomHud {
       sprite.light.fuzz = fuzz;
       let sx = p[base + 2] / 65536;
       let sy = p[base + 3] / 65536;
-      if (game.prev.hasPlayer && q[base] === index && q[base + 1] === rawFrame) {
+      if (
+        game.prev.hasPlayer &&
+        q[base] === index &&
+        q[base + 1] === rawFrame
+      ) {
         sx = q[base + 2] / 65536 + (sx - q[base + 2] / 65536) * alpha;
         sy = q[base + 3] / 65536 + (sy - q[base + 3] / 65536) * alpha;
       }
       sy += view.lift;
       const pixel = WEAPON_DISTANCE / 160;
       sprite.matrix.compose(
-        position.set((sx - SCREEN_WIDTH / 2) * pixel, (SCREEN_HEIGHT / 2 - sy) * pixel, -WEAPON_DISTANCE),
+        position.set(
+          (sx - SCREEN_WIDTH / 2) * pixel,
+          (SCREEN_HEIGHT / 2 - sy) * pixel,
+          -WEAPON_DISTANCE,
+        ),
         identity,
         scale.setScalar(WEAPON_SCALE),
       );
@@ -313,7 +397,17 @@ export class DoomHud {
       height = this.overlay.height;
       width = height * DISPLAY_ASPECT;
     }
-    ctx.drawImage(this.frameCanvas, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, (this.overlay.width - width) / 2, (this.overlay.height - height) / 2, width, height);
+    ctx.drawImage(
+      this.frameCanvas,
+      0,
+      0,
+      SCREEN_WIDTH,
+      SCREEN_HEIGHT,
+      (this.overlay.width - width) / 2,
+      (this.overlay.height - height) / 2,
+      width,
+      height,
+    );
   }
 
   // Redraw the current frame (after a frame mode switch)
@@ -336,9 +430,11 @@ export class DoomHud {
         const pal = Math.min((cnt + 7) >> 3, NUMREDPALS - 1) + STARTREDPALS;
         css = `rgba(255, 0, 0, ${((pal - STARTREDPALS + 1) / (NUMREDPALS + 1)).toFixed(3)})`;
       } else if (p[PLAYER.BONUSCOUNT]) {
-        const pal = Math.min((p[PLAYER.BONUSCOUNT] + 7) >> 3, NUMBONUSPALS - 1) + STARTBONUSPALS;
+        const pal =
+          Math.min((p[PLAYER.BONUSCOUNT] + 7) >> 3, NUMBONUSPALS - 1) +
+          STARTBONUSPALS;
         css = `rgba(215, 186, 69, ${((pal - STARTBONUSPALS + 1) / (NUMBONUSPALS + 4)).toFixed(3)})`;
-      } else if (ironfeet > 4 * 32 || (ironfeet & 8)) {
+      } else if (ironfeet > 4 * 32 || ironfeet & 8) {
         css = `rgba(0, 255, 0, ${RADIATIONPAL / 100})`;
       }
     }
@@ -353,7 +449,8 @@ export class DoomHud {
     if (game.holdPaused) {
       text = "";
     } else if (!game.started) {
-      text = "Click to capture the mouse (enables sound)   \\: pause / free fly";
+      text =
+        "Click to capture the mouse (enables sound)   \\: pause / free fly";
     } else if (!game.mouseCaptured) {
       text = game.captureRetry
         ? "the browser needs a moment after Esc; click again to capture the mouse"
@@ -363,7 +460,8 @@ export class DoomHud {
             ? "Doom menu: arrows/Enter/Backspace, Esc closes  -  click to capture the mouse"
             : "click to capture the mouse   \\: pause / free fly";
     } else if (game.userPaused) {
-      text = "PAUSED  -  free fly: WASD + mouse, shift run, ctrl slow   \\: play   Esc: release the mouse";
+      text =
+        "PAUSED  -  free fly: WASD + mouse, shift run, ctrl slow   \\: play   Esc: release the mouse";
     }
     if (text !== this.hintText) {
       this.hintText = text;
@@ -391,17 +489,21 @@ export class LoadingPanel {
 
   constructor() {
     this.root = document.createElement("div");
-    this.root.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:340px;"
-      + "padding:14px 18px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.25);border-radius:4px;"
-      + "color:white;font:14px monospace;text-shadow:0 1px 2px black;pointer-events:none;display:none;z-index:10;";
+    this.root.style.cssText =
+      "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:340px;" +
+      "padding:14px 18px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.25);border-radius:4px;" +
+      "color:white;font:14px monospace;text-shadow:0 1px 2px black;pointer-events:none;display:none;z-index:10;";
     this.title = document.createElement("div");
     this.title.style.cssText = "font-size:16px;margin-bottom:8px;";
     this.detail = document.createElement("div");
-    this.detail.style.cssText = "opacity:0.85;margin-bottom:8px;white-space:pre-wrap;";
+    this.detail.style.cssText =
+      "opacity:0.85;margin-bottom:8px;white-space:pre-wrap;";
     this.bar = document.createElement("div");
-    this.bar.style.cssText = "height:8px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;";
+    this.bar.style.cssText =
+      "height:8px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;";
     this.fill = document.createElement("div");
-    this.fill.style.cssText = "height:100%;width:0%;background:#c33;transition:width 0.15s linear;";
+    this.fill.style.cssText =
+      "height:100%;width:0%;background:#c33;transition:width 0.15s linear;";
     this.bar.appendChild(this.fill);
     this.root.append(this.title, this.detail, this.bar);
     document.body.appendChild(this.root);

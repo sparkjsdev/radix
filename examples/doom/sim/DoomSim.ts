@@ -161,7 +161,14 @@ export interface BspArray {
 // Callbacks the sound/music modules in i_radixsound.c invoke through EM_JS.
 // Pointers refer to the module heap and are only valid during the call.
 export interface RadixAudioHooks {
-  sfxStart?(channel: number, lumpnum: number, ptr: number, len: number, vol: number, sep: number): number;
+  sfxStart?(
+    channel: number,
+    lumpnum: number,
+    ptr: number,
+    len: number,
+    vol: number,
+    sep: number,
+  ): number;
   sfxUpdate?(channel: number, vol: number, sep: number): void;
   sfxStop?(channel: number): void;
   sfxIsPlaying?(channel: number): boolean;
@@ -232,7 +239,9 @@ export interface DoomModuleOptions {
   locateFile?: (path: string, prefix: string) => string;
 }
 
-export type CreateDoomModule = (options?: DoomModuleOptions) => Promise<DoomModule>;
+export type CreateDoomModule = (
+  options?: DoomModuleOptions,
+) => Promise<DoomModule>;
 
 export interface SimSnapshot {
   // Wall-clock time (performance.now) when this snapshot was taken.
@@ -317,7 +326,11 @@ export class DoomSim {
     this.sideStride = module._radix_side_stride();
     this.mobjStride = module._radix_mobj_stride();
     this.bspPtr = module._malloc(module._radix_bsp_array_count() * 3 * 4);
-    if (this.sectorStride !== SECTOR.STRIDE || this.sideStride !== SIDE.STRIDE || this.mobjStride !== MOBJ.STRIDE) {
+    if (
+      this.sectorStride !== SECTOR.STRIDE ||
+      this.sideStride !== SIDE.STRIDE ||
+      this.mobjStride !== MOBJ.STRIDE
+    ) {
       throw new Error("doom.wasm snapshot layout does not match DoomSim.ts");
     }
     this.prev = this.makeSnapshot();
@@ -327,13 +340,17 @@ export class DoomSim {
 
   static async create(options: DoomSimOptions): Promise<DoomSim> {
     const wadName = options.wadName ?? "doom1.wad";
-    const factoryModule = (await import(/* @vite-ignore */ options.moduleUrl)) as { default: CreateDoomModule };
-    const wasmUrl = options.wasmUrl ?? new URL("doom.wasm", options.moduleUrl).href;
+    const factoryModule = (await import(
+      /* @vite-ignore */ options.moduleUrl
+    )) as { default: CreateDoomModule };
+    const wasmUrl =
+      options.wasmUrl ?? new URL("doom.wasm", options.moduleUrl).href;
 
     const module = await factoryModule.default({
       print: options.print ?? (() => {}),
       printErr: options.printErr ?? ((text) => console.warn("[doom]", text)),
-      locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasmUrl : prefix + path),
+      locateFile: (path, prefix) =>
+        path.endsWith(".wasm") ? wasmUrl : prefix + path,
       preRun: [
         (m) => {
           m.FS.mkdir("/doom");
@@ -354,7 +371,9 @@ export class DoomSim {
       return ptr;
     });
     const argvPtr = module._malloc(argPtrs.length * 4);
-    argPtrs.forEach((ptr, index) => module.setValue(argvPtr + index * 4, ptr, "i32"));
+    argPtrs.forEach((ptr, index) =>
+      module.setValue(argvPtr + index * 4, ptr, "i32"),
+    );
     // Runs D_DoomMain up to (and including) the first tic; argv must stay
     // alive because Doom keeps myargv pointing at it.
     module._doomgeneric_Create(argv.length, argvPtr);
@@ -378,7 +397,10 @@ export class DoomSim {
     this.module._doomgeneric_Tick();
     // Keep a steady 35 Hz cadence: advance from the previous boundary unless
     // we fell more than a tic behind (then restart from now)
-    this.lastTickTime = nowMs - this.lastTickTime < 2 * TIC_MS ? this.lastTickTime + TIC_MS : nowMs;
+    this.lastTickTime =
+      nowMs - this.lastTickTime < 2 * TIC_MS
+        ? this.lastTickTime + TIC_MS
+        : nowMs;
     this.ticksRun += 1;
     [this.prev, this.curr] = [this.curr, this.prev];
     this.snapshot(this.curr, nowMs);
@@ -446,21 +468,36 @@ export class DoomSim {
   // Copies the 0x00RRGGBB framebuffer into RGBA pixels. With `alphaFromMask`
   // the alpha comes from the overlay mask (1 where 2D drawing wrote the
   // pixel this frame, 0 in the 3D view), otherwise it is opaque.
-  blitFramebuffer(target: ImageData | { data: Uint8ClampedArray | Uint8Array }, alphaFromMask = false) {
+  blitFramebuffer(
+    target: ImageData | { data: Uint8ClampedArray | Uint8Array },
+    alphaFromMask = false,
+  ) {
     const count = this.width * this.height;
-    const src = this.module.HEAPU32.subarray(this.framebufferPtr >>> 2, (this.framebufferPtr >>> 2) + count);
-    const dst = new Uint32Array(target.data.buffer, target.data.byteOffset, count);
+    const src = this.module.HEAPU32.subarray(
+      this.framebufferPtr >>> 2,
+      (this.framebufferPtr >>> 2) + count,
+    );
+    const dst = new Uint32Array(
+      target.data.buffer,
+      target.data.byteOffset,
+      count,
+    );
     if (alphaFromMask) {
       const maskPtr = this.module._radix_overlay_mask_ptr();
       const mask = this.module.HEAPU8.subarray(maskPtr, maskPtr + count);
       for (let i = 0; i < count; i += 1) {
         const v = src[i];
-        dst[i] = (mask[i] ? 0xff000000 : 0) | ((v & 0xff) << 16) | (v & 0xff00) | ((v >>> 16) & 0xff);
+        dst[i] =
+          (mask[i] ? 0xff000000 : 0) |
+          ((v & 0xff) << 16) |
+          (v & 0xff00) |
+          ((v >>> 16) & 0xff);
       }
     } else {
       for (let i = 0; i < count; i += 1) {
         const v = src[i];
-        dst[i] = 0xff000000 | ((v & 0xff) << 16) | (v & 0xff00) | ((v >>> 16) & 0xff);
+        dst[i] =
+          0xff000000 | ((v & 0xff) << 16) | (v & 0xff00) | ((v >>> 16) & 0xff);
       }
     }
   }
@@ -478,10 +515,17 @@ export class DoomSim {
   // Raw level arrays in the WASM heap. Pointers change on every level load.
   bspArrays(): Record<BspArrayName, BspArray> {
     this.module._radix_bsp_arrays(this.bspPtr);
-    const words = this.module.HEAP32.subarray(this.bspPtr >>> 2, (this.bspPtr >>> 2) + BSP_ARRAY_NAMES.length * 3);
+    const words = this.module.HEAP32.subarray(
+      this.bspPtr >>> 2,
+      (this.bspPtr >>> 2) + BSP_ARRAY_NAMES.length * 3,
+    );
     const result = {} as Record<BspArrayName, BspArray>;
     BSP_ARRAY_NAMES.forEach((name, index) => {
-      result[name] = { ptr: words[index * 3], count: words[index * 3 + 1], byteStride: words[index * 3 + 2] };
+      result[name] = {
+        ptr: words[index * 3],
+        count: words[index * 3 + 1],
+        byteStride: words[index * 3 + 2],
+      };
     });
     return result;
   }
@@ -506,8 +550,18 @@ export class DoomSim {
   }
 
   private ensureScratch(kind: "sector" | "side" | "mobj", count: number) {
-    const stride = kind === "sector" ? this.sectorStride : kind === "side" ? this.sideStride : this.mobjStride;
-    const capacity = kind === "sector" ? this.sectorCapacity : kind === "side" ? this.sideCapacity : this.mobjCapacity;
+    const stride =
+      kind === "sector"
+        ? this.sectorStride
+        : kind === "side"
+          ? this.sideStride
+          : this.mobjStride;
+    const capacity =
+      kind === "sector"
+        ? this.sectorCapacity
+        : kind === "side"
+          ? this.sideCapacity
+          : this.mobjCapacity;
     if (count <= capacity) {
       return;
     }
@@ -533,7 +587,12 @@ export class DoomSim {
     out.time = time;
 
     m._radix_level_info(this.infoPtr);
-    out.info.set(m.HEAP32.subarray(this.infoPtr >>> 2, (this.infoPtr >>> 2) + this.infoCount));
+    out.info.set(
+      m.HEAP32.subarray(
+        this.infoPtr >>> 2,
+        (this.infoPtr >>> 2) + this.infoCount,
+      ),
+    );
     out.gametic = out.info[INFO.GAMETIC];
 
     const sectorsPtr = out.info[INFO.SECTORS_PTR];
@@ -543,37 +602,74 @@ export class DoomSim {
     }
 
     out.hasPlayer = m._radix_snapshot_player(this.playerPtr) !== 0;
-    out.player.set(m.HEAP32.subarray(this.playerPtr >>> 2, (this.playerPtr >>> 2) + this.playerCount));
+    out.player.set(
+      m.HEAP32.subarray(
+        this.playerPtr >>> 2,
+        (this.playerPtr >>> 2) + this.playerCount,
+      ),
+    );
 
     const numSectors = out.info[INFO.NUMSECTORS];
     this.ensureScratch("sector", numSectors);
-    out.sectorCount = numSectors > 0 ? m._radix_snapshot_sectors(this.sectorPtr, numSectors) : 0;
-    out.sectors = copyInts(m, out.sectors, this.sectorPtr, out.sectorCount * this.sectorStride);
+    out.sectorCount =
+      numSectors > 0
+        ? m._radix_snapshot_sectors(this.sectorPtr, numSectors)
+        : 0;
+    out.sectors = copyInts(
+      m,
+      out.sectors,
+      this.sectorPtr,
+      out.sectorCount * this.sectorStride,
+    );
 
     const numSides = out.info[INFO.NUMSIDES];
     this.ensureScratch("side", numSides);
-    out.sideCount = numSides > 0 ? m._radix_snapshot_sides(this.sidePtr, numSides) : 0;
-    out.sides = copyInts(m, out.sides, this.sidePtr, out.sideCount * this.sideStride);
+    out.sideCount =
+      numSides > 0 ? m._radix_snapshot_sides(this.sidePtr, numSides) : 0;
+    out.sides = copyInts(
+      m,
+      out.sides,
+      this.sidePtr,
+      out.sideCount * this.sideStride,
+    );
 
     const numMobjs = m._radix_mobj_count();
     this.ensureScratch("mobj", numMobjs);
-    out.mobjCount = numMobjs > 0 ? m._radix_snapshot_mobjs(this.mobjPtr, this.mobjCapacity) : 0;
-    out.mobjs = copyInts(m, out.mobjs, this.mobjPtr, out.mobjCount * this.mobjStride);
+    out.mobjCount =
+      numMobjs > 0
+        ? m._radix_snapshot_mobjs(this.mobjPtr, this.mobjCapacity)
+        : 0;
+    out.mobjs = copyInts(
+      m,
+      out.mobjs,
+      this.mobjPtr,
+      out.mobjCount * this.mobjStride,
+    );
 
     const visiblePtr = m._radix_visible_subsectors();
-    const visibleCount = Math.min(m._radix_visible_subsectors_capacity(), out.info[INFO.NUMSUBSECTORS]);
+    const visibleCount = Math.min(
+      m._radix_visible_subsectors_capacity(),
+      out.info[INFO.NUMSUBSECTORS],
+    );
     if (out.visibleSubsectors.length !== visibleCount) {
       out.visibleSubsectors = new Uint8Array(visibleCount);
     }
     if (visiblePtr && visibleCount > 0) {
-      out.visibleSubsectors.set(m.HEAPU8.subarray(visiblePtr, visiblePtr + visibleCount));
+      out.visibleSubsectors.set(
+        m.HEAPU8.subarray(visiblePtr, visiblePtr + visibleCount),
+      );
     }
   }
 }
 
 // Copies `length` int32 values from the heap into `target`, reallocating it
 // only when the size changes. Returns the (possibly new) target array.
-function copyInts(module: DoomModule, target: Int32Array, ptr: number, length: number): Int32Array {
+function copyInts(
+  module: DoomModule,
+  target: Int32Array,
+  ptr: number,
+  length: number,
+): Int32Array {
   if (target.length !== length) {
     target = new Int32Array(length);
   }
@@ -603,7 +699,10 @@ export function changedSectors(a: SimSnapshot, b: SimSnapshot): number[] {
   const count = Math.min(a.sectorCount, b.sectorCount);
   for (let i = 0; i < count; i += 1) {
     const o = i * SECTOR.STRIDE;
-    if (a.sectors[o + SECTOR.FLOOR] !== b.sectors[o + SECTOR.FLOOR] || a.sectors[o + SECTOR.CEILING] !== b.sectors[o + SECTOR.CEILING]) {
+    if (
+      a.sectors[o + SECTOR.FLOOR] !== b.sectors[o + SECTOR.FLOOR] ||
+      a.sectors[o + SECTOR.CEILING] !== b.sectors[o + SECTOR.CEILING]
+    ) {
       result.push(i);
     }
   }
@@ -627,7 +726,11 @@ export interface MobjView {
   height: number;
 }
 
-export function readMobj(snapshot: SimSnapshot, index: number, out: MobjView = {} as MobjView): MobjView {
+export function readMobj(
+  snapshot: SimSnapshot,
+  index: number,
+  out: MobjView = {} as MobjView,
+): MobjView {
   const o = index * MOBJ.STRIDE;
   const d = snapshot.mobjs;
   out.id = d[o + MOBJ.ID];
@@ -650,7 +753,10 @@ export function readMobj(snapshot: SimSnapshot, index: number, out: MobjView = {
 // Vanilla sprite rotation selection (r_things.c): which of the 8 rotation
 // frames to show for a thing facing `mobjAngle` seen from direction
 // `viewAngle` (both radians, Doom convention).
-export function spriteRotation(viewAngleToMobj: number, mobjAngle: number): number {
+export function spriteRotation(
+  viewAngleToMobj: number,
+  mobjAngle: number,
+): number {
   const twoPi = Math.PI * 2;
   let rel = (viewAngleToMobj - mobjAngle + twoPi + (Math.PI / 8) * 9) % twoPi;
   if (rel < 0) rel += twoPi;

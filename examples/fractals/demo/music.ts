@@ -3,17 +3,17 @@
 // download, decoded whole into Web Audio, so
 // it never starves and the clock stays sample-accurate) or synthesized live
 // on the GPU (film/gpuAudio.ts, streamed to an AudioWorklet; WebGPU only).
-// The file is looked for at ?audio= (a folder), else the hosted folder,
-// else build/data/fractals/ from the server's root (npm run serve);
-// `failed` once none has it (the demo then synthesizes or plays silent).
+// The file is looked for at ?audio= (a folder), else the hosted folder;
+// `failed` if it isn't there (the demo then synthesizes or plays silent).
 // Both pause by suspending their audio context, which stops the clock.
 import type { WebGPURenderer } from "three/webgpu";
 import { ScoreStream, heardTime } from "../../film/audioStream.js";
 import { GpuScore } from "../../film/gpuAudio.js";
 import type { ScoreData } from "../../film/score.js";
 
-// The hosted files: the dated GCS folder of scripts/data.mjs
-export const AUDIO_ROOT = "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261011/fractals/";
+// The hosted files: a dated GCS folder
+export const AUDIO_ROOT =
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261011/fractals/";
 
 export interface Clock {
   time(): number;
@@ -40,7 +40,9 @@ export class WallClock implements Clock {
   private at = 0;
   private since = NaN;
   time() {
-    return Number.isNaN(this.since) ? this.at : this.at + (performance.now() - this.since) / 1000;
+    return Number.isNaN(this.since)
+      ? this.at
+      : this.at + (performance.now() - this.since) / 1000;
   }
   play() {
     this.since = performance.now();
@@ -61,7 +63,7 @@ export class WallClock implements Clock {
 // The folders the file may be in, in order
 function audioFolders() {
   const asked = new URLSearchParams(location.search).get("audio");
-  return asked ? [asked] : [AUDIO_ROOT, new URL("/build/data/fractals/", location.origin).href];
+  return asked ? [asked] : [AUDIO_ROOT];
 }
 
 export class FileMusic implements Music {
@@ -84,7 +86,9 @@ export class FileMusic implements Music {
       try {
         const response = await fetch(new URL(`${name}.m4a`, folder));
         if (response.ok) {
-          this.buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+          this.buffer = await this.context.decodeAudioData(
+            await response.arrayBuffer(),
+          );
           return;
         }
       } catch {
@@ -95,7 +99,9 @@ export class FileMusic implements Music {
   }
 
   time() {
-    return Number.isNaN(this.startAt) ? 0 : heardTime(this.context) - this.startAt;
+    return Number.isNaN(this.startAt)
+      ? 0
+      : heardTime(this.context) - this.startAt;
   }
 
   play() {
@@ -139,7 +145,11 @@ export class FileMusic implements Music {
   }
 
   setVolume(volume: number) {
-    this.gain.gain.setTargetAtTime(volume * volume, this.context.currentTime, 0.02);
+    this.gain.gain.setTargetAtTime(
+      volume * volume,
+      this.context.currentTime,
+      0.02,
+    );
   }
 
   dispose() {
@@ -181,7 +191,10 @@ export class GpuMusic implements Music {
   }
 
   ready(seconds: number) {
-    return this.stream.ahead() >= seconds || this.stream.rendered >= this.score.chunks;
+    return (
+      this.stream.ahead() >= seconds ||
+      this.stream.rendered >= this.score.chunks
+    );
   }
 
   ahead() {
@@ -193,7 +206,11 @@ export class GpuMusic implements Music {
   }
 
   setVolume(volume: number) {
-    this.stream.gain.gain.setTargetAtTime(volume * volume, this.stream.context.currentTime, 0.02);
+    this.stream.gain.gain.setTargetAtTime(
+      volume * volume,
+      this.stream.context.currentTime,
+      0.02,
+    );
   }
 
   dispose() {

@@ -1,5 +1,14 @@
-// Tiny synthesized UI sounds (WebAudio, nothing to download); muted by default.
-                                                                                                                         
+                       
+             
+                
+          
+          
+        
+           
+            
+          
+          
+          
 
 export class Sound {
   muted = true;
@@ -31,7 +40,9 @@ export class Sound {
         this.tone(440, t, 0.06, "sine", 0.2, 880);
         break;
       case "ok":
-        [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.06, 0.14, "sine", 0.18));
+        [523, 659, 784].forEach((f, i) =>
+          this.tone(f, t + i * 0.06, 0.14, "sine", 0.18),
+        );
         break;
       case "error":
         this.tone(150, t, 0.16, "square", 0.08);
@@ -54,17 +65,30 @@ export class Sound {
     }
   }
 
-          tone(frequency        , start        , duration        , type                , gain        , slideTo         ) {
+          tone(
+    frequency        ,
+    start        ,
+    duration        ,
+    type                ,
+    gain        ,
+    slideTo         ,
+  ) {
     const context = this.context ;
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, start);
     if (slideTo) {
-      oscillator.frequency.exponentialRampToValueAtTime(slideTo, start + duration);
+      oscillator.frequency.exponentialRampToValueAtTime(
+        slideTo,
+        start + duration,
+      );
     }
     envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(gain * this.volume, start + 0.005);
+    envelope.gain.exponentialRampToValueAtTime(
+      gain * this.volume,
+      start + 0.005,
+    );
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     oscillator.connect(envelope).connect(context.destination);
     oscillator.start(start);

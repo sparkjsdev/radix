@@ -1,27 +1,40 @@
-// A graph built into a Radix SplatModifier. Modifiers are program cache
-// keys, so each graph structure (graphKey) is built once and kept: every
-// unlinked input reads its own uniform, and FxInputs holds the uniforms of
-// time, the click and the camera, so changing values, time, the click or
-// the camera writes uniforms and compiles nothing. A new structure (links,
-// options, absent inputs) is a new modifier, compiled at its first render.
 import * as THREE from "three";
-import { GpuSplats, TSL, type SplatModifier, type TslNode } from "@sparkjsdev/radix";
 import {
-  evaluationOrder, flattenGraph, graphKey, graphParams, isAbsent, linkSources, splitPort, validate, valueFits, withGroups, type Graph,
-  type GraphParam, type NodeLookup,
+  GpuSplats,
+  TSL,
+  type SplatModifier,
+  type TslNode,
+} from "@sparkjsdev/radix";
+import {
+  evaluationOrder,
+  flattenGraph,
+  graphKey,
+  graphParams,
+  isAbsent,
+  linkSources,
+  splitPort,
+  validate,
+  valueFits,
+  withGroups,
+  type Graph,
+  type GraphParam,
+  type NodeLookup,
 } from "./graph.js";
 import { fxNodes } from "./nodes/index.js";
 import type { BuildContext, PortType, Value } from "./types.js";
 
 const { float, uniform, vec2, vec3, vec4 } = TSL;
 
-// Written by the page: seconds, the last click (a point in the modifier's
-// space and its time) and the viewing camera in the modifier's space
-// (pixelSize: world size of one drawing-buffer pixel at unit depth)
+// Written by the page: seconds, and the click and the camera in the modifier's
+// space (pixelSize: one drawing-buffer pixel's world size at unit depth)
 export const FxInputs = {
   time: uniform(0),
   click: { point: uniform(new THREE.Vector3()), time: uniform(-1e4) },
-  camera: { position: uniform(new THREE.Vector3(0, 0, 3)), forward: uniform(new THREE.Vector3(0, 0, -1)), pixelSize: uniform(0.0015) },
+  camera: {
+    position: uniform(new THREE.Vector3(0, 0, 3)),
+    forward: uniform(new THREE.Vector3(0, 0, -1)),
+    pixelSize: uniform(0.0015),
+  },
 };
 
 export interface GraphModifier {
@@ -35,20 +48,26 @@ export interface GraphModifier {
   readonly usesCamera: boolean;
   // The last built graph's knobs: label -> "node.input"
   labels: Record<string, string>;
-  // Every param with its type and current value
   readonly params: Map<string, GraphParam>;
 }
 
 const cache = new Map<string, GraphModifier>();
 
-// The modifier of `graph`'s structure, its uniforms set to the graph's values
-export function buildGraphModifier(graph: Graph, registry: NodeLookup = fxNodes): GraphModifier {
+// The modifier of graph's structure, built once since modifiers are program keys,
+// with its uniforms set to graph's values
+export function buildGraphModifier(
+  graph: Graph,
+  registry: NodeLookup = fxNodes,
+): GraphModifier {
   const errors = validate(graph, registry);
   if (errors.length > 0) {
-    throw new Error(`Invalid fx graph${graph.name ? ` ${graph.name}` : ""}:\n${errors.join("\n")}`);
+    throw new Error(
+      `Invalid fx graph${graph.name ? ` ${graph.name}` : ""}:\n${errors.join("\n")}`,
+    );
   }
   const key = `fx:${graphKey(graph, registry)}`;
-  const built = cache.get(key) ?? compile(structuredClone(graph), registry, key);
+  const built =
+    cache.get(key) ?? compile(structuredClone(graph), registry, key);
   cache.set(key, built);
   built.labels = structuredClone(graph.params ?? {});
   for (const param of graphParams(graph, registry)) {
@@ -61,7 +80,9 @@ export function buildGraphModifier(graph: Graph, registry: NodeLookup = fxNodes)
 export function setParam(target: GraphModifier, name: string, value: Value) {
   const param = paramOf(target, name);
   if (!valueFits(param.type, value)) {
-    throw new Error(`fx param ${name}: ${JSON.stringify(value)} does not fit ${param.type}`);
+    throw new Error(
+      `fx param ${name}: ${JSON.stringify(value)} does not fit ${param.type}`,
+    );
   }
   param.value = structuredClone(value);
   const u = target.uniforms.get(param.name)!;
@@ -84,7 +105,11 @@ function paramOf(target: GraphModifier, name: string) {
   return param;
 }
 
-function compile(source: Graph, registry: NodeLookup, key: string): GraphModifier {
+function compile(
+  source: Graph,
+  registry: NodeLookup,
+  key: string,
+): GraphModifier {
   const graph = flattenGraph(source);
   const lookup = withGroups(registry, source.groups);
   const order = evaluationOrder(source, registry);
@@ -93,8 +118,15 @@ function compile(source: Graph, registry: NodeLookup, key: string): GraphModifie
   const usesCamera = order.some((id) => def(id).camera);
   const usesTime = usesClick || order.some((id) => def(id).time);
 
-  const params = new Map(graphParams(source, registry).map((param) => [param.name, param]));
-  const uniforms = new Map([...params.values()].map((param) => [param.name, makeUniform(param.type, param.value)]));
+  const params = new Map(
+    graphParams(source, registry).map((param) => [param.name, param]),
+  );
+  const uniforms = new Map(
+    [...params.values()].map((param) => [
+      param.name,
+      makeUniform(param.type, param.value),
+    ]),
+  );
   const sources = linkSources(graph);
 
   const modifier: SplatModifier = (s) => {
@@ -110,7 +142,11 @@ function compile(source: Graph, registry: NodeLookup, key: string): GraphModifie
       : { point: vec3(0), age: float(1e4) };
     const camera = usesCamera
       ? FxInputs.camera
-      : { position: vec3(0, 0, 3), forward: vec3(0, 0, -1), pixelSize: float(0.0015) };
+      : {
+          position: vec3(0, 0, 3),
+          forward: vec3(0, 0, -1),
+          pixelSize: float(0.0015),
+        };
 
     const outputs = new Map<string, Record<string, TslNode>>();
     for (const id of order) {
@@ -121,7 +157,11 @@ function compile(source: Graph, registry: NodeLookup, key: string): GraphModifie
         const from = sources.get(`${id}.${name}`);
         if (from) {
           const [fromNode, port] = splitPort(from);
-          inputs[name] = convert(outputs.get(fromNode)![port], def(fromNode).outputs[port], input.type);
+          inputs[name] = convert(
+            outputs.get(fromNode)![port],
+            def(fromNode).outputs[port],
+            input.type,
+          );
         } else if (!isAbsent(graph, nodeDef, id, name, sources)) {
           const u = uniforms.get(`${id}.${name}`)!;
           inputs[name] = input.type === "bool" ? u.greaterThan(0.5) : u;
@@ -134,25 +174,39 @@ function compile(source: Graph, registry: NodeLookup, key: string): GraphModifie
         time,
         click,
         camera,
-        option: (name) => node.options?.[name] ?? nodeDef.options![name].default,
+        option: (name) =>
+          node.options?.[name] ?? nodeDef.options![name].default,
       };
       outputs.set(id, nodeDef.build(inputs, build));
     }
     return splat;
   };
 
-  return { key, modifier, uniforms, usesTime, usesClick, usesCamera, labels: {}, params };
+  return {
+    key,
+    modifier,
+    uniforms,
+    usesTime,
+    usesClick,
+    usesCamera,
+    labels: {},
+    params,
+  };
 }
 
 function makeUniform(type: PortType, value: Value): TslNode {
   const v = Array.isArray(value) ? value : [Number(value)];
   switch (type) {
     case "float":
-    case "bool": return uniform(v[0]);
-    case "vec2": return uniform(new THREE.Vector2().fromArray(v));
+    case "bool":
+      return uniform(v[0]);
+    case "vec2":
+      return uniform(new THREE.Vector2().fromArray(v));
     case "vec3":
-    case "color": return uniform(new THREE.Vector3().fromArray(v));
-    case "vec4": return uniform(new THREE.Vector4().fromArray(v));
+    case "color":
+      return uniform(new THREE.Vector3().fromArray(v));
+    case "vec4":
+      return uniform(new THREE.Vector4().fromArray(v));
   }
 }
 
@@ -161,5 +215,9 @@ function convert(value: TslNode, from: PortType, to: PortType): TslNode {
   if (from !== "float" || to === "float") {
     return value;
   }
-  return to === "vec2" ? vec2(value) : to === "vec4" ? vec4(value) : vec3(value);
+  return to === "vec2"
+    ? vec2(value)
+    : to === "vec4"
+      ? vec4(value)
+      : vec3(value);
 }

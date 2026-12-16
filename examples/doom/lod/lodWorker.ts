@@ -14,17 +14,47 @@
 //       lists: [{ id, indices }] }                 changed lists (all with
 //                                                  `all`), indices transferred
 //     { type: "error", message, seq? }
-import { IndexList, NODE_STRIDE, buildNodes, selectLod, selectLodBudget, type Vec3 } from "./lodTraversal.js";
+import {
+  IndexList,
+  NODE_STRIDE,
+  buildNodes,
+  selectLod,
+  selectLodBudget,
+  type Vec3,
+} from "./lodTraversal.js";
 
 export type LodRequest =
   | { type: "add"; id: number; nodes: Uint32Array<ArrayBuffer> }
-  | { type: "add"; id: number; extA: Uint32Array<ArrayBuffer>; extB: Uint32Array<ArrayBuffer>; tree: Uint32Array<ArrayBuffer>; count: number }
+  | {
+      type: "add";
+      id: number;
+      extA: Uint32Array<ArrayBuffer>;
+      extB: Uint32Array<ArrayBuffer>;
+      tree: Uint32Array<ArrayBuffer>;
+      count: number;
+    }
   | { type: "remove"; id: number }
-  | { type: "select"; seq: number; sizeLimit: number; minDot: number; budget: number; objects: { id: number; origin: Vec3; facing: Vec3 }[]; all?: boolean };
+  | {
+      type: "select";
+      seq: number;
+      sizeLimit: number;
+      minDot: number;
+      budget: number;
+      objects: { id: number; origin: Vec3; facing: Vec3 }[];
+      all?: boolean;
+    };
 
 export type LodReply =
   | { type: "added"; id: number; nodes: number; ms: number }
-  | { type: "selected"; seq: number; ms: number; visited: number; total: number; counts: [number, number][]; lists: { id: number; indices: Uint32Array<ArrayBuffer> }[] }
+  | {
+      type: "selected";
+      seq: number;
+      ms: number;
+      visited: number;
+      total: number;
+      counts: [number, number][];
+      lists: { id: number; indices: Uint32Array<ArrayBuffer> }[];
+    }
   | { type: "error"; message: string; seq?: number };
 
 interface Tree {
@@ -40,7 +70,12 @@ let generation = 0;
 // Whether the budget limited the last selection
 let budgetBound = false;
 
-function sameSet(a: Uint32Array | undefined, b: Uint32Array, count: number, nodes: number) {
+function sameSet(
+  a: Uint32Array | undefined,
+  b: Uint32Array,
+  count: number,
+  nodes: number,
+) {
   if (!a || a.length !== count) {
     return false;
   }
@@ -70,7 +105,16 @@ function select(request: Extract<LodRequest, { type: "select" }>): LodReply {
   let over = budgetBound;
   if (!over) {
     objects.forEach(({ id, origin, facing }, i) => {
-      visited += selectLod(trees.get(id)!.nodes, { origin, facing, minDot: request.minDot, sizeLimit: request.sizeLimit }, outs[i]);
+      visited += selectLod(
+        trees.get(id)!.nodes,
+        {
+          origin,
+          facing,
+          minDot: request.minDot,
+          sizeLimit: request.sizeLimit,
+        },
+        outs[i],
+      );
     });
     over = outs.reduce((sum, out) => sum + out.count, 0) > request.budget;
     if (over) {
@@ -78,11 +122,17 @@ function select(request: Extract<LodRequest, { type: "select" }>): LodReply {
     }
   }
   if (over) {
-    const budgetTrees = objects.map(({ id, origin, facing }) => ({ nodes: trees.get(id)!.nodes, origin, facing }));
+    const budgetTrees = objects.map(({ id, origin, facing }) => ({
+      nodes: trees.get(id)!.nodes,
+      origin,
+      facing,
+    }));
     visited += selectLodBudget(budgetTrees, request, outs);
   }
   // Bound: the budgeted traversal stopped short of a node's children
-  budgetBound = over && outs.reduce((sum, out) => sum + out.count, 0) > request.budget * 0.98;
+  budgetBound =
+    over &&
+    outs.reduce((sum, out) => sum + out.count, 0) > request.budget * 0.98;
 
   const counts: [number, number][] = [];
   const lists: { id: number; indices: Uint32Array<ArrayBuffer> }[] = [];
@@ -92,30 +142,64 @@ function select(request: Extract<LodRequest, { type: "select" }>): LodReply {
     const { data, count } = outs[i];
     counts.push([id, count]);
     total += count;
-    if (request.all || !sameSet(tree.sent, data, count, tree.nodes.length / NODE_STRIDE)) {
+    if (
+      request.all ||
+      !sameSet(tree.sent, data, count, tree.nodes.length / NODE_STRIDE)
+    ) {
       tree.sent = data.slice(0, count);
       lists.push({ id, indices: data.slice(0, count) });
     }
   });
-  return { type: "selected", seq: request.seq, ms: performance.now() - start, visited, total, counts, lists };
+  return {
+    type: "selected",
+    seq: request.seq,
+    ms: performance.now() - start,
+    visited,
+    total,
+    counts,
+    lists,
+  };
 }
 
-function handle(request: LodRequest): { reply?: LodReply; transfer?: ArrayBuffer[] } {
+function handle(request: LodRequest): {
+  reply?: LodReply;
+  transfer?: ArrayBuffer[];
+} {
   if (request.type === "add") {
     const start = performance.now();
-    const nodes = "nodes" in request ? request.nodes : buildNodes(request.extA, request.extB, request.tree, request.count);
+    const nodes =
+      "nodes" in request
+        ? request.nodes
+        : buildNodes(request.extA, request.extB, request.tree, request.count);
     trees.set(request.id, { nodes });
-    return { reply: { type: "added", id: request.id, nodes: nodes.length / NODE_STRIDE, ms: performance.now() - start } };
+    return {
+      reply: {
+        type: "added",
+        id: request.id,
+        nodes: nodes.length / NODE_STRIDE,
+        ms: performance.now() - start,
+      },
+    };
   }
   if (request.type === "remove") {
     trees.delete(request.id);
     return {};
   }
   const reply = select(request);
-  return { reply, transfer: reply.type === "selected" ? reply.lists.map(({ indices }) => indices.buffer) : [] };
+  return {
+    reply,
+    transfer:
+      reply.type === "selected"
+        ? reply.lists.map(({ indices }) => indices.buffer)
+        : [],
+  };
 }
 
-const scope = globalThis as unknown as { WorkerGlobalScope?: unknown; postMessage(message: unknown, transfer: ArrayBuffer[]): void; onmessage: ((event: MessageEvent) => void) | null };
+const scope = globalThis as unknown as {
+  WorkerGlobalScope?: unknown;
+  postMessage(message: unknown, transfer: ArrayBuffer[]): void;
+  onmessage: ((event: MessageEvent) => void) | null;
+};
 if (scope.WorkerGlobalScope !== undefined) {
   scope.onmessage = (event: MessageEvent<LodRequest>) => {
     try {
@@ -124,7 +208,11 @@ if (scope.WorkerGlobalScope !== undefined) {
         scope.postMessage(reply, transfer);
       }
     } catch (error) {
-      const reply: LodReply = { type: "error", message: error instanceof Error ? error.message : String(error), seq: event.data.type === "select" ? event.data.seq : undefined };
+      const reply: LodReply = {
+        type: "error",
+        message: error instanceof Error ? error.message : String(error),
+        seq: event.data.type === "select" ? event.data.seq : undefined,
+      };
       scope.postMessage(reply, []);
     }
   };

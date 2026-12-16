@@ -1,10 +1,8 @@
-// Editor settings, saved in localStorage ("radix-fxedit"): the theme, motion
-// (per theme, so each look keeps its tuning), flow speed, sound, layout.
 import { THEMES,                                   } from "./themes.js";
 
                                  
                    
-                                                  
+                                            
                    
                                           
                                    
@@ -13,8 +11,7 @@ import { THEMES,                                   } from "./themes.js";
                  
                                                   
                 
-                                                                         
-                                          
+                                                                                   
                  
                        
                        
@@ -46,7 +43,9 @@ export function defaultSettings()                 {
 export function loadSettings()                 {
   const settings = defaultSettings();
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}")                           ;
+    const saved = JSON.parse(
+      localStorage.getItem(KEY) ?? "{}",
+    )                           ;
     const { motion, ...rest } = saved;
     Object.assign(settings, rest);
     for (const name of Object.keys(settings.motion)               ) {

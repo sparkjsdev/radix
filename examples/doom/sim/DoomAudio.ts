@@ -92,7 +92,9 @@ export class DoomAudio {
     }
     if (this.options.oplProcessorUrl && !this.synthReady) {
       this.synthReady = this.initSynth().catch((error) => {
-        this.log(`OPL music unavailable: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(
+          `OPL music unavailable: ${error instanceof Error ? error.message : String(error)}`,
+        );
         this.synth = undefined;
       });
     }
@@ -109,7 +111,9 @@ export class DoomAudio {
   hooks(): RadixAudioHooks {
     return {
       sfxStart: (channel, lumpnum, ptr, len, vol, sep) => {
-        const bytes = this.buffers.has(lumpnum) ? null : this.module?.HEAPU8.subarray(ptr, ptr + len) ?? null;
+        const bytes = this.buffers.has(lumpnum)
+          ? null
+          : (this.module?.HEAPU8.subarray(ptr, ptr + len) ?? null);
         return this.startSfx(channel, lumpnum, bytes, vol, sep);
       },
       sfxUpdate: (channel, vol, sep) => this.updateSfx(channel, vol, sep),
@@ -138,7 +142,10 @@ export class DoomAudio {
   // ---- SFX ---------------------------------------------------------------
 
   // Decodes a DMX lump once per lumpnum; `bytes` may be null once cached
-  private decodeLump(lumpnum: number, bytes: Uint8Array | null): AudioBuffer | null {
+  private decodeLump(
+    lumpnum: number,
+    bytes: Uint8Array | null,
+  ): AudioBuffer | null {
     const cached = this.buffers.get(lumpnum);
     if (cached !== undefined) {
       return cached;
@@ -153,7 +160,9 @@ export class DoomAudio {
     if (len > 8 + 32) {
       const format = bytes[0] | (bytes[1] << 8);
       const rate = bytes[2] | (bytes[3] << 8);
-      const count = (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
+      const count =
+        (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>>
+        0;
       if (format === 3 && rate > 0 && count > 32 && count <= len - 8) {
         const samples = count - 32;
         buffer = this.context.createBuffer(1, samples, rate);
@@ -174,7 +183,13 @@ export class DoomAudio {
 
   // Start a sound on a Doom channel; `bytes` is the DMX lump (needed only
   // the first time a lumpnum is heard). Returns the channel or -1.
-  startSfx(channel: number, lumpnum: number, bytes: Uint8Array | null, vol: number, sep: number): number {
+  startSfx(
+    channel: number,
+    lumpnum: number,
+    bytes: Uint8Array | null,
+    vol: number,
+    sep: number,
+  ): number {
     this.stopSfx(channel);
     const buffer = this.decodeLump(lumpnum, bytes);
     if (!buffer || this.context.state !== "running") {
@@ -229,14 +244,19 @@ export class DoomAudio {
     if (!this.options.oplModuleUrl) {
       throw new Error("no oplModuleUrl");
     }
-    const { AdlMidi } = (await import(/* @vite-ignore */ this.options.oplModuleUrl)) as { AdlMidi: new (context: AudioContext) => AdlMidi };
+    const { AdlMidi } = (await import(
+      /* @vite-ignore */ this.options.oplModuleUrl
+    )) as { AdlMidi: new (context: AudioContext) => AdlMidi };
     const synth = new AdlMidi(this.context);
     await synth.init(this.options.oplProcessorUrl, this.options.oplWasmUrl);
     // Route through our gain instead of straight to the destination.
     synth.node.disconnect();
     synth.node.connect(this.musicMaster);
 
-    const banks = (await synth.getEmbeddedBanks()) as { id: number; name: string }[];
+    const banks = (await synth.getEmbeddedBanks()) as {
+      id: number;
+      name: string;
+    }[];
     const dmx =
       banks.find((bank) => /Bobby Prince v2/i.test(bank.name)) ??
       banks.find((bank) => /default DMX/i.test(bank.name)) ??
@@ -275,7 +295,9 @@ export class DoomAudio {
 
   private async startCurrentSong() {
     const synth = this.synth;
-    const song = this.currentSong ? this.songs.get(this.currentSong.handle) : undefined;
+    const song = this.currentSong
+      ? this.songs.get(this.currentSong.handle)
+      : undefined;
     if (!synth || !song || !this.currentSong) {
       return;
     }
@@ -291,7 +313,9 @@ export class DoomAudio {
       synth.setLoop(looping);
       synth.play();
     } catch (error) {
-      this.log(`Music failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.log(
+        `Music failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -319,7 +343,8 @@ export class DoomAudio {
   }
 
   private applyMusicVolume() {
-    this.musicMaster.gain.value = (this.options.musicGain ?? 0.6) * this.musicVolume;
+    this.musicMaster.gain.value =
+      (this.options.musicGain ?? 0.6) * this.musicVolume;
   }
 }
 

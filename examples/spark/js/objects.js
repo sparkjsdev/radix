@@ -1,33 +1,39 @@
-// Splat objects with SplatMesh-like handles, on Radix's collections, for
-// the larger ports (the simple ones use SplatCollection directly):
-//   SplatModel  an Object3D placing a loaded file (or a generator) in the
-//               scene: its matrixWorld is the splat object's; opacity
-//               and recolor (a tint) per object, set in the generator's bind
-//               (Radix has no per-object opacity or tint param); raycast()
-//               so THREE.Raycaster can hit it (raycast.ts)
-//   SplatSet    one SplatRenderer drawing a set of models in one sort; before
-//               each render its collection follows the models shown (a
-//               collection is immutable)
+// Splat objects with SplatMesh-like handles on Radix's collections, for the larger ports
 import * as THREE from "three";
                                                    
 import {
-  ArrayData, SplatCollection, SplatGenerator, SplatRenderer, TSL,
-                                                                                                                                                        
+  ArrayData,
+  SplatCollection,
+  SplatGenerator,
+  SplatRenderer,
+  TSL,
+                         
+                      
+                 
+                     
+                         
+                            
+                    
 } from "@sparkjsdev/radix";
-import { fileOf, loadSplatFile,                                   } from "./files.js";
+import {
+  fileOf,
+  loadSplatFile,
+                   
+                  
+} from "./files.js";
 import { SplatPicker } from "./raycast.js";
 
 const { uniform } = TSL;
 
-// The data a fade generator binds per object
                                          
                   
                       
  
 
-// `base` (a stored-splat generator, its SH included), then the object's
-// `opacity` and `tint` multiplied in
-function fadeGenerator(base                              )                           {
+// Multiplies in the object's opacity and tint, which Radix has no object param for
+function fadeGenerator(
+  base                              ,
+)                           {
   const opacity = uniform(1);
   const tint = uniform(new THREE.Vector3(1, 1, 1));
   return {
@@ -45,8 +51,7 @@ function fadeGenerator(base                              )                      
   };
 }
 
-// Fade generators without modifiers, one per shared base generator (arrays
-// of the same kind)
+// One per base generator, which forArrays shares between arrays of one kind
 const shared = new WeakMap                                  ();
 function sharedFade(base                              ) {
   if (!shared.has(base)) {
@@ -55,11 +60,10 @@ function sharedFade(base                              ) {
   return shared.get(base) ;
 }
 
-// One picker per loaded table, shared by the models drawing it
 const pickers = new WeakMap                        ();
 
-// The picker of a table (its centers can be edited in place); forgetPicker
-// after editing the table wholesale
+// A picker's centers may be edited in place; after forgetPicker the next call
+// reads the table again
 export function pickerOf(data           ) {
   if (!pickers.has(data)) {
     pickers.set(data, new SplatPicker(data));
@@ -76,28 +80,41 @@ const linear = new THREE.Matrix3();
 const origin = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
-// The nearest splat of a table placed by `matrixWorld` along the raycaster's ray
-// (a CPU test, raycast.ts): { distance, point, index }, or undefined
-export function raycastSplats(raycaster                 , data           , matrixWorld               ) {
+export function raycastSplats(
+  raycaster                 ,
+  data           ,
+  matrixWorld               ,
+) {
   inverse.copy(matrixWorld).invert();
   origin.copy(raycaster.ray.origin).applyMatrix4(inverse);
-  dir.copy(raycaster.ray.direction).applyMatrix3(linear.setFromMatrix4(inverse));
+  dir
+    .copy(raycaster.ray.direction)
+    .applyMatrix3(linear.setFromMatrix4(inverse));
   // An affine map keeps the ray's parameter: t is the world distance
-  const hit = pickerOf(data).intersect(origin, dir, raycaster.near, raycaster.far);
-  return hit && { distance: hit.t, point: raycaster.ray.at(hit.t, new THREE.Vector3()), index: hit.index };
+  const hit = pickerOf(data).intersect(
+    origin,
+    dir,
+    raycaster.near,
+    raycaster.far,
+  );
+  return (
+    hit && {
+      distance: hit.t,
+      point: raycaster.ray.at(hit.t, new THREE.Vector3()),
+      index: hit.index,
+    }
+  );
 }
 
                                     
-                                                                          
-                                                                             
-                                                   
+                                                  
                      
                    
                       
                         
                               
                    
-                                                                           
+                                                                                    
                                 
                  
                     
@@ -105,9 +122,7 @@ export function raycastSplats(raycaster                 , data           , matri
                        
  
 
-// A model drawing a loaded table (SplatSet.load / of)
                                                                               
-
 
 export class SplatModel extends THREE.Object3D {
            isSplatModel = true;
@@ -116,18 +131,45 @@ export class SplatModel extends THREE.Object3D {
   splatObject                                                 ;
           tint = new THREE.Color(1, 1, 1);
 
-  constructor({ arrays, data, indices, shPalette, modifiers, opacity = 1, generator, count, payload, release }                    = {}) {
+  constructor({
+    arrays,
+    data,
+    indices,
+    shPalette,
+    modifiers,
+    opacity = 1,
+    generator,
+    count,
+    payload,
+    release,
+  }                    = {}) {
     super();
     this.arrays = arrays;
     this.data = data;
     if (arrays) {
-      const base = SplatGenerator.forArrays(arrays, { remap: indices ? "indices" : undefined, modifiers, shPalette });
+      const base = SplatGenerator.forArrays(arrays, {
+        remap: indices ? "indices" : undefined,
+        modifiers,
+        shPalette,
+      });
       generator ??= modifiers ? fadeGenerator(base) : sharedFade(base);
-      const fade           = { splats: arrays, indices, shPalette, opacity, tint: new THREE.Vector3(1, 1, 1) };
+      const fade           = {
+        splats: arrays,
+        indices,
+        shPalette,
+        opacity,
+        tint: new THREE.Vector3(1, 1, 1),
+      };
       payload = fade;
       count ??= indices ? indices.count : arrays.count;
     }
-    this.splatObject = { generator: generator , data: payload, count: count , matrixWorld: this.matrixWorld, release };
+    this.splatObject = {
+      generator: generator ,
+      data: payload,
+      count: count ,
+      matrixWorld: this.matrixWorld,
+      release,
+    };
   }
 
           get fade() {
@@ -144,7 +186,7 @@ export class SplatModel extends THREE.Object3D {
     }
   }
 
-  // A color multiplying every splat's (Spark's SplatMesh.recolor)
+  // Spark's SplatMesh.recolor
   get recolor()              {
     return this.tint;
   }
@@ -154,21 +196,20 @@ export class SplatModel extends THREE.Object3D {
     this.fade?.tint.set(color.r, color.g, color.b);
   }
 
-  // Object params of this object (blurAmount, focalDistance, ...)
   get params()                             {
     return (this.splatObject.params ??= {});
   }
 
-  // THREE.Raycaster support: the nearest splat along the ray
   raycast(raycaster                 , intersects                      ) {
-    const hit = this.data && raycastSplats(raycaster, this.data, this.matrixWorld);
+    const hit =
+      this.data && raycastSplats(raycaster, this.data, this.matrixWorld);
     if (hit) {
       intersects.push({ ...hit, object: this });
     }
   }
 }
 
-// Whether a model is visible and in a scene (its matrixWorld kept current)
+// Visible and in a scene, which keeps its matrixWorld current
 function shown(object                ) {
   for (let node                        = object; node; node = node.parent) {
     if (!node.visible) {
@@ -181,15 +222,15 @@ function shown(object                ) {
   return false;
 }
 
-                                                                                 
+                                      
+                                        
+     
                            
                      
-                                                                         
-                             
+                                                                    
                     
   
 
-// One SplatRenderer (added to the scene) drawing a set of models
 export class SplatSet {
   renderer               ;
   models               = [];
@@ -197,7 +238,12 @@ export class SplatSet {
           scene             ;
           shownKey = "";
 
-  constructor({ renderer, scene, animate = false, ...options }                 ) {
+  constructor({
+    renderer,
+    scene,
+    animate = false,
+    ...options
+  }                 ) {
     this.gpu = renderer;
     this.scene = scene;
     const splatRenderer = new SplatRenderer({ renderer, ...options });
@@ -206,9 +252,11 @@ export class SplatSet {
     splatRenderer.raycast = () => {};
     scene.add(splatRenderer);
 
-    // Before it projects: the collection of the models shown now
+    // Before it projects, the collection follows the models shown
     const project = splatRenderer.onBeforeRender.bind(splatRenderer);
-    splatRenderer.onBeforeRender = (...args                                             ) => {
+    splatRenderer.onBeforeRender = (
+      ...args                                             
+    ) => {
       this.update();
       if (animate && splatRenderer.sortMode === "cpu") {
         splatRenderer.requestSort();
@@ -217,21 +265,33 @@ export class SplatSet {
     };
   }
 
-  // A model of a splat file, added to the set
-  async load(url        , { layout, encoding, onProgress, sh, ...options }                                                          = {}) {
-    return this.of(await loadSplatFile(this.gpu, url, { layout, encoding, onProgress, sh }), options);
+  async load(
+    url        ,
+    {
+      layout,
+      encoding,
+      onProgress,
+      sh,
+      ...options
+    }                                                          = {},
+  ) {
+    return this.of(
+      await loadSplatFile(this.gpu, url, { layout, encoding, onProgress, sh }),
+      options,
+    );
   }
 
-  // A model of a loaded file (or a table, uploaded here), added to the set;
-  // models of one file share its upload
-  of(file                        , options                                            = {})              {
+  // Models of one loaded file share its upload
+  of(
+    file                        ,
+    options                                            = {},
+  )              {
     const loaded = file instanceof ArrayData ? fileOf(this.gpu, file) : file;
     const model = new SplatModel({ ...loaded, ...options })               ;
     this.add(model);
     return model;
   }
 
-  // Models without a parent go into the scene
   add(...models              ) {
     for (const model of models) {
       if (!model.parent) {
@@ -247,13 +307,15 @@ export class SplatSet {
     this.models = this.models.filter((model) => !models.includes(model));
   }
 
-  // A new collection when the shown models changed
+  // Collections are immutable, so a new one when the shown models change
   update() {
     const visible = this.models.filter(shown);
     const key = visible.map((model) => model.id).join(",");
     if (key !== this.shownKey) {
       this.shownKey = key;
-      this.renderer.collection = new SplatCollection(visible.map((model) => model.splatObject));
+      this.renderer.collection = new SplatCollection(
+        visible.map((model) => model.splatObject),
+      );
     }
   }
 }

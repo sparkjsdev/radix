@@ -48,9 +48,9 @@ The per-object transform is applied once per splat, during projection:
 
 Compiling a pipeline stalls the frame in which it happens, and a projection program is large (a generator, transforms, a modifier, and a method). A design that compiles every frame, or for every object every frame, is not usable. Therefore:
 
-- **Programs are cached statically by generator.** `SplatProjector` holds one program per generator, modifier (and cov modifier), method, eye count, pass (`full` or `keys`), and backend, shared by every renderer and view. The generator's identity is the cache key, so apps create generators once and keep them.
+- **Programs are cached statically by generator.** `SplatProjector` holds one program per generator, modifier (and cov modifier), method's program (its `project` and sort distance, which projections that differ only in the draw share), eye count, pass (`full` or `keys`), and backend, shared by every renderer and view. The generator's identity is the cache key, so apps create generators once and keep them.
 - **A generator is a program; its data is bound per dispatch.** Before each object's dispatch, `generator.bind(object.data, context)` points the program's readers and uniforms at that object's data: anything its generator accepts, or `{ splats, indices?, shPalette? }` for the stored-splat template. Without this separation, every file and every LoD subset would be a new generator and a new compile. With it, one `SplatGenerator.fromSplats({ remap: "indices" })` program draws every file of a layout through any index list: a new LoD subset is new data, not a new program.
-- **The inputs every program shares are static uniforms** (the camera, the params, the object's transforms, and the generator context), set before each dispatch. This is safe because in three r186 each compute node and each render object has its own copy of a uniform's buffer, written when it is dispatched or encoded, and `renderer.compute` submits immediately. The checks confirm this by dispatching one program twice in a frame and drawing two renderers in one render.
+- **The inputs every program shares are static uniforms** (the camera, the params, the object's transforms, and the generator context), set before each dispatch. This is safe because in three r187 each compute node and each render object has its own copy of a uniform's buffer, written when it is dispatched or encoded, and `renderer.compute` submits immediately. The checks confirm this by dispatching one program twice in a frame and drawing two renderers in one render.
 - **The modifier space is not in the cache key.** Moving a modifier from view space to world space, or to another frame, changes only the A and B matrices (below), so it compiles nothing.
 
 ### 4. Batching across objects is limited
@@ -102,7 +102,7 @@ A view is one viewpoint of a renderer, made on first use by `splatRenderer.viewF
 
 ### `SplatOrder` and versions: using every finished sort
 
-In CPU mode a view draws `view.order.collection`, not the current collection. Setting `splatRenderer.collection` (or a view's `collection`) specifies what to draw next; the old collection is still drawn until an order for a newer one is applied. The first frames, before any order exists, draw nothing.
+In CPU mode a view draws `view.order.collection`, not the current collection. Setting `splatRenderer.collection` (or a view's `collection`) specifies what to draw next; the old collection is still drawn until an order for a newer one is applied. The first frames, before any order exists, draw nothing. An empty collection is the exception: it has no sort to wait for, so setting one drops the view's orders, and the view draws nothing from the next render on.
 
 ```ts
 // The applied order's collection is still drawn
@@ -139,6 +139,8 @@ A renderer's live collections are:
 - its `collection`, and its views' own collections;
 - each view's applied order's collection;
 - the collections of sorts in flight, and of orders that have arrived but are not applied yet and are newer than the shown one (they can still be applied). The tests found this case.
+
+A view whose collection is set to an empty one holds neither of the last two: its applied order and the orders of its sorts in flight are dropped in that assignment, as nothing is left to draw while a sort runs. Without this an app that removes its last object would never see it released, because no sort starts for an empty collection.
 
 Therefore an object can have a `release` callback, and Radix calls it once that object is in no live collection of any renderer:
 

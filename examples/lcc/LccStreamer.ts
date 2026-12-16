@@ -15,7 +15,13 @@
 // budget and never evicted.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { GpuArrays, SplatCollection, type AnySplatObject, type ArrayData, type SplatGenerator } from "@sparkjsdev/radix";
+import {
+  GpuArrays,
+  SplatCollection,
+  type AnySplatObject,
+  type ArrayData,
+  type SplatGenerator,
+} from "@sparkjsdev/radix";
 import type { LccDecoders } from "./LccDecoders.js";
 import type { LccBlockData } from "./lccSh.tsl.js";
 import type { LccBlock, LccScene } from "./LccScene.js";
@@ -47,7 +53,16 @@ export interface LccStreamerSettings {
 }
 
 // Level colors for "color by level", finest first, and the environment's
-export const LEVEL_COLORS = ["#ffffff", "#ff6b6b", "#ffd166", "#06d6a0", "#4cc9f0", "#9b5de5", "#f15bb5", "#8d99ae"];
+export const LEVEL_COLORS = [
+  "#ffffff",
+  "#ff6b6b",
+  "#ffd166",
+  "#06d6a0",
+  "#4cc9f0",
+  "#9b5de5",
+  "#f15bb5",
+  "#8d99ae",
+];
 export const ENVIRONMENT_COLOR = "#3a86ff";
 
 export interface LccStreamStats {
@@ -110,7 +125,15 @@ export class LccStreamer implements LccStream {
   // Called with the collection to draw whenever it changes
   onChange: (collection: SplatCollection) => void = () => {};
   onError: (message: string) => void = () => {};
-  readonly stats: LccStreamStats = { drawn: 0, drawnPerLevel: [], environment: 0, resident: 0, residentBytes: 0, loading: 0, failed: 0 };
+  readonly stats: LccStreamStats = {
+    drawn: 0,
+    drawnPerLevel: [],
+    environment: 0,
+    resident: 0,
+    residentBytes: 0,
+    loading: 0,
+    failed: 0,
+  };
 
   private readonly renderer: WebGPURenderer;
   private readonly decoders: LccDecoders;
@@ -129,7 +152,14 @@ export class LccStreamer implements LccStream {
   private disposed = false;
   private changed = true;
 
-  constructor({ renderer, scene, decoders, generator, matrixWorld, settings }: {
+  constructor({
+    renderer,
+    scene,
+    decoders,
+    generator,
+    matrixWorld,
+    settings,
+  }: {
     renderer: WebGPURenderer;
     scene: LccScene;
     decoders: LccDecoders;
@@ -144,12 +174,26 @@ export class LccStreamer implements LccStream {
     this.generator = generator;
     this.matrixWorld = matrixWorld;
     this.settings = settings;
-    this.blocks = scene.cells.map((cell) => cell.blocks.map((block) => ({
-      block, state: block.count === 0 ? "ready" : "idle", bytes: 0, draws: 0, lastDrawn: 0, tint: new THREE.Color(1, 1, 1),
-    })));
-    this.environment = scene.environment ? {
-      block: { cell: -1, level: -1, count: 0, offset: 0, size: 0 }, state: "idle", bytes: 0, draws: 0, lastDrawn: 0, tint: new THREE.Color(1, 1, 1),
-    } : undefined;
+    this.blocks = scene.cells.map((cell) =>
+      cell.blocks.map((block) => ({
+        block,
+        state: block.count === 0 ? "ready" : "idle",
+        bytes: 0,
+        draws: 0,
+        lastDrawn: 0,
+        tint: new THREE.Color(1, 1, 1),
+      })),
+    );
+    this.environment = scene.environment
+      ? {
+          block: { cell: -1, level: -1, count: 0, offset: 0, size: 0 },
+          state: "idle",
+          bytes: 0,
+          draws: 0,
+          lastDrawn: 0,
+          tint: new THREE.Color(1, 1, 1),
+        }
+      : undefined;
     this.target = new Int32Array(scene.cells.length).fill(scene.levels - 1);
     this.shown = new Int32Array(scene.cells.length).fill(-1);
     this.distances = new Float64Array(scene.cells.length);
@@ -179,7 +223,9 @@ export class LccStreamer implements LccStream {
   // Cell distances from the camera, in the scene's own frame
   private measure(camera: THREE.Camera) {
     this.inverse.copy(this.matrixWorld).invert();
-    this.local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(this.inverse);
+    this.local
+      .setFromMatrixPosition(camera.matrixWorld)
+      .applyMatrix4(this.inverse);
     const { x, y, z } = this.local;
     this.scene.cells.forEach((cell, c) => {
       const dx = Math.max(cell.min[0] - x, 0, x - cell.max[0]);
@@ -197,24 +243,38 @@ export class LccStreamer implements LccStream {
         this.target[c] = Math.max(0, Math.min(top, level));
         continue;
       }
-      const t = Math.log2(Math.max(this.distances[c], 1e-6) / Math.max(lodDistance, 1e-6));
+      const t = Math.log2(
+        Math.max(this.distances[c], 1e-6) / Math.max(lodDistance, 1e-6),
+      );
       const current = this.target[c];
       const keep = t > current - 1 - hysteresis && t <= current + hysteresis;
-      this.target[c] = keep ? current : Math.max(0, Math.min(top, Math.ceil(t)));
+      this.target[c] = keep
+        ? current
+        : Math.max(0, Math.min(top, Math.ceil(t)));
     }
 
     // Over the budget: coarsen the farthest cells first
-    let total = this.target.reduce((sum, t, c) => sum + this.blocks[c][t].block.count, 0);
+    let total = this.target.reduce(
+      (sum, t, c) => sum + this.blocks[c][t].block.count,
+      0,
+    );
     if (total > budget) {
-      const order = Array.from(this.target.keys()).sort((a, b) => this.distances[b] - this.distances[a]);
-      for (let pass = 0; pass < this.scene.levels && total > budget; pass += 1) {
+      const order = Array.from(this.target.keys()).sort(
+        (a, b) => this.distances[b] - this.distances[a],
+      );
+      for (
+        let pass = 0;
+        pass < this.scene.levels && total > budget;
+        pass += 1
+      ) {
         for (const c of order) {
           if (total <= budget) {
             break;
           }
           const t = this.target[c];
           if (t < top) {
-            total += this.blocks[c][t + 1].block.count - this.blocks[c][t].block.count;
+            total +=
+              this.blocks[c][t + 1].block.count - this.blocks[c][t].block.count;
             this.target[c] = t + 1;
           }
         }
@@ -231,7 +291,10 @@ export class LccStreamer implements LccStream {
       if (this.shown[c] < 0 && cell[top].state !== "ready") {
         wants.push({ resident: cell[top], priority: this.distances[c] - 1e9 });
       }
-      wants.push({ resident: cell[this.target[c]], priority: this.distances[c] });
+      wants.push({
+        resident: cell[this.target[c]],
+        priority: this.distances[c],
+      });
     }
     return wants;
   }
@@ -249,10 +312,16 @@ export class LccStreamer implements LccStream {
       }
     }
 
-    if (this.settings.environment && this.environment?.state === "idle" && this.decoders.free > 0) {
+    if (
+      this.settings.environment &&
+      this.environment?.state === "idle" &&
+      this.decoders.free > 0
+    ) {
       this.loadEnvironment(this.environment);
     }
-    const queue = wants.filter((want) => want.resident.state === "idle").sort((a, b) => a.priority - b.priority);
+    const queue = wants
+      .filter((want) => want.resident.state === "idle")
+      .sort((a, b) => a.priority - b.priority);
     for (const { resident } of queue) {
       if (this.decoders.free <= 0) {
         break;
@@ -268,48 +337,71 @@ export class LccStreamer implements LccStream {
     resident.state = "loading";
     resident.controller = controller;
     const { scene } = this;
-    this.decoders.decode(scene.source, resident.block, { sh: scene.sh, ranges: scene.ranges, normal: scene.normalRange, signal: controller.signal }).then((data) => {
-      resident.controller = undefined;
-      if (this.disposed || controller.signal.aborted) {
-        resident.state = "idle";
-        return;
-      }
-      resident.arrays = GpuArrays.fromData(this.renderer, data);
-      resident.data = this.settings.keepCpu ? data : undefined;
-      resident.bytes = data.count * (scene.sh ? 96 : 32);
-      resident.state = "ready";
-    }, (error: unknown) => {
-      resident.controller = undefined;
-      if (error instanceof DOMException && error.name === "AbortError") {
-        resident.state = "idle";
-        return;
-      }
-      resident.state = "failed";
-      this.onError(`Block ${resident.block.cell}/${resident.block.level}: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    this.decoders
+      .decode(scene.source, resident.block, {
+        sh: scene.sh,
+        ranges: scene.ranges,
+        normal: scene.normalRange,
+        signal: controller.signal,
+      })
+      .then(
+        (data) => {
+          resident.controller = undefined;
+          if (this.disposed || controller.signal.aborted) {
+            resident.state = "idle";
+            return;
+          }
+          resident.arrays = GpuArrays.fromData(this.renderer, data);
+          resident.data = this.settings.keepCpu ? data : undefined;
+          resident.bytes = data.count * (scene.sh ? 96 : 32);
+          resident.state = "ready";
+        },
+        (error: unknown) => {
+          resident.controller = undefined;
+          if (error instanceof DOMException && error.name === "AbortError") {
+            resident.state = "idle";
+            return;
+          }
+          resident.state = "failed";
+          this.onError(
+            `Block ${resident.block.cell}/${resident.block.level}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        },
+      );
   }
 
   private loadEnvironment(resident: Resident) {
     const { scene } = this;
     resident.state = "loading";
-    this.decoders.environment(scene.source, { sh: scene.sh, ranges: scene.envRanges, normal: scene.envNormalRange }).then((data) => {
-      if (this.disposed) {
-        resident.state = "idle";
-        return;
-      }
-      if (!data || data.count === 0) {
-        resident.state = "missing";
-        return;
-      }
-      resident.arrays = GpuArrays.fromData(this.renderer, data);
-      resident.data = this.settings.keepCpu ? data : undefined;
-      resident.block.count = data.count;
-      resident.bytes = data.count * (scene.sh ? 96 : 32);
-      resident.state = "ready";
-    }, (error: unknown) => {
-      resident.state = "failed";
-      this.onError(`environment.bin: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    this.decoders
+      .environment(scene.source, {
+        sh: scene.sh,
+        ranges: scene.envRanges,
+        normal: scene.envNormalRange,
+      })
+      .then(
+        (data) => {
+          if (this.disposed) {
+            resident.state = "idle";
+            return;
+          }
+          if (!data || data.count === 0) {
+            resident.state = "missing";
+            return;
+          }
+          resident.arrays = GpuArrays.fromData(this.renderer, data);
+          resident.data = this.settings.keepCpu ? data : undefined;
+          resident.block.count = data.count;
+          resident.bytes = data.count * (scene.sh ? 96 : 32);
+          resident.state = "ready";
+        },
+        (error: unknown) => {
+          resident.state = "failed";
+          this.onError(
+            `environment.bin: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        },
+      );
   }
 
   // "none" (the scene has no environment.bin), "off", "loading", "failed",
@@ -322,7 +414,11 @@ export class LccStreamer implements LccStream {
     if (!this.settings.environment) {
       return "off";
     }
-    return env.state === "ready" ? `${env.block.count} splats` : env.state === "idle" ? "loading" : env.state;
+    return env.state === "ready"
+      ? `${env.block.count} splats`
+      : env.state === "idle"
+        ? "loading"
+        : env.state;
   }
 
   // Each cell draws its target when ready, else what it drew, else the
@@ -337,7 +433,12 @@ export class LccStreamer implements LccStream {
       } else if (next < 0 || cell[next].state !== "ready") {
         next = -1;
         for (let d = 1; d < cell.length && next < 0; d += 1) {
-          next = cell[t + d]?.state === "ready" ? t + d : cell[t - d]?.state === "ready" ? t - d : -1;
+          next =
+            cell[t + d]?.state === "ready"
+              ? t + d
+              : cell[t - d]?.state === "ready"
+                ? t - d
+                : -1;
         }
       }
       if (next !== this.shown[c]) {
@@ -348,7 +449,8 @@ export class LccStreamer implements LccStream {
         cell[next].lastDrawn = this.frame;
       }
     }
-    const environmentShown = this.settings.environment && this.environment?.state === "ready";
+    const environmentShown =
+      this.settings.environment && this.environment?.state === "ready";
     if (environmentShown !== this.environmentShown) {
       this.environmentShown = environmentShown;
       this.changed = true;
@@ -400,7 +502,12 @@ export class LccStreamer implements LccStream {
       }
     }
     loading += this.environment?.state === "loading" ? 1 : 0;
-    Object.assign(this.stats, { resident, residentBytes: bytes, loading, failed });
+    Object.assign(this.stats, {
+      resident,
+      residentBytes: bytes,
+      loading,
+      failed,
+    });
   }
 
   private updateTints() {
@@ -410,10 +517,16 @@ export class LccStreamer implements LccStream {
     this.colorByLevel = this.settings.colorByLevel;
     for (const cell of this.blocks) {
       for (const resident of cell) {
-        resident.tint.set(this.colorByLevel ? LEVEL_COLORS[resident.block.level % LEVEL_COLORS.length] : "#ffffff");
+        resident.tint.set(
+          this.colorByLevel
+            ? LEVEL_COLORS[resident.block.level % LEVEL_COLORS.length]
+            : "#ffffff",
+        );
       }
     }
-    this.environment?.tint.set(this.colorByLevel ? ENVIRONMENT_COLOR : "#ffffff");
+    this.environment?.tint.set(
+      this.colorByLevel ? ENVIRONMENT_COLOR : "#ffffff",
+    );
   }
 
   // The environment and every cell's drawn block as objects
@@ -458,7 +571,11 @@ export class LccStreamer implements LccStream {
         if (resident.object === object) {
           resident.object = undefined;
         }
-        if (resident.draws === 0 && this.disposed && resident.arrays === arrays) {
+        if (
+          resident.draws === 0 &&
+          this.disposed &&
+          resident.arrays === arrays
+        ) {
           arrays.dispose();
           resident.arrays = undefined;
         }
@@ -475,14 +592,21 @@ export class LccStreamer implements LccStream {
   // The CPU copies of the drawn blocks and environment (read back from the
   // GPU when not kept)
   async drawnData(): Promise<ArrayData[]> {
-    const drawn = this.shown.reduce<Resident[]>((list, level, c) => (level >= 0 ? [...list, this.blocks[c][level]] : list), []);
+    const drawn = this.shown.reduce<Resident[]>(
+      (list, level, c) =>
+        level >= 0 ? [...list, this.blocks[c][level]] : list,
+      [],
+    );
     if (this.environmentShown && this.environment) {
       drawn.unshift(this.environment);
     }
     const out: ArrayData[] = [];
     for (const resident of drawn) {
       if (resident.arrays && resident.block.count > 0) {
-        out.push(resident.data ?? await resident.arrays.read({ bundles: ["extSplats"] }));
+        out.push(
+          resident.data ??
+            (await resident.arrays.read({ bundles: ["extSplats"] })),
+        );
       }
     }
     return out;
@@ -497,14 +621,21 @@ export class LccStreamer implements LccStream {
 
   // Cells with the level each draws (-1: none yet)
   boxes(): LccBox[] {
-    return this.scene.cells.map((cell, c) => ({ min: cell.min, max: cell.max, level: this.shown[c] }));
+    return this.scene.cells.map((cell, c) => ({
+      min: cell.min,
+      max: cell.max,
+      level: this.shown[c],
+    }));
   }
 
   // Aborts every decode and frees every block once nothing draws it; the
   // caller sets a collection without these objects
   dispose() {
     this.disposed = true;
-    for (const cell of [...this.blocks, this.environment ? [this.environment] : []]) {
+    for (const cell of [
+      ...this.blocks,
+      this.environment ? [this.environment] : [],
+    ]) {
       for (const resident of cell) {
         resident.controller?.abort();
         resident.data = undefined;

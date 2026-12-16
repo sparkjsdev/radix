@@ -5,10 +5,21 @@
   "nodes": {
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
-    "ringA": { "type": "group.pulsingRing", "inputs": { "center": [0.25, 0.2, 0], "speed": 0.35, "size": 0.9 }, "note": "One card..." },
-    "ringB": { "type": "group.pulsingRing", "inputs": { "center": [-0.3, -0.25, 0.1], "speed": 0.22, "size": 1.1 }, "note": "...and another: same inside, own inputs" },
+    "ringA": {
+      "type": "group.pulsingRing",
+      "inputs": { "center": [0.25, 0.2, 0], "speed": 0.35, "size": 0.9 },
+      "note": "One card..."
+    },
+    "ringB": {
+      "type": "group.pulsingRing",
+      "inputs": { "center": [-0.3, -0.25, 0.1], "speed": 0.22, "size": 1.1 },
+      "note": "...and another: same inside, own inputs"
+    },
     "both": { "type": "math.minMax", "note": "Either ring" },
-    "glow": { "type": "color.tint", "inputs": { "color": [0.35, 0.8, 1], "intensity": 2.5 } },
+    "glow": {
+      "type": "color.tint",
+      "inputs": { "color": [0.35, 0.8, 1], "intensity": 2.5 }
+    },
     "out": { "type": "splat.write" }
   },
   "links": [
@@ -73,7 +84,10 @@
       "nodes": {
         "inputs": { "type": "group.input" },
         "distance": { "type": "field.distance" },
-        "off": { "type": "math.sub", "note": "How far from the shell (signed)" },
+        "off": {
+          "type": "math.sub",
+          "note": "How far from the shell (signed)"
+        },
         "flip": { "type": "math.mul", "inputs": { "b": -1 } },
         "abs": { "type": "math.minMax", "note": "max(x, -x): made positive" },
         "near": { "type": "math.smoothstep", "inputs": { "low": 0 } },

@@ -47,7 +47,11 @@ export interface Lcc2Meta {
   splatType?: string;
   fileType?: string;
   scale?: number[];
-  env?: { type?: string; splatsCount?: number; boundingBox?: { min: number[]; max: number[] } };
+  env?: {
+    type?: string;
+    splatsCount?: number;
+    boundingBox?: { min: number[]; max: number[] };
+  };
   virtualLoD?: unknown;
   renderingHints?: Record<string, string>;
   root: RawNode;
@@ -91,7 +95,12 @@ export function stripTrailingCommas(text: string): string {
   return out;
 }
 
-const childrenOf = (node: RawNode): RawNode[] => (node.child ? (Array.isArray(node.child) ? node.child : Object.values(node.child)) : []);
+const childrenOf = (node: RawNode): RawNode[] =>
+  node.child
+    ? Array.isArray(node.child)
+      ? node.child
+      : Object.values(node.child)
+    : [];
 
 // The meta's text as the new protocol
 export function parseLcc2Meta(text: string): Lcc2Meta {
@@ -101,7 +110,11 @@ export function parseLcc2Meta(text: string): Lcc2Meta {
   } catch {
     meta = JSON.parse(stripTrailingCommas(text)) as Lcc2Meta;
   }
-  if (meta.total_splats !== undefined && meta.lod_3dgs_info !== undefined && meta.lod_level !== undefined) {
+  if (
+    meta.total_splats !== undefined &&
+    meta.lod_3dgs_info !== undefined &&
+    meta.lod_level !== undefined
+  ) {
     meta.totalSplats = meta.total_splats;
     meta.lodSplats = [...meta.lod_3dgs_info].reverse();
     meta.totalLevels = meta.lod_level;
@@ -115,7 +128,10 @@ export function parseLcc2Meta(text: string): Lcc2Meta {
     };
     visit(meta.root);
   }
-  if (typeof meta.totalLevels !== "number" || !Array.isArray(meta.root?.splatFiles)) {
+  if (
+    typeof meta.totalLevels !== "number" ||
+    !Array.isArray(meta.root?.splatFiles)
+  ) {
     throw new Error("Not an LCC2 meta (no totalLevels or root.splatFiles)");
   }
   meta.lodSplats ??= [];
@@ -165,7 +181,12 @@ export class Lcc2Scene {
   readonly fileLevel: Int8Array;
   readonly fileSplats: Uint32Array;
 
-  private constructor(source: LccSource, metaPath: string, meta: Lcc2Meta, spawn?: LccSpawn) {
+  private constructor(
+    source: LccSource,
+    metaPath: string,
+    meta: Lcc2Meta,
+    spawn?: LccSpawn,
+  ) {
     this.source = source;
     this.metaPath = metaPath;
     this.meta = meta;
@@ -229,17 +250,34 @@ export class Lcc2Scene {
         this.bounds.set(box.max.slice(0, 3), i * 6 + 3);
       }
       const splats = node.data?.["3dgs"];
-      if (i > 0 && splats && splats.name !== this.envFile && splats.name >= 0 && splats.name < this.splatFiles.length && (splats.count ?? 0) > 0) {
+      if (
+        i > 0 &&
+        splats &&
+        splats.name !== this.envFile &&
+        splats.name >= 0 &&
+        splats.name < this.splatFiles.length &&
+        (splats.count ?? 0) > 0
+      ) {
         this.file[i] = splats.name;
         this.start[i] = splats.start ?? 0;
         this.count[i] = splats.count ?? 0;
         this.fileNodes[splats.name].push(i);
         this.fileLevel[splats.name] = this.level[i];
-        this.fileSplats[splats.name] = Math.max(this.fileSplats[splats.name], this.start[i] + this.count[i]);
+        this.fileSplats[splats.name] = Math.max(
+          this.fileSplats[splats.name],
+          this.start[i] + this.count[i],
+        );
       }
       const mesh = node.data?.mesh;
       const bvh = node.data?.bvh;
-      if (mesh && bvh && mesh.name >= 0 && mesh.name < this.meshFiles.length && bvh.name >= 0 && bvh.name < this.bvhFiles.length) {
+      if (
+        mesh &&
+        bvh &&
+        mesh.name >= 0 &&
+        mesh.name < this.meshFiles.length &&
+        bvh.name >= 0 &&
+        bvh.name < this.bvhFiles.length
+      ) {
         this.mesh[i] = mesh.name;
         this.bvh[i] = bvh.name;
         this.meshVertices[i] = mesh.vertex ?? 0;
@@ -250,8 +288,15 @@ export class Lcc2Scene {
 
   // The scene's folder name, else the meta's name
   get name() {
-    const path = this.source.kind === "url" ? decodeURIComponent(new URL(this.source.meta).pathname) : this.metaPath;
-    return path.split("/").filter(Boolean).slice(-2, -1)[0] ?? this.meta.name ?? "lcc2";
+    const path =
+      this.source.kind === "url"
+        ? decodeURIComponent(new URL(this.source.meta).pathname)
+        : this.metaPath;
+    return (
+      path.split("/").filter(Boolean).slice(-2, -1)[0] ??
+      this.meta.name ??
+      "lcc2"
+    );
   }
 
   // The root's box (the environment is outside it)
@@ -273,15 +318,23 @@ export class Lcc2Scene {
     if (this.source.kind === "url") {
       return name;
     }
-    const folder = this.metaPath.includes("/") ? this.metaPath.slice(0, this.metaPath.lastIndexOf("/") + 1) : "";
+    const folder = this.metaPath.includes("/")
+      ? this.metaPath.slice(0, this.metaPath.lastIndexOf("/") + 1)
+      : "";
     return folder + name;
   }
 
   // A whole file named by the meta; dropped files fall back to its base name
   // (drops without the folders), as PlayCanvas's reader does
-  async read(name: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-    const bytes = await readOptional(this.source, this.path(name), signal)
-      ?? (this.source.kind === "files" ? await readOptional(this.source, name.split("/").pop()!, signal) : undefined);
+  async read(
+    name: string,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const bytes =
+      (await readOptional(this.source, this.path(name), signal)) ??
+      (this.source.kind === "files"
+        ? await readOptional(this.source, name.split("/").pop()!, signal)
+        : undefined);
     if (!bytes) {
       throw new Error(`${name}: not found`);
     }
@@ -303,7 +356,9 @@ export class Lcc2Scene {
       text = await response.text();
       metaPath = source.meta;
     } else {
-      const entry = source.files.filter(({ path }) => Lcc2Scene.isMetaName(path)).sort((a, b) => a.path.length - b.path.length)[0];
+      const entry = source.files
+        .filter(({ path }) => Lcc2Scene.isMetaName(path))
+        .sort((a, b) => a.path.length - b.path.length)[0];
       if (!entry) {
         throw new Error("No .lcc2 meta file among the files");
       }
@@ -315,7 +370,13 @@ export class Lcc2Scene {
     let spawn: LccSpawn | undefined;
     try {
       const attrs = await readOptional(source, scene.path("info/attrs.json"));
-      const point = attrs && (JSON.parse(new TextDecoder().decode(attrs)) as { spawnPoint?: LccSpawn | null }).spawnPoint;
+      const point =
+        attrs &&
+        (
+          JSON.parse(new TextDecoder().decode(attrs)) as {
+            spawnPoint?: LccSpawn | null;
+          }
+        ).spawnPoint;
       spawn = point?.position && point.rotation ? point : undefined;
     } catch {
       spawn = undefined;

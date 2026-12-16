@@ -1,27 +1,44 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { SortKeys, type SortKeyBits } from "../core/sort";
-import { isWebGPUBackend } from "../gpu/backend";
-import type { GpuArrays } from "../gpu/GpuArrays";
-import { GpuArrayWriter } from "../gpu/GpuArrayWriter";
-import { generatorContext, modifierContext, type AnySplatGenerator, type CovSplatModifier, type SplatModifier } from "../gpu/splatGenerator";
-import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl";
-import type { TslNode } from "../gpu/tsl";
-import { WgpuArrayWriter } from "../wgpu/WgpuArrayWriter";
-import type { SplatForm, SplatNodeOf } from "./projection.tsl";
-import type { ProjectionMethod } from "./projections.tsl";
-import { SplatCamera } from "./splatCamera";
-import { SplatCollection } from "./SplatCollection";
-import { SplatParams, type SplatObjectParams, type SplatViewParams } from "./splatParams";
-import { SplatProjection } from "./SplatProjection";
-import { convertForm, setTransforms, transformForm, transforms, type ModifierSpace } from "./splatTransform.tsl";
+import { SortKeys, type SortKeyBits } from "../core/sort.js";
+import { isWebGPUBackend } from "../gpu/backend.js";
+import type { GpuArrays } from "../gpu/GpuArrays.js";
+import { GpuArrayWriter } from "../gpu/GpuArrayWriter.js";
+import {
+  generatorContext,
+  modifierContext,
+  type AnySplatGenerator,
+  type CovSplatModifier,
+  type SplatModifier,
+} from "../gpu/splatGenerator.js";
+import type { CovSplatNode, SplatNode } from "../gpu/splats.tsl.js";
+import type { TslNode } from "../gpu/tsl.js";
+import { WgpuArrayWriter } from "../wgpu/WgpuArrayWriter.js";
+import type { SplatForm, SplatNodeOf } from "./projection.tsl.js";
+import type { ProjectionMethod } from "./projections.tsl.js";
+import { SplatCamera } from "./splatCamera.js";
+import { SplatCollection } from "./SplatCollection.js";
+import {
+  SplatParams,
+  type SplatObjectParams,
+  type SplatViewParams,
+} from "./splatParams.js";
+import { SplatProjectionProgram } from "./SplatProjectionProgram.js";
+import {
+  convertForm,
+  setTransforms,
+  transformForm,
+  transforms,
+  type ModifierSpace,
+} from "./splatTransform.tsl.js";
 
-// "full" writes a method's words and keys, "keys" only keys (the CPU sort)
+// "keys" writes only the keys, for the CPU sort
 export type ProjectPass = "full" | "keys";
 
-// A renderer's settings with its view's over them (SplatRenderer.settingsOf)
 export interface ProjectSettings {
   method: ProjectionMethod;
   sortBits: SortKeyBits;
+  sortRadial: boolean;
+  sortDepthBias: number;
   params: SplatViewParams;
   objectParams: SplatObjectParams;
   modifier?: SplatModifier;
@@ -31,31 +48,54 @@ export interface ProjectSettings {
 
 type Writer = GpuArrayWriter | WgpuArrayWriter;
 
-// A generator's programs, by modifier, cov modifier and pass key; `all`
-// holds them for dispose()
+// id is the projection's programId, or its keysId for a keys program
+class Program {
+  readonly writer: Writer;
+  readonly id: string;
+  // Takes the program out of its generator's cache
+  readonly forget: () => void;
+  readonly ref = new WeakRef(this);
+
+  constructor(writer: Writer, id: string, forget: (program: Program) => void) {
+    this.writer = writer;
+    this.id = id;
+    this.forget = () => forget(this);
+  }
+}
+
+// By modifier, cov modifier and pass key
 interface Programs {
-  all: Set<Writer>;
+  all: Set<Program>;
   byModifier: WeakMap<object, WeakMap<object, Map<string, Writer>>>;
 }
 
 const NONE = {};
 const cache = new WeakMap<object, Programs>();
+// Weak, so that an undisposed generator's programs can still be collected
+const byId = new Map<string, Set<WeakRef<Program>>>();
 
-// The program cache: generate + transforms + modifier + projection (or
-// key), built once per generator, modifier, cov modifier, method, eye count
-// and backend, shared by every view and renderer. Their inputs are
-// uniforms set per dispatch (the camera, each object's transforms and
-// params) and the slots generator.bind(data) points.
+SplatProjectionProgram.onRelease((id) => {
+  for (const ref of byId.get(id) ?? []) {
+    const program = ref.deref();
+    program?.writer.dispose();
+    program?.forget();
+  }
+  byId.delete(id);
+});
+
+/** The projection program cache every renderer shares. */
 export class SplatProjector {
-  // Programs built so far (for tests and stats)
+  /** The number of programs built. */
   static programs = 0;
 
-  // Dispose a generator's programs, once no live collection has it (an
-  // object's release can; garbage collection does not free GPU pipelines)
+  /** Frees a generator's programs, once no live collection holds it. */
   static dispose(generator: object) {
     const programs = cache.get(generator);
     if (programs) {
-      programs.all.forEach((writer) => writer.dispose());
+      programs.all.forEach(({ writer, id, ref }) => {
+        writer.dispose();
+        byId.get(id)?.delete(ref);
+      });
       cache.delete(generator);
     }
   }
@@ -70,8 +110,10 @@ interface ProgramKey {
   webgpu: boolean;
 }
 
-// The cached program of a generator
-export function programOf(generator: AnySplatGenerator, key: ProgramKey): Writer {
+export function programOf(
+  generator: AnySplatGenerator,
+  key: ProgramKey,
+): Writer {
   let programs = cache.get(generator);
   if (!programs) {
     programs = { all: new Set(), byModifier: new WeakMap() };
@@ -87,23 +129,52 @@ export function programOf(generator: AnySplatGenerator, key: ProgramKey): Writer
     byKey = new Map();
     byCov.set(key.covModifier ?? NONE, byKey);
   }
-  const name = key.pass === "keys" ? `keys:${key.webgpu}` : `${key.method}:${key.eyes}:${key.webgpu}`;
+  // Projections that differ only in the draw share a program
+  const projection = SplatProjectionProgram.of(key.method);
+  const id = key.pass === "keys" ? projection.keysId : projection.programId;
+  const name =
+    key.pass === "keys"
+      ? `${id}:${key.webgpu}`
+      : `${id}:${key.eyes}:${key.webgpu}`;
   let writer = byKey.get(name);
   if (!writer) {
-    writer = build(generator, key);
+    writer = build(generator, projection, key);
     byKey.set(name, writer);
-    programs.all.add(writer);
+    const all = programs.all;
+    const program = new Program(writer, id, (made) => {
+      byKey.delete(name);
+      all.delete(made);
+    });
+    all.add(program);
+    remember(program);
     SplatProjector.programs += 1;
   }
   return writer;
 }
 
-// Project every object of `collection` with `settings` into `arrays` (the
-// method's outputs for "full", { sortKeys } for "keys") at its offset, for
-// the camera SplatCamera.set last set; count becomes collection.count.
-// `cullKeys`: keys of splats culled in every eye are invalid (a GPU sort's
-// same-frame order).
-export function projectCollection({ renderer, settings, collection, arrays, pass, cullKeys = false }: {
+function remember(program: Program) {
+  let refs = byId.get(program.id);
+  if (!refs) {
+    refs = new Set();
+    byId.set(program.id, refs);
+  }
+  // Generators collected without dispose leave dead refs
+  if (refs.size >= 256) {
+    refs.forEach((ref) => ref.deref() ?? refs.delete(ref));
+  }
+  refs.add(program.ref);
+}
+
+// For the camera SplatCamera.set last set. With cullKeys, splats culled in
+// every eye get the invalid key, for the GPU sort's same-frame order.
+export function projectCollection({
+  renderer,
+  settings,
+  collection,
+  arrays,
+  pass,
+  cullKeys = false,
+}: {
   renderer: WebGPURenderer;
   settings: ProjectSettings;
   collection: SplatCollection;
@@ -119,48 +190,87 @@ export function projectCollection({ renderer, settings, collection, arrays, pass
   arrays.count = 0;
 
   const { method, modifier, covModifier, modifierSpace } = settings;
+  const bind = SplatProjectionProgram.of(method).def.bind;
   SplatParams.setView(settings.params);
-  SplatProjection.setKeys(settings.sortBits, cullKeys);
+  SplatProjectionProgram.setKeys(
+    settings.sortBits,
+    cullKeys,
+    settings.sortRadial,
+    settings.sortDepthBias,
+  );
   const modified = modifier !== undefined || covModifier !== undefined;
-  const key = { pass, method, eyes: SplatCamera.eyes, modifier, covModifier, webgpu };
+  const key = {
+    pass,
+    method,
+    eyes: SplatCamera.eyes,
+    modifier,
+    covModifier,
+    webgpu,
+  };
 
   for (const { object, offset } of collection.objects) {
     if (object.count <= 0) {
       continue;
     }
-    setTransforms(SplatCollection.matrixWorldOf(object), modified ? modifierSpace : undefined);
+    setTransforms(
+      SplatCollection.matrixWorldOf(object),
+      modified ? modifierSpace : undefined,
+    );
     SplatParams.setObject(settings.objectParams, object.params);
     if (object.data !== undefined) {
-      (object.generator.bind as ((data: unknown, context: typeof generatorContext.values) => void) | undefined)?.(object.data, generatorContext.values);
+      (
+        object.generator.bind as
+          | ((data: unknown, context: typeof generatorContext.values) => void)
+          | undefined
+      )?.(object.data, generatorContext.values);
     }
-    arrays.write(programOf(object.generator, key) as never, { at: offset, count: object.count });
+    bind?.(object.projectionData, generatorContext.values);
+    arrays.write(programOf(object.generator, key) as never, {
+      at: offset,
+      count: object.count,
+    });
   }
   arrays.count = collection.count;
 }
 
-// The first `count` keys of arrays with a sortKeys bundle, as uint32 (a
-// readback)
-export async function readSortKeys(arrays: GpuArrays, count = arrays.count): Promise<Uint32Array<ArrayBuffer>> {
+export async function readSortKeys(
+  arrays: GpuArrays,
+  count = arrays.count,
+): Promise<Uint32Array<ArrayBuffer>> {
   const data = await arrays.read({ bundles: ["sortKeys"], count });
-  const bytes = data.bundles.sortKeys.channels.key.data as Uint8Array<ArrayBuffer>;
+  const bytes = data.bundles.sortKeys.channels.key
+    .data as Uint8Array<ArrayBuffer>;
   return new Uint32Array(bytes.buffer, bytes.byteOffset, count);
 }
 
-// Generate, transform (a; modifier then b when there is one), project or
-// key. Forms are picked once, here: each step gets the one it takes without
-// converting where the generator allows (splat to cov is cheap, cov to
-// splat an eigen decomposition).
-function build(generator: AnySplatGenerator, { pass, method, eyes, modifier, covModifier, webgpu }: ProgramKey): Writer {
-  const projection = SplatProjection.get(method);
-  const want: SplatForm | undefined = pass === "full" ? projection.input : undefined;
+// Picks each step's form once, converting only where the generator's differs.
+// Splat to cov is cheap, cov to splat an eigen decomposition.
+function build(
+  generator: AnySplatGenerator,
+  projection: SplatProjectionProgram,
+  { pass, eyes, modifier, covModifier, webgpu }: ProgramKey,
+): Writer {
+  const want: SplatForm | undefined =
+    pass === "full" ? projection.input : undefined;
   const modified = modifier !== undefined || covModifier !== undefined;
-  const modifierForm: SplatForm | undefined = modifier && covModifier ? undefined : modifier ? "splat" : covModifier ? "cov" : undefined;
+  const modifierForm: SplatForm | undefined =
+    modifier && covModifier
+      ? undefined
+      : modifier
+        ? "splat"
+        : covModifier
+          ? "cov"
+          : undefined;
   const wantFirst = modified ? (modifierForm ?? want) : want;
-  const has = { splat: generator.generateSplat !== undefined, cov: generator.generateCovSplat !== undefined };
-  const start: SplatForm = wantFirst && has[wantFirst] ? wantFirst : has.splat ? "splat" : "cov";
+  const has = {
+    splat: generator.generateSplat !== undefined,
+    cov: generator.generateCovSplat !== undefined,
+  };
+  const start: SplatForm =
+    wantFirst && has[wantFirst] ? wantFirst : has.splat ? "splat" : "cov";
 
-  // The form after a transform of `form` wanted as `next` afterwards
-  const after = (form: SplatForm, next?: SplatForm): SplatForm => (form === "cov" || next === "cov" ? "cov" : "splat");
+  const after = (form: SplatForm, next?: SplatForm): SplatForm =>
+    form === "cov" || next === "cov" ? "cov" : "splat";
   let form = after(start, wantFirst);
   if (modified) {
     form = after(modifierForm ?? form, want);
@@ -169,13 +279,19 @@ function build(generator: AnySplatGenerator, { pass, method, eyes, modifier, cov
 
   const splatOf = (index: TslNode) => {
     const context = generatorContext.nodes;
-    let node: SplatNode | CovSplatNode = start === "splat" ? generator.generateSplat!(index, context) : generator.generateCovSplat!(index, context);
+    let node: SplatNode | CovSplatNode =
+      start === "splat"
+        ? generator.generateSplat!(index, context)
+        : generator.generateCovSplat!(index, context);
     let f: SplatForm = start;
     ({ node, form: f } = transformForm(node, f, transforms.a, wantFirst));
     if (modified) {
       const use = modifierForm ?? f;
       node = convertForm(node, f, use);
-      node = use === "splat" ? modifier!(node as SplatNode, modifierContext.nodes) : covModifier!(node as CovSplatNode, modifierContext.nodes);
+      node =
+        use === "splat"
+          ? modifier!(node as SplatNode, modifierContext.nodes)
+          : covModifier!(node as CovSplatNode, modifierContext.nodes);
       ({ node, form: f } = transformForm(node, use, transforms.b, want));
     }
     return convertForm(node, f, end) as SplatNodeOf<SplatForm>;
@@ -183,12 +299,16 @@ function build(generator: AnySplatGenerator, { pass, method, eyes, modifier, cov
 
   if (pass === "keys") {
     const outputs = { sortKeys: SortKeys.KEYS };
-    const write = SplatProjection.writeKeys(splatOf, end);
+    const write = projection.writeKeys(splatOf, end);
     const label = "radix_splatKeys";
-    return webgpu ? new WgpuArrayWriter({ outputs, write, label }) : new GpuArrayWriter({ outputs, write, label });
+    return webgpu
+      ? new WgpuArrayWriter({ outputs, write, label })
+      : new GpuArrayWriter({ outputs, write, label });
   }
   const outputs = projection.outputs(eyes);
   const write = projection.write(splatOf as never, eyes);
-  const label = `radix_project_${method}`;
-  return webgpu ? new WgpuArrayWriter({ outputs, write, label }) : new GpuArrayWriter({ outputs, write, label });
+  const label = `radix_project_${projection.name}`;
+  return webgpu
+    ? new WgpuArrayWriter({ outputs, write, label })
+    : new GpuArrayWriter({ outputs, write, label });
 }

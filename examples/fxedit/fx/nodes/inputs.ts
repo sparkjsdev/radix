@@ -1,5 +1,4 @@
-// Inputs: the splat as it entered the graph, per-splat randomness, time and
-// constants. Splat reads come from ctx.source, a copy taken before any write.
+// Splat reads come from ctx.source, a copy taken before any write
 import { GpuSplats, TSL } from "@sparkjsdev/radix";
 import type { NodeDef } from "../types.js";
 
@@ -45,10 +44,11 @@ export const inputNodes: NodeDef[] = [
   {
     id: "input.index",
     label: "Splat index",
-    description: "The splat's number, and a stable random value in [0, 1) per splat",
+    description:
+      "The splat's number, and a stable random value in [0, 1) per splat",
     category: "input",
     inputs: {},
-    // random: a hash of the index in [0, 1), stable per splat
+    // random: a hash of the index
     outputs: { index: "float", random: "float" },
     build: (_, ctx) => ({ index: float(ctx.index), random: hash(ctx.index) }),
   },
@@ -65,7 +65,8 @@ export const inputNodes: NodeDef[] = [
   {
     id: "input.click",
     label: "Click",
-    description: "Where the scan was last clicked (in the modifier's space) and seconds since",
+    description:
+      "Where the scan was last clicked (in the modifier's space) and seconds since",
     category: "input",
     inputs: {},
     outputs: { point: "vec3", age: "float" },
@@ -75,13 +76,18 @@ export const inputNodes: NodeDef[] = [
   {
     id: "input.camera",
     label: "Camera",
-    description: "Where the camera is and which way it looks (in the modifier's space)",
+    description:
+      "Where the camera is and which way it looks (in the modifier's space)",
     category: "input",
     inputs: {},
-    // pixelSize: world size of one screen pixel at unit depth
+    // pixelSize: one drawing-buffer pixel's world size at unit depth
     outputs: { position: "vec3", forward: "vec3", pixelSize: "float" },
     camera: true,
-    build: (_, ctx) => ({ position: ctx.camera.position, forward: ctx.camera.forward, pixelSize: ctx.camera.pixelSize }),
+    build: (_, ctx) => ({
+      position: ctx.camera.position,
+      forward: ctx.camera.forward,
+      pixelSize: ctx.camera.pixelSize,
+    }),
   },
   {
     id: "input.float",

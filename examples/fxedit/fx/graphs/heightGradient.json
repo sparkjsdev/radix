@@ -5,9 +5,20 @@
   "nodes": {
     "center": { "type": "input.center", "note": "Where each splat is" },
     "rgb": { "type": "input.rgb" },
-    "height": { "type": "field.axisGradient", "inputs": { "origin": [0, -0.8, 0], "axis": [0.4, 1, 0], "length": 0.8 }, "note": "0 at origin, 1 one length further along the axis" },
-    "palette": { "type": "color.cosinePalette", "inputs": { "d": [0, 0.33, 0.67] }, "note": "Turns the number into a rainbow" },
-    "blend": { "type": "color.tint", "inputs": { "intensity": 1, "amount": 0.75 } },
+    "height": {
+      "type": "field.axisGradient",
+      "inputs": { "origin": [0, -0.8, 0], "axis": [0.4, 1, 0], "length": 0.8 },
+      "note": "0 at origin, 1 one length further along the axis"
+    },
+    "palette": {
+      "type": "color.cosinePalette",
+      "inputs": { "d": [0, 0.33, 0.67] },
+      "note": "Turns the number into a rainbow"
+    },
+    "blend": {
+      "type": "color.tint",
+      "inputs": { "intensity": 1, "amount": 0.75 }
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

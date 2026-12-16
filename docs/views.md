@@ -39,6 +39,7 @@ A view overrides some of its renderer's settings, field by field; unset ones com
 | `modifier`, `covModifier` | the renderer's | `null` draws without the renderer's modifier |
 | `modifierSpace` | the renderer's | |
 | `sortBits` | the renderer's | |
+| `sortRadial`, `sortDepthBias` | the renderer's | the radial or the depth sort ([sorting.md](sorting.md#radial-and-depth-sorting)) |
 | `autoSort` | the renderer's | `false` turns it off for this view |
 
 `method` and `sortMode` belong to the renderer only. The method decides the projected arrays and the draw material, and the sort mode decides between the renderer's GPU sorter and its views' orders.
@@ -88,6 +89,7 @@ The rules for which order is shown:
 
 - **The newest finished sort is shown**, even when the collection has changed since. Each sort shows what was current when it started, so the display advances by one sort at a time while the scene keeps changing.
 - **Newer means started later.** Sorts can finish out of order (on a pool of several workers, a smaller collection finishes first). Once an order of a later sort lands or is applied, an earlier one can no longer be applied: `apply` returns `false`, and the order is dropped with its collection. At most one finished order waits.
+- **An empty collection is shown at once.** It has no sort to wait for, so when the collection a view draws is set to one whose count is 0 (the renderer's, or the view's own), the view drops its applied order and the orders of sorts in flight: it draws nothing, holds no earlier collection ([lifetimes.md](lifetimes.md#object-releases)), and `apply` returns `false` for an order whose sort started before. The next collection is drawn once its own order is applied.
 - `apply` works in cpu mode only. Switching the renderer to `"gpu"` drops every view's orders.
 - Hand-made `SplatOrder` objects are refused: an order must come from this view's `sort`.
 
@@ -97,15 +99,15 @@ Until a view's first order is applied, it draws nothing.
 
 `autoSort` runs that loop for each view, so most apps never call `sort` or `apply`. It keeps one sort in flight per view and applies each order as it lands. It starts a sort at a render when:
 
-- the view has no order yet, or its collection or `sortBits` changed;
+- the view has no order yet, or its collection, `sortBits`, `sortRadial`, `sortDepthBias`, or the method's sort distance changed;
 - the camera moved more than `distance` (world units) since the last sort started;
-- with a `sortGuard` set, the camera turned more than `angle` (radians) or its lens changed;
+- with a `sortGuard` set, a depth sort (`sortRadial: false`), or a projection with its own sort distance, the camera turned more than `angle` (radians) or its lens changed;
 - an object's world transform (`matrixWorld`) changed;
 - a sort was requested.
 
 `AutoSort` is `{ distance, angle }`; the default `{ distance: 0, angle: 0 }` re-sorts on any change. `false` turns the loop off; then the view sorts only when asked (`requestSort`) or when the app calls `sort` itself. A view can set its own `autoSort` over the renderer's.
 
-Sort keys are distances from the head, not depths along the view direction, so an order stays valid while the camera only turns. That is why turning re-sorts only with a `sortGuard`, whose band follows the view direction ([sorting.md](sorting.md#sortguard)).
+By default sort keys are distances from the head, so an order stays valid while the camera only turns. Turning re-sorts only where the order depends on the view direction: with a `sortGuard`, whose band follows it ([sorting.md](sorting.md#sortguard)), and with a depth sort or a projection's own sort distance ([sorting.md](sorting.md#radial-and-depth-sorting)).
 
 ## requestSort
 
@@ -119,7 +121,7 @@ If a sort is in flight, the requested sort starts after it finishes, because the
 |---|---|
 | `key` | the view's key |
 | `splats` | its `SplatRenderer` |
-| `collection`, `params`, `objectParams`, `modifier`, `covModifier`, `modifierSpace`, `sortBits`, `autoSort` | the settings above |
+| `collection`, `params`, `objectParams`, `modifier`, `covModifier`, `modifierSpace`, `sortBits`, `sortRadial`, `sortDepthBias`, `autoSort` | the settings above |
 | `sort(camera)` | a `SplatOrder` of the view's collection from `camera`. In gpu mode, only with the renderer's `sortWorker`, and its orders cannot be applied |
 | `apply(order)` | draws `order` from now on (cpu mode); whether it was applied |
 | `order` | the applied order |

@@ -23,7 +23,12 @@ import {
                  
 } from "./sim/QuakeSim.js";
 import { QuakeKey, STARTUP_BINDS, translateKey } from "./sim/quakekeys.js";
-                                                                                           
+             
+                
+                 
+           
+              
+                        
 
                                    
                                                          
@@ -83,7 +88,14 @@ export class QuakeGame {
           startupHold = true;
           modelNames           = [""];
 
-          constructor(worker        , audio            , canvas                   , width        , height        , log                           ) {
+          constructor(
+    worker        ,
+    audio            ,
+    canvas                   ,
+    width        ,
+    height        ,
+    log                           ,
+  ) {
     this.worker = worker;
     this.audio = audio;
     this.canvas = canvas;
@@ -92,20 +104,32 @@ export class QuakeGame {
     this.log = log;
     this.prev = emptySnapshot();
     this.curr = emptySnapshot();
-    worker.onmessage = (event                              ) => this.onMessage(event.data);
+    worker.onmessage = (event                              ) =>
+      this.onMessage(event.data);
     this.bindInput();
   }
 
-  static async create({ base, params, canvas, log = () => {} }                  ) {
+  static async create({
+    base,
+    params,
+    canvas,
+    log = () => {},
+  }                  ) {
     const pakUrl = params.get("pak") ?? new URL("engine/pak0.pak", base).href;
     const pakResponse = await fetchData(pakUrl);
     const pak = new Uint8Array(await pakResponse.arrayBuffer());
     const args = buildArgs(params);
     const commands = [...STARTUP_BINDS];
     if (params.has("nosound")) commands.push("volume 0");
-    const worker = new Worker(new URL("./simWorker.js", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./simWorker.js", import.meta.url), {
+      type: "module",
+    });
     const early                   = [];
-    const ready = new Promise                                                      ((resolve, reject) => {
+    const ready = new Promise  
+                    
+                     
+                        
+      ((resolve, reject) => {
       worker.onmessage = (event                              ) => {
         const message = event.data;
         if (message.type === "ready") {
@@ -120,7 +144,10 @@ export class QuakeGame {
       };
     });
     const saves = loadSaves();
-    if (saves.length) log(`savegames restored from localStorage: ${saves.map((s) => s.name).join(", ")}`);
+    if (saves.length)
+      log(
+        `savegames restored from localStorage: ${saves.map((s) => s.name).join(", ")}`,
+      );
     const init                = {
       type: "init",
       moduleUrl: new URL("engine/quake.js", base).href,
@@ -132,13 +159,16 @@ export class QuakeGame {
     };
     worker.postMessage(init, { transfer: [pak.buffer] });
     const { width, height, audioRate } = await ready;
-    log(`Quake started in worker: args ${args.join(" ") || "(none)"}; audio ${audioRate ? `${audioRate} Hz` : "off"}`);
+    log(
+      `Quake started in worker: args ${args.join(" ") || "(none)"}; audio ${audioRate ? `${audioRate} Hz` : "off"}`,
+    );
     const audio = new QuakeAudio(audioRate, log);
     const game = new QuakeGame(worker, audio, canvas, width, height, log);
     for (const message of early) {
       game.onMessage(message);
     }
-    game.sensitivity = Number(params.get("sensitivity") ?? game.sensitivity) || game.sensitivity;
+    game.sensitivity =
+      Number(params.get("sensitivity") ?? game.sensitivity) || game.sensitivity;
     return game;
   }
 
@@ -185,7 +215,11 @@ export class QuakeGame {
     c.particleCount = tick.particleCount;
     c.particles = tick.particles;
     this.levelGeneration = tick.levelGeneration;
-    if (!this.frame || this.frame.width !== tick.width || this.frame.height !== tick.height) {
+    if (
+      !this.frame ||
+      this.frame.width !== tick.width ||
+      this.frame.height !== tick.height
+    ) {
       this.frame = new ImageData(tick.width, tick.height);
     }
     this.frame.data.set(tick.frame);
@@ -220,7 +254,9 @@ export class QuakeGame {
     try {
       const result = this.canvas.requestPointerLock?.()           ;
       if (result && typeof (result                 ).catch === "function") {
-        (result                 ).catch((error         ) => this.captureFailed(error));
+        (result                 ).catch((error         ) =>
+          this.captureFailed(error),
+        );
       }
     } catch (error) {
       this.captureFailed(error);
@@ -228,7 +264,11 @@ export class QuakeGame {
   }
 
           captureFailed(error          ) {
-    if (error) this.log(`pointer lock refused: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
+    const reason =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
+    if (error) this.log(`pointer lock refused: ${reason}`);
     else this.log("pointer lock refused (pointerlockerror)");
     this.captureRetry = true;
     window.setTimeout(() => {
@@ -332,11 +372,18 @@ export class QuakeGame {
   }
 
   get connected()          {
-    return this.curr.info[INFO.STATE] === ClientState.Connected && this.curr.info[INFO.SIGNON] === SIGNONS;
+    return (
+      this.curr.info[INFO.STATE] === ClientState.Connected &&
+      this.curr.info[INFO.SIGNON] === SIGNONS
+    );
   }
 
   get inLevel()          {
-    return this.connected && this.curr.mapName !== "" && this.curr.info[INFO.HAS_VIEW] !== 0;
+    return (
+      this.connected &&
+      this.curr.mapName !== "" &&
+      this.curr.info[INFO.HAS_VIEW] !== 0
+    );
   }
 
   get intermission()         {
@@ -363,7 +410,10 @@ export class QuakeGame {
   playerView(alpha        , out            = viewScratch)            {
     const b = readView(this.curr, viewB);
     const a = readView(this.prev, viewA);
-    const sameLevel = this.prev.mapName === this.curr.mapName && a.hasView && this.curr.tick - this.prev.tick <= 5;
+    const sameLevel =
+      this.prev.mapName === this.curr.mapName &&
+      a.hasView &&
+      this.curr.tick - this.prev.tick <= 5;
     if (!sameLevel || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 128) {
       Object.assign(out, b);
       return out;
@@ -433,14 +483,16 @@ export class QuakeGame {
         return;
       }
       if (!this.forwardsKeys) return;
-      const key = event.code === "Backquote" ? "~".charCodeAt(0) : translateKey(event);
+      const key =
+        event.code === "Backquote" ? "~".charCodeAt(0) : translateKey(event);
       if (key === undefined) return;
       if (!event.repeat) this.pressKey(key);
       event.preventDefault();
     });
     document.addEventListener("keyup", (event) => {
       if (event.code === "Backslash") return;
-      const key = event.code === "Backquote" ? "~".charCodeAt(0) : translateKey(event);
+      const key =
+        event.code === "Backquote" ? "~".charCodeAt(0) : translateKey(event);
       if (key === undefined) return;
       // Whether or not keys are forwarded right now: only a key Quake holds
       // is released, and it always is
@@ -452,14 +504,25 @@ export class QuakeGame {
       if (this.follow) {
         if (this.playing) {
           const scale = this.sensitivity * GAME_TURN_SCALE;
-          this.send({ type: "mouse", dx: event.movementX * scale, dy: event.movementY * scale });
+          this.send({
+            type: "mouse",
+            dx: event.movementX * scale,
+            dy: event.movementY * scale,
+          });
         }
       } else {
         const scale = this.sensitivity * FREE_LOOK_SCALE;
         this.onFreeLook?.(event.movementX * scale, event.movementY * scale);
       }
     });
-    const mouseKey = (button        ) => (button === 0 ? QuakeKey.MOUSE1 : button === 2 ? QuakeKey.MOUSE2 : button === 1 ? QuakeKey.MOUSE3 : undefined);
+    const mouseKey = (button        ) =>
+      button === 0
+        ? QuakeKey.MOUSE1
+        : button === 2
+          ? QuakeKey.MOUSE2
+          : button === 1
+            ? QuakeKey.MOUSE3
+            : undefined;
     document.addEventListener("mousedown", (event) => {
       if (!this.playing || !this.mouseCaptured) return;
       const key = mouseKey(event.button);
@@ -470,10 +533,14 @@ export class QuakeGame {
       const key = mouseKey(event.button);
       if (key !== undefined && this.releaseKey(key)) event.preventDefault();
     });
-    document.addEventListener("wheel", (event) => {
-      if (!this.playing || !this.mouseCaptured) return;
-      this.tapKey(event.deltaY < 0 ? QuakeKey.MWHEELUP : QuakeKey.MWHEELDOWN);
-    }, { passive: true });
+    document.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.playing || !this.mouseCaptured) return;
+        this.tapKey(event.deltaY < 0 ? QuakeKey.MWHEELUP : QuakeKey.MWHEELDOWN);
+      },
+      { passive: true },
+    );
     document.addEventListener("contextmenu", (event) => {
       if (this.mouseCaptured) event.preventDefault();
     });
@@ -555,7 +622,9 @@ class QuakeAudio {
       try {
         await this.context.resume();
       } catch (error) {
-        this.log(`audio: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(
+          `audio: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
   }

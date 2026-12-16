@@ -25,7 +25,7 @@ const values = await counts.read();
 
 ## Storage arrays
 
-`GpuArrays` made with `storage: true` can be written from compute. They also support everything other arrays do: uploads, readbacks, copies, swaps, readers, and fragment writers.
+`GpuArrays` made with `storage: true` can be written from compute. They also support uploads, readbacks, copies, swaps, and readers, as other arrays do.
 
 ```ts
 // Both are typed GpuArrays<S, true>
@@ -40,6 +40,7 @@ const copy = GpuArrays.fromData(renderer, data, { storage: true });
 
 - The type records the setting: `WgpuArrayWriter` and `WgpuArrayStore.bind` accept only `GpuArrays<S, true>`, so passing other arrays is a compile error. `arrays.hasStorage()` narrows arrays made with a `boolean`.
 - Only some formats can be written this way (`channel.storage` tells which): 32-bit formats with 1, 2, or 4 components, and `rgba8unorm`, `rgba8snorm`, and `rgba16float` texels. That covers every splat bundle. Other channels stay read-only from compute.
+- Storage arrays take only compute writers. three documents its `StorageArrayTexture` as intended for compute shaders, and creates one again when a render target draws into it. Passing a fragment `GpuArrayWriter` is a type error, and throws on arrays typed with a `boolean` storage setting. Channels a storage texture cannot hold are filled by uploads and copies.
 - `swap` requires both arrays to have the same storage setting.
 
 ## WgpuArrayWriter
@@ -166,7 +167,7 @@ buffer.ensureCapacity(n, { keep: true });
 
 | Member | What it does |
 |---|---|
-| `new WgpuBuffer({ renderer, format, count, atomic?, indirect?, label? })` | `atomic`: the elements are `atomic<u32>` or `atomic<i32>`; `indirect`: dispatch or draw arguments; `label`: the GPU buffer's name in WebGPU errors and debuggers |
+| `new WgpuBuffer({ renderer, format, count, atomic?, indirect?, gpuOnly?, label? })` | `atomic`: the elements are `atomic<u32>` or `atomic<i32>`; `indirect`: dispatch or draw arguments; `gpuOnly`: skip the initial CPU upload on each allocation (default `false`); `label`: the GPU buffer's name in WebGPU errors and debuggers |
 | `element(i)` | element `i` in TSL |
 | `upload(data, offset?)`, `read(offset?, count?)`, `clear(offset?, count?)` | CPU writes, readbacks, and zeroing |
 | `copyFrom(src, { srcStart?, dstStart?, count? })` | a GPU copy from a buffer of the same format |
@@ -176,6 +177,7 @@ buffer.ensureCapacity(n, { keep: true });
 | `dispose()` | frees the buffer |
 
 - Growing or swapping keeps the same TSL node, so shaders built on the buffer keep working.
+- Set `gpuOnly: true` for scratch storage. Construction and resizing create zero-initialized GPU buffers. Three still has a typed array for the attribute. Use `upload` for explicit CPU writes and `keep: true` on resize to preserve GPU contents.
 - Shaders bind a whole buffer, so a size larger than the device's `maxStorageBufferBindingSize` throws an error naming the limit. Radix requests 256 MiB by default, which 98% of devices support (64M uint32s); `createRenderer({ limits: { maxStorageBufferBindingSize: "adapter" } })` asks for all the adapter has.
 
 ## WgpuRadixSort and WgpuCompact

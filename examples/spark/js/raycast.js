@@ -1,8 +1,4 @@
-// Ray picking against splats on the CPU, from the loaded ArrayData (Radix
-// has no splat raycast; Spark's SplatMesh.raycast does this). Each splat
-// near the ray adds its Gaussian's opacity where the ray passes closest to
-// it; the hit is where the accumulated opacity first reaches `coverage`, so
-// many faint splats (grass, hair) stop the ray like one opaque one.
+// Ray picking against splats on the CPU, as Radix has no splat raycast
 import { Splats,                               } from "@sparkjsdev/radix";
 
 const SIGMAS = 3;
@@ -41,14 +37,22 @@ export class SplatPicker {
       this.centers[i * 3] = s.center.x;
       this.centers[i * 3 + 1] = s.center.y;
       this.centers[i * 3 + 2] = s.center.z;
-      this.radii[i] = s.opacity < minOpacity ? -1 : SIGMAS * Math.max(s.scales.x, s.scales.y, s.scales.z);
+      this.radii[i] =
+        s.opacity < minOpacity
+          ? -1
+          : SIGMAS * Math.max(s.scales.x, s.scales.y, s.scales.z);
     }
     this.splat = s;
   }
 
-  // The hit of the ray origin + t dir (object space; dir need not be unit)
-  // as { t, index }, or undefined
-  intersect(origin          , dir          , near = 0, far = Infinity)                                           {
+  // Where the opacity met along origin + t dir first reaches coverage, so
+  // many faint splats stop the ray like one opaque one; dir need not be unit
+  intersect(
+    origin          ,
+    dir          ,
+    near = 0,
+    far = Infinity,
+  )                                           {
     const { centers, radii, splat: s } = this;
     const dd = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
     const length = Math.sqrt(dd);
@@ -66,7 +70,11 @@ export class SplatPicker {
       const px = ox - along * dir.x;
       const py = oy - along * dir.y;
       const pz = oz - along * dir.z;
-      if (px * px + py * py + pz * pz > r * r || along + r / length < near || along - r / length > far) {
+      if (
+        px * px + py * py + pz * pz > r * r ||
+        along + r / length < near ||
+        along - r / length > far
+      ) {
         continue;
       }
       const hit = this.closest(i, s, origin, dir);
@@ -93,10 +101,14 @@ export class SplatPicker {
     return { t: best.t, index: best.index };
   }
 
-  // Where the ray passes closest to splat i, in its Gaussian's metric, and
-  // the opacity it meets there: { t, alpha, index }, or undefined. The
-  // center is the picker's (edited centers move the splat)
-  closest(i        , s          , origin          , dir          )                       {
+  // The ray's closest approach to splat i in its Gaussian's metric, from the
+  // picker's center, so edited centers move the splat
+  closest(
+    i        ,
+    s          ,
+    origin          ,
+    dir          ,
+  )                       {
     this.decode(i, s);
     const { centers } = this;
     const { x: qx, y: qy, z: qz, w: qw } = s.quaternion;
@@ -104,7 +116,15 @@ export class SplatPicker {
     const sy = Math.max(s.scales.y, 1e-9);
     const sz = Math.max(s.scales.z, 1e-9);
     // Into the splat's frame: rotate by the conjugate, divide by the scales
-    const p = rotateConjugate(origin.x - centers[i * 3], origin.y - centers[i * 3 + 1], origin.z - centers[i * 3 + 2], qx, qy, qz, qw);
+    const p = rotateConjugate(
+      origin.x - centers[i * 3],
+      origin.y - centers[i * 3 + 1],
+      origin.z - centers[i * 3 + 2],
+      qx,
+      qy,
+      qz,
+      qw,
+    );
     const v = rotateConjugate(dir.x, dir.y, dir.z, qx, qy, qz, qw);
     const [px, py, pz] = [p[0] / sx, p[1] / sy, p[2] / sz];
     const [vx, vy, vz] = [v[0] / sx, v[1] / sy, v[2] / sz];
@@ -115,18 +135,34 @@ export class SplatPicker {
     if (m2 > SIGMAS * SIGMAS) {
       return undefined;
     }
-    return { t, alpha: Math.min(0.99, s.opacity * Math.exp(-0.5 * m2)), index: i };
+    return {
+      t,
+      alpha: Math.min(0.99, s.opacity * Math.exp(-0.5 * m2)),
+      index: i,
+    };
   }
 }
 
 // v rotated by the conjugate of the unit quaternion q
-function rotateConjugate(vx        , vy        , vz        , qx        , qy        , qz        , qw        ) {
+function rotateConjugate(
+  vx        ,
+  vy        ,
+  vz        ,
+  qx        ,
+  qy        ,
+  qz        ,
+  qw        ,
+) {
   const [x, y, z] = [-qx, -qy, -qz];
   // t = 2 cross(q.xyz, v); v + w t + cross(q.xyz, t)
   const tx = 2 * (y * vz - z * vy);
   const ty = 2 * (z * vx - x * vz);
   const tz = 2 * (x * vy - y * vx);
-  return [vx + qw * tx + (y * tz - z * ty), vy + qw * ty + (z * tx - x * tz), vz + qw * tz + (x * ty - y * tx)];
+  return [
+    vx + qw * tx + (y * tz - z * ty),
+    vy + qw * ty + (z * tx - x * tz),
+    vz + qw * tz + (x * ty - y * tx),
+  ];
 }
 
 

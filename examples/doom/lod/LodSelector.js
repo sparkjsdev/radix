@@ -22,7 +22,13 @@
 //   lod.update(camera);
 import * as THREE from "three";
                                                    
-import { SplatGenerator, Splats,                                                     } from "@sparkjsdev/radix";
+import {
+  SplatGenerator,
+  Splats,
+                      
+                 
+                 
+} from "@sparkjsdev/radix";
 import { buildNodes } from "./lodTraversal.js";
                                                            
 
@@ -73,7 +79,11 @@ export class LodObject {
   }
 
   matrix()                {
-    return (typeof this.matrixWorld === "function" ? this.matrixWorld() : this.matrixWorld) ?? IDENTITY;
+    return (
+      (typeof this.matrixWorld === "function"
+        ? this.matrixWorld()
+        : this.matrixWorld) ?? IDENTITY
+    );
   }
 }
 
@@ -113,27 +123,51 @@ export class LodSelector {
   minDot        ;
   budget        ;
   onSelect                                 ;
-           stats           = { selections: 0, workerMs: 0, roundTripMs: 0, uploadMs: 0, visited: 0, total: 0, changed: 0, listsMade: 0 };
+           stats           = {
+    selections: 0,
+    workerMs: 0,
+    roundTripMs: 0,
+    uploadMs: 0,
+    visited: 0,
+    total: 0,
+    changed: 0,
+    listsMade: 0,
+  };
 
-          worker = new Worker(new URL("./lodWorker.js", import.meta.url), { type: "module" });
+          worker = new Worker(new URL("./lodWorker.js", import.meta.url), {
+    type: "module",
+  });
           byId = new Map                   ();
           nextId = 1;
           seq = 0;
           inFlight                                                  ;
           idle                ;
           used = new WeakSet         ();
-          last                                                                                                  ;
+          last    
+                            
+                                 
+                     
+                       
+   ;
           dirty = true;
           disposed = false;
 
-  constructor({ renderer, sizeLimit = 0.005, minDot = 0.2, budget = Infinity, onSelect }                    ) {
+  constructor({
+    renderer,
+    sizeLimit = 0.005,
+    minDot = 0.2,
+    budget = Infinity,
+    onSelect,
+  }                    ) {
     this.renderer = renderer;
     this.sizeLimit = sizeLimit;
     this.minDot = minDot;
     this.budget = budget;
     this.onSelect = onSelect;
-    this.worker.onmessage = (event                        ) => this.receive(event.data);
-    this.worker.onerror = (event) => console.error("LodSelector worker:", event.message);
+    this.worker.onmessage = (event                        ) =>
+      this.receive(event.data);
+    this.worker.onerror = (event) =>
+      console.error("LodSelector worker:", event.message);
   }
 
   // Every object added and not removed, in order
@@ -154,9 +188,21 @@ export class LodSelector {
       this.post({ type: "add", id: object.id, nodes: own }, [own.buffer]);
     } else if (data) {
       const { extA, extB, tree, count } = treeArrays(data);
-      const take = (array                          , components        ) => (copy ? array.slice(0, count * components) : array);
-      const request = { type: "add"         , id: object.id, extA: take(extA, 4), extB: take(extB, 4), tree: take(tree, 2), count };
-      this.post(request, [request.extA.buffer, request.extB.buffer, request.tree.buffer]);
+      const take = (array                          , components        ) =>
+        copy ? array.slice(0, count * components) : array;
+      const request = {
+        type: "add"         ,
+        id: object.id,
+        extA: take(extA, 4),
+        extB: take(extB, 4),
+        tree: take(tree, 2),
+        count,
+      };
+      this.post(request, [
+        request.extA.buffer,
+        request.extB.buffer,
+        request.tree.buffer,
+      ]);
     } else {
       throw new Error("LodSelector.add: give data or nodes");
     }
@@ -186,7 +232,10 @@ export class LodSelector {
 
   // Starts a selection from `camera` unless one is in flight or nothing
   // changed (camera, matrices, settings, objects); whether it started
-  update(camera              , { force = false }                      = {})          {
+  update(
+    camera              ,
+    { force = false }                      = {},
+  )          {
     if (this.disposed || this.inFlight) {
       return false;
     }
@@ -195,12 +244,21 @@ export class LodSelector {
     const quaternion = new THREE.Quaternion();
     camera.matrixWorld.decompose(position, quaternion, new THREE.Vector3());
     const visible = this.objects.filter((object) => object.visible);
-    const matrices = visible.flatMap((object) => [object.id, ...object.matrix().elements]);
+    const matrices = visible.flatMap((object) => [
+      object.id,
+      ...object.matrix().elements,
+    ]);
     const settings = `${this.sizeLimit} ${this.minDot} ${this.budget}`;
     const last = this.last;
-    const same = last && !this.dirty && !force && last.settings === settings
-      && position.distanceTo(last.position) <= ORIGIN_EPSILON && quaternion.angleTo(last.quaternion) <= ANGLE_EPSILON
-      && matrices.length === last.matrices.length && matrices.every((value, i) => value === last.matrices[i]);
+    const same =
+      last &&
+      !this.dirty &&
+      !force &&
+      last.settings === settings &&
+      position.distanceTo(last.position) <= ORIGIN_EPSILON &&
+      quaternion.angleTo(last.quaternion) <= ANGLE_EPSILON &&
+      matrices.length === last.matrices.length &&
+      matrices.every((value, i) => value === last.matrices[i]);
     if (same) {
       return false;
     }
@@ -213,12 +271,28 @@ export class LodSelector {
       inverse.copy(object.matrix()).invert();
       const origin = position.clone().applyMatrix4(inverse);
       const direction = facing.clone().transformDirection(inverse);
-      return { id: object.id, origin: origin.toArray(), facing: direction.toArray() };
+      return {
+        id: object.id,
+        origin: origin.toArray(),
+        facing: direction.toArray(),
+      };
     });
 
     const seq = (this.seq += 1);
-    this.idle = new Promise((done) => (this.inFlight = { seq, sent: performance.now(), done }));
-    this.post({ type: "select", seq, sizeLimit: this.sizeLimit, minDot: this.minDot, budget: this.budget, objects }, []);
+    this.idle = new Promise(
+      (done) => (this.inFlight = { seq, sent: performance.now(), done }),
+    );
+    this.post(
+      {
+        type: "select",
+        seq,
+        sizeLimit: this.sizeLimit,
+        minDot: this.minDot,
+        budget: this.budget,
+        objects,
+      },
+      [],
+    );
     return true;
   }
 
@@ -230,7 +304,10 @@ export class LodSelector {
   // The SplatObject of `object`'s current list: made by `make` once per
   // list and reused until a newer list lands. Its release (kept, then)
   // returns the list to the pool.
-  splatObject                          (object           , make                      )                {
+  splatObject                          (
+    object           ,
+    make                      ,
+  )                {
     const list = object.list;
     if (!list) {
       return undefined;
@@ -302,7 +379,11 @@ export class LodSelector {
       }
       this.stats.listsMade += object.pool.length === 0 ? 1 : 0;
       const old = object.list;
-      object.list = this.makeList(object, SplatGenerator.indices(this.renderer, indices, object.pool.pop()), indices.length);
+      object.list = this.makeList(
+        object,
+        SplatGenerator.indices(this.renderer, indices, object.pool.pop()),
+        indices.length,
+      );
       if (old && !this.used.has(old)) {
         old.release();
       }
@@ -310,8 +391,13 @@ export class LodSelector {
     }
     const now = performance.now();
     Object.assign(this.stats, {
-      selections: this.stats.selections + 1, workerMs: reply.ms, roundTripMs: flight ? now - flight.sent : 0, uploadMs: now - uploadStart,
-      visited: reply.visited, total: reply.total, changed: changed.length,
+      selections: this.stats.selections + 1,
+      workerMs: reply.ms,
+      roundTripMs: flight ? now - flight.sent : 0,
+      uploadMs: now - uploadStart,
+      visited: reply.visited,
+      total: reply.total,
+      changed: changed.length,
     });
     if (flight && reply.seq === flight.seq) {
       this.inFlight = undefined;
@@ -322,7 +408,11 @@ export class LodSelector {
     flight?.done();
   }
 
-          makeList(object           , indices           , count        )          {
+          makeList(
+    object           ,
+    indices           ,
+    count        ,
+  )          {
     let released = false;
     return {
       indices,
@@ -346,9 +436,16 @@ function treeArrays(data           ) {
   const ext = data.bundles.extSplats;
   const tree = Splats.findLodTree(data);
   if (!ext || !Splats.isExt(ext) || !tree) {
-    throw new Error("LodSelector: the data needs an extSplats bundle and a lodTree");
+    throw new Error(
+      "LodSelector: the data needs an extSplats bundle and a lodTree",
+    );
   }
-  return { extA: ext.channels.extA.data, extB: ext.channels.extB.data, tree: tree.channels.node.data, count: data.count };
+  return {
+    extA: ext.channels.extA.data,
+    extB: ext.channels.extB.data,
+    tree: tree.channels.node.data,
+    count: data.count,
+  };
 }
 
 // The node array of an object's data (extSplats + lodTree), for add({ nodes })

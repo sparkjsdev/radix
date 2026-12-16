@@ -1,16 +1,13 @@
-// Reorders the MPM particle buffers by the Morton code of each particle's
-// grid cell, so that neighbouring threads work on neighbouring particles:
-// P2G's atomics and G2P's gathers then hit the same cache lines, and a
-// workgroup's particles span a small box of cells (what the tiled P2G needs).
-// The particles drift apart as the water moves; MpmSim re-sorts every
-// `sortEvery` steps.
-//
-// One sort: a kernel writes (Morton key, index) per particle, WgpuRadixSort
-// sorts the pairs, two gather kernels write the particles in sorted order to
-// scratch buffers (two, to stay within 8 storage buffers per stage), and the
-// scratch buffers are copied back.
+// Morton order of cells, for cache hits in P2G and G2P and small boxes for the tiled P2G
                                                    
-import { TSL, WgpuBuffer, WgpuCompute, WgpuRadixSort,                                } from "@sparkjsdev/radix";
+import {
+  TSL,
+  WgpuBuffer,
+  WgpuCompute,
+  WgpuRadixSort,
+                   
+               
+} from "@sparkjsdev/radix";
                                           
 
 const { If, clamp, floor, ivec3, uint } = TSL;
@@ -28,7 +25,6 @@ function spreadBits(v         )          {
 export class MpmParticleSort {
   sim        ;
   renderer                ;
-  // Key bits the radix sort looks at (3 x the bits of the largest grid dimension)
            bits             ;
           keys                      ;
           values                      ;
@@ -44,17 +40,36 @@ export class MpmParticleSort {
     this.renderer = renderer;
     const keyBits = 3 * Math.ceil(Math.log2(Math.max(res.x, res.y, res.z)));
     if (keyBits > 30) {
-      throw new Error(`MpmParticleSort: grid ${res.x}x${res.y}x${res.z} is too large for 10-bit Morton axes`);
+      throw new Error(
+        `MpmParticleSort: grid ${res.x}x${res.y}x${res.z} is too large for 10-bit Morton axes`,
+      );
     }
     this.bits = keyBits <= 16 ? 16 : keyBits <= 24 ? 24 : 32;
-    this.keys = new WgpuBuffer({ renderer, format: "uint32", count: sim.count });
-    this.values = new WgpuBuffer({ renderer, format: "uint32", count: sim.count });
-    this.radix = new WgpuRadixSort({ renderer, keys: this.keys, values: this.values });
-    this.scratch = this.sources().map(() => new WgpuBuffer({ renderer, format: "float32x4", count: sim.count }));
+    this.keys = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: sim.count,
+    });
+    this.values = new WgpuBuffer({
+      renderer,
+      format: "uint32",
+      count: sim.count,
+    });
+    this.radix = new WgpuRadixSort({
+      renderer,
+      keys: this.keys,
+      values: this.values,
+    });
+    this.scratch = this.sources().map(
+      () => new WgpuBuffer({ renderer, format: "float32x4", count: sim.count }),
+    );
     this.keyKernel = this.makeKeys();
     const [pos, vel, c0, c1, c2] = this.sources();
     const [sPos, sVel, sC0, sC1, sC2] = this.scratch;
-    this.gatherKernels = [this.makeGather([pos, vel, c0], [sPos, sVel, sC0]), this.makeGather([c1, c2], [sC1, sC2])];
+    this.gatherKernels = [
+      this.makeGather([pos, vel, c0], [sPos, sVel, sC0]),
+      this.makeGather([c1, c2], [sC1, sC2]),
+    ];
   }
 
           sources() {
@@ -69,8 +84,13 @@ export class MpmParticleSort {
       label: "mpmSortKeys",
       body: ({ index }) => {
         If(index.lessThan(sim.uniforms.count), () => {
-          const cell = clamp(ivec3(floor(sim.pos.element(index).xyz)), ivec3(0), ivec3(res.x - 1, res.y - 1, res.z - 1)).toVar();
-          const key = spreadBits(uint(cell.x)).shiftLeft(uint(2))
+          const cell = clamp(
+            ivec3(floor(sim.pos.element(index).xyz)),
+            ivec3(0),
+            ivec3(res.x - 1, res.y - 1, res.z - 1),
+          ).toVar();
+          const key = spreadBits(uint(cell.x))
+            .shiftLeft(uint(2))
             .bitOr(spreadBits(uint(cell.y)).shiftLeft(uint(1)))
             .bitOr(spreadBits(uint(cell.z)));
           keys.element(index).assign(key);
@@ -80,8 +100,11 @@ export class MpmParticleSort {
     });
   }
 
-  // dst[k][i] = src[k][values[i]]
-          makeGather(src                           , dst                           ) {
+  // dst[k][i] = src[k][values[i]], in two kernels to stay within 8 storage buffers per stage
+          makeGather(
+    src                           ,
+    dst                           ,
+  ) {
     const { sim, values } = this;
     return new WgpuCompute({
       label: "mpmSortGather",
@@ -113,7 +136,9 @@ export class MpmParticleSort {
       kernel.dispatch(renderer, count);
     }
     // Same queue as the dispatches above, so ordered after them
-    this.sources().forEach((buffer, k) => buffer.copyFrom(this.scratch[k], { count }));
+    this.sources().forEach((buffer, k) =>
+      buffer.copyFrom(this.scratch[k], { count }),
+    );
   }
 
   dispose() {

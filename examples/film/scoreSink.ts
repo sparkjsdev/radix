@@ -28,7 +28,9 @@ class ScoreSink extends AudioWorkletProcessor {
   private missing = 0;
   private reported = 0;
 
-  constructor(options: { processorOptions: { chunk: number; frames: number } }) {
+  constructor(options: {
+    processorOptions: { chunk: number; frames: number };
+  }) {
     super();
     this.size = options.processorOptions.chunk;
     this.frames = options.processorOptions.frames;
@@ -36,7 +38,10 @@ class ScoreSink extends AudioWorkletProcessor {
       if (data.type === "chunks") {
         const frames = this.size * 2;
         for (let k = 0; k * frames < data.samples.length; k += 1) {
-          this.chunks.set(data.index + k, data.samples.subarray(k * frames, (k + 1) * frames));
+          this.chunks.set(
+            data.index + k,
+            data.samples.subarray(k * frames, (k + 1) * frames),
+          );
         }
       } else if (data.type === "start") {
         this.offset = data.offset;

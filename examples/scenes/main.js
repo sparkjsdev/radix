@@ -1,25 +1,38 @@
-// Scenes of Radix: several splat objects with their own transforms, TSL
-// generators, per-camera views, modifiers, subsets and an offline still,
-// one scene at a time (scenes.ts; each one is a usage example). A static
-// page on the library bundle. Query parameters:
-//   ?scene=    multi (default) | views | modifiers | subset | offline
-//   ?sort=cpu  the WebGL2 fallback's CPU sort, also on WebGPU (the bar
-//              switches it live)
-//   ?gpu=      webgpu | webgpu-gl (the bar's backend buttons reload with it)
-//   ?url=      the splat file (default the butterfly); ?flip=0 keeps it as stored
-// `radixScenes` in the console holds the page.
+// Short uses of collections, renderers, views, modifiers and projections, one
+// scene at a time, each a recipe in docs/recipes.md
+//   ?scene=      multi (default) | views | modifiers | subset | offline | projection | gbuffer
+//   ?sort=cpu    the worker sort on WebGPU too (default gpu on WebGPU)
+//   ?gpu=        webgpu | webgpu-gl (default WebGPU when available)
+//   ?url=        a splat file (default the butterfly)
+//   ?flip=0      the file as stored (default a half turn about x)
+//   radixScenes  the renderer, scene, camera, controls, data, splats and demo
 import * as THREE from "three";
 import {
-  CameraControls, GpuArrays, SplatProjector, SplatRenderer, Splats, TSL, createRenderer, getGpuCaps, loadSplats,                                           
+  CameraControls,
+  GpuArrays,
+  SplatProjector,
+  SplatRenderer,
+  Splats,
+  TSL,
+  createRenderer,
+  getGpuCaps,
+  loadSplats,
+                 
+                            
 } from "@sparkjsdev/radix";
-import { SCENES } from "./scenes.js";
+import { PROJECTION_SCENES } from "./projections.js";
+import { SCENES as BASE_SCENES } from "./scenes.js";
 
+const SCENES = { ...BASE_SCENES, ...PROJECTION_SCENES };
 const params = new URLSearchParams(location.search);
 const name = SCENES[params.get("scene") ?? ""] ? params.get("scene")  : "multi";
 const status = document.getElementById("status") ;
 const bar = document.getElementById("bar") ;
 
-const renderer = await createRenderer();
+const gpu = params.get("gpu");
+const renderer = await createRenderer({
+  backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
+});
 const webgpu = getGpuCaps(renderer).backend === "webgpu";
 renderer.setPixelRatio(devicePixelRatio);
 renderer.setSize(innerWidth, innerHeight);
@@ -27,13 +40,22 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101014);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
+const camera = new THREE.PerspectiveCamera(
+  60,
+  innerWidth / innerHeight,
+  0.01,
+  1000,
+);
 camera.position.set(0, 0.6, 3.2);
-const controls = new CameraControls({ canvas: renderer.domElement, object: camera, storageKey: "radix-scenes", settings: { mode: "orbit" } });
+const controls = new CameraControls({
+  canvas: renderer.domElement,
+  object: camera,
+  settings: { mode: "orbit" },
+});
 controls.lookAt(new THREE.Vector3());
 
-// Every splat renderer of the scene, in the page's sort mode
-let sortMode                = webgpu && params.get("sort") !== "cpu" ? "gpu" : "cpu";
+let sortMode                =
+  webgpu && params.get("sort") !== "cpu" ? "gpu" : "cpu";
 const splatRenderers                  = [];
 const splatRenderer = (options                                        ) => {
   const made = new SplatRenderer({ renderer, sortMode, ...options });
@@ -41,14 +63,19 @@ const splatRenderer = (options                                        ) => {
   return made;
 };
 
-// --- The bar: the scene links, the sort (switched live: every splat
-// renderer's sortMode, and the URL follows), the backend (a reload), then
-// the scene's own buttons ---
-
 const lit                 = [];
 const refresh = () => lit.forEach((light) => light());
-const button = (label        , onClick            , active                , { disabled = false, title = "" } = {}) => {
-  const element = Object.assign(document.createElement("button"), { textContent: label, disabled, title });
+const button = (
+  label        ,
+  onClick            ,
+  active                ,
+  { disabled = false, title = "" } = {},
+) => {
+  const element = Object.assign(document.createElement("button"), {
+    textContent: label,
+    disabled,
+    title,
+  });
   element.onclick = () => {
     onClick();
     refresh();
@@ -59,9 +86,11 @@ const button = (label        , onClick            , active                , { di
   bar.append(element);
   refresh();
 };
-const gap = () => bar.append(Object.assign(document.createElement("span"), { className: "gap" }));
+const gap = () =>
+  bar.append(
+    Object.assign(document.createElement("span"), { className: "gap" }),
+  );
 
-// This page's URL with some parameters changed (undefined removes one)
 const href = (changes                                    ) => {
   const next = new URLSearchParams(params);
   for (const [key, value] of Object.entries(changes)) {
@@ -74,35 +103,66 @@ const href = (changes                                    ) => {
   return `?${next}`;
 };
 const links = Object.keys(SCENES).map((scene) => {
-  const link = Object.assign(document.createElement("a"), { textContent: scene });
+  const link = Object.assign(document.createElement("a"), {
+    textContent: scene,
+  });
   link.classList.toggle("active", scene === name);
   bar.append(link);
   return { link, scene };
 });
-lit.push(() => links.forEach(({ link, scene }) => (link.href = href({ scene }))));
+lit.push(() =>
+  links.forEach(({ link, scene }) => (link.href = href({ scene }))),
+);
 gap();
 
 for (const mode of ["gpu", "cpu"]         ) {
-  button(`${mode} sort`, () => {
-    sortMode = mode;
-    splatRenderers.forEach((each) => (each.sortMode = mode));
-    params.set("sort", mode);
-    history.replaceState(null, "", href({}));
-  }, () => sortMode === mode, { disabled: mode === "gpu" && !webgpu, title: mode === "gpu" ? "WgpuSplatSorter every frame (WebGPU)" : "the WebGL2 fallback's CPU sort: keys read back, sorted on a worker" });
+  button(
+    `${mode} sort`,
+    () => {
+      sortMode = mode;
+      splatRenderers.forEach((each) => (each.sortMode = mode));
+      params.set("sort", mode);
+      history.replaceState(null, "", href({}));
+    },
+    () => sortMode === mode,
+    {
+      disabled: mode === "gpu" && !webgpu,
+      title:
+        mode === "gpu"
+          ? "WgpuSplatSorter every frame (WebGPU)"
+          : "the WebGL2 fallback's CPU sort: keys read back, sorted on a worker",
+    },
+  );
 }
-for (const [backend, label] of [["webgpu", "WebGPU"], ["webgpu-gl", "WebGL2"]]         ) {
-  button(label, () => (location.search = href({ gpu: backend, sort: backend === "webgpu-gl" ? undefined : params.get("sort") ?? undefined })), () => (backend === "webgpu") === webgpu, { title: "reloads the page on this backend" });
+for (const [backend, label] of [
+  ["webgpu", "WebGPU"],
+  ["webgpu-gl", "WebGL2"],
+]         ) {
+  button(
+    label,
+    () =>
+      (location.search = href({
+        gpu: backend,
+        sort:
+          backend === "webgpu-gl"
+            ? undefined
+            : (params.get("sort") ?? undefined),
+      })),
+    () => (backend === "webgpu") === webgpu,
+    { title: "reloads the page on this backend" },
+  );
 }
 gap();
 
-// --- The file, centered at the origin about a unit in radius, upright ---
-
-// The 2nd to 98th percentile of sampled centers per axis, so floaters do
-// not count
+// The 2nd to 98th percentile of sampled centers per axis, so floaters do not count
 function fitMatrix(loaded           , flip         ) {
   const { bundle } = Splats.get(loaded);
   const samples = Math.min(loaded.count, 65536);
-  const axes = [new Float32Array(samples), new Float32Array(samples), new Float32Array(samples)];
+  const axes = [
+    new Float32Array(samples),
+    new Float32Array(samples),
+    new Float32Array(samples),
+  ];
   const c = { x: 0, y: 0, z: 0 };
   for (let s = 0; s < samples; s += 1) {
     Splats.loadCenter(bundle, Math.floor((s * loaded.count) / samples), c);
@@ -112,26 +172,48 @@ function fitMatrix(loaded           , flip         ) {
   axes.forEach((values, axis) => {
     values.sort();
     lo.setComponent(axis, values[Math.floor(samples * 0.02)]);
-    hi.setComponent(axis, values[Math.min(samples - 1, Math.floor(samples * 0.98))]);
+    hi.setComponent(
+      axis,
+      values[Math.min(samples - 1, Math.floor(samples * 0.98))],
+    );
   });
   const box = new THREE.Box3(lo, hi);
   const center = box.getCenter(new THREE.Vector3());
   const scale = 2 / Math.max(box.getSize(new THREE.Vector3()).length(), 1e-6);
-  return new THREE.Matrix4().makeScale(scale, scale, scale)
+  return new THREE.Matrix4()
+    .makeScale(scale, scale, scale)
     .multiply(new THREE.Matrix4().makeRotationX(flip ? Math.PI : 0))
-    .multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
+    .multiply(
+      new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z),
+    );
 }
 
-const url = params.get("url") ?? "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx/butterfly-ai.rdx";
+const url =
+  params.get("url") ??
+  "https://storage.googleapis.com/forge-dev-public/asundqui/radix/261009/rdx/butterfly-ai.rdx";
 status.textContent = `Loading ${url}...`;
-const data = await loadSplats(url, { worker: true, onProgress: (fraction, stage) => (status.textContent = `${url}: ${stage} ${Math.round(fraction * 100)}%`) });
+const data = await loadSplats(url, {
+  worker: true,
+  onProgress: (fraction, stage) =>
+    (status.textContent = `${url}: ${stage} ${Math.round(fraction * 100)}%`),
+});
 const splats = GpuArrays.fromData(renderer, data);
 const fit = fitMatrix(data, params.get("flip") !== "0");
 
-// --- The scene and the frame loop ---
-
 const time = TSL.uniform(0);
-const demo = SCENES[name]({ renderer, scene, camera, controls, data, splats, fit, webgpu, time, button, splatRenderer });
+const demo = SCENES[name]({
+  renderer,
+  scene,
+  camera,
+  controls,
+  data,
+  splats,
+  fit,
+  webgpu,
+  time,
+  button,
+  splatRenderer,
+});
 
 let frames = 0;
 let fps = 0;
@@ -164,7 +246,9 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-Object.assign(window, { radixScenes: { renderer, scene, camera, controls, data, splats, demo } });
+Object.assign(window, {
+  radixScenes: { renderer, scene, camera, controls, data, splats, demo },
+});
 
 
 //# sourceURL=examples/scenes/main.ts

@@ -57,7 +57,9 @@ export function makeBakeUniforms() {
                                                                
 
 export function paramUniforms(params                       ) {
-  return Object.fromEntries(Object.entries(params).map(([key, param]) => [key, uniform(param.value)]))                           ;
+  return Object.fromEntries(
+    Object.entries(params).map(([key, param]) => [key, uniform(param.value)]),
+  )                           ;
 }
 
 

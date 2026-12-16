@@ -13,6 +13,7 @@ var SCALARS = {
 };
 var cache = /* @__PURE__ */ new Map();
 var ArrayFormats = class {
+  /** Returns the parts and sizes of a format, throwing for an invalid one. */
   static info(format) {
     let info = cache.get(format);
     if (!info) {
@@ -35,14 +36,17 @@ var ArrayFormats = class {
     }
     return info;
   }
-  // Format of `scalar` with `components` components ("uint32", "uint32x4")
+  /** Builds a format from a scalar type and a component count. */
   static make(scalar, components) {
     return components === 1 ? scalar : `${scalar}x${components}`;
   }
 };
 
 // src/core/bundles.ts
-function defineBundle(channels, { packing = 1, serialize = true } = {}) {
+function defineBundle(channels, {
+  packing = 1,
+  serialize = true
+} = {}) {
   for (const format of Object.values(channels)) {
     const texelComponents = ArrayFormats.info(format).components * packing;
     if (packing > 1 && ![1, 2, 4].includes(texelComponents)) {
@@ -54,22 +58,29 @@ function defineBundle(channels, { packing = 1, serialize = true } = {}) {
 
 // src/core/layout.ts
 var TextureLayout = class _TextureLayout {
+  /** Texels per row. */
   static WIDTH = 1024;
+  /** The most elements per texel. */
   static MAX_PACKING = 4;
-  // One texture row for every packing (1, 2 or 4 elements per texel)
+  /** Elements that fill whole rows at every packing. */
   static ROW_ELEMENTS = _TextureLayout.WIDTH * _TextureLayout.MAX_PACKING;
-  // Array textures are limited by MAX_TEXTURE_SIZE (not MAX_3D_TEXTURE_SIZE),
-  // >= 4096 on 100% of WebGL2 devices (web3dsurvey.com, Sep 2026)
+  // Every WebGL2 device's MAX_TEXTURE_SIZE allows this
+  /** The largest height, in rows. */
   static MAX_HEIGHT = 4096;
-  // WebGL2 MAX_ARRAY_TEXTURE_LAYERS: 100% of devices; WebGPU baseline 2048
-  // (its default is 256, so createRenderer requests more)
+  /**
+   * Every WebGL2 device allows this many. createRenderer raises WebGPU's
+   * default of 256.
+   */
   static MAX_LAYERS = 512;
+  /** Texels per row. */
   width;
+  /** Rows per layer. */
   height;
   layers;
+  /** The base-2 log of width. */
   xBits;
+  /** The base-2 log of height. */
   yBits;
-  // width * height * layers
   texels;
   constructor(height, layers) {
     this.width = _TextureLayout.WIDTH;
@@ -79,25 +90,24 @@ var TextureLayout = class _TextureLayout {
     this.yBits = Math.log2(height);
     this.texels = this.width * height * layers;
   }
-  // Layout holding at least `texels` texels in 2 to 4 layers (at most 50%
-  // padding) until the height reaches its cap, then one more 4096-row layer
-  // at a time. At least 2 layers: the WebGL backend only renders to single
-  // layers of targets with more than one layer.
+  /** Returns the layout for a number of texels, throwing when they do not fit. */
   static for(texels) {
     const rows = Math.max(1, Math.ceil(texels / _TextureLayout.WIDTH));
-    const height = Math.min(_TextureLayout.MAX_HEIGHT, 2 ** Math.max(0, Math.floor(Math.log2(rows / 2))));
+    const height = Math.min(
+      _TextureLayout.MAX_HEIGHT,
+      2 ** Math.max(0, Math.floor(Math.log2(rows / 2)))
+    );
     const layers = Math.max(2, Math.ceil(rows / height));
     if (layers > _TextureLayout.MAX_LAYERS) {
       throw new Error(`${texels} texels do not fit in an array texture`);
     }
     return new _TextureLayout(height, layers);
   }
-  // Capacity for `count` elements: whole rows for every packing
+  /** Rounds a capacity up to whole rows at every packing, a multiple of 4096. */
   static alignCapacity(count) {
     return Math.max(1, Math.ceil(count / _TextureLayout.ROW_ELEMENTS)) * _TextureLayout.ROW_ELEMENTS;
   }
-  // Texels [start, start + count) as few rectangles as possible: partial
-  // rows at the ends, whole rows in between (one span per layer)
+  /** Covers a range of texels with the fewest rectangles. */
   spans(start, count) {
     const { width, height } = this;
     const layerSize = width * height;
@@ -121,9 +131,7 @@ var TextureLayout = class _TextureLayout {
     }
     return spans;
   }
-  // Rectangles copying texels [srcStart, srcStart + count) of `src` to
-  // dstStart of `dst`. Whole rows are copied together when both sides are
-  // row-aligned; otherwise pieces stop at the row end of either side.
+  /** Splits a copy between two layouts into rectangles. */
   static copySpans(src, srcStart, dst, dstStart, count) {
     const width = _TextureLayout.WIDTH;
     const position = (layout, t) => {
@@ -140,10 +148,19 @@ var TextureLayout = class _TextureLayout {
       const left = count - done;
       let span2;
       if (s.x === 0 && d.x === 0 && left >= width) {
-        const rows = Math.min(Math.floor(left / width), src.height - s.y, dst.height - d.y);
+        const rows = Math.min(
+          Math.floor(left / width),
+          src.height - s.y,
+          dst.height - d.y
+        );
         span2 = { src: s, dst: d, width, rows };
       } else {
-        span2 = { src: s, dst: d, width: Math.min(left, width - s.x, width - d.x), rows: 1 };
+        span2 = {
+          src: s,
+          dst: d,
+          width: Math.min(left, width - s.x, width - d.x),
+          rows: 1
+        };
       }
       spans.push(span2);
       done += span2.width * span2.rows;
@@ -154,13 +171,29 @@ var TextureLayout = class _TextureLayout {
 
 // src/core/ArrayData.ts
 var ArrayData = class _ArrayData {
-  // A list of element indices, 4 per uint32x4 texel: a draw order, a subset
+  /** The bundle of element index lists, such as draw orders and subsets. */
   static INDICES = defineBundle({ index: "uint32" }, { packing: 4 });
+  /** The number of valid rows. */
   count;
+  /** The number of allocated rows. */
   capacity;
   bundles;
+  /** The table's own metadata, which RDX files save. */
   meta;
-  constructor({ bundles, count = 0, capacity, meta = {} } = {}) {
+  /**
+   * Makes a table.
+   *
+   * @param [options.count=0] The number of valid rows.
+   * @param [options.capacity=TextureLayout.alignCapacity(count)] The number of
+   *   allocated rows.
+   * @param [options.meta={}] The table's metadata.
+   */
+  constructor({
+    bundles,
+    count = 0,
+    capacity,
+    meta = {}
+  } = {}) {
     this.count = count;
     this.capacity = capacity ?? TextureLayout.alignCapacity(count);
     if (this.capacity < count) {
@@ -172,8 +205,13 @@ var ArrayData = class _ArrayData {
       this.addBundle(name, def);
     }
   }
-  // `data` arrays are used as given when they hold capacity elements, else
-  // copied into a new array of that size
+  /**
+   * Adds a bundle.
+   *
+   * @param [init.data] Arrays by channel name. Arrays that hold capacity
+   *   elements are used as given, and shorter ones are copied.
+   * @return This table, typed with the new bundle.
+   */
   addBundle(name, def, init = {}) {
     const channels = {};
     for (const [label, format] of Object.entries(def.channels)) {
@@ -181,7 +219,9 @@ var ArrayData = class _ArrayData {
       const length = this.capacity * info.components;
       let data = init.data?.[label];
       if (data && data.constructor !== info.array) {
-        throw new Error(`Channel ${name}.${label}: ${data.constructor.name} does not hold ${format}`);
+        throw new Error(
+          `Channel ${name}.${label}: ${data.constructor.name} does not hold ${format}`
+        );
       }
       if (!data || data.length < length) {
         const sized = new info.array(length);
@@ -195,6 +235,11 @@ var ArrayData = class _ArrayData {
     this.anyBundles[name] = { def, channels, meta: { ...init.meta } };
     return this;
   }
+  /**
+   * Removes a bundle.
+   *
+   * @return Whether the bundle was there.
+   */
   removeBundle(name) {
     if (!(name in this.bundles)) {
       return false;
@@ -202,7 +247,11 @@ var ArrayData = class _ArrayData {
     delete this.anyBundles[name];
     return true;
   }
-  // Resize every channel, keeping contents; count is clamped to the capacity
+  /**
+   * Resizes every channel, keeping its contents, and clamps count.
+   *
+   * @return Whether the capacity changed.
+   */
   setCapacity(capacity) {
     if (capacity === this.capacity) {
       return false;
@@ -219,17 +268,38 @@ var ArrayData = class _ArrayData {
     this.count = Math.min(this.count, capacity);
     return true;
   }
-  // Grow (at least doubling, whole rows) to hold `capacity` elements
+  /**
+   * Grows every channel to hold a number of rows, at least doubling.
+   *
+   * @return Whether it grew.
+   */
   ensureCapacity(capacity) {
     if (capacity <= this.capacity) {
       return false;
     }
-    return this.setCapacity(TextureLayout.alignCapacity(Math.max(capacity, this.capacity * 2)));
+    return this.setCapacity(
+      TextureLayout.alignCapacity(Math.max(capacity, this.capacity * 2))
+    );
   }
-  // Copy elements of matching bundles (default: all bundles both have)
-  copyFrom(src, { bundles, srcStart = 0, dstStart = 0, count = src.count - srcStart } = {}) {
+  /**
+   * Copies rows of another table, growing this one as needed.
+   *
+   * @param [options.bundles] The bundles to copy. By default every bundle both
+   *   tables have.
+   * @param [options.srcStart=0] The first row to copy.
+   * @param [options.dstStart=0] The row to copy to.
+   * @param [options.count=src.count - srcStart] The number of rows.
+   */
+  copyFrom(src, {
+    bundles,
+    srcStart = 0,
+    dstStart = 0,
+    count = src.count - srcStart
+  } = {}) {
     if (srcStart < 0 || count < 0 || srcStart + count > src.capacity) {
-      throw new Error(`Copy of ${count} elements from ${srcStart} exceeds the source capacity ${src.capacity}`);
+      throw new Error(
+        `Copy of ${count} elements from ${srcStart} exceeds the source capacity ${src.capacity}`
+      );
     }
     this.ensureCapacity(dstStart + count);
     const names = bundles ?? Object.keys(this.bundles).filter((name) => name in src.bundles);
@@ -242,43 +312,75 @@ var ArrayData = class _ArrayData {
       for (const [label, channel] of Object.entries(to.channels)) {
         const source = from.channels[label];
         if (source?.format !== channel.format) {
-          throw new Error(`Channel ${name}.${label} missing or of another format`);
+          throw new Error(
+            `Channel ${name}.${label} missing or of another format`
+          );
         }
         const components = ArrayFormats.info(channel.format).components;
-        const values = source.data.subarray(srcStart * components, (srcStart + count) * components);
+        const values = source.data.subarray(
+          srcStart * components,
+          (srcStart + count) * components
+        );
         channel.data.set(values, dstStart * components);
       }
     }
     this.count = Math.max(this.count, dstStart + count);
   }
+  /** Makes a deep copy. */
   clone() {
-    const copy = new _ArrayData({ count: this.count, capacity: this.capacity, meta: structuredClone(this.meta) });
+    const copy = new _ArrayData({
+      count: this.count,
+      capacity: this.capacity,
+      meta: structuredClone(this.meta)
+    });
     for (const [name, bundle] of Object.entries(this.anyBundles)) {
-      const data = Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data.slice()]));
-      copy.addBundle(name, bundle.def, { data, meta: structuredClone(bundle.meta) });
+      const data = Object.fromEntries(
+        Object.entries(bundle.channels).map(([label, channel]) => [
+          label,
+          channel.data.slice()
+        ])
+      );
+      copy.addBundle(name, bundle.def, {
+        data,
+        meta: structuredClone(bundle.meta)
+      });
     }
     return copy;
   }
-  // Swap contents with `other` (double buffering)
+  /** Swaps contents with another table, for double buffering. */
   swap(other) {
     [this.count, other.count] = [other.count, this.count];
     [this.capacity, other.capacity] = [other.capacity, this.capacity];
     [this.bundles, other.bundles] = [other.bundles, this.bundles];
     [this.meta, other.meta] = [other.meta, this.meta];
   }
-  // The arrays are shared, not copied: pass transferables(t) to postMessage
-  // and this ArrayData is unusable until setFromTransferable
+  /**
+   * Returns the table as a plain object holding the same arrays. Once
+   * postMessage transfers them, this table is unusable until
+   * setFromTransferable.
+   */
   toTransferable() {
     const bundles = {};
     for (const [name, bundle] of Object.entries(this.anyBundles)) {
-      const channels = Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data]));
+      const channels = Object.fromEntries(
+        Object.entries(bundle.channels).map(([label, channel]) => [
+          label,
+          channel.data
+        ])
+      );
       bundles[name] = { def: bundle.def, meta: bundle.meta, channels };
     }
-    return { count: this.count, capacity: this.capacity, meta: this.meta, bundles };
+    return {
+      count: this.count,
+      capacity: this.capacity,
+      meta: this.meta,
+      bundles
+    };
   }
-  // Take over `t` in place (e.g. data coming back from a worker). Bundles
-  // and channels with the same names and formats keep their objects, so
-  // references held elsewhere stay valid; others are replaced.
+  /**
+   * Takes over a plain object in place, keeping the bundle and channel objects
+   * whose names and formats match.
+   */
   setFromTransferable(t) {
     this.count = t.count;
     this.capacity = t.capacity;
@@ -287,7 +389,9 @@ var ArrayData = class _ArrayData {
     for (const [name, value] of Object.entries(t.bundles)) {
       const existing = this.anyBundles[name];
       const labels = Object.keys(value.def.channels);
-      const same = existing && existing.def.packing === value.def.packing && labels.length === Object.keys(existing.channels).length && labels.every((label) => existing.channels[label]?.format === value.def.channels[label]);
+      const same = existing && existing.def.packing === value.def.packing && labels.length === Object.keys(existing.channels).length && labels.every(
+        (label) => existing.channels[label]?.format === value.def.channels[label]
+      );
       if (same) {
         for (const label of labels) {
           existing.channels[label].data = value.channels[label];
@@ -296,18 +400,26 @@ var ArrayData = class _ArrayData {
         existing.meta = value.meta;
         bundles[name] = existing;
       } else {
-        const channels = Object.fromEntries(labels.map((label) => [label, { format: value.def.channels[label], data: value.channels[label] }]));
+        const channels = Object.fromEntries(
+          labels.map((label) => [
+            label,
+            {
+              format: value.def.channels[label],
+              data: value.channels[label]
+            }
+          ])
+        );
         bundles[name] = { def: value.def, channels, meta: value.meta };
       }
     }
     this.bundles = bundles;
     return this;
   }
+  /** Makes a table from a plain object. */
   static fromTransferable(t) {
     return new _ArrayData().setFromTransferable(t);
   }
-  // The ArrayBuffers inside `value` (a TransferableArrayData or anything
-  // else), for postMessage's transfer list
+  /** Collects the ArrayBuffers inside any value, for postMessage's transfer list. */
   static transferables(value) {
     const buffers = /* @__PURE__ */ new Set();
     const seen = /* @__PURE__ */ new Set();
@@ -421,7 +533,9 @@ function makeOctCodec(bits) {
 function makeQuatCodec(axisBits, angleBits) {
   const axisCodeBits = 2 * axisBits;
   if (axisCodeBits + angleBits > 32) {
-    throw new Error(`Quaternion codes hold at most 32 bits, not ${axisCodeBits + angleBits}`);
+    throw new Error(
+      `Quaternion codes hold at most 32 bits, not ${axisCodeBits + angleBits}`
+    );
   }
   const oct = makeOctCodec(axisBits);
   const axisMask = 2 ** axisCodeBits - 1;
@@ -476,7 +590,7 @@ var oct24 = octCodec(12);
 var quatOct32 = quatCodec(10, 12);
 var quatOct24 = quatCodec(8, 8);
 var Encoding = class {
-  // The same memory as floats, cached per array
+  /** Returns a Float32Array over the same memory, cached per array. */
   static floatView(u324) {
     let view = floatViews.get(u324);
     if (!view) {
@@ -485,7 +599,11 @@ var Encoding = class {
     }
     return view;
   }
-  // Half-float bits of f, rounded to nearest even (like the GPU's packHalf2x16)
+  /**
+   * Encodes a half float, rounding to nearest even as the GPU does.
+   *
+   * @return The half-float bits.
+   */
   static encodeHalf(f) {
     if (f16 && u16) {
       f16[0] = f;
@@ -516,6 +634,7 @@ var Encoding = class {
     const rest = mantissa & 8191;
     return rest > 4096 || rest === 4096 && half & 1 ? half + 1 : half;
   }
+  /** Decodes a half float. */
   static decodeHalf(h) {
     const sign = h & 32768 ? -1 : 1;
     const exponent = h >> 10 & 31;
@@ -528,21 +647,28 @@ var Encoding = class {
     }
     return sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
   }
+  /** Encodes a value from 0 to 1 as a byte, clamped. */
   static encodeUnorm8(v) {
     return Math.max(0, Math.min(255, Math.round(v * 255)));
   }
-  // 128 = 1.0; merged LoD nodes can exceed 1, up to 255 / 128
+  /** Encodes an opacity as a byte where 128 is 1, so merged LoD nodes keep up to 255 / 128. */
   static encodeLodOpacity(opacity) {
     return Math.max(0, Math.min(255, Math.round(opacity * 128)));
   }
+  /** Decodes an opacity byte where 128 is 1. */
   static decodeLodOpacity(byte) {
     return byte / 128;
   }
-  // 8-bit magnitudes, 3 sign bits and a 5-bit shared exponent, so colors may
-  // exceed 1 or be negative
+  /**
+   * Encodes a color as 8-bit magnitudes and signs with a shared 5-bit exponent,
+   * keeping negatives and values above 1.
+   */
   static encodeExtRgb({ r, g, b }) {
     const maxAbs = Math.max(Math.abs(r), Math.abs(g), Math.abs(b));
-    const base = Math.max(0, Math.min(31, (maxAbs > 0 ? Math.ceil(Math.log2(maxAbs)) : 0) + 15));
+    const base = Math.max(
+      0,
+      Math.min(31, (maxAbs > 0 ? Math.ceil(Math.log2(maxAbs)) : 0) + 15)
+    );
     const scale = 255 * 2 ** (15 - base);
     const mr = Math.min(255, Math.round(Math.abs(r) * scale));
     const mg = Math.min(255, Math.round(Math.abs(g) * scale));
@@ -550,6 +676,11 @@ var Encoding = class {
     const signs = (r < 0 ? 1 : 0) | (g < 0 ? 2 : 0) | (b < 0 ? 4 : 0);
     return (mr | mg << 8 | mb << 16 | (base << 3 | signs) << 24) >>> 0;
   }
+  /**
+   * Decodes a shared-exponent color.
+   *
+   * @return out.
+   */
   static decodeExtRgb(encoded, out) {
     const unit = 2 ** ((encoded >>> 27 & 31) - 15) / 255;
     out.r = (encoded & 255) * unit * (encoded & 16777216 ? -1 : 1);
@@ -557,26 +688,64 @@ var Encoding = class {
     out.b = (encoded >>> 16 & 255) * unit * (encoded & 67108864 ? -1 : 1);
     return out;
   }
-  // Octahedral direction with `bits` per axis (1 to 16)
+  /**
+   * Encodes a direction as an octahedral code, where 0 means no vector.
+   *
+   * @param bits Bits per axis, from 1 to 16.
+   */
   static encodeOct(v, bits) {
     return octCodec(bits).encode(v);
   }
+  /**
+   * Decodes an octahedral direction.
+   *
+   * @param bits Bits per axis, from 1 to 16.
+   * @return out.
+   */
   static decodeOct(code, bits, out) {
     return octCodec(bits).decode(code, out);
   }
-  // Octahedral axis with `axisBits` per axis plus an `angleBits` angle (at
-  // most 32 bits in all)
+  /**
+   * Encodes a quaternion as an octahedral axis and an angle, the identity for a
+   * zero one.
+   *
+   * @param angleBits Bits of the angle, at most 32 - 2 * axisBits.
+   */
   static encodeQuatOct(q, axisBits, angleBits) {
     return quatCodec(axisBits, angleBits).encode(q);
   }
+  /**
+   * Decodes a quaternion from an octahedral axis and an angle.
+   *
+   * @param angleBits Bits of the angle, at most 32 - 2 * axisBits.
+   * @return out.
+   */
   static decodeQuatOct(code, axisBits, angleBits, out) {
     return quatCodec(axisBits, angleBits).decode(code, out);
   }
+  /** Encodes a direction in 12 + 12 bits, where 0 means no vector. */
   static encodeOct24 = oct24.encode;
+  /**
+   * Decodes a 24-bit octahedral direction.
+   *
+   * @return out.
+   */
   static decodeOct24 = oct24.decode;
+  /** Encodes a quaternion as a 10 + 10 bit axis and a 12-bit angle. */
   static encodeQuatOct32 = quatOct32.encode;
+  /**
+   * Decodes a 32-bit quaternion code.
+   *
+   * @return out.
+   */
   static decodeQuatOct32 = quatOct32.decode;
+  /** Encodes a quaternion as an 8 + 8 bit axis and an 8-bit angle. */
   static encodeQuatOct24 = quatOct24.encode;
+  /**
+   * Decodes a 24-bit quaternion code.
+   *
+   * @return out.
+   */
   static decodeQuatOct24 = quatOct24.decode;
 };
 
@@ -586,15 +755,28 @@ var MAX_DEGREE = 4;
 var VALUES = COEFFICIENTS[MAX_DEGREE] * 3;
 var PACKED_BAND_BYTES = [10, 16, 22, 28];
 var PACKED_BYTES = [0, 10, 26, 48, 76];
-var EXT_CHANNELS = { 1: ["A"], 2: ["A", "B"], 3: ["A", "B", "C", "D"], 4: ["A", "B", "C", "D", "E", "F"] };
-var PACKED_CHANNELS = { 1: ["A"], 2: ["A", "B"], 3: ["A", "B", "C"], 4: ["A", "B", "C", "D", "E"] };
+var EXT_CHANNELS = {
+  1: ["A"],
+  2: ["A", "B"],
+  3: ["A", "B", "C", "D"],
+  4: ["A", "B", "C", "D", "E", "F"]
+};
+var PACKED_CHANNELS = {
+  1: ["A"],
+  2: ["A", "B"],
+  3: ["A", "B", "C"],
+  4: ["A", "B", "C", "D", "E"]
+};
 var SCALE_BIAS = 192;
 var SCALE_STEPS = 16;
 function encodeShScale(max) {
   if (!(max > 0)) {
     return 0;
   }
-  let code = Math.max(1, Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS));
+  let code = Math.max(
+    1,
+    Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS)
+  );
   while (code < 255 && decodeShScale(code) < max) {
     code += 1;
   }
@@ -604,7 +786,12 @@ function decodeShScale(code) {
   return code === 0 ? 0 : 2 ** ((code - SCALE_BIAS) / SCALE_STEPS);
 }
 var getByte = (words, at, b) => words[at + (b >> 2)] >>> (b & 3) * 8 & 255;
-var bytes = { out: new Uint32Array(0), at: 0, word: 0, shift: 0 };
+var bytes = {
+  out: new Uint32Array(0),
+  at: 0,
+  word: 0,
+  shift: 0
+};
 var startBytes = (out, at) => {
   bytes.out = out;
   bytes.at = at;
@@ -652,8 +839,6 @@ var packed = {
   name: "packed",
   words: (degree) => Math.ceil(PACKED_BYTES[degree] / 4),
   channels: (degree) => PACKED_CHANNELS[degree],
-  // Bands are contiguous (each its scale byte and values), so the bytes
-  // go out in order
   encode(coeffs, degree, out, at) {
     startBytes(out, at);
     for (let band = 0; band < degree; band += 1) {
@@ -667,7 +852,12 @@ var packed = {
       const scale = decodeShScale(code);
       putByte(code);
       for (let v = first; v < end; v += 1) {
-        putByte(scale > 0 ? Math.max(-127, Math.min(127, Math.round(coeffs[v] / scale * 127))) : 0);
+        putByte(
+          scale > 0 ? Math.max(
+            -127,
+            Math.min(127, Math.round(coeffs[v] / scale * 127))
+          ) : 0
+        );
       }
     }
     endBytes();
@@ -707,14 +897,14 @@ for (const codec of Object.values(CODECS)) {
 }
 var shDegreeOf = (n) => n === 1 || n === 2 || n === 3 || n === 4 ? n : void 0;
 var Sh = class _Sh {
-  // RGB coefficients per degree, the DC band excluded
+  /** RGB coefficients per degree, without the DC band. */
   static COEFFICIENTS = COEFFICIENTS;
   static MAX_DEGREE = MAX_DEGREE;
-  // Values of the highest degree's entry: a coefficient array that fits
-  // any degree
+  /** The values of a degree-4 entry, so an array of this length fits any degree. */
   static VALUES = VALUES;
+  /** The shLabel bundle, which picks a palette entry per splat. */
   static LABEL = defineBundle({ label: "uint16" });
-  // A codec by name (a string from meta is checked)
+  /** Returns a codec by name, throwing for an unknown one. */
   static codec(name) {
     const codec = CODECS[name];
     if (!codec) {
@@ -722,28 +912,43 @@ var Sh = class _Sh {
     }
     return codec;
   }
+  /** Returns the texels of an entry. */
   static texels(codec, degree) {
     return Math.ceil(_Sh.codec(codec).words(degree) / 4);
   }
-  // The degree of `coefficients` RGB coefficients past DC (3, 8, 15, 24), else
-  // undefined
+  /**
+   * Returns the degree of a coefficient count.
+   *
+   * @param coefficients RGB coefficients past DC, 3, 8, 15 or 24.
+   * @return The degree, or undefined for other counts.
+   */
   static degreeOf(coefficients) {
     return shDegreeOf(COEFFICIENTS.indexOf(coefficients));
   }
+  /** Returns the name of a codec's per-splat bundle. */
   static bundleName(codec) {
     return `${_Sh.codec(codec).name}Sh`;
   }
+  /** Defines a codec's per-splat bundle. */
   static bundle(codec, degree) {
-    return defineBundle(Object.fromEntries(_Sh.codec(codec).channels(degree).map((suffix) => [`${codec}Sh${suffix}`, "uint32x4"])));
+    return defineBundle(
+      Object.fromEntries(
+        _Sh.codec(codec).channels(degree).map((suffix) => [`${codec}Sh${suffix}`, "uint32x4"])
+      )
+    );
   }
-  // Adds an empty per-splat SH bundle to `data`
+  /** Adds an empty per-splat SH bundle to a table. */
   static add(data, codec, degree) {
-    data.addBundle(_Sh.bundleName(codec), _Sh.bundle(codec, degree), { meta: { codec, degree } });
+    data.addBundle(_Sh.bundleName(codec), _Sh.bundle(codec, degree), {
+      meta: { codec, degree }
+    });
     return data.bundles[_Sh.bundleName(codec)];
   }
-  // The per-splat SH bundle among `bundles` (of an ArrayData or GpuArrays):
-  // a bundle whose channels are exactly a codec's for some degree.
-  // Renderers call it per object per frame, so it allocates only the result.
+  /**
+   * Finds the per-splat SH bundle by its channel names and formats.
+   *
+   * @param bundles The bundles of an ArrayData or GpuArrays.
+   */
   static find(bundles) {
     for (const name in bundles) {
       const bundle = bundles[name];
@@ -772,9 +977,14 @@ var Sh = class _Sh {
     }
     return void 0;
   }
-  // For file readers: a bundle for a file's `degree` (0..4) of SH in
-  // `target` (default ext) and its encoder, or undefined when there is none
-  // or it is skipped (then meta.ignoredShDegree is the degree)
+  /**
+   * Adds an SH bundle for a file reader and returns its encoder.
+   *
+   * @param degree The file's SH degree, from 0 to 4.
+   * @param [target="ext"] The codec, or false to skip SH and record the degree
+   *   in meta.ignoredShDegree.
+   * @return The encoder, or undefined when there is no SH or it is skipped.
+   */
   static prepare(data, degree, target = "ext") {
     const d = shDegreeOf(degree);
     data.meta.ignoredShDegree = d && target === false ? d : 0;
@@ -784,7 +994,12 @@ var Sh = class _Sh {
     _Sh.add(data, target, d);
     return _Sh.encoder(data);
   }
-  // The encoder of a per-splat bundle: (i, coeffs) writes splat i
+  /**
+   * Returns a function that writes splat i's coefficients to a per-splat
+   * bundle.
+   *
+   * @param [found=Sh.find(data.bundles)] The bundle.
+   */
   static encoder(data, found = _Sh.find(data.bundles)) {
     if (!found) {
       throw new Error("No SH bundle");
@@ -806,8 +1021,14 @@ var Sh = class _Sh {
       }
     };
   }
-  // The decoder of a per-splat bundle: (i, out) fills out with splat i's
-  // coefficients (out holds at least COEFFICIENTS[degree] * 3 values)
+  /**
+   * Returns a function that reads splat i's coefficients from a per-splat
+   * bundle.
+   *
+   * @param [found=Sh.find(data.bundles)] The bundle.
+   * @return The decoder, whose out holds at least COEFFICIENTS[degree] * 3
+   *   values.
+   */
   static decoder(data, found = _Sh.find(data.bundles)) {
     if (!found) {
       throw new Error("No SH bundle");
@@ -829,8 +1050,14 @@ var Sh = class _Sh {
       return codec.decode(words, 0, degree, out);
     };
   }
-  // `data` with its SH in `codec` (at most `degree`): `data` itself when it
-  // already is, else a new ArrayData sharing every other bundle's arrays
+  /**
+   * Returns a table with its SH in another codec, sharing every other bundle's
+   * arrays.
+   *
+   * @param [options.degree] The highest degree to keep. By default the stored
+   *   degree.
+   * @return data itself when it already is in codec, else a new table.
+   */
   static convert(data, codec, { degree } = {}) {
     const found = _Sh.find(data.bundles);
     if (!found) {
@@ -850,8 +1077,12 @@ var Sh = class _Sh {
     }
     return out;
   }
-  // The SH color of `coeffs` along unit `dir` (object space, from the view
-  // to the splat) through `degree`, added to the base color by the caller
+  /**
+   * Evaluates the SH color of a direction, which the caller adds to the base
+   * color.
+   *
+   * @param dir A unit vector in object space, from the view to the splat.
+   */
   static evaluate(coeffs, dir, degree, out = [0, 0, 0]) {
     _Sh.basis(dir, basis);
     out[0] = 0;
@@ -864,7 +1095,12 @@ var Sh = class _Sh {
     }
     return out;
   }
-  // The 24 basis functions of bands 1-4 along unit `dir` (3DGS signs)
+  /**
+   * Evaluates the 24 basis functions of bands 1 to 4, with 3DGS signs.
+   *
+   * @param dir A unit vector.
+   * @return out.
+   */
   static basis(dir, out = new Float64Array(COEFFICIENTS[MAX_DEGREE])) {
     const { x, y, z } = dir;
     const xx = x * x;
@@ -899,40 +1135,73 @@ var Sh = class _Sh {
 };
 var basis = new Float64Array(COEFFICIENTS[MAX_DEGREE]);
 var channelArrays = (bundle) => Object.values(bundle.channels).map((channel) => channel.data);
-var channelRecord = (bundle) => Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data]));
+var channelRecord = (bundle) => Object.fromEntries(
+  Object.entries(bundle.channels).map(([label, channel]) => [
+    label,
+    channel.data
+  ])
+);
 function shareBundles(data, without) {
-  const out = new ArrayData({ count: data.count, capacity: data.capacity, meta: { ...data.meta } });
+  const out = new ArrayData({
+    count: data.count,
+    capacity: data.capacity,
+    meta: { ...data.meta }
+  });
   for (const [name, bundle] of Object.entries(data.bundles)) {
     if (name !== without) {
-      out.addBundle(name, bundle.def, { data: channelRecord(bundle), meta: bundle.meta });
+      out.addBundle(name, bundle.def, {
+        data: channelRecord(bundle),
+        meta: bundle.meta
+      });
     }
   }
   return out;
 }
 var PALETTE = defineBundle({ shEntries: "uint32x4" });
 var ShPalette = class _ShPalette {
+  /** The bundle of the palette's table, named shPalette. */
   static BUNDLE = PALETTE;
   data;
+  /** Wraps a table with an shPalette bundle, throwing for any other. */
   constructor(data) {
     if (data.bundles.shPalette?.channels.shEntries?.format !== "uint32x4") {
       throw new Error("Not an SH palette: no shPalette.shEntries channel");
     }
     this.data = data;
   }
-  // The default stride of a codec's entries: its texels rounded up to a
-  // power of two (1 / 2 / 4 / 8 for degree 1 / 2 / 3 / 4)
+  /**
+   * Returns the default stride, the codec's texels rounded up to a power of
+   * two.
+   *
+   * @return The stride, in texels.
+   */
   static strideOf(codec, degree) {
     return 2 ** Math.ceil(Math.log2(Sh.texels(codec, degree)));
   }
-  static create({ codec, degree, size, stride }) {
+  /**
+   * Makes an empty palette.
+   *
+   * @param [options.stride=ShPalette.strideOf(codec, degree)] Texels per entry.
+   */
+  static create({
+    codec,
+    degree,
+    size,
+    stride
+  }) {
     const s = stride ?? _ShPalette.strideOf(codec, degree);
     if (s < Sh.texels(codec, degree)) {
-      throw new Error(`Palette stride ${s} below the codec's ${Sh.texels(codec, degree)} texels`);
+      throw new Error(
+        `Palette stride ${s} below the codec's ${Sh.texels(codec, degree)} texels`
+      );
     }
     const data = new ArrayData({ count: size * s, meta: {} });
-    data.addBundle("shPalette", PALETTE, { meta: { codec, degree, size, stride: s } });
+    data.addBundle("shPalette", PALETTE, {
+      meta: { codec, degree, size, stride: s }
+    });
     return new _ShPalette(data);
   }
+  /** The palette's codec, degree, size and stride, as stored. */
   get meta() {
     return this.data.bundles.shPalette.meta;
   }
@@ -945,28 +1214,61 @@ var ShPalette = class _ShPalette {
   get size() {
     return this.meta.size;
   }
+  /** Texels per entry. */
   get stride() {
     return this.meta.stride;
   }
   get words() {
     return this.data.bundles.shPalette.channels.shEntries.data;
   }
+  /** Encodes entry n. */
   set(n, coeffs) {
-    Sh.codec(this.codec).encode(coeffs, this.degree, this.words, n * this.stride * 4);
+    Sh.codec(this.codec).encode(
+      coeffs,
+      this.degree,
+      this.words,
+      n * this.stride * 4
+    );
   }
+  /**
+   * Decodes entry n.
+   *
+   * @return out.
+   */
   get(n, out = new Float32Array(VALUES)) {
-    return Sh.codec(this.codec).decode(this.words, n * this.stride * 4, this.degree, out);
+    return Sh.codec(this.codec).decode(
+      this.words,
+      n * this.stride * 4,
+      this.degree,
+      out
+    );
   }
-  // The same entries in another codec
+  /**
+   * Returns the same entries in another codec.
+   *
+   * @param [options.stride=ShPalette.strideOf(codec, this.degree)] Texels per
+   *   entry.
+   */
   convert(codec, { stride } = {}) {
-    const out = _ShPalette.create({ codec, degree: this.degree, size: this.size, stride });
+    const out = _ShPalette.create({
+      codec,
+      degree: this.degree,
+      size: this.size,
+      stride
+    });
     const coeffs = new Float32Array(VALUES);
     for (let n = 0; n < this.size; n += 1) {
       out.set(n, this.get(n, coeffs));
     }
     return out;
   }
-  // Per-splat SH in `codec` for `labels` (one per splat), added to `data`
+  /**
+   * Adds per-splat SH to a table from one label per splat.
+   *
+   * @param labels The entry of each splat.
+   * @param [codec=this.codec] The codec's name.
+   * @return data.
+   */
   expand(data, labels, codec = this.codec) {
     Sh.add(data, codec, this.degree);
     const encode = Sh.encoder(data);
@@ -976,21 +1278,33 @@ var ShPalette = class _ShPalette {
     }
     return data;
   }
-  // `data` with per-splat SH in place of its shLabel bundle: a new
-  // ArrayData sharing every other bundle's arrays (`data` itself when it
-  // has no labels)
+  /**
+   * Returns a table with per-splat SH in place of its shLabel bundle, sharing
+   * every other bundle's arrays.
+   *
+   * @param [codec=this.codec] The codec's name.
+   * @return The new table, or data itself when it has no labels.
+   */
   expanded(data, codec = this.codec) {
     const labels = data.bundles.shLabel?.channels.label?.data;
     if (!labels) {
       return data;
     }
-    return this.expand(shareBundles(data, "shLabel"), labels.subarray(0, data.count), codec);
+    return this.expand(
+      shareBundles(data, "shLabel"),
+      labels.subarray(0, data.count),
+      codec
+    );
   }
 };
 
 // src/core/math.ts
 var SplatMath = class _SplatMath {
-  // Unit quaternion (identity for a zero one)
+  /**
+   * Normalizes a quaternion, giving the identity for a zero one.
+   *
+   * @return out.
+   */
   static normalizeQuat(q, out) {
     const length = Math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     if (!(length > 0)) {
@@ -1006,9 +1320,18 @@ var SplatMath = class _SplatMath {
     out.w = q.w / length;
     return out;
   }
-  // Sigma = M M^T with M = R(q) diag(scales)
+  /**
+   * Computes the covariance M M^T, where M = R(q) diag(scales).
+   *
+   * @return out.
+   */
   static covFromScaleQuat(scales, q, out) {
-    const { x, y, z, w } = _SplatMath.normalizeQuat(q, { x: 0, y: 0, z: 0, w: 1 });
+    const { x, y, z, w } = _SplatMath.normalizeQuat(q, {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 1
+    });
     const m = [
       scales.x * (1 - 2 * (y * y + z * z)),
       scales.x * 2 * (x * y + w * z),
@@ -1029,8 +1352,12 @@ var SplatMath = class _SplatMath {
     out.yz = dot(1, 2);
     return out;
   }
-  // Eigenvalues (descending) and eigenvectors (columns of `basis`,
-  // right-handed) of a symmetric 3x3 matrix, by Jacobi rotations
+  /**
+   * Computes the eigenvalues and eigenvectors of a symmetric 3x3 matrix.
+   *
+   * @return The eigenvalues in descending order, and the eigenvectors as the
+   *   columns of a right-handed basis.
+   */
   static symEigens(c) {
     const a = [c.xx, c.xy, c.xz, c.xy, c.yy, c.yz, c.xz, c.yz, c.zz];
     const v = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -1078,7 +1405,10 @@ var SplatMath = class _SplatMath {
     }
     const pairs = [0, 1, 2].map((j) => {
       const vector = [v[at(0, j)], v[at(1, j)], v[at(2, j)]];
-      const length = Math.max(Math.hypot(vector[0], vector[1], vector[2]), 1e-30);
+      const length = Math.max(
+        Math.hypot(vector[0], vector[1], vector[2]),
+        1e-30
+      );
       return { value: a[at(j, j)], vector: vector.map((x) => x / length) };
     });
     pairs.sort((x, y) => y.value - x.value);
@@ -1089,10 +1419,18 @@ var SplatMath = class _SplatMath {
       v2[1] = -v2[1];
       v2[2] = -v2[2];
     }
-    return { values: { x: pairs[0].value, y: pairs[1].value, z: pairs[2].value }, basis: [...v0, ...v1, ...v2] };
+    return {
+      values: { x: pairs[0].value, y: pairs[1].value, z: pairs[2].value },
+      basis: [...v0, ...v1, ...v2]
+    };
   }
-  // Quaternion (w >= 0) of an orthonormal basis given as columns, after
-  // glam's Quat::from_rotation_axes
+  // After glam's Quat::from_rotation_axes
+  /**
+   * Converts an orthonormal basis to a quaternion with w >= 0.
+   *
+   * @param m The basis, as columns.
+   * @return out.
+   */
   static basisToQuat(m, out) {
     const [m00, m01, m02, m10, m11, m12, m20, m21, m22] = m;
     let x;
@@ -1105,11 +1443,21 @@ var SplatMath = class _SplatMath {
       if (dif10 <= 0) {
         const four = omm22 - dif10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [four * inv, (m01 + m10) * inv, (m02 + m20) * inv, (m12 - m21) * inv];
+        [x, y, z, w] = [
+          four * inv,
+          (m01 + m10) * inv,
+          (m02 + m20) * inv,
+          (m12 - m21) * inv
+        ];
       } else {
         const four = omm22 + dif10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m01 + m10) * inv, four * inv, (m12 + m21) * inv, (m20 - m02) * inv];
+        [x, y, z, w] = [
+          (m01 + m10) * inv,
+          four * inv,
+          (m12 + m21) * inv,
+          (m20 - m02) * inv
+        ];
       }
     } else {
       const sum10 = m11 + m00;
@@ -1117,15 +1465,28 @@ var SplatMath = class _SplatMath {
       if (sum10 <= 0) {
         const four = opm22 - sum10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m02 + m20) * inv, (m12 + m21) * inv, four * inv, (m01 - m10) * inv];
+        [x, y, z, w] = [
+          (m02 + m20) * inv,
+          (m12 + m21) * inv,
+          four * inv,
+          (m01 - m10) * inv
+        ];
       } else {
         const four = opm22 + sum10;
         const inv = 0.5 / Math.sqrt(Math.max(four, 1e-30));
-        [x, y, z, w] = [(m12 - m21) * inv, (m20 - m02) * inv, (m01 - m10) * inv, four * inv];
+        [x, y, z, w] = [
+          (m12 - m21) * inv,
+          (m20 - m02) * inv,
+          (m01 - m10) * inv,
+          four * inv
+        ];
       }
     }
     const s = w < 0 ? -1 : 1;
-    return _SplatMath.normalizeQuat({ x: x * s, y: y * s, z: z * s, w: w * s }, out);
+    return _SplatMath.normalizeQuat(
+      { x: x * s, y: y * s, z: z * s, w: w * s },
+      out
+    );
   }
 };
 
@@ -1134,8 +1495,17 @@ var EXT = defineBundle({ extA: "uint32x4", extB: "uint32x4" });
 var COV = defineBundle({ covA: "uint32x4", covB: "uint32x4" });
 var PACKED = defineBundle({ packed: "uint32x4" });
 var LOD_TREE = defineBundle({ node: "uint32x2" });
-var LAYOUTS = { extSplats: EXT, covSplats: COV, packedSplats: PACKED };
-var DEFAULT_PACKED_ENCODING = { rgbMin: 0, rgbMax: 1, lnScaleMin: -12, lnScaleMax: 9 };
+var LAYOUTS = {
+  extSplats: EXT,
+  covSplats: COV,
+  packedSplats: PACKED
+};
+var DEFAULT_PACKED_ENCODING = {
+  rgbMin: 0,
+  rgbMax: 1,
+  lnScaleMin: -12,
+  lnScaleMax: 9
+};
 function hasLayout(bundle, layout) {
   const channels = LAYOUTS[layout].channels;
   const labels = Object.keys(channels);
@@ -1237,11 +1607,19 @@ function decodeCovWords(a, f, b, i4, out) {
   out.cov.yz = decodeCorrelation(Encoding.decodeHalf(b[i4 + 3] >>> 16)) * Math.sqrt(yy * zz);
   return out;
 }
-function packedCodec({ rgbMin, rgbMax, lnScaleMin, lnScaleMax }) {
+function packedCodec({
+  rgbMin,
+  rgbMax,
+  lnScaleMin,
+  lnScaleMax
+}) {
   const rgbRange = rgbMax - rgbMin;
   const lnStep = (lnScaleMax - lnScaleMin) / 254;
   const color = (v) => Encoding.encodeUnorm8((v - rgbMin) / rgbRange);
-  const scale = (v) => v <= 0 ? 0 : Math.max(1, Math.min(255, Math.round((Math.log(v) - lnScaleMin) / lnStep) + 1));
+  const scale = (v) => v <= 0 ? 0 : Math.max(
+    1,
+    Math.min(255, Math.round((Math.log(v) - lnScaleMin) / lnStep) + 1)
+  );
   const colorOf = (byte) => rgbMin + byte / 255 * rgbRange;
   const scaleOf = (code) => code === 0 ? 0 : Math.exp(lnScaleMin + (code - 1) * lnStep);
   return {
@@ -1280,7 +1658,12 @@ var covWords = (bundle) => {
   const a = bundle.channels.covA.data;
   return { a, f: Encoding.floatView(a), b: bundle.channels.covB.data };
 };
-var arraysOf = (bundle) => Object.fromEntries(Object.entries(bundle.channels).map(([label, channel]) => [label, channel.data]));
+var arraysOf = (bundle) => Object.fromEntries(
+  Object.entries(bundle.channels).map(([label, channel]) => [
+    label,
+    channel.data
+  ])
+);
 var covScratch = {
   center: { x: 0, y: 0, z: 0 },
   cov: { xx: 1, yy: 1, zz: 1, xy: 0, xz: 0, yz: 0 },
@@ -1291,20 +1674,35 @@ var covScratch = {
 var Splats = class _Splats {
   static EXT = EXT;
   static COV = COV;
+  /** The packed layout's bundle, which keeps its PackedEncoding in meta.encoding. */
   static PACKED = PACKED;
+  /**
+   * A LoD tree in bundle lodTree, one node per splat holding its child count
+   * and first child's index.
+   */
   static LOD_TREE = LOD_TREE;
   static LAYOUTS = LAYOUTS;
+  /** Colors from 0 to 1 and ln scales from -12 to 9. */
   static DEFAULT_PACKED_ENCODING = DEFAULT_PACKED_ENCODING;
-  // --- Plain splat records ---
+  /** Makes a unit splat at the origin, white and opaque. */
   static makeSplat() {
-    return { center: { x: 0, y: 0, z: 0 }, scales: { x: 1, y: 1, z: 1 }, quaternion: { x: 0, y: 0, z: 0, w: 1 }, rgb: { r: 1, g: 1, b: 1 }, opacity: 1 };
+    return {
+      center: { x: 0, y: 0, z: 0 },
+      scales: { x: 1, y: 1, z: 1 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      rgb: { r: 1, g: 1, b: 1 },
+      opacity: 1
+    };
   }
+  /** Makes PBR fields with no normal, roughness 1 and metallic 0. */
   static makePbr() {
     return { normal: { x: 0, y: 0, z: 0 }, roughness: 1, metallic: 0 };
   }
+  /** Makes an ext splat with the fields of makeSplat and makePbr. */
   static makeExtSplat() {
     return { ..._Splats.makeSplat(), ..._Splats.makePbr() };
   }
+  /** Makes a unit cov splat at the origin, white and opaque, with no normal. */
   static makeCovSplat() {
     return {
       center: { x: 0, y: 0, z: 0 },
@@ -1314,25 +1712,36 @@ var Splats = class _Splats {
       normal: { x: 0, y: 0, z: 0 }
     };
   }
-  // --- Bundles and tables ---
+  /** Returns a packed bundle's encoding with the defaults filled in. */
   static packedEncodingOf(bundle) {
-    return { ...DEFAULT_PACKED_ENCODING, ...bundle.meta.encoding };
+    return {
+      ...DEFAULT_PACKED_ENCODING,
+      ...bundle.meta.encoding
+    };
   }
+  /** Checks whether a bundle has the ext layout's channels. */
   static isExt(bundle) {
     return hasLayout(bundle, "extSplats");
   }
+  /** Checks whether a bundle has the cov layout's channels. */
   static isCov(bundle) {
     return hasLayout(bundle, "covSplats");
   }
+  /** Checks whether a bundle has the packed layout's channels. */
   static isPacked(bundle) {
     return hasLayout(bundle, "packedSplats");
   }
   static layoutOf(bundle) {
-    return Object.keys(LAYOUTS).find((layout) => hasLayout(bundle, layout));
+    return Object.keys(LAYOUTS).find(
+      (layout) => hasLayout(bundle, layout)
+    );
   }
-  // The splat bundle among `bundles` (of an ArrayData or GpuArrays):
-  // `name` when given, else the standard names first, then any bundle of a
-  // splat layout
+  /**
+   * Finds the splat bundle among the bundles of an ArrayData or GpuArrays.
+   *
+   * @param [name] The bundle to check. Without it, the standard names come
+   *   first, then any bundle of a splat layout.
+   */
   static findBundle(bundles, name) {
     const names = name !== void 0 ? [name] : [...Object.keys(LAYOUTS), ...Object.keys(bundles)];
     for (const candidate of names) {
@@ -1344,89 +1753,145 @@ var Splats = class _Splats {
     }
     return void 0;
   }
-  // The splat bundle of `data` (as findBundle), or undefined
+  /** Finds a table's splat bundle, as findBundle does. */
   static find(data, name) {
     const found = _Splats.findBundle(data.bundles, name);
-    return found && { ...found, bundle: data.bundles[found.name] };
+    return found && {
+      ...found,
+      bundle: data.bundles[found.name]
+    };
   }
-  // The splat bundle of `data`; throws when there is none
+  /** Gets a table's splat bundle as findBundle finds it, throwing when there is none. */
   static get(data, name) {
     const found = _Splats.find(data, name);
     if (!found) {
-      throw new Error(name !== void 0 ? `Bundle ${name} is not a splat bundle` : "No extSplats, covSplats or packedSplats bundle");
+      throw new Error(
+        name !== void 0 ? `Bundle ${name} is not a splat bundle` : "No extSplats, covSplats or packedSplats bundle"
+      );
     }
     return found;
   }
-  // The tree beside the splats, when the data has one
+  /** Finds the lodTree bundle beside the splats. */
   static findLodTree(data) {
     const bundle = data.bundles.lodTree;
     return bundle?.channels.node?.format === "uint32x2" ? bundle : void 0;
   }
-  // Adds an empty splat bundle of `layout` (default extSplats), named after it
+  /** Adds an empty splat bundle named after its layout. */
   static add(data, { layout = "extSplats", encoding } = {}) {
     const meta = layout === "packedSplats" ? { encoding: { ...DEFAULT_PACKED_ENCODING, ...encoding } } : {};
     data.addBundle(layout, LAYOUTS[layout], { meta });
     return data.bundles[layout];
   }
-  // Empty splats of `layout` in a new ArrayData of `count` elements
-  static make(count, { meta, ...target } = {}) {
+  /** Makes a table of empty splats. */
+  static make(count, {
+    meta,
+    ...target
+  } = {}) {
     const data = new ArrayData({ count, meta });
     _Splats.add(data, target);
     return data;
   }
-  // `data` with its splats in `layout` (packed: in `encoding`, default the
-  // source's): `data` itself when they already are, else a new ArrayData
-  // sharing every other bundle's arrays
+  /**
+   * Returns a table with its splats in another layout, sharing every other
+   * bundle's arrays.
+   *
+   * @param target The layout, and for packedSplats the encoding, by default the
+   *   source's.
+   * @return data itself when it already is in the layout, else a new table.
+   */
   static convert(data, { layout, encoding }) {
     const found = _Splats.get(data);
     const source = found.layout === "packedSplats" ? _Splats.packedEncodingOf(found.bundle) : void 0;
-    const sameEncoding = !encoding || layout !== "packedSplats" || source !== void 0 && Object.entries(encoding).every(([key, value]) => source[key] === value);
+    const sameEncoding = !encoding || layout !== "packedSplats" || source !== void 0 && Object.entries(encoding).every(
+      ([key, value]) => source[key] === value
+    );
     if (found.layout === layout && found.name === layout && sameEncoding) {
       return data;
     }
-    const out = new ArrayData({ count: data.count, capacity: data.capacity, meta: { ...data.meta } });
+    const out = new ArrayData({
+      count: data.count,
+      capacity: data.capacity,
+      meta: { ...data.meta }
+    });
     for (const [name, bundle] of Object.entries(data.bundles)) {
       if (name !== found.name) {
-        out.addBundle(name, bundle.def, { data: arraysOf(bundle), meta: bundle.meta });
+        out.addBundle(name, bundle.def, {
+          data: arraysOf(bundle),
+          meta: bundle.meta
+        });
       }
     }
     if (found.layout === layout && sameEncoding) {
-      out.addBundle(layout, found.bundle.def, { data: arraysOf(found.bundle), meta: found.bundle.meta });
+      out.addBundle(layout, found.bundle.def, {
+        data: arraysOf(found.bundle),
+        meta: found.bundle.meta
+      });
       return out;
     }
     const decode = _Splats.decoder(found.bundle);
-    const encode = _Splats.encoder(_Splats.add(out, { layout, encoding: { ...source, ...encoding } }));
+    const encode = _Splats.encoder(
+      _Splats.add(out, { layout, encoding: { ...source, ...encoding } })
+    );
     const s = _Splats.makeExtSplat();
     for (let i = 0; i < data.count; i += 1) {
       encode(i, decode(i, s));
     }
     return out;
   }
-  // --- One layout's words ---
+  /** Writes every field of an ext splat. */
   static encodeExt(bundle, i, s) {
     const { a, f, b } = extWords(bundle);
     encodeExtWords(a, f, b, i * 4, s);
   }
+  /**
+   * Reads every field of an ext splat.
+   *
+   * @return out.
+   */
   static decodeExt(bundle, i, out) {
     const { a, f, b } = extWords(bundle);
     return decodeExtWords(a, f, b, i * 4, out);
   }
+  /** Writes every field of a cov splat. */
   static encodeCov(bundle, i, c) {
     const { a, f, b } = covWords(bundle);
     encodeCovWords(a, f, b, i * 4, c);
   }
+  /**
+   * Reads every field of a cov splat.
+   *
+   * @return out.
+   */
   static decodeCov(bundle, i, out) {
     const { a, f, b } = covWords(bundle);
     return decodeCovWords(a, f, b, i * 4, out);
   }
+  /**
+   * Writes a packed splat.
+   *
+   * @param [encoding=Splats.packedEncodingOf(bundle)] The ranges of its codes.
+   */
   static encodePacked(bundle, i, s, encoding = _Splats.packedEncodingOf(bundle)) {
     packedCodec(encoding).encode(bundle.channels.packed.data, i * 4, s);
   }
+  /**
+   * Reads a packed splat.
+   *
+   * @param [encoding=Splats.packedEncodingOf(bundle)] The ranges of its codes.
+   * @return out.
+   */
   static decodePacked(bundle, i, out, encoding = _Splats.packedEncodingOf(bundle)) {
-    return packedCodec(encoding).decode(bundle.channels.packed.data, i * 4, out);
+    return packedCodec(encoding).decode(
+      bundle.channels.packed.data,
+      i * 4,
+      out
+    );
   }
-  // --- Any layout, by the bundle's type ---
-  // The standard 3DGS fields of splat i (cov splats are diagonalized)
+  /**
+   * Reads the 3DGS fields of a splat in any layout, diagonalizing cov splats.
+   *
+   * @return out.
+   */
   static load(bundle, i, out) {
     if (isExtBundle(bundle)) {
       const { a, f, b } = extWords(bundle);
@@ -1437,31 +1902,63 @@ var Splats = class _Splats {
     }
     return _Splats.decodePacked(bundle, i, out);
   }
-  // Writes the standard 3DGS fields; ext keeps its PBR bits, cov its normal
+  /** Writes the 3DGS fields of a splat in any layout, keeping ext's PBR bits and cov's normal. */
   static store(bundle, i, s) {
     if (isExtBundle(bundle)) {
       const { a, f, b } = extWords(bundle);
       storeExtFields(a, f, b, i * 4, s);
     } else if (isCovBundle(bundle)) {
       const { a, f, b } = covWords(bundle);
-      storeCovFields(a, f, b, i * 4, s.center, SplatMath.covFromScaleQuat(s.scales, s.quaternion, covScratch.cov), s.rgb, s.opacity);
+      storeCovFields(
+        a,
+        f,
+        b,
+        i * 4,
+        s.center,
+        SplatMath.covFromScaleQuat(s.scales, s.quaternion, covScratch.cov),
+        s.rgb,
+        s.opacity
+      );
     } else {
       _Splats.encodePacked(bundle, i, s);
     }
   }
+  /**
+   * Reads the PBR fields of an ext splat.
+   *
+   * @return out.
+   */
   static loadPbr(bundle, i, out) {
-    return loadExtPbr(bundle.channels.extA.data, bundle.channels.extB.data, i * 4, out);
+    return loadExtPbr(
+      bundle.channels.extA.data,
+      bundle.channels.extB.data,
+      i * 4,
+      out
+    );
   }
-  // Writes the PBR fields; keeps the 3DGS bits
+  /** Writes the PBR fields of an ext splat, keeping its 3DGS bits. */
   static storePbr(bundle, i, p) {
     storeExtPbr(bundle.channels.extA.data, bundle.channels.extB.data, i * 4, p);
   }
+  /**
+   * Reads the center of a splat in any layout.
+   *
+   * @return out.
+   */
   static loadCenter(bundle, i, out) {
     if (isExtBundle(bundle)) {
-      return loadCenterA(Encoding.floatView(bundle.channels.extA.data), i * 4, out);
+      return loadCenterA(
+        Encoding.floatView(bundle.channels.extA.data),
+        i * 4,
+        out
+      );
     }
     if (isCovBundle(bundle)) {
-      return loadCenterA(Encoding.floatView(bundle.channels.covA.data), i * 4, out);
+      return loadCenterA(
+        Encoding.floatView(bundle.channels.covA.data),
+        i * 4,
+        out
+      );
     }
     const data = bundle.channels.packed.data;
     out.x = Encoding.decodeHalf(data[i * 4 + 1] & 65535);
@@ -1469,9 +1966,10 @@ var Splats = class _Splats {
     out.z = Encoding.decodeHalf(data[i * 4 + 2] & 65535);
     return out;
   }
-  // The encoder of the bundle's layout, made once for a loop over splats:
-  // (i, s) writes every field the layout stores (ext all of them, cov the
-  // covariance and normal, packed the 3DGS fields in its encoding)
+  /**
+   * Returns a function that writes every field the layout stores, made once for
+   * a loop over splats.
+   */
   static encoder(bundle) {
     if (isExtBundle(bundle)) {
       const { a, f, b } = extWords(bundle);
@@ -1492,8 +1990,11 @@ var Splats = class _Splats {
     const codec = packedCodec(_Splats.packedEncodingOf(bundle));
     return (i, s) => codec.encode(data, i * 4, s);
   }
-  // The decoder of the bundle's layout: (i, out) fills every field, with the
-  // defaults for those the layout lacks (no normal, roughness 1, metallic 0)
+  /**
+   * Returns a function that reads every field of a splat, made once for a loop
+   * over splats, with no normal, roughness 1 and metallic 0 where the layout
+   * lacks them.
+   */
   static decoder(bundle) {
     if (isExtBundle(bundle)) {
       const { a, f, b } = extWords(bundle);
@@ -1519,8 +2020,11 @@ var Splats = class _Splats {
     const codec = packedCodec(_Splats.packedEncodingOf(bundle));
     return (i, out) => noPbr(codec.decode(data, i * 4, out));
   }
-  // --- Conversions ---
-  // The covariance of s; out.normal is left as is
+  /**
+   * Converts a splat to its covariance form, leaving out.normal as is.
+   *
+   * @return out.
+   */
   static toCov(s, out) {
     out.center.x = s.center.x;
     out.center.y = s.center.y;
@@ -1532,7 +2036,11 @@ var Splats = class _Splats {
     SplatMath.covFromScaleQuat(s.scales, s.quaternion, out.cov);
     return out;
   }
-  // Diagonalizes the covariance; the normal is dropped
+  /**
+   * Diagonalizes a cov splat into scales and a rotation, dropping its normal.
+   *
+   * @return out.
+   */
   static fromCov(c, out) {
     const { values, basis: basis2 } = SplatMath.symEigens(c.cov);
     out.center.x = c.center.x;
@@ -1598,11 +2106,14 @@ function bandMatrix(m, l) {
   const b = new Float64Array(Sh.COEFFICIENTS[Sh.MAX_DEGREE]);
   for (const d of FIT) {
     Sh.basis(d, a);
-    Sh.basis({
-      x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
-      y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
-      z: m[2] * d.x + m[5] * d.y + m[8] * d.z
-    }, b);
+    Sh.basis(
+      {
+        x: m[0] * d.x + m[3] * d.y + m[6] * d.z,
+        y: m[1] * d.x + m[4] * d.y + m[7] * d.z,
+        z: m[2] * d.x + m[5] * d.y + m[8] * d.z
+      },
+      b
+    );
     for (let i = 0; i < size; i += 1) {
       for (let j = 0; j < size; j += 1) {
         normal[i * size + j] += a[start + i] * a[start + j];
@@ -1618,8 +2129,14 @@ function bandMatrix(m, l) {
       }
     }
     for (let j = 0; j < size; j += 1) {
-      [normal[col * size + j], normal[pivot * size + j]] = [normal[pivot * size + j], normal[col * size + j]];
-      [right[col * size + j], right[pivot * size + j]] = [right[pivot * size + j], right[col * size + j]];
+      [normal[col * size + j], normal[pivot * size + j]] = [
+        normal[pivot * size + j],
+        normal[col * size + j]
+      ];
+      [right[col * size + j], right[pivot * size + j]] = [
+        right[pivot * size + j],
+        right[col * size + j]
+      ];
     }
     const inv = 1 / normal[col * size + col];
     for (let row = 0; row < size; row += 1) {
@@ -1638,7 +2155,9 @@ function bandMatrix(m, l) {
       right[row * size + j] *= inv;
     }
   }
-  return right.map((v) => Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v);
+  return right.map(
+    (v) => Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v
+  );
 }
 var Converter = class {
   matrix;
@@ -1660,6 +2179,7 @@ var Converter = class {
     v.z = m[6] * x + m[7] * y + m[8] * z;
     return v;
   }
+  // The vector part times det(M) M
   quat(q) {
     const m = this.matrix;
     const d = this.det;
@@ -1730,8 +2250,9 @@ var Converter = class {
   }
 };
 var Axes = class _Axes {
+  /** All 16 systems, in SPZ's numbering. */
   static SYSTEMS = SYSTEMS;
-  // 3x3 row-major: coordinates in `from` to coordinates in `to`
+  /** The 3x3 row-major matrix from one system's coordinates to another's. */
   static matrix(from, to) {
     const a = axesOf(from);
     const b = axesOf(to);
@@ -1746,16 +2267,22 @@ var Axes = class _Axes {
   static converter(from, to) {
     return new Converter(_Axes.matrix(from, to));
   }
-  // A splat table in place: its splat bundle (any layout; cov through its
-  // covariance), its per-splat SH, and `shPalette`'s entries when given;
-  // sets meta.coordinateSystem to `to`. Other bundles are left as they are.
+  /**
+   * Converts a table's splat bundle and per-splat SH in place, and sets
+   * meta.coordinateSystem.
+   *
+   * @param [options.from=data.meta.coordinateSystem] The system the data is in.
+   * @param [options.shPalette] An SH palette to convert as well.
+   */
   static convert(data, to, {
     from = data.meta.coordinateSystem,
     shPalette,
     progress
   } = {}) {
     if (!from) {
-      throw new Error("Axes.convert: the data's coordinate system is unknown (pass `from`)");
+      throw new Error(
+        "Axes.convert: the data's coordinate system is unknown (pass `from`)"
+      );
     }
     const c = _Axes.converter(from, to);
     if (!c.identity) {
@@ -1819,9 +2346,9 @@ async function pipe(data, transform) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 var ByteReader = class {
-  // Bytes taken so far
+  /** The bytes taken so far. */
   position = 0;
-  // Unread chunks from `head` on, the first from `offset`
+  // Unread chunks start at head, the first at offset
   chunks = [];
   head = 0;
   offset = 0;
@@ -1829,7 +2356,11 @@ var ByteReader = class {
   reader;
   done = false;
   label;
-  // `label` names the data in errors
+  /**
+   * Starts reading.
+   *
+   * @param [label="Data"] The name errors give the data.
+   */
   constructor(input, label = "Data") {
     this.label = label;
     if (input instanceof ReadableStream) {
@@ -1843,7 +2374,7 @@ var ByteReader = class {
     this.buffered = bytes2.byteLength;
     this.done = true;
   }
-  // Buffers at least n bytes, or all that remain; returns how many are
+  // Returns the bytes buffered, at least n unless the input ends
   async fill(n) {
     while (this.buffered < n && !this.done) {
       const { done, value } = await this.reader.read();
@@ -1862,7 +2393,10 @@ var ByteReader = class {
     if (n === 0) {
       out = new Uint8Array(0);
     } else if (first.byteLength - this.offset >= n) {
-      out = first.subarray(this.offset, this.offset + n);
+      out = first.subarray(
+        this.offset,
+        this.offset + n
+      );
     } else {
       out = new Uint8Array(n);
       let at = 0;
@@ -1895,16 +2429,18 @@ var ByteReader = class {
       this.head = 0;
     }
   }
+  /** Takes exactly n bytes, throwing when the input ends first. */
   async read(n) {
     if (await this.fill(n) < n) {
       throw new Error(`${this.label} ended unexpectedly`);
     }
     return this.take(n, true);
   }
-  // Up to n bytes, fewer at the end
+  /** Returns up to n bytes without taking them, fewer at the end. */
   async peek(n) {
     return this.take(Math.min(n, await this.fill(n)), false);
   }
+  /** Skips n bytes without copying them. */
   async skip(n) {
     while (n > 0) {
       const have = await this.fill(1);
@@ -1916,13 +2452,15 @@ var ByteReader = class {
       n -= step;
     }
   }
+  /** Takes the remaining bytes. */
   async rest() {
     return this.take(await this.fill(Infinity), true);
   }
+  /** Checks whether every byte is taken. */
   async atEnd() {
     return await this.fill(1) === 0;
   }
-  // The bytes not taken yet, buffered ones first
+  /** Returns the bytes not taken yet as a stream. */
   stream() {
     return new ReadableStream({
       pull: async (controller) => {
@@ -1930,11 +2468,14 @@ var ByteReader = class {
           controller.close();
           return;
         }
-        controller.enqueue(this.take(this.chunks[this.head].byteLength - this.offset, true));
+        controller.enqueue(
+          this.take(this.chunks[this.head].byteLength - this.offset, true)
+        );
       },
       cancel: () => this.cancel()
     });
   }
+  /** Stops reading and cancels the source stream. */
   cancel() {
     void this.reader?.cancel().catch(() => {
     });
@@ -1946,12 +2487,15 @@ var ByteReader = class {
   }
 };
 var Compression = class {
+  /** Compresses bytes with gzip. */
   static gzip(bytes2) {
     return pipe(bytes2, new CompressionStream("gzip"));
   }
+  /** Decompresses gzip bytes. */
   static gunzip(bytes2) {
     return pipe(bytes2, new DecompressionStream("gzip"));
   }
+  /** Reads a whole input into one array. */
   static async readBytes(input) {
     if (input instanceof ArrayBuffer) {
       return new Uint8Array(input);
@@ -1959,17 +2503,41 @@ var Compression = class {
     if (input instanceof Uint8Array) {
       return input;
     }
-    return new Uint8Array(await new Response(input).arrayBuffer());
+    return new Uint8Array(
+      await new Response(
+        input
+      ).arrayBuffer()
+    );
   }
-  // `values` holds whole elements of `elementBytes` bytes
+  /**
+   * Gzips element data with byte k of every element stored together, which
+   * compresses better.
+   *
+   * @param values Whole elements.
+   * @param elementBytes The size of an element, in bytes.
+   */
   static async compressTransposed(values, elementBytes) {
-    const bytes2 = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-    return pipe(transposeBytes(bytes2, elementBytes), new CompressionStream("gzip"));
+    const bytes2 = new Uint8Array(
+      values.buffer,
+      values.byteOffset,
+      values.byteLength
+    );
+    return pipe(
+      transposeBytes(bytes2, elementBytes),
+      new CompressionStream("gzip")
+    );
   }
+  /**
+   * Reverses compressTransposed.
+   *
+   * @param elementBytes The size of an element, in bytes.
+   */
   static async decompressTransposed(bytes2, elementBytes) {
     const transposed = await pipe(bytes2, new DecompressionStream("gzip"));
     if (transposed.byteLength % elementBytes !== 0) {
-      throw new Error("Decompressed length must be divisible by the element size");
+      throw new Error(
+        "Decompressed length must be divisible by the element size"
+      );
     }
     return transposed.byteLength === 0 ? transposed : transposeBytes(transposed, transposed.byteLength / elementBytes);
   }
@@ -2000,7 +2568,12 @@ var COMPRESSED_CHUNK_PROPERTIES = [
   "max_g",
   "max_b"
 ];
-var COMPRESSED_VERTEX_PROPERTIES = ["packed_position", "packed_rotation", "packed_scale", "packed_color"];
+var COMPRESSED_VERTEX_PROPERTIES = [
+  "packed_position",
+  "packed_rotation",
+  "packed_scale",
+  "packed_color"
+];
 var COMPRESSED_REQUIRED = 12;
 var COLOR_DEFAULTS = [0, 0, 0, 1, 1, 1];
 var TYPES = {
@@ -2025,13 +2598,40 @@ async function readPly(input, { progress, sh, ...target } = {}) {
   const has = (name) => prop(name) !== void 0;
   const chunk = elements.find((element) => element.name === "chunk");
   if (chunk && COMPRESSED_VERTEX_PROPERTIES.every(has)) {
-    return { splats: readCompressed({ bytes: bytes2, header, vertex, chunk, target, sh, progress }) };
+    return {
+      splats: readCompressed({
+        bytes: bytes2,
+        header,
+        vertex,
+        chunk,
+        target,
+        sh,
+        progress
+      })
+    };
   }
-  const standard = ["x", "y", "z", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3", "opacity", "f_dc_0", "f_dc_1", "f_dc_2"];
+  const standard = [
+    "x",
+    "y",
+    "z",
+    "scale_0",
+    "scale_1",
+    "scale_2",
+    "rot_0",
+    "rot_1",
+    "rot_2",
+    "rot_3",
+    "opacity",
+    "f_dc_0",
+    "f_dc_1",
+    "f_dc_2"
+  ];
   const pointCloud = ["x", "y", "z", "red", "green", "blue"];
   const isStandard = standard.every(has);
   if (!isStandard && !pointCloud.every(has)) {
-    throw new Error(`PLY vertex lacks ${(standard.some(has) ? standard : pointCloud).filter((name) => !has(name)).join(", ")}`);
+    throw new Error(
+      `PLY vertex lacks ${(standard.some(has) ? standard : pointCloud).filter((name) => !has(name)).join(", ")}`
+    );
   }
   if (vertex.properties.some((p) => p.countType)) {
     throw new Error("PLY vertex list properties are not supported");
@@ -2043,7 +2643,10 @@ async function readPly(input, { progress, sh, ...target } = {}) {
   const normals = has("nx") && has("ny") && has("nz");
   const metallic = prop("metallic") ?? prop("metalness");
   const roughness = prop("roughness");
-  const data = new ArrayData({ count: vertex.count, meta: { format: "ply", comments } });
+  const data = new ArrayData({
+    count: vertex.count,
+    meta: { format: "ply", comments }
+  });
   const encode = Splats.encoder(Splats.add(data, target));
   const degree = shDegree(shRest);
   const encodeSh = Sh.prepare(data, degree, sh);
@@ -2061,7 +2664,10 @@ async function readPly(input, { progress, sh, ...target } = {}) {
   const color = isStandard ? ["f_dc_0", "f_dc_1", "f_dc_2"].map((name) => r(name)) : ["red", "green", "blue"].map((name) => r(name, true));
   const perChannel = shRest / 3;
   const shValues = Sh.COEFFICIENTS[degree] * 3;
-  const rest = Array.from({ length: shValues }, (_, v) => r(`f_rest_${v % 3 * perChannel + Math.floor(v / 3)}`));
+  const rest = Array.from(
+    { length: shValues },
+    (_, v) => r(`f_rest_${v % 3 * perChannel + Math.floor(v / 3)}`)
+  );
   const coeffs = new Float32Array(Sh.VALUES);
   const s = Splats.makeExtSplat();
   const q = { x: 0, y: 0, z: 0, w: 1 };
@@ -2109,14 +2715,25 @@ async function readPly(input, { progress, sh, ...target } = {}) {
   }
   return { splats: data };
 }
-function readCompressed({ bytes: bytes2, header: { headerLength, littleEndian, elements, comments }, vertex, chunk, target, sh: shTarget, progress }) {
+function readCompressed({
+  bytes: bytes2,
+  header: { headerLength, littleEndian, elements, comments },
+  vertex,
+  chunk,
+  target,
+  sh: shTarget,
+  progress
+}) {
   for (const element of [chunk, vertex]) {
     if (element.properties.some((p) => p.countType)) {
       throw new Error(`PLY ${element.name} list properties are not supported`);
     }
   }
   const chunkProp = (name) => chunk.properties.find((p) => p.name === name);
-  const missing = COMPRESSED_CHUNK_PROPERTIES.slice(0, COMPRESSED_REQUIRED).filter((name) => !chunkProp(name));
+  const missing = COMPRESSED_CHUNK_PROPERTIES.slice(
+    0,
+    COMPRESSED_REQUIRED
+  ).filter((name) => !chunkProp(name));
   if (missing.length > 0) {
     throw new Error(`PLY chunk lacks ${missing.join(", ")}`);
   }
@@ -2140,16 +2757,34 @@ function readCompressed({ bytes: bytes2, header: { headerLength, littleEndian, e
   while (sh?.properties.some((p) => p.name === `f_rest_${shRest}`)) {
     shRest += 1;
   }
-  const data = new ArrayData({ count: vertex.count, meta: { format: "ply", compressed: true, comments } });
+  const data = new ArrayData({
+    count: vertex.count,
+    meta: { format: "ply", compressed: true, comments }
+  });
   const encode = Splats.encoder(Splats.add(data, target));
   const degree = shDegree(shRest);
-  const encodeSh = Sh.prepare(data, sh && sh.count >= vertex.count ? degree : 0, shTarget);
+  const encodeSh = Sh.prepare(
+    data,
+    sh && sh.count >= vertex.count ? degree : 0,
+    shTarget
+  );
   const shValues = Sh.COEFFICIENTS[degree] * 3;
   const shOffset = sh && encodeSh ? elementOffset(bytes2, headerLength, elements, sh) : 0;
-  const shBytes = Uint8Array.from({ length: shValues }, (_, v) => sh.properties.find((p) => p.name === `f_rest_${v % 3 * (shRest / 3) + Math.floor(v / 3)}`)?.offset ?? 0);
+  const shBytes = Uint8Array.from(
+    { length: shValues },
+    (_, v) => sh.properties.find(
+      (p) => p.name === `f_rest_${v % 3 * (shRest / 3) + Math.floor(v / 3)}`
+    )?.offset ?? 0
+  );
   const coeffs = new Float32Array(Sh.VALUES);
   const offset = elementOffset(bytes2, headerLength, elements, vertex);
-  const [position, rotation, scale, color] = COMPRESSED_VERTEX_PROPERTIES.map((name) => propertyReader(view, vertex.properties.find((p) => p.name === name), littleEndian));
+  const [position, rotation, scale, color] = COMPRESSED_VERTEX_PROPERTIES.map(
+    (name) => propertyReader(
+      view,
+      vertex.properties.find((p) => p.name === name),
+      littleEndian
+    )
+  );
   const s = Splats.makeExtSplat();
   const q = { x: 0, y: 0, z: 0, w: 1 };
   const tick = counter(progress, vertex.count, "decoding");
@@ -2162,9 +2797,15 @@ function readCompressed({ bytes: bytes2, header: { headerLength, littleEndian, e
     s.center.y = ranges[at + 1] + (ranges[at + 4] - ranges[at + 1]) * ((p >>> 11 & 1023) / 1023);
     s.center.z = ranges[at + 2] + (ranges[at + 5] - ranges[at + 2]) * ((p & 2047) / 2047);
     const l = scale(base);
-    s.scales.x = Math.exp(ranges[at + 6] + (ranges[at + 9] - ranges[at + 6]) * ((l >>> 21 & 2047) / 2047));
-    s.scales.y = Math.exp(ranges[at + 7] + (ranges[at + 10] - ranges[at + 7]) * ((l >>> 11 & 1023) / 1023));
-    s.scales.z = Math.exp(ranges[at + 8] + (ranges[at + 11] - ranges[at + 8]) * ((l & 2047) / 2047));
+    s.scales.x = Math.exp(
+      ranges[at + 6] + (ranges[at + 9] - ranges[at + 6]) * ((l >>> 21 & 2047) / 2047)
+    );
+    s.scales.y = Math.exp(
+      ranges[at + 7] + (ranges[at + 10] - ranges[at + 7]) * ((l >>> 11 & 1023) / 1023)
+    );
+    s.scales.z = Math.exp(
+      ranges[at + 8] + (ranges[at + 11] - ranges[at + 8]) * ((l & 2047) / 2047)
+    );
     const r = rotation(base);
     const a = ((r >>> 20 & 1023) / 1023 - 0.5) * Math.SQRT2;
     const b = ((r >>> 10 & 1023) / 1023 - 0.5) * Math.SQRT2;
@@ -2195,11 +2836,19 @@ function readCompressed({ bytes: bytes2, header: { headerLength, littleEndian, e
 function decodeCompressedSh(byte) {
   return ((byte === 0 ? 0 : byte === 255 ? 1 : (byte + 0.5) / 256) - 0.5) * 8;
 }
-var SH_BYTE_VALUES = Float64Array.from({ length: 256 }, (_, byte) => decodeCompressedSh(byte));
+var SH_BYTE_VALUES = Float64Array.from(
+  { length: 256 },
+  (_, byte) => decodeCompressedSh(byte)
+);
 function encodeCompressedSh(value) {
   return Math.max(0, Math.min(255, Math.trunc((value / 8 + 0.5) * 256)));
 }
-function writePly(data, { pbr = false, compatibility = false, sh = true, progress } = {}) {
+function writePly(data, {
+  pbr = false,
+  compatibility = false,
+  sh = true,
+  progress
+} = {}) {
   const decode = Splats.decoder(Splats.get(data).bundle);
   const found = sh ? Sh.find(data.bundles) : void 0;
   const decodeSh = found && Sh.decoder(data, found);
@@ -2225,15 +2874,19 @@ function writePly(data, { pbr = false, compatibility = false, sh = true, progres
     ...Array.from({ length: perChannel * 3 }, (_, k) => `f_rest_${k}`),
     ...pbr ? ["roughness", "metallic"] : []
   ];
-  const header = new TextEncoder().encode([
-    "ply",
-    "format binary_little_endian 1.0",
-    `element vertex ${data.count}`,
-    ...names.map((name) => `property float ${name}`),
-    "end_header",
-    ""
-  ].join("\n"));
-  const bytes2 = new Uint8Array(header.byteLength + data.count * names.length * 4);
+  const header = new TextEncoder().encode(
+    [
+      "ply",
+      "format binary_little_endian 1.0",
+      `element vertex ${data.count}`,
+      ...names.map((name) => `property float ${name}`),
+      "end_header",
+      ""
+    ].join("\n")
+  );
+  const bytes2 = new Uint8Array(
+    header.byteLength + data.count * names.length * 4
+  );
   bytes2.set(header);
   const floats = new DataView(bytes2.buffer, header.byteLength);
   const s = Splats.makeExtSplat();
@@ -2284,14 +2937,23 @@ function writePly(data, { pbr = false, compatibility = false, sh = true, progres
   return bytes2;
 }
 var PlyFile = class {
-  // { splats }: the bundle of the asked layout (default extSplats), its
-  // SH included
+  /** Reads a binary PLY file of splats or points, or a compressed PLY file. */
   static read = readPly;
-  // The splat bundle of `data` (any layout)
+  /**
+   * Writes a table's splat bundle as standard 3DGS PLY.
+   *
+   * @param [options.pbr=false] Whether to write ext splats' normals, roughness
+   *   and metallic.
+   * @param [options.compatibility=false] Whether to write zero normals for
+   *   tools that expect them.
+   * @param [options.sh=true] Whether to write the SH bundle.
+   */
   static write = writePly;
 };
 function parseHeader(bytes2) {
-  const text = new TextDecoder().decode(bytes2.subarray(0, Math.min(bytes2.byteLength, HEADER_MAX_BYTES)));
+  const text = new TextDecoder().decode(
+    bytes2.subarray(0, Math.min(bytes2.byteLength, HEADER_MAX_BYTES))
+  );
   const end = text.search(/end_header\r?\n/);
   if (!text.startsWith("ply") || end < 0) {
     throw new Error("Invalid PLY header");
@@ -2310,17 +2972,31 @@ function parseHeader(bytes2) {
     } else if (fields[0] === "comment") {
       comments.push(line.trim().slice(8));
     } else if (fields[0] === "element") {
-      elements.push({ name: fields[1], count: Number.parseInt(fields[2], 10), properties: [], recordSize: 0 });
+      elements.push({
+        name: fields[1],
+        count: Number.parseInt(fields[2], 10),
+        properties: [],
+        recordSize: 0
+      });
     } else if (fields[0] === "property") {
       const element = elements.at(-1);
       if (!element) {
         throw new Error("PLY property outside an element");
       }
       if (fields[1] === "list") {
-        element.properties.push({ name: fields[4], type: plyType(fields[3]), countType: plyType(fields[2]), offset: -1 });
+        element.properties.push({
+          name: fields[4],
+          type: plyType(fields[3]),
+          countType: plyType(fields[2]),
+          offset: -1
+        });
       } else {
         const type = plyType(fields[1]);
-        element.properties.push({ name: fields[2], type, offset: element.recordSize });
+        element.properties.push({
+          name: fields[2],
+          type,
+          offset: element.recordSize
+        });
         element.recordSize += TYPES[type].bytes;
       }
     }
@@ -2357,7 +3033,9 @@ function elementOffset(bytes2, headerLength, elements, element) {
       break;
     }
     if (before.properties.some((p) => p.countType)) {
-      throw new Error(`PLY element ${before.name} before ${element.name} has list properties`);
+      throw new Error(
+        `PLY element ${before.name} before ${element.name} has list properties`
+      );
     }
     offset += before.count * before.recordSize;
   }
@@ -2406,20 +3084,29 @@ var histogramHi = new Uint32Array(65536);
 var scratchIndex = new Uint32Array(0);
 var scratchDigit = new Uint16Array(0);
 var SortKeys = class _SortKeys {
-  // The float bits 16-bit keys cover (distances 2^-32..2^32)
+  /** The lowest float bits 16-bit keys cover, a distance of 2^-32. */
   static KEY16_LO = 95 << 23;
+  /** The highest float bits 16-bit keys cover, just below a distance of 2^32. */
   static KEY16_HI = (159 << 23) - 1;
-  // Sort keys as projections write them: the 4 bytes of a key per RGBA8
-  // texel, read back as a Uint32Array (little-endian)
-  static KEYS = defineBundle({ key: "unorm8x4" }, { serialize: false });
-  // The invalid key of a width: all ones
+  /** The bundle projections write sort keys to, read back as a little-endian Uint32Array. */
+  static KEYS = defineBundle(
+    { key: "unorm8x4" },
+    { serialize: false }
+  );
+  /** Returns the key of splats that are not drawn, all ones. */
   static invalid(bits) {
     return 2 ** bits - 1;
   }
+  /** Returns the largest valid key. */
   static validMax(bits) {
     return 255 * 2 ** (bits - 8) - 1;
   }
-  // Key of a distance >= 0; non-finite distances give the invalid key
+  /**
+   * Computes the key of a distance.
+   *
+   * @param distance The distance, from 0 up. Non-finite distances give the
+   *   invalid key.
+   */
   static compute(distance, bits) {
     const mask = _SortKeys.invalid(bits);
     f322[0] = distance;
@@ -2430,13 +3117,23 @@ var SortKeys = class _SortKeys {
     const q = bits === 32 ? f : bits === 24 ? f >>> 7 : Math.min(Math.max(f, _SortKeys.KEY16_LO), _SortKeys.KEY16_HI) - _SortKeys.KEY16_LO >>> 13;
     return Math.min((mask ^ q) >>> 0, _SortKeys.validMax(bits));
   }
-  // Stable ascending sort of `count` keys into `ordering` (indices; by
-  // default a whole capacity, as an ArrayData.INDICES channel holds). Invalid keys sort
-  // last; `visible` counts the others. 16-bit keys take one counting pass,
-  // 24-bit keys two LSD passes of 11 and 13 bits, 32-bit keys two of 16.
-  static sort({ keys, count, bits, ordering = new Uint32Array(TextureLayout.alignCapacity(count)) }) {
+  /**
+   * Sorts keys stably in ascending order, with invalid keys last.
+   *
+   * @param [options.ordering=new Uint32Array(TextureLayout.alignCapacity(count))] The array
+   *   the indices are written to.
+   * @return The ordering, and visible, the number of valid keys.
+   */
+  static sort({
+    keys,
+    count,
+    bits,
+    ordering = new Uint32Array(TextureLayout.alignCapacity(count))
+  }) {
     if (ordering.length < count) {
-      throw new Error(`SortKeys.sort: ordering holds ${ordering.length} of ${count} indices`);
+      throw new Error(
+        `SortKeys.sort: ordering holds ${ordering.length} of ${count} indices`
+      );
     }
     if (scratchIndex.length < count) {
       scratchIndex = new Uint32Array(count);
@@ -2519,7 +3216,11 @@ function sort2x16(keys, count, ordering) {
 // src/core/compressedPly.ts
 var VALUES2 = 14;
 var LN_SCALE_LIMIT = 20;
-function writeCompressedPly(data, { sort = true, sh = true, progress } = {}) {
+function writeCompressedPly(data, {
+  sort = true,
+  sh = true,
+  progress
+} = {}) {
   const { count } = data;
   const decode = Splats.decoder(Splats.get(data).bundle);
   const found = sh ? Sh.find(data.bundles) : void 0;
@@ -2552,18 +3253,26 @@ function writeCompressedPly(data, { sort = true, sh = true, progress } = {}) {
   }
   const order = sort ? mortonOrder(values, count) : void 0;
   const chunks = Math.ceil(count / COMPRESSED_CHUNK_SIZE);
-  const header = new TextEncoder().encode([
-    "ply",
-    "format binary_little_endian 1.0",
-    "comment Generated by Radix",
-    `element chunk ${chunks}`,
-    ...COMPRESSED_CHUNK_PROPERTIES.map((name) => `property float ${name}`),
-    `element vertex ${count}`,
-    ...COMPRESSED_VERTEX_PROPERTIES.map((name) => `property uint ${name}`),
-    ...shValues > 0 ? [`element sh ${count}`, ...Array.from({ length: shValues }, (_, k) => `property uchar f_rest_${k}`)] : [],
-    "end_header",
-    ""
-  ].join("\n"));
+  const header = new TextEncoder().encode(
+    [
+      "ply",
+      "format binary_little_endian 1.0",
+      "comment Generated by Radix",
+      `element chunk ${chunks}`,
+      ...COMPRESSED_CHUNK_PROPERTIES.map((name) => `property float ${name}`),
+      `element vertex ${count}`,
+      ...COMPRESSED_VERTEX_PROPERTIES.map((name) => `property uint ${name}`),
+      ...shValues > 0 ? [
+        `element sh ${count}`,
+        ...Array.from(
+          { length: shValues },
+          (_, k) => `property uchar f_rest_${k}`
+        )
+      ] : [],
+      "end_header",
+      ""
+    ].join("\n")
+  );
   const stride = COMPRESSED_CHUNK_PROPERTIES.length;
   const vertexStart = header.byteLength + chunks * stride * 4;
   const shStart = vertexStart + count * COMPRESSED_VERTEX_PROPERTIES.length * 4;
@@ -2610,7 +3319,9 @@ function writeCompressedPly(data, { sort = true, sh = true, progress } = {}) {
       const at = shStart + j * shValues;
       for (let c = 0; c < 3; c += 1) {
         for (let k = 0; k < perChannel; k += 1) {
-          bytes2[at + c * perChannel + k] = encodeCompressedSh(coeffs[k * 3 + c]);
+          bytes2[at + c * perChannel + k] = encodeCompressedSh(
+            coeffs[k * 3 + c]
+          );
         }
       }
     }
@@ -2618,9 +3329,15 @@ function writeCompressedPly(data, { sort = true, sh = true, progress } = {}) {
   return bytes2;
 }
 var CompressedPlyFile = class {
-  // Either kind of PLY (the same as PlyFile.read)
+  /** Reads either kind of PLY file, as PlyFile.read does. */
   static read = PlyFile.read;
-  // The splat bundle of `data` (any layout)
+  /**
+   * Writes a table's splat bundle as compressed PLY.
+   *
+   * @param [options.sort=true] Whether to write the splats in Morton order of
+   *   their centers.
+   * @param [options.sh=true] Whether to write the SH bundle, up to degree 3.
+   */
   static write = writeCompressedPly;
 };
 function lnScale(scale) {
@@ -2678,7 +3395,11 @@ function spread3(x) {
 }
 
 // src/core/rad.ts
-var SH_BANDS = [["sh1", 9], ["sh2", 15], ["sh3", 21]];
+var SH_BANDS = [
+  ["sh1", 9],
+  ["sh2", 15],
+  ["sh3", 21]
+];
 var RAD_MAGIC = 809779538;
 var RAD_CHUNK_MAGIC = 1128546642;
 var RAD_CHUNK_SIZE = 65536;
@@ -2687,21 +3408,27 @@ var pad8 = (n) => n + 7 & ~7;
 async function readRad(input, { progress, sh, ...target } = {}) {
   const bytes2 = await Compression.readBytes(input);
   const view = new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength);
-  const json = (at, length) => JSON.parse(new TextDecoder().decode(bytes2.subarray(at, at + length)));
+  const json = (at, length) => JSON.parse(
+    new TextDecoder().decode(bytes2.subarray(at, at + length))
+  );
   const magic = view.getUint32(0, true);
   const meta = json(8, view.getUint32(4, true));
   let chunks;
   if (magic === RAD_MAGIC) {
     if (meta.version !== 1 || meta.type !== "gsplat") {
-      throw new Error(`Unsupported RAD version ${String(meta.version)} or type ${String(meta.type)}`);
+      throw new Error(
+        `Unsupported RAD version ${String(meta.version)} or type ${String(meta.type)}`
+      );
     }
     const start = 8 + pad8(view.getUint32(4, true));
-    chunks = meta.chunks.map((range) => {
-      if (range.filename) {
-        throw new Error("RAD external chunk files are not supported");
+    chunks = meta.chunks.map(
+      (range) => {
+        if (range.filename) {
+          throw new Error("RAD external chunk files are not supported");
+        }
+        return { at: start + range.offset, standalone: false };
       }
-      return { at: start + range.offset, standalone: false };
-    });
+    );
   } else if (magic === RAD_CHUNK_MAGIC) {
     chunks = [{ at: 0, standalone: true }];
   } else {
@@ -2717,7 +3444,15 @@ async function readRad(input, { progress, sh, ...target } = {}) {
   let encodeSh;
   if (codeCount > 0 && sh !== false && maxSh >= 1 && maxSh <= 3) {
     data.meta.ignoredShDegree = 0;
-    clusters = { palette: ShPalette.create({ codec: sh ?? "ext", degree: maxSh, size: codeCount }), labels: new Uint32Array(count), read: false };
+    clusters = {
+      palette: ShPalette.create({
+        codec: sh ?? "ext",
+        degree: maxSh,
+        size: codeCount
+      }),
+      labels: new Uint32Array(count),
+      read: false
+    };
   } else {
     encodeSh = Sh.prepare(data, maxSh, sh);
   }
@@ -2737,7 +3472,14 @@ async function readRad(input, { progress, sh, ...target } = {}) {
       properties: raw.properties
     };
     const payloadAt = at + 8 + pad8(length) + 8;
-    await decodeChunk(chunk, bytes2.subarray(payloadAt, payloadAt + chunk.payloadBytes), encode, nodes, encodeSh && { encode: encodeSh, degree: maxSh }, clusters);
+    await decodeChunk(
+      chunk,
+      bytes2.subarray(payloadAt, payloadAt + chunk.payloadBytes),
+      encode,
+      nodes,
+      encodeSh && { encode: encodeSh, degree: maxSh },
+      clusters
+    );
   }
   progress?.(1, "decoding");
   if (!clusters) {
@@ -2749,7 +3491,9 @@ async function readRad(input, { progress, sh, ...target } = {}) {
   }
   for (let i = 0; i < count; i += 1) {
     if (labels[i] >= palette.size) {
-      throw new Error(`RAD sh_label ${labels[i]} past shCodeCount ${palette.size}`);
+      throw new Error(
+        `RAD sh_label ${labels[i]} past shCodeCount ${palette.size}`
+      );
     }
   }
   if (palette.size > 65536) {
@@ -2757,14 +3501,20 @@ async function readRad(input, { progress, sh, ...target } = {}) {
     return { splats: data };
   }
   data.addBundle("shLabel", Sh.LABEL).bundles.shLabel.channels.label.data.set(labels);
-  return { splats: data, shPalette: palette };
+  return {
+    splats: data,
+    shPalette: palette
+  };
 }
 async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
   const n = chunk.count;
   const columns = {};
   const codes = {};
   for (const property of chunk.properties) {
-    let bytes2 = payload.subarray(property.offset, property.offset + property.bytes);
+    let bytes2 = payload.subarray(
+      property.offset,
+      property.offset + property.bytes
+    );
     if (property.compression) {
       bytes2 = await decompress(bytes2);
     }
@@ -2773,7 +3523,12 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
       case "alpha":
       case "rgb":
       case "scales":
-        columns[property.property] = decodeNumbers(property, bytes2, property.property === "alpha" ? 1 : 3, n);
+        columns[property.property] = decodeNumbers(
+          property,
+          bytes2,
+          property.property === "alpha" ? 1 : 3,
+          n
+        );
         break;
       case "orientation":
         columns.orientation = decodeOrientation(property, bytes2, n);
@@ -2786,7 +3541,12 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
       case "sh2":
       case "sh3":
         if (sh) {
-          columns[property.property] = decodeNumbers(property, bytes2, SH_BANDS.find(([name]) => name === property.property)[1], n);
+          columns[property.property] = decodeNumbers(
+            property,
+            bytes2,
+            SH_BANDS.find(([name]) => name === property.property)[1],
+            n
+          );
         }
         break;
       case "sh1_code":
@@ -2794,7 +3554,12 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
       case "sh3_code":
         if (clusters) {
           const band = property.property.slice(0, 3);
-          codes[band] = decodeNumbers(property, bytes2, SH_BANDS.find(([name]) => name === band)[1], clusters.palette.size);
+          codes[band] = decodeNumbers(
+            property,
+            bytes2,
+            SH_BANDS.find(([name]) => name === band)[1],
+            clusters.palette.size
+          );
         }
         break;
       case "sh_label":
@@ -2809,7 +3574,15 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
       throw new Error(`RAD chunk misses ${required}`);
     }
   }
-  const { center, alpha, rgb: rgb2, scales, orientation, child_count: childCounts, child_start: childStarts } = columns;
+  const {
+    center,
+    alpha,
+    rgb: rgb2,
+    scales,
+    orientation,
+    child_count: childCounts,
+    child_start: childStarts
+  } = columns;
   const s = Splats.makeExtSplat();
   for (let i = 0; i < n; i += 1) {
     s.center.x = center[i * 3];
@@ -2829,11 +3602,21 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
     encode(chunk.base + i, s);
   }
   if (sh) {
-    gatherSh(n, sh.degree, columns, (i, coeffs) => sh.encode(chunk.base + i, coeffs));
+    gatherSh(
+      n,
+      sh.degree,
+      columns,
+      (i, coeffs) => sh.encode(chunk.base + i, coeffs)
+    );
   }
   if (clusters && codes.sh1) {
     const { palette } = clusters;
-    gatherSh(palette.size, palette.degree, codes, (e, coeffs) => palette.set(e, coeffs));
+    gatherSh(
+      palette.size,
+      palette.degree,
+      codes,
+      (e, coeffs) => palette.set(e, coeffs)
+    );
     clusters.read = true;
   }
   if (nodes && chunk.lodTree) {
@@ -2848,7 +3631,10 @@ async function decodeChunk(chunk, payload, encode, nodes, sh, clusters) {
 }
 function gatherSh(n, degree, columns, put) {
   const coeffs = new Float32Array(Sh.VALUES);
-  const bands = SH_BANDS.slice(0, degree).map(([name, values]) => ({ values, column: columns[name] }));
+  const bands = SH_BANDS.slice(0, degree).map(([name, values]) => ({
+    values,
+    column: columns[name]
+  }));
   for (let i = 0; i < n; i += 1) {
     let at = 0;
     for (let b = 0; b < bands.length; b += 1) {
@@ -2887,7 +3673,9 @@ function decodeNumbers(property, bytes2, dims, n) {
           value = fromHalf(view.getUint16(k * 2, true));
           break;
         case "f32_lebytes":
-          value = floatOfBits((bytes2[k] | bytes2[k + stride] << 8 | bytes2[k + stride * 2] << 16 | bytes2[k + stride * 3] << 24) >>> 0);
+          value = floatOfBits(
+            (bytes2[k] | bytes2[k + stride] << 8 | bytes2[k + stride * 2] << 16 | bytes2[k + stride * 3] << 24) >>> 0
+          );
           break;
         case "f16_lebytes":
           value = fromHalf(bytes2[k] | bytes2[k + stride] << 8);
@@ -2913,7 +3701,9 @@ function decodeNumbers(property, bytes2, dims, n) {
           value = Math.exp(fromHalf(view.getUint16(k * 2, true)));
           break;
         default:
-          throw new Error(`Unsupported RAD ${property.property} encoding ${property.encoding}`);
+          throw new Error(
+            `Unsupported RAD ${property.property} encoding ${property.encoding}`
+          );
       }
       out[i * dims + d] = value;
     }
@@ -2954,7 +3744,9 @@ function decodeOrientation(property, bytes2, n) {
 }
 function decodeUints(property, bytes2, n) {
   if (property.encoding !== "u16" && property.encoding !== "u32") {
-    throw new Error(`Unsupported RAD ${property.property} encoding ${property.encoding}`);
+    throw new Error(
+      `Unsupported RAD ${property.property} encoding ${property.encoding}`
+    );
   }
   const view = new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength);
   const out = new Uint32Array(n);
@@ -2974,15 +3766,32 @@ async function decompress(bytes2) {
   return bytes2;
 }
 var RadFile = class {
-  // { splats, shPalette? }: the bundle of the asked layout (default
-  // extSplats), plus lodTree, and the palette of clustered SH
+  /**
+   * Reads a RAD file, or one RADC chunk.
+   *
+   * @return The splats, and a palette for clustered SH.
+   */
   static read = readRad;
-  // One RAD0 file of the splat bundle of `data` (any layout) and its
-  // lodTree when it has one, in chunks of `chunkSize` splats
+  /**
+   * Writes a table's splat bundle and LoD tree as one RAD0 file.
+   *
+   * @param [options.chunkSize=65536] Splats per chunk.
+   * @param [options.sh=true] Whether to write the SH bundle.
+   * @param [options.radSh="s8"] The SH encoding, where s8 is over each band's
+   *   largest value per chunk.
+   * @param [options.shPalette] The palette shLabel indexes, written as
+   *   clustered SH.
+   */
   static write = writeRad;
 };
 var bytesOf = (values) => new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "s8", shPalette, progress } = {}) {
+async function writeRad(data, {
+  chunkSize = RAD_CHUNK_SIZE,
+  sh = true,
+  radSh = "s8",
+  shPalette,
+  progress
+} = {}) {
   const decode = Splats.decoder(Splats.get(data).bundle);
   const tree = Splats.findLodTree(data);
   const labels = sh && shPalette ? data.bundles.shLabel?.channels.label?.data : void 0;
@@ -2994,7 +3803,9 @@ async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "
   const s = Splats.makeExtSplat();
   const shColumns = (n, suffix, get) => {
     const coeffs = new Float32Array(Sh.VALUES);
-    const bands = SH_BANDS.slice(0, maxSh).map(([, values]) => new Float32Array(values * n));
+    const bands = SH_BANDS.slice(0, maxSh).map(
+      ([, values]) => new Float32Array(values * n)
+    );
     for (let i = 0; i < n; i += 1) {
       get(i, coeffs);
       let at2 = 0;
@@ -3070,13 +3881,25 @@ async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "
       ["orientation", "f32", bytesOf(orientation)]
     ];
     if (decodeSh) {
-      columns.push(...shColumns(n, "", (i, coeffs) => decodeSh(base + i, coeffs)));
+      columns.push(
+        ...shColumns(n, "", (i, coeffs) => decodeSh(base + i, coeffs))
+      );
     }
     if (labels) {
       if (base === 0) {
-        columns.push(...shColumns(shPalette.size, "_code", (e, coeffs) => shPalette.get(e, coeffs)));
+        columns.push(
+          ...shColumns(
+            shPalette.size,
+            "_code",
+            (e, coeffs) => shPalette.get(e, coeffs)
+          )
+        );
       }
-      columns.push(["sh_label", "u16", bytesOf(Uint16Array.from(labels.subarray(base, base + n)))]);
+      columns.push([
+        "sh_label",
+        "u16",
+        bytesOf(Uint16Array.from(labels.subarray(base, base + n)))
+      ]);
     }
     if (tree) {
       const nodes = tree.channels.node.data;
@@ -3086,16 +3909,38 @@ async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "
         counts[i] = nodes[(base + i) * 2];
         starts[i] = nodes[(base + i) * 2 + 1];
       }
-      columns.push(["child_count", "u32", bytesOf(counts)], ["child_start", "u32", bytesOf(starts)]);
+      columns.push(
+        ["child_count", "u32", bytesOf(counts)],
+        ["child_start", "u32", bytesOf(starts)]
+      );
     }
-    const payloads = await Promise.all(columns.map(([, , bytes2]) => Compression.gzip(bytes2)));
+    const payloads = await Promise.all(
+      columns.map(([, , bytes2]) => Compression.gzip(bytes2))
+    );
     const properties = [];
     let payloadBytes = 0;
     columns.forEach(([property, encoding, , range], c) => {
-      properties.push({ offset: payloadBytes, bytes: payloads[c].byteLength, property, encoding, compression: "gz", ...range });
+      properties.push({
+        offset: payloadBytes,
+        bytes: payloads[c].byteLength,
+        property,
+        encoding,
+        compression: "gz",
+        ...range
+      });
       payloadBytes += pad8(payloads[c].byteLength);
     });
-    const meta = encoder.encode(JSON.stringify({ version: 1, base, count: n, payloadBytes, maxSh, lodTree: tree !== void 0, properties }));
+    const meta = encoder.encode(
+      JSON.stringify({
+        version: 1,
+        base,
+        count: n,
+        payloadBytes,
+        maxSh,
+        lodTree: tree !== void 0,
+        properties
+      })
+    );
     const chunk = new Uint8Array(8 + pad8(meta.byteLength) + 8 + payloadBytes);
     const view2 = new DataView(chunk.buffer);
     view2.setUint32(0, RAD_CHUNK_MAGIC, true);
@@ -3103,23 +3948,31 @@ async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "
     chunk.set(meta, 8);
     const payloadAt = 8 + pad8(meta.byteLength);
     view2.setUint32(payloadAt, payloadBytes, true);
-    properties.forEach((property, c) => chunk.set(payloads[c], payloadAt + 8 + property.offset));
+    properties.forEach(
+      (property, c) => chunk.set(payloads[c], payloadAt + 8 + property.offset)
+    );
     chunks.push(chunk);
     ranges.push({ offset, bytes: chunk.byteLength });
     offset += chunk.byteLength;
   }
-  const splatEncoding = maxSh > 0 && radSh === "s8" ? { sh1Max: bandMax[0] || 1, sh2Max: bandMax[1] || 1, sh3Max: bandMax[2] || 1 } : void 0;
-  const header = encoder.encode(JSON.stringify({
-    version: 1,
-    type: "gsplat",
-    count: data.count,
-    maxSh,
-    lodTree: tree !== void 0,
-    chunkSize,
-    chunks: ranges,
-    splatEncoding,
-    shCodeCount: labels ? shPalette.size : void 0
-  }));
+  const splatEncoding = maxSh > 0 && radSh === "s8" ? {
+    sh1Max: bandMax[0] || 1,
+    sh2Max: bandMax[1] || 1,
+    sh3Max: bandMax[2] || 1
+  } : void 0;
+  const header = encoder.encode(
+    JSON.stringify({
+      version: 1,
+      type: "gsplat",
+      count: data.count,
+      maxSh,
+      lodTree: tree !== void 0,
+      chunkSize,
+      chunks: ranges,
+      splatEncoding,
+      shCodeCount: labels ? shPalette.size : void 0
+    })
+  );
   const file = new Uint8Array(8 + pad8(header.byteLength) + offset);
   const view = new DataView(file.buffer);
   view.setUint32(0, RAD_MAGIC, true);
@@ -3132,6 +3985,11 @@ async function writeRad(data, { chunkSize = RAD_CHUNK_SIZE, sh = true, radSh = "
   }
   progress?.(1, "encoding");
   return file;
+}
+
+// src/core/url.ts
+function fileName(url) {
+  return url.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop();
 }
 
 // src/core/rdx.ts
@@ -3167,7 +4025,9 @@ function decodeContainer(bytes2, magic) {
   }
   const metaLength = view.getUint32(4, true);
   const payloadCount = view.getUint32(8, true);
-  const meta = JSON.parse(new TextDecoder().decode(bytes2.subarray(16, 16 + metaLength)));
+  const meta = JSON.parse(
+    new TextDecoder().decode(bytes2.subarray(16, 16 + metaLength))
+  );
   const sizesAt = 16 + align16(metaLength);
   let offset = sizesAt + align16(payloadCount * 4);
   const payloads = Array.from({ length: payloadCount }, (_, i) => {
@@ -3178,11 +4038,18 @@ function decodeContainer(bytes2, magic) {
   });
   return { meta, payloads, byteLength: offset };
 }
-async function encodeRdxChunks(data, { chunkSize = RDX_CHUNK_SIZE, progress } = {}) {
+async function encodeRdxChunks(data, {
+  chunkSize = RDX_CHUNK_SIZE,
+  progress
+} = {}) {
   if (chunkSize <= 0 || chunkSize % TextureLayout.ROW_ELEMENTS !== 0) {
-    throw new Error(`Chunk size ${chunkSize} is not a positive multiple of ${TextureLayout.ROW_ELEMENTS}`);
+    throw new Error(
+      `Chunk size ${chunkSize} is not a positive multiple of ${TextureLayout.ROW_ELEMENTS}`
+    );
   }
-  const bundles = Object.entries(data.bundles).filter(([, bundle]) => bundle.def.serialize);
+  const bundles = Object.entries(data.bundles).filter(
+    ([, bundle]) => bundle.def.serialize
+  );
   const chunkCount = Math.ceil(data.count / chunkSize);
   const chunks = [];
   for (let chunk = 0; chunk < chunkCount; chunk += 1) {
@@ -3193,7 +4060,15 @@ async function encodeRdxChunks(data, { chunkSize = RDX_CHUNK_SIZE, progress } = 
     for (const [, bundle] of bundles) {
       for (const channel of Object.values(bundle.channels)) {
         const info = ArrayFormats.info(channel.format);
-        payloads.push(await Compression.compressTransposed(channel.data.subarray(start * info.components, (start + count) * info.components), info.bytes));
+        payloads.push(
+          await Compression.compressTransposed(
+            channel.data.subarray(
+              start * info.components,
+              (start + count) * info.components
+            ),
+            info.bytes
+          )
+        );
       }
     }
     chunks.push(encodeContainer(CHUNK_MAGIC, { start, count }, payloads));
@@ -3204,7 +4079,12 @@ async function encodeRdxChunks(data, { chunkSize = RDX_CHUNK_SIZE, progress } = 
     count: data.count,
     chunkSize,
     meta: data.meta,
-    bundles: Object.fromEntries(bundles.map(([name, bundle]) => [name, { def: bundle.def, meta: bundle.meta }])),
+    bundles: Object.fromEntries(
+      bundles.map(([name, bundle]) => [
+        name,
+        { def: bundle.def, meta: bundle.meta }
+      ])
+    ),
     chunks: chunks.map((chunk) => chunk.byteLength)
   };
   return { header: encodeContainer(RDX_MAGIC, header, []), chunks };
@@ -3212,19 +4092,23 @@ async function encodeRdxChunks(data, { chunkSize = RDX_CHUNK_SIZE, progress } = 
 function rdxChunkName(headerName, chunk) {
   const at = headerName.search(/\.rdx($|[?#])/);
   if (at < 0) {
-    throw new Error(`${headerName} does not end in .rdx`);
+    throw new Error(`${fileName(headerName)} does not end in .rdx`);
   }
   return `${headerName.slice(0, at)}-${chunk}${headerName.slice(at)}`;
 }
 async function encodeRdxFiles(data, headerName, options = {}) {
   const { header, chunks } = await encodeRdxChunks(data, options);
-  const files = { [headerName]: header };
+  const files = {
+    [headerName]: header
+  };
   chunks.forEach((chunk, i) => files[rdxChunkName(headerName, i)] = chunk);
   return files;
 }
 async function encodeRdx(data, options = {}) {
   const { header, chunks } = await encodeRdxChunks(data, options);
-  const file = new Uint8Array(header.byteLength + chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0));
+  const file = new Uint8Array(
+    header.byteLength + chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+  );
   file.set(header);
   let offset = header.byteLength;
   for (const chunk of chunks) {
@@ -3244,7 +4128,14 @@ function decodeRdxHeader(bytes2) {
 function rdxData(header) {
   const data = new ArrayData({ count: header.count, meta: header.meta });
   for (const [name, { def, meta }] of Object.entries(header.bundles)) {
-    data.addBundle(name, defineBundle(def.channels, { packing: def.packing, serialize: def.serialize }), { meta });
+    data.addBundle(
+      name,
+      defineBundle(def.channels, {
+        packing: def.packing,
+        serialize: def.serialize
+      }),
+      { meta }
+    );
   }
   return data;
 }
@@ -3256,15 +4147,29 @@ async function decodeRdxChunk(header, bytes2, into) {
   for (const [name, { def }] of Object.entries(header.bundles)) {
     for (const [label, format] of Object.entries(def.channels)) {
       const info = ArrayFormats.info(format);
-      const decoded = await Compression.decompressTransposed(payloads[index++], info.bytes);
+      const decoded = await Compression.decompressTransposed(
+        payloads[index++],
+        info.bytes
+      );
       if (decoded.byteLength !== count * info.bytes) {
-        throw new Error(`Chunk at ${start}: ${name}.${label} holds ${decoded.byteLength} bytes, expected ${count * info.bytes}`);
+        throw new Error(
+          `Chunk at ${start}: ${name}.${label} holds ${decoded.byteLength} bytes, expected ${count * info.bytes}`
+        );
       }
       const channel = into.bundles[name]?.channels[label];
       if (channel?.format !== format) {
-        throw new Error(`Channel ${name}.${label} missing from the target or of another format`);
+        throw new Error(
+          `Channel ${name}.${label} missing from the target or of another format`
+        );
       }
-      channel.data.set(new info.array(decoded.buffer, decoded.byteOffset, count * info.components), start * info.components);
+      channel.data.set(
+        new info.array(
+          decoded.buffer,
+          decoded.byteOffset,
+          count * info.components
+        ),
+        start * info.components
+      );
     }
   }
   into.count = Math.max(into.count, start + count);
@@ -3286,12 +4191,18 @@ async function openRdx(readRange) {
   if (head.byteLength < 16) {
     throw new Error("Not an RDX file");
   }
-  const metaLength = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(4, true);
+  const metaLength = new DataView(
+    head.buffer,
+    head.byteOffset,
+    head.byteLength
+  ).getUint32(4, true);
   const headerLength = 16 + align16(metaLength);
   if (head.byteLength < headerLength) {
     head = await readRange(0, headerLength);
   }
-  const { header, byteLength } = decodeRdxHeader(head.subarray(0, headerLength));
+  const { header, byteLength } = decodeRdxHeader(
+    head.subarray(0, headerLength)
+  );
   const offsets = [];
   let offset = byteLength;
   for (const size of header.chunks) {
@@ -3304,24 +4215,38 @@ async function openRdx(readRange) {
       if (!(chunk >= 0 && chunk < offsets.length)) {
         throw new Error(`No chunk ${chunk} (the file has ${offsets.length})`);
       }
-      await decodeRdxChunk(header, await readRange(offsets[chunk], offsets[chunk] + header.chunks[chunk]), into);
+      await decodeRdxChunk(
+        header,
+        await readRange(offsets[chunk], offsets[chunk] + header.chunks[chunk]),
+        into
+      );
     }
   };
 }
 async function fetchBytes(url, init) {
   const response = await fetch(url, init);
   if (!response.ok) {
-    throw new Error(`Failed to load ${url}: ${response.status}`);
+    throw new Error(`Failed to load ${fileName(url)}: ${response.status}`);
   }
-  return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
+  return {
+    status: response.status,
+    bytes: new Uint8Array(await response.arrayBuffer())
+  };
 }
-async function loadRdx(url, { chunked = false, init = {} } = {}) {
+async function loadRdx(url, {
+  chunked = false,
+  init = {}
+} = {}) {
   if (chunked) {
     const { header } = decodeRdxHeader((await fetchBytes(url, init)).bytes);
     return {
       header,
       async readChunk(chunk, into) {
-        await decodeRdxChunk(header, (await fetchBytes(rdxChunkName(url, chunk), init)).bytes, into);
+        await decodeRdxChunk(
+          header,
+          (await fetchBytes(rdxChunkName(url, chunk), init)).bytes,
+          into
+        );
       }
     };
   }
@@ -3340,27 +4265,59 @@ async function loadRdx(url, { chunked = false, init = {} } = {}) {
   });
 }
 var RdxFile = class {
-  // Elements per chunk by default (a multiple of 4096)
+  /** The default chunk size, in rows. */
   static CHUNK_SIZE = RDX_CHUNK_SIZE;
-  // Whole file: the header, then every chunk
+  /**
+   * Writes a whole file: the header, then every chunk.
+   *
+   * @param [options.chunkSize=65536] Rows per chunk, a multiple of 4096.
+   */
   static encode = encodeRdx;
   static decode = decodeRdx;
-  // The header and the chunks as separate pieces
+  /**
+   * Writes the header and the chunks as separate pieces.
+   *
+   * @param [options.chunkSize=65536] Rows per chunk, a multiple of 4096.
+   * @return The header and the chunks.
+   */
   static encodeChunks = encodeRdxChunks;
-  // Chunked files by name: { "scene.rdx": header, "scene-0.rdx": chunk 0, ... }
+  /**
+   * Writes a chunked set of files.
+   *
+   * @param headerName The header's file name, ending in .rdx.
+   * @param [options.chunkSize=65536] Rows per chunk, a multiple of 4096.
+   * @return The files by name, chunk 0 of scene.rdx being scene-0.rdx.
+   */
   static encodeFiles = encodeRdxFiles;
-  // scene.rdx -> scene-0.rdx (a query or hash after .rdx is kept)
+  /**
+   * Names a chunk file, scene-0.rdx for scene.rdx.
+   *
+   * @param headerName The header's file name, ending in .rdx before any query
+   *   or hash.
+   */
   static chunkName = rdxChunkName;
-  // The header at the start of `bytes`; byteLength is where chunk 0 starts
-  // in a whole file
+  /**
+   * Reads the header at the start of a file.
+   *
+   * @return The header, and its length in bytes, where chunk 0 starts.
+   */
   static decodeHeader = decodeRdxHeader;
-  // An empty ArrayData of a header's bundles, count and meta, for chunks
+  /** Makes an empty table for a file's chunks. */
   static makeData = rdxData;
-  // Writes a chunk's elements into `into`
   static decodeChunk = decodeRdxChunk;
-  // A whole file through a range reader: one read for the header, one per chunk
+  /**
+   * Opens a whole file through a range reader, with one read per chunk.
+   *
+   * @param readRange Reads bytes [start, end), fewer past the end of the file.
+   */
   static open = openRdx;
-  // A whole file over HTTP Range requests, or a chunked set with `chunked`
+  /**
+   * Opens a file over HTTP Range requests.
+   *
+   * @param url The file's URL, or the header's for a chunked set.
+   * @param [options.chunked=false] Whether to read a header file and one file
+   *   per chunk.
+   */
   static load = loadRdx;
 };
 
@@ -4012,30 +4969,55 @@ function own(bytes2) {
   return bytes2.byteOffset === 0 && bytes2.byteLength === bytes2.buffer.byteLength && bytes2.buffer instanceof ArrayBuffer ? new Uint8Array(bytes2.buffer) : new Uint8Array(bytes2);
 }
 var Zstd = class {
-  // One or more frames of exactly `size` bytes in all; `native: false`
-  // decodes with fzstd
+  /**
+   * Decodes one or more frames.
+   *
+   * @param size The decoded size in bytes, which must match.
+   * @param [options.native=true] Whether to try the platform's zstd before
+   *   fzstd.
+   */
   static async decompress(bytes2, size, { native = true } = {}) {
     const zstd = native ? nodeZstd() : null;
     let out;
     try {
-      out = zstd ? zstd.zstdDecompressSync(bytes2) : native && streams("decompress") ? await pipe(new Uint8Array(bytes2), new DecompressionStream("zstd")) : decompress2(bytes2);
+      out = zstd ? zstd.zstdDecompressSync(bytes2) : native && streams("decompress") ? await pipe(
+        new Uint8Array(bytes2),
+        new DecompressionStream("zstd")
+      ) : decompress2(bytes2);
     } catch (error) {
-      throw new Error(`Invalid zstd stream: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(
+        `Invalid zstd stream: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      );
     }
     if (out.byteLength !== size) {
-      throw new Error(`zstd stream decoded to ${out.byteLength} bytes, not ${size}`);
+      throw new Error(
+        `zstd stream decoded to ${out.byteLength} bytes, not ${size}`
+      );
     }
     return own(out);
   }
-  // One frame; `level` (1 to 22) is Node's zstd level; `native: false` uses
-  // the encoder below
+  /**
+   * Encodes bytes as one frame.
+   *
+   * @param [options.native=true] Whether to try the platform's zstd before
+   *   Radix's encoder.
+   * @param [options.level=12] Node's zstd level, from 1 to 22.
+   */
   static async compress(bytes2, { native = true, level = LEVEL } = {}) {
     const zstd = native ? nodeZstd() : null;
     if (zstd) {
-      return own(zstd.zstdCompressSync(bytes2, { params: { [zstd.constants.ZSTD_c_compressionLevel]: level } }));
+      return own(
+        zstd.zstdCompressSync(bytes2, {
+          params: { [zstd.constants.ZSTD_c_compressionLevel]: level }
+        })
+      );
     }
     if (native && streams("compress")) {
-      return pipe(new Uint8Array(bytes2), new CompressionStream("zstd"));
+      return pipe(
+        new Uint8Array(bytes2),
+        new CompressionStream("zstd")
+      );
     }
     return encodeFrame(bytes2);
   }
@@ -4063,7 +5045,6 @@ var BitWriter = class {
       this.n -= 8;
     }
   }
-  // The last partial byte; returns the end
   flush() {
     if (this.n > 0) {
       this.bytes[this.pos++] = this.acc & 255;
@@ -4337,7 +5318,16 @@ function encodeFrame(src) {
       at += 4;
       continue;
     }
-    const [size, fresh] = n >= MIN_HUFFMAN ? compressBlock(lit, counts, lengths, codes, prevLengths, prevCodes, hasPrev, block) : [0, false];
+    const [size, fresh] = n >= MIN_HUFFMAN ? compressBlock(
+      lit,
+      counts,
+      lengths,
+      codes,
+      prevLengths,
+      prevCodes,
+      hasPrev,
+      block
+    ) : [0, false];
     if (size > 0 && size < n) {
       writeLE(out, at, last | 2 << 1 | size << 3, 3);
       out.set(block.subarray(0, size), at + 3);
@@ -4427,14 +5417,8 @@ var GZIP_LATEST = 4;
 var NGSP_VERSION = 4;
 var FLAG_ANTIALIASED = 1;
 var FLAG_EXTENSIONS = 2;
-var FLAG_PBR = 64;
-var FLAG_LOD = 128;
 var RECORD_SAFE_ORBIT = 2914910210;
 var RECORD_COORDINATE_SYSTEM = 2914910211;
-var RECORD_LOD = 1381498881;
-var RECORD_PBR = 1381498882;
-var LOD_BYTES = 6;
-var PBR_BYTES = 5;
 var COLOR_SCALE = SH_C0 / 0.15;
 var SH_VECTORS = { 0: 0, 1: 3, 2: 8, 3: 15, 4: 24 };
 var le32 = (bytes2, at) => (bytes2[at] | bytes2[at + 1] << 8 | bytes2[at + 2] << 16 | bytes2[at + 3] << 24) >>> 0;
@@ -4445,27 +5429,20 @@ function parseRecords(bytes2) {
     const type = le32(bytes2, at);
     const length = le32(bytes2, at + 4);
     if (at + 8 + length > bytes2.byteLength) {
-      throw new Error(`SPZ extension record 0x${type.toString(16)} runs past its end`);
+      throw new Error(
+        `SPZ extension record 0x${type.toString(16)} runs past its end`
+      );
     }
     records.push({ type, data: bytes2.subarray(at + 8, at + 8 + length) });
     at += 8 + length;
   }
   return records;
 }
-async function splitRecords(records, count, out) {
-  for (const record2 of records) {
-    if (record2.type === RECORD_LOD) {
-      out.lodTree = await Zstd.decompress(record2.data, count * LOD_BYTES);
-    } else if (record2.type === RECORD_PBR) {
-      out.pbr = await Zstd.decompress(record2.data, count * PBR_BYTES);
-    } else {
-      out.extensions.push(record2);
-    }
-  }
-}
 function checkHeader(version, shDegree2, latest) {
   if (version < 1 || version > latest || !(shDegree2 in SH_VECTORS)) {
-    throw new Error(`Unsupported SPZ version ${version} or SH degree ${shDegree2}`);
+    throw new Error(
+      `Unsupported SPZ version ${version} or SH degree ${shDegree2}`
+    );
   }
 }
 async function unpackGzip(r, sh) {
@@ -4497,16 +5474,9 @@ async function unpackGzip(r, sh) {
   } else {
     await r.skip(shBytes);
   }
-  if (flags & FLAG_LOD) {
-    out.lodTree = await r.read(count * LOD_BYTES);
-  }
-  if (flags & FLAG_PBR) {
-    out.pbr = await r.read(count * PBR_BYTES);
-  }
+  const rest = await r.rest();
   if (flags & FLAG_EXTENSIONS) {
-    await splitRecords(parseRecords(await r.rest()), count, out);
-  } else {
-    r.cancel();
+    out.extensions = parseRecords(rest);
   }
   return out;
 }
@@ -4514,7 +5484,12 @@ async function unpackNgsp(r, sh) {
   const head = await r.read(32);
   const version = le32(head, 4);
   const count = le32(head, 8);
-  const [shDegree2, fractionalBits, flags, numStreams] = [head[12], head[13], head[14], head[15]];
+  const [shDegree2, fractionalBits, flags, numStreams] = [
+    head[12],
+    head[13],
+    head[14],
+    head[15]
+  ];
   const tocByteOffset = le32(head, 16);
   if (version !== NGSP_VERSION) {
     throw new Error(`Unsupported SPZ version ${version} in the NGSP container`);
@@ -4527,16 +5502,22 @@ async function unpackNgsp(r, sh) {
     throw new Error("SPZ 4 table of contents inside the header");
   }
   const records = await r.read(tocByteOffset - 32);
-  const sizes = [9, 1, 3, 3, 4, SH_VECTORS[shDegree2] * 3].map((bytes2) => count * bytes2);
+  const sizes = [9, 1, 3, 3, 4, SH_VECTORS[shDegree2] * 3].map(
+    (bytes2) => count * bytes2
+  );
   const present = sizes.flatMap((size, i) => size > 0 ? [i] : []);
   if (numStreams !== present.length) {
-    throw new Error(`SPZ 4 file with ${numStreams} streams, ${present.length} expected`);
+    throw new Error(
+      `SPZ 4 file with ${numStreams} streams, ${present.length} expected`
+    );
   }
   const toc = await r.read(numStreams * 16);
   const compressed = [];
   let total = tocByteOffset + toc.byteLength;
   for (let k = 0; k < numStreams; k += 1) {
-    const [low, high, sizeLow, sizeHigh] = [0, 4, 8, 12].map((at) => le32(toc, k * 16 + at));
+    const [low, high, sizeLow, sizeHigh] = [0, 4, 8, 12].map(
+      (at) => le32(toc, k * 16 + at)
+    );
     if (high >= 1 << 21 || sizeHigh !== 0 || sizeLow !== sizes[present[k]]) {
       throw new Error(`SPZ 4 stream ${k} sizes don't match its header`);
     }
@@ -4554,12 +5535,15 @@ async function unpackNgsp(r, sh) {
       complete = false;
       break;
     }
-    columns[present[k]] = await Zstd.decompress(await r.read(compressed[k]), sizes[present[k]]);
+    columns[present[k]] = await Zstd.decompress(
+      await r.read(compressed[k]),
+      sizes[present[k]]
+    );
   }
   if (complete && !await r.atEnd()) {
     throw new Error("SPZ 4 file has bytes after its last stream");
   }
-  const out = {
+  return {
     container: "ngsp",
     version,
     count,
@@ -4572,12 +5556,8 @@ async function unpackNgsp(r, sh) {
     scales: columns[3],
     rotations: columns[4],
     sh: sh && columns[5].byteLength > 0 ? columns[5] : void 0,
-    extensions: []
+    extensions: flags & FLAG_EXTENSIONS ? parseRecords(records) : []
   };
-  if (flags & FLAG_EXTENSIONS) {
-    await splitRecords(parseRecords(records), count, out);
-  }
-  return out;
 }
 async function unpackSpz(input, { sh = true } = {}) {
   const raw = new ByteReader(input, "SPZ file");
@@ -4589,7 +5569,13 @@ async function unpackSpz(input, { sh = true } = {}) {
     raw.cancel();
     throw new Error("Invalid SPZ file");
   }
-  return unpackGzip(new ByteReader(raw.stream().pipeThrough(new DecompressionStream("gzip")), "SPZ file"), sh);
+  return unpackGzip(
+    new ByteReader(
+      raw.stream().pipeThrough(new DecompressionStream("gzip")),
+      "SPZ file"
+    ),
+    sh
+  );
 }
 async function readSpz(input, {
   progress,
@@ -4599,13 +5585,23 @@ async function readSpz(input, {
 } = {}) {
   const u = await unpackSpz(input, { sh: shTarget !== false });
   const { version, count, shDegree: shDegree2 } = u;
-  const meta = { format: "spz", version, container: u.container, antialiased: (u.flags & FLAG_ANTIALIASED) !== 0 };
+  const meta = {
+    format: "spz",
+    version,
+    container: u.container,
+    flags: u.flags,
+    antialiased: (u.flags & FLAG_ANTIALIASED) !== 0
+  };
   let stored = "RUB";
   const skipped = [];
   for (const { type, data: bytes2 } of u.extensions) {
     const view = new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength);
     if (type === RECORD_SAFE_ORBIT && bytes2.byteLength >= 12) {
-      meta.safeOrbitCamera = { elevationMin: view.getFloat32(0, true), elevationMax: view.getFloat32(4, true), radiusMin: view.getFloat32(8, true) };
+      meta.safeOrbitCamera = {
+        elevationMin: view.getFloat32(0, true),
+        elevationMax: view.getFloat32(4, true),
+        radiusMin: view.getFloat32(8, true)
+      };
     } else if (type === RECORD_COORDINATE_SYSTEM && bytes2.byteLength >= 4) {
       const code = view.getUint32(0, true);
       if (code > Axes.SYSTEMS.length) {
@@ -4626,9 +5622,17 @@ async function readSpz(input, {
   const encodeSh = Sh.prepare(data, shDegree2, shTarget);
   const shValues = SH_VECTORS[shDegree2] * 3;
   const coeffs = new Float32Array(Sh.VALUES);
-  const { centers, alphas, colors, scales, rotations, sh, pbr } = u;
-  const centerView = new DataView(centers.buffer, centers.byteOffset, centers.byteLength);
-  const rotationView = new DataView(rotations.buffer, rotations.byteOffset, rotations.byteLength);
+  const { centers, alphas, colors, scales, rotations, sh } = u;
+  const centerView = new DataView(
+    centers.buffer,
+    centers.byteOffset,
+    centers.byteLength
+  );
+  const rotationView = new DataView(
+    rotations.buffer,
+    rotations.byteOffset,
+    rotations.byteLength
+  );
   const fixed = 1 / (1 << u.fractionalBits);
   const int24 = (at) => (centers[at] | centers[at + 1] << 8 | centers[at + 2] << 16) << 8 >> 8;
   const s = Splats.makeExtSplat();
@@ -4664,25 +5668,12 @@ async function readSpz(input, {
       s.quaternion.z = z;
       s.quaternion.w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
     }
-    if (pbr) {
-      Encoding.decodeOct24(pbr[i * 3] | pbr[i * 3 + 1] << 8 | pbr[i * 3 + 2] << 16, s.normal);
-      s.roughness = pbr[count * 3 + i] / 255;
-      s.metallic = pbr[count * 4 + i] / 255;
-    }
     encode(i, convert ? convert.splat(s) : s);
     if (encodeSh && sh) {
       for (let v = 0; v < shValues; v += 1) {
         coeffs[v] = (sh[i * shValues + v] - 128) / 128;
       }
       encodeSh(i, convert ? convert.sh(coeffs, shDegree2) : coeffs);
-    }
-  }
-  if (u.lodTree) {
-    const tree = new DataView(u.lodTree.buffer, u.lodTree.byteOffset, u.lodTree.byteLength);
-    const nodes = data.addBundle("lodTree", Splats.LOD_TREE).bundles.lodTree.channels.node.data;
-    for (let i = 0; i < count; i += 1) {
-      nodes[i * 2] = tree.getUint16(i * 2, true);
-      nodes[i * 2 + 1] = tree.getUint32(count * 2 + i * 4, true);
     }
   }
   return { splats: data };
@@ -4696,7 +5687,9 @@ function record(type, payload) {
   return out;
 }
 var concat = (parts) => {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+  const out = new Uint8Array(
+    parts.reduce((sum, part) => sum + part.byteLength, 0)
+  );
   let at = 0;
   for (const part of parts) {
     out.set(part, at);
@@ -4708,22 +5701,17 @@ async function writeSpz(data, {
   version = 3,
   fractionalBits = 12,
   antialiased = true,
-  pbr = false,
-  lod,
   sh = true,
   coordinateSystem,
   zstdLevel,
   progress
 } = {}) {
   if (version !== 2 && version !== 3 && version !== 4) {
-    throw new Error(`SPZ version ${String(version)} cannot be written (2, 3 or 4)`);
+    throw new Error(
+      `SPZ version ${String(version)} cannot be written (2, 3 or 4)`
+    );
   }
   const decode = Splats.decoder(Splats.get(data).bundle);
-  const tree = Splats.findLodTree(data);
-  const withLod = lod ?? tree !== void 0;
-  if (withLod && !tree) {
-    throw new Error("SpzFile.write with lod needs a lodTree bundle");
-  }
   const found = sh ? Sh.find(data.bundles) : void 0;
   const decodeSh = found && Sh.decoder(data, found);
   const shValues = found ? SH_VECTORS[found.degree] * 3 : 0;
@@ -4735,9 +5723,7 @@ async function writeSpz(data, {
   const scales = colors + count * 3;
   const rotations = scales + count * 3;
   const shStart = rotations + count * rotationBytes;
-  const lodStart = shStart + count * shValues;
-  const pbrStart = lodStart + (withLod ? count * LOD_BYTES : 0);
-  const size = pbrStart + (pbr ? count * PBR_BYTES : 0);
+  const size = shStart + count * shValues;
   const bytes2 = new Uint8Array(size);
   const view = new DataView(bytes2.buffer);
   const flags = antialiased ? FLAG_ANTIALIASED : 0;
@@ -4746,13 +5732,16 @@ async function writeSpz(data, {
   view.setUint32(8, count, true);
   view.setUint8(12, found?.degree ?? 0);
   view.setUint8(13, fractionalBits);
-  view.setUint8(14, flags | (version < 4 ? (pbr ? FLAG_PBR : 0) | (withLod ? FLAG_LOD : 0) : 0));
+  view.setUint8(14, flags);
   const fixed = 1 << fractionalBits;
   const byte = (value) => Math.round(Math.max(0, Math.min(255, value)));
   const colorByte = (value) => byte(((value - 0.5) / COLOR_SCALE + 0.5) * 255);
   const scaleByte = (value) => byte((Math.log(Math.max(value, Number.MIN_VALUE)) + 10) * 16);
   const putCenter = (at, value) => {
-    const code = Math.max(-8388607, Math.min(8388607, Math.round(value * fixed)));
+    const code = Math.max(
+      -8388607,
+      Math.min(8388607, Math.round(value * fixed))
+    );
     bytes2[at] = code & 255;
     bytes2[at + 1] = code >> 8 & 255;
     bytes2[at + 2] = code >> 16 & 255;
@@ -4780,26 +5769,17 @@ async function writeSpz(data, {
       bytes2[rotations + i * 3 + 1] = byte((q.y * sign + 1) * 127.5);
       bytes2[rotations + i * 3 + 2] = byte((q.z * sign + 1) * 127.5);
     } else {
-      view.setUint32(rotations + i * 4, encodeSmallestThree(s.quaternion), true);
+      view.setUint32(
+        rotations + i * 4,
+        encodeSmallestThree(s.quaternion),
+        true
+      );
     }
     if (decodeSh) {
       decodeSh(i, coeffs);
       for (let v = 0; v < shValues; v += 1) {
         bytes2[shStart + i * shValues + v] = byte(coeffs[v] * 128 + 128);
       }
-    }
-    if (withLod) {
-      const nodes = tree.channels.node.data;
-      view.setUint16(lodStart + i * 2, nodes[i * 2] & 65535, true);
-      view.setUint32(lodStart + count * 2 + i * 4, nodes[i * 2 + 1], true);
-    }
-    if (pbr) {
-      const normal = Encoding.encodeOct24(s.normal);
-      bytes2[pbrStart + i * 3] = normal & 255;
-      bytes2[pbrStart + i * 3 + 1] = normal >> 8 & 255;
-      bytes2[pbrStart + i * 3 + 2] = normal >> 16 & 255;
-      bytes2[pbrStart + count * 3 + i] = Encoding.encodeUnorm8(s.roughness);
-      bytes2[pbrStart + count * 4 + i] = Encoding.encodeUnorm8(s.metallic);
     }
   }
   progress?.(0.8, "compressing");
@@ -4811,7 +5791,18 @@ async function writeSpz(data, {
   const records = [];
   const orbit = data.meta.safeOrbitCamera;
   if (orbit) {
-    records.push(record(RECORD_SAFE_ORBIT, new Uint8Array(Float32Array.of(orbit.elevationMin, orbit.elevationMax, orbit.radiusMin).buffer)));
+    records.push(
+      record(
+        RECORD_SAFE_ORBIT,
+        new Uint8Array(
+          Float32Array.of(
+            orbit.elevationMin,
+            orbit.elevationMax,
+            orbit.radiusMin
+          ).buffer
+        )
+      )
+    );
   }
   const system = coordinateSystem ?? data.meta.coordinateSystem;
   if (system && system !== "RUB") {
@@ -4819,20 +5810,23 @@ async function writeSpz(data, {
     if (code === 0) {
       throw new Error(`Unknown coordinate system ${system}`);
     }
-    records.push(record(RECORD_COORDINATE_SYSTEM, new Uint8Array(Uint32Array.of(code).buffer)));
-  }
-  if (withLod) {
-    records.push(record(RECORD_LOD, await Zstd.compress(bytes2.subarray(lodStart, pbrStart), { level: zstdLevel })));
-  }
-  if (pbr) {
-    records.push(record(RECORD_PBR, await Zstd.compress(bytes2.subarray(pbrStart, size), { level: zstdLevel })));
+    records.push(
+      record(
+        RECORD_COORDINATE_SYSTEM,
+        new Uint8Array(Uint32Array.of(code).buffer)
+      )
+    );
   }
   const streams2 = [];
   const sizes = [];
-  const bounds = [16, alphas, colors, scales, rotations, shStart, lodStart];
+  const bounds = [16, alphas, colors, scales, rotations, shStart, size];
   for (let k = 0; k < 6; k += 1) {
     if (bounds[k + 1] > bounds[k]) {
-      streams2.push(await Zstd.compress(bytes2.subarray(bounds[k], bounds[k + 1]), { level: zstdLevel }));
+      streams2.push(
+        await Zstd.compress(bytes2.subarray(bounds[k], bounds[k + 1]), {
+          level: zstdLevel
+        })
+      );
       sizes.push(bounds[k + 1] - bounds[k]);
     }
   }
@@ -4851,20 +5845,26 @@ async function writeSpz(data, {
   for (let k = 0; k < streams2.length; k += 1) {
     const at = 32 + extensions.byteLength + k * 16;
     headView.setUint32(at, streams2[k].byteLength % 2 ** 32, true);
-    headView.setUint32(at + 4, Math.floor(streams2[k].byteLength / 2 ** 32), true);
+    headView.setUint32(
+      at + 4,
+      Math.floor(streams2[k].byteLength / 2 ** 32),
+      true
+    );
     headView.setUint32(at + 8, sizes[k], true);
   }
   progress?.(1, "compressing");
   return concat([head, ...streams2]);
 }
 var SpzFile = class {
-  // Versions 1 to 4 in gzip and SPZ 4 (NGSP), from bytes or a stream, as
-  // { splats }: the bundle of the asked layout (default extSplats), plus
-  // lodTree, its SH included
+  /** Reads versions 1 to 4 in the gzip container, and SPZ 4. */
   static read = readSpz;
-  // The splat bundle of `data` (any layout): version 2, 3 or 4
+  /** Writes a table's splat bundle, in any layout. */
   static write = writeSpz;
-  // A file's header and byte columns (sh: false leaves the SH out)
+  /**
+   * Reads the header and byte columns without decoding them.
+   *
+   * @param [options.sh=true] Whether to read the SH.
+   */
   static unpack = unpackSpz;
 };
 function encodeSmallestThree(quaternion) {
@@ -4881,7 +5881,10 @@ function encodeSmallestThree(quaternion) {
   for (let i = 0; i < 4; i += 1) {
     if (i !== largest) {
       const sign = (q[i] < 0 ? 1 : 0) ^ negate;
-      const magnitude = Math.max(0, Math.min(511, Math.round(511 * Math.abs(q[i]) / Math.SQRT1_2)));
+      const magnitude = Math.max(
+        0,
+        Math.min(511, Math.round(511 * Math.abs(q[i]) / Math.SQRT1_2))
+      );
       packed2 = packed2 << 10 | sign << 9 | magnitude;
     }
   }
@@ -4906,10 +5909,18 @@ function decodeSmallestThree(packed2, out) {
 
 // src/core/files.ts
 var SplatFiles = class _SplatFiles {
-  // The format of a file from its first bytes, else its name's extension;
-  // compressed PLY files are "ply" (PlyFile.read reads both)
+  /**
+   * Detects a file's format from its first bytes, else its name's extension.
+   *
+   * @param [name=""] The file's name or URL.
+   * @return The format, where compressed PLY is "ply".
+   */
   static detectFormat(bytes2, name = "") {
-    const magic = bytes2.byteLength >= 4 ? new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength).getUint32(0, true) : 0;
+    const magic = bytes2.byteLength >= 4 ? new DataView(
+      bytes2.buffer,
+      bytes2.byteOffset,
+      bytes2.byteLength
+    ).getUint32(0, true) : 0;
     if (magic === RDX_MAGIC) {
       return "rdx";
     }
@@ -4925,6 +5936,11 @@ var SplatFiles = class _SplatFiles {
     }
     throw new Error(`Unknown splat file format${name ? `: ${name}` : ""}`);
   }
+  /**
+   * Reads a file in any format.
+   *
+   * @return The splats, and a palette for RAD's clustered SH.
+   */
   static async decode(bytes2, {
     name = "",
     progress,
@@ -4936,7 +5952,15 @@ var SplatFiles = class _SplatFiles {
     const options = { progress, layout, encoding, sh, coordinateSystem };
     switch (_SplatFiles.detectFormat(bytes2, name)) {
       case "rdx":
-        return { splats: _SplatFiles.withSh(Splats.convert(await RdxFile.decode(bytes2, { progress }), { layout, encoding }), sh) };
+        return {
+          splats: _SplatFiles.withSh(
+            Splats.convert(await RdxFile.decode(bytes2, { progress }), {
+              layout,
+              encoding
+            }),
+            sh
+          )
+        };
       case "rad":
         return RadFile.read(bytes2, options);
       case "ply":
@@ -4946,8 +5970,14 @@ var SplatFiles = class _SplatFiles {
         return SpzFile.read(bytes2, options);
     }
   }
-  // A table's SH as asked: kept when `sh` is undefined, dropped with false
-  // (meta.ignoredShDegree records the degree), else converted to the codec
+  /**
+   * Keeps, drops or converts a table's SH, recording a dropped degree in
+   * meta.ignoredShDegree.
+   *
+   * @param sh The codec to convert to, false to drop the SH, or undefined to
+   *   keep it.
+   * @return The table, or a converted one.
+   */
   static withSh(data, sh) {
     const table = data;
     const found = Sh.find(table.bundles);
@@ -4961,8 +5991,10 @@ var SplatFiles = class _SplatFiles {
     }
     return Sh.convert(table, sh);
   }
-  // A file of `data` in `format`: PLY, SPZ and RAD take its splat bundle
-  // (and lodTree, and SH), RDX every serialized bundle
+  /**
+   * Writes a table in any format: its splats and SH, with the LoD tree for
+   * RAD, or every serialized bundle for RDX.
+   */
   static async encode(data, format, options = {}) {
     if (options.shPalette && format !== "rad" && options.sh !== false) {
       data = options.shPalette.expanded(data);
@@ -4980,14 +6012,28 @@ var SplatFiles = class _SplatFiles {
         return RdxFile.encode(data, options);
     }
   }
-  // Download (0-40% of the progress) and decode
-  static async fetch(url, { init, progress, ...target } = {}) {
+  /**
+   * Downloads and decodes a file.
+   *
+   * @param [options.progress] Reports progress, the download being the first
+   *   40%.
+   * @return The splats, and a palette for RAD's clustered SH.
+   */
+  static async fetch(url, {
+    init,
+    progress,
+    ...target
+  } = {}) {
     const response = await fetch(url, init);
     if (!response.ok) {
-      throw new Error(`Failed to load ${url}: ${response.status}`);
+      throw new Error(`Failed to load ${fileName(url)}: ${response.status}`);
     }
     const bytes2 = await readResponse(response, span(progress, 0, 0.4));
-    return _SplatFiles.decode(bytes2, { ...target, name: url, progress: span(progress, 0.4, 1) });
+    return _SplatFiles.decode(bytes2, {
+      ...target,
+      name: fileName(url),
+      progress: span(progress, 0.4, 1)
+    });
   }
 };
 export {
@@ -5014,4 +6060,39 @@ export {
   defineBundle,
   encodeShScale
 };
+/*!
+ * The FSE encoder below translates Zstandard's fse_compress.c and fse.h
+ * (https://github.com/facebook/zstd), used under its BSD license:
+ *
+ * BSD License
+ *
+ * For Zstandard software
+ *
+ * Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification,
+ * are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither the name Facebook, nor Meta, nor the names of its contributors may
+ *    be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ * ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 //# sourceMappingURL=radix-core.module.js.map

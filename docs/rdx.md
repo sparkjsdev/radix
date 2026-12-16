@@ -98,4 +98,4 @@ The arrays' `count` grows with each upload, and each new collection draws the sp
 ## Gotchas
 
 - A chunked set is several files. Serve them from the same directory, under the names that `RdxFile.chunkName` returns.
-- Large PLY files: `npm run convert:ply -- in.ply out.rdx` streams a PLY past Node's 2 GiB read limit into one packed RDX file (`scripts/convert-large-ply.ts`).
+- Large PLY files: `npm run generate:rdx -- in.ply out.rdx` streams a PLY past Node's 2 GiB read limit into one packed RDX file (`scripts/generate-rdx.ts`).

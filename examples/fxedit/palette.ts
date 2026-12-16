@@ -1,12 +1,17 @@
-// Node search: type to filter, arrows and Enter or a click to add. Opened by
-// Tab, a double-click on empty canvas, or a wire dropped on nothing (then it
-// lists only nodes that can take the wire).
+// Node search for adding a node
 import type { NodeCategory, NodeDef } from "./fx/index.js";
 
-const CATEGORIES: NodeCategory[] = ["group", "input", "field", "math", "color", "effect", "splat"];
+const CATEGORIES: NodeCategory[] = [
+  "group",
+  "input",
+  "field",
+  "math",
+  "color",
+  "effect",
+  "splat",
+];
 
-// Subsequence match: higher for consecutive letters and word starts, -1 if
-// the letters are not all there in order
+// Subsequence score favoring consecutive letters and word starts, -1 for no match
 export function fuzzyScore(query: string, text: string) {
   if (!query) {
     return 0;
@@ -21,7 +26,10 @@ export function fuzzyScore(query: string, text: string) {
     if (i < 0) {
       return -1;
     }
-    score += 1 + (i === last + 1 ? 3 : 0) + (i === 0 || /[\s._/-]/.test(t[i - 1]) ? 2 : 0);
+    score +=
+      1 +
+      (i === last + 1 ? 3 : 0) +
+      (i === 0 || /[\s._/-]/.test(t[i - 1]) ? 2 : 0);
     last = i;
     at = i + 1;
   }
@@ -40,7 +48,7 @@ export class Palette {
   private pick?: (def: NodeDef) => void;
   onClose?: () => void;
 
-  // `defs`: what can be added right now (the level decides which groups)
+  // defs: what can be added right now (the level decides which groups)
   constructor(parent: HTMLElement, defs: () => NodeDef[]) {
     this.defs = defs;
     this.el = document.createElement("div");
@@ -64,7 +72,11 @@ export class Palette {
       event.stopPropagation();
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        this.selected = (this.selected + (event.key === "ArrowDown" ? 1 : -1) + this.shown.length) % Math.max(1, this.shown.length);
+        this.selected =
+          (this.selected +
+            (event.key === "ArrowDown" ? 1 : -1) +
+            this.shown.length) %
+          Math.max(1, this.shown.length);
         this.highlight();
       } else if (event.key === "Enter") {
         event.preventDefault();
@@ -85,7 +97,15 @@ export class Palette {
   }
 
   // At (x, y) in the parent's coordinates
-  show(x: number, y: number, pick: (def: NodeDef) => void, { filter, title = "add node" }: { filter?: (def: NodeDef) => boolean; title?: string } = {}) {
+  show(
+    x: number,
+    y: number,
+    pick: (def: NodeDef) => void,
+    {
+      filter,
+      title = "add node",
+    }: { filter?: (def: NodeDef) => boolean; title?: string } = {},
+  ) {
     this.pick = pick;
     this.filter = filter;
     this.title.textContent = title;
@@ -121,12 +141,17 @@ export class Palette {
     const defs = this.defs().filter((def) => !this.filter || this.filter(def));
     this.list.replaceChildren();
     if (query) {
-      // Label matches rank above id matches, descriptions last
-      const score = (def: NodeDef) => Math.max(...[
-        [fuzzyScore(query, def.label), 2],
-        [fuzzyScore(query, def.id), 0],
-        [fuzzyScore(query, def.description ?? ""), -2],
-      ].filter(([s]) => s >= 0).map(([s, bonus]) => s + bonus), -1);
+      const score = (def: NodeDef) =>
+        Math.max(
+          ...[
+            [fuzzyScore(query, def.label), 2],
+            [fuzzyScore(query, def.id), 0],
+            [fuzzyScore(query, def.description ?? ""), -2],
+          ]
+            .filter(([s]) => s >= 0)
+            .map(([s, bonus]) => s + bonus),
+          -1,
+        );
       this.shown = defs
         .map((def) => ({ def, score: score(def) }))
         .filter(({ score: s }) => s >= 0)

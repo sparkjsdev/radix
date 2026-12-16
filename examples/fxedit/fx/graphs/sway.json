@@ -5,17 +5,37 @@
     "center": { "type": "input.center" },
     "rgb": { "type": "input.rgb" },
     "time": { "type": "input.time" },
-    "height": { "type": "field.axisGradient", "inputs": { "origin": [0, -1.5, 0], "axis": [0, 1, 0], "length": 3 } },
+    "height": {
+      "type": "field.axisGradient",
+      "inputs": { "origin": [0, -1.5, 0], "axis": [0, 1, 0], "length": 3 }
+    },
     "heightClamp": { "type": "math.clamp", "inputs": { "low": 0, "high": 1 } },
-    "gust": { "type": "field.noise", "inputs": { "scale": 1.5 }, "options": { "octaves": 2 } },
+    "gust": {
+      "type": "field.noise",
+      "inputs": { "scale": 1.5 },
+      "options": { "octaves": 2 }
+    },
     "phase": { "type": "math.add" },
-    "wave": { "type": "math.sine", "inputs": { "frequency": 0.7, "amplitude": 0.1 } },
+    "wave": {
+      "type": "math.sine",
+      "inputs": { "frequency": 0.7, "amplitude": 0.1 }
+    },
     "bend": { "type": "math.mul" },
     "offset": { "type": "math.vec3Scale", "inputs": { "v": [1, 0, 0.3] } },
-    "shape": { "type": "field.sdfBasic", "inputs": { "center": [-1, 0.5, 0], "radius": 1.6 }, "options": { "shape": "sphere" } },
-    "edge": { "type": "math.smoothstep", "inputs": { "low": -0.08, "high": 0.08 } },
+    "shape": {
+      "type": "field.sdfBasic",
+      "inputs": { "center": [-1, 0.5, 0], "radius": 1.6 },
+      "options": { "shape": "sphere" }
+    },
+    "edge": {
+      "type": "math.smoothstep",
+      "inputs": { "low": -0.08, "high": 0.08 }
+    },
     "inside": { "type": "math.oneMinus" },
-    "shifted": { "type": "color.hsvAdjust", "inputs": { "hue": 0.35, "saturation": 1.6, "value": 1.2 } },
+    "shifted": {
+      "type": "color.hsvAdjust",
+      "inputs": { "hue": 0.35, "saturation": 1.6, "value": 1.2 }
+    },
     "recolor": { "type": "color.tint", "inputs": { "intensity": 1 } },
     "out": { "type": "splat.write" }
   },

@@ -2,18 +2,43 @@
   "version": 1,
   "name": "grow",
   "description": "Click the scan: it grows back out of the point you clicked. Seconds since the click become a 0 to 1 progress, each splat starts a little late at random, and position, size and opacity all ease in from zero.",
-  "source": { "name": "Spark examples: splat-transitions (explosion, birth)", "url": "https://github.com/sparkjsdev/spark/tree/main/examples/splat-transitions", "license": "MIT" },
+  "source": {
+    "name": "Spark examples: splat-transitions (explosion, birth)",
+    "url": "https://github.com/sparkjsdev/spark/tree/main/examples/splat-transitions",
+    "license": "MIT"
+  },
   "nodes": {
-    "click": { "type": "input.click", "note": "Where and how long ago you clicked" },
+    "click": {
+      "type": "input.click",
+      "note": "Where and how long ago you clicked"
+    },
     "center": { "type": "input.center" },
-    "progress": { "type": "math.mul", "inputs": { "b": 0.7 }, "note": "Seconds times speed" },
+    "progress": {
+      "type": "math.mul",
+      "inputs": { "b": 0.7 },
+      "note": "Seconds times speed"
+    },
     "random": { "type": "field.hash3" },
     "pick": { "type": "math.vec3Split" },
-    "delay": { "type": "math.mul", "inputs": { "b": 0.4 }, "note": "Each splat waits up to 0.4 of the way" },
-    "late": { "type": "math.remap", "inputs": { "inHigh": 1, "outLow": 0, "outHigh": 1, "clamp": true } },
+    "delay": {
+      "type": "math.mul",
+      "inputs": { "b": 0.4 },
+      "note": "Each splat waits up to 0.4 of the way"
+    },
+    "late": {
+      "type": "math.remap",
+      "inputs": { "inHigh": 1, "outLow": 0, "outHigh": 1, "clamp": true }
+    },
     "smooth": { "type": "math.smoothstep", "inputs": { "low": 0, "high": 1 } },
-    "ease": { "type": "math.pow", "inputs": { "e": 0.6 }, "note": "0 to 1, fast then gentle" },
-    "place": { "type": "math.scaleAbout", "note": "From the click point to where it belongs" },
+    "ease": {
+      "type": "math.pow",
+      "inputs": { "e": 0.6 },
+      "note": "0 to 1, fast then gentle"
+    },
+    "place": {
+      "type": "math.scaleAbout",
+      "note": "From the click point to where it belongs"
+    },
     "out": { "type": "splat.write" }
   },
   "links": [

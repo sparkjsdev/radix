@@ -24,7 +24,12 @@ const RSQRT2 = Math.SQRT1_2;
 
 // The SH coefficients of splat i (45 values, 3DGS order) from its 16 words
 // at words[i * 16], over the block's [shMin, shMax]
-function lccShInto(words: Uint32Array, i: number, { shMin, shMax }: Pick<LccRanges, "shMin" | "shMax">, out: Float32Array) {
+function lccShInto(
+  words: Uint32Array,
+  i: number,
+  { shMin, shMax }: Pick<LccRanges, "shMin" | "shMax">,
+  out: Float32Array,
+) {
   const [r0, g0, b0] = shMin;
   const dr = shMax[0] - r0;
   const dg = shMax[1] - g0;
@@ -39,14 +44,20 @@ function lccShInto(words: Uint32Array, i: number, { shMin, shMax }: Pick<LccRang
 
 const shWordsOf = (sh: Uint8Array, count: number) => {
   if (sh.byteLength < count * 64) {
-    throw new Error(`Block SH too short: ${sh.byteLength} bytes for ${count} splats`);
+    throw new Error(
+      `Block SH too short: ${sh.byteLength} bytes for ${count} splats`,
+    );
   }
   const aligned = sh.byteOffset % 4 === 0 ? sh : sh.slice();
   return new Uint32Array(aligned.buffer, aligned.byteOffset, count * 16);
 };
 
 // A block's SH as floats, count * 45 (the exact values, for the checks)
-export function decodeLccSh(sh: Uint8Array, count: number, ranges: Pick<LccRanges, "shMin" | "shMax">): Float32Array {
+export function decodeLccSh(
+  sh: Uint8Array,
+  count: number,
+  ranges: Pick<LccRanges, "shMin" | "shMax">,
+): Float32Array {
   const words = shWordsOf(sh, count);
   const out = new Float32Array(count * 45);
   const coeffs = new Float32Array(45);
@@ -59,13 +70,26 @@ export function decodeLccSh(sh: Uint8Array, count: number, ranges: Pick<LccRange
 
 // The splats of one block as ext splats (bundle extSplats) and, with
 // `sh`, their SH (bundle extSh)
-export function decodeBlock(core: typeof Core, data: Uint8Array, sh: Uint8Array | undefined, count: number, ranges: LccRanges, normalRange?: { min: number[]; max: number[] }) {
+export function decodeBlock(
+  core: typeof Core,
+  data: Uint8Array,
+  sh: Uint8Array | undefined,
+  count: number,
+  ranges: LccRanges,
+  normalRange?: { min: number[]; max: number[] },
+) {
   if (data.byteLength < count * 32) {
-    throw new Error(`Block data too short: ${data.byteLength} bytes for ${count} splats`);
+    throw new Error(
+      `Block data too short: ${data.byteLength} bytes for ${count} splats`,
+    );
   }
   const aligned = data.byteOffset % 4 === 0 ? data : data.slice();
   const words = new Uint32Array(aligned.buffer, aligned.byteOffset, count * 8);
-  const floats = new Float32Array(aligned.buffer, aligned.byteOffset, count * 8);
+  const floats = new Float32Array(
+    aligned.buffer,
+    aligned.byteOffset,
+    count * 8,
+  );
 
   const out = core.Splats.make(count);
   const encode = core.Splats.encoder(out.bundles.extSplats);
@@ -98,16 +122,35 @@ export function decodeBlock(core: typeof Core, data: Uint8Array, sh: Uint8Array 
     s.scales.z = sz0 + sdz * ((w5 & 0xffff) / 65535);
 
     const rotation = ((w5 >>> 16) | (w6 << 16)) >>> 0;
-    const a = (rotation & 1023) / 1023 * SQRT2 - RSQRT2;
-    const b = ((rotation >>> 10) & 1023) / 1023 * SQRT2 - RSQRT2;
-    const c = ((rotation >>> 20) & 1023) / 1023 * SQRT2 - RSQRT2;
+    const a = ((rotation & 1023) / 1023) * SQRT2 - RSQRT2;
+    const b = (((rotation >>> 10) & 1023) / 1023) * SQRT2 - RSQRT2;
+    const c = (((rotation >>> 20) & 1023) / 1023) * SQRT2 - RSQRT2;
     const d = Math.sqrt(1 - Math.min(1, a * a + b * b + c * c));
     const q = s.quaternion;
     switch (rotation >>> 30) {
-      case 0: q.x = d; q.y = a; q.z = b; q.w = c; break;
-      case 1: q.x = a; q.y = d; q.z = b; q.w = c; break;
-      case 2: q.x = a; q.y = b; q.z = d; q.w = c; break;
-      default: q.x = a; q.y = b; q.z = c; q.w = d;
+      case 0:
+        q.x = d;
+        q.y = a;
+        q.z = b;
+        q.w = c;
+        break;
+      case 1:
+        q.x = a;
+        q.y = d;
+        q.z = b;
+        q.w = c;
+        break;
+      case 2:
+        q.x = a;
+        q.y = b;
+        q.z = d;
+        q.w = c;
+        break;
+      default:
+        q.x = a;
+        q.y = b;
+        q.z = c;
+        q.w = d;
     }
 
     if (hasNormals) {
@@ -137,7 +180,10 @@ export function decodeBlock(core: typeof Core, data: Uint8Array, sh: Uint8Array 
 
 // environment.bin as decodeBlock's inputs: its records, and with `sh` the
 // SH bytes split from them
-export function splitEnvironment(bytes: Uint8Array, sh: boolean): { count: number; data: Uint8Array; sh?: Uint8Array } {
+export function splitEnvironment(
+  bytes: Uint8Array,
+  sh: boolean,
+): { count: number; data: Uint8Array; sh?: Uint8Array } {
   if (!sh) {
     return { count: Math.floor(bytes.byteLength / 32), data: bytes };
   }

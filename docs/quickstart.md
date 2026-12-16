@@ -5,7 +5,7 @@ The code below is a complete page that loads a splat file and draws it with orbi
 ## A page that draws a file
 
 ```ts
-import * as THREE from "three";
+import * as THREE from "three/webgpu";
 import {
   CameraControls,
   GpuArrays,
@@ -28,13 +28,13 @@ camera.position.set(0, 0.5, 3);
 const controls = new CameraControls({
   canvas: renderer.domElement,
   object: camera,
-  storageKey: "my-page",
   settings: { mode: "orbit" },
 });
 controls.lookAt(new THREE.Vector3(0, 0, 0));
 
 // 3. Load the file on a worker, then upload it
-const data = await loadSplats("scene.spz", {
+const url = "https://sparkjs.dev/assets/splats/butterfly.spz";
+const data = await loadSplats(url, {
   onProgress: (fraction, stage) => console.log(stage, fraction),
 });
 const splats = GpuArrays.fromData(renderer, data);
@@ -65,7 +65,7 @@ addEventListener("resize", () => {
 
 ## What each step does
 
-1. **`createRenderer()`** returns an initialized `WebGPURenderer`. It picks WebGPU when the browser has it and the WebGL2 backend otherwise, and asks the device for the limits that about 95% of devices support. URL parameters can override its options: `?gpu=webgpu-gl` forces WebGL2, `?profile=1` turns on GPU timing ([renderer.md](renderer.md)).
+1. **`createRenderer()`** returns an initialized `WebGPURenderer`. It picks WebGPU when the browser has it and the WebGL2 backend otherwise, and asks the device for the limits that about 95% of devices support. Options passed to it override the defaults: `backend: "webgpu-gl"` forces WebGL2, `profile: true` turns on GPU timing ([renderer.md](renderer.md)).
 2. **`CameraControls`** moves the camera from the pointer, touch, keyboard, and gamepads. `update()` applies the input once per frame. Press F to switch between orbit and fly ([controls.md](controls.md)).
 3. **`loadSplats(url)`** downloads and decodes PLY, SPZ, RAD, or RDX on a worker and returns an `ArrayData`: a table with one row per splat, here in the `extSplats` layout (32 bytes per splat). **`GpuArrays.fromData`** uploads the table into textures, so row `i` on the CPU is row `i` on the GPU ([files.md](files.md), [gpu-arrays.md](gpu-arrays.md)).
 4. **`SplatCollection`** lists what to draw: here one object, the uploaded splats placed in the world by `model.matrixWorld`. **`SplatRenderer`** is a `THREE.Mesh` that draws a collection. The matrix is read on every render, so moving `model` moves the splats ([rendering.md](rendering.md)).
@@ -73,7 +73,7 @@ addEventListener("resize", () => {
 
 ## Test the WebGL2 fallback
 
-Open the page with `?gpu=webgpu-gl`. The page works unchanged, with two visible differences:
+Call `createRenderer({ backend: "webgpu-gl" })`. The rest of the page works unchanged, with two visible differences:
 
 - The sort runs on a worker. The first frames draw nothing until the first order arrives, and while the camera moves the order lags a few frames behind it.
 - The splats appear a moment after loading, and a new collection replaces the old one a few frames after it is set.
@@ -140,4 +140,4 @@ splatRenderer.dispose();
 
 - [recipes.md](recipes.md): several files, generated splats, subsets, effects, split screens, and stills.
 - [concepts.md](concepts.md): definitions of the terms the other pages use.
-- The example pages in this repo: `/build/examples/splats/index.html` (a full viewer: `examples/splats/`), `/build/examples/scenes/index.html` (short usage examples: `examples/scenes/scenes.ts`), and `/build/examples/xr/index.html` (WebXR: `examples/xr/main.ts`). The same pages run as static pages on the library bundle (`npm run build`, `npm run serve`, then `http://localhost:8000/build/examples/index.html`), with the ports of Spark's examples and larger examples, each self-contained in its folder of `examples/`: SOG and LCC viewers with level of detail (`sogs/`, `lcc/`), 3D fractals (`fractals/`), MLS-MPM water (`mpm/`, WebGPU), an effect-graph editor (`fxedit/`), and the Doom and Quake shareware episodes (`doom/`, `quake/`). `npm run build:single` also builds each of these pages as one HTML file (`build/examples/<name>/<name>.html`).
+- The example pages in this repo: `/build/examples/splats/index.html` (a full viewer: `examples/splats/`), `/build/examples/scenes/index.html` (short usage examples: `examples/scenes/scenes.ts`), and `/build/examples/xr/index.html` (WebXR: `examples/xr/main.ts`). The same pages run as static pages on the library bundle (`npm run build`, `npm start`, then `http://localhost:8000/build/examples/index.html`), with the ports of Spark's examples and larger examples, each self-contained in its folder of `examples/`: SOG and LCC viewers with level of detail (`sogs/`, `lcc/`), 3D fractals (`fractals/`), a primer on projections (`projection-primer/`), MLS-MPM water (`mpm/`, WebGPU), an effect-graph editor (`fxedit/`), and the Doom and Quake shareware episodes (`doom/`, `quake/`). `npm run build:single-file` also builds each of these pages as one HTML file (`build/examples/<name>/<name>.html`).

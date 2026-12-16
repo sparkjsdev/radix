@@ -1,2 +1,2 @@
-export * from "../core/index";
-export { serveWorker } from "./coreWorker";
+export * from "../core/index.js";
+export { serveWorker } from "./coreWorker.js";

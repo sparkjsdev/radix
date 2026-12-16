@@ -1,5 +1,5 @@
-import * as THREE from "three";
-import { type ArrayFormat, type ScalarType } from "../core/formats";
+import * as THREE from "three/webgpu";
+import { type ArrayFormat, type ScalarType } from "../core/formats.js";
 export interface GpuFormatInfo {
     format: ArrayFormat;
     components: number;

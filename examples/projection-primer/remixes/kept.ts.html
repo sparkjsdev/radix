@@ -1,0 +1,4702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kept.ts · Radix sources</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cellipse cx='6' cy='8' rx='5' ry='3' fill='%23f472b6' transform='rotate(-30 6 8)'/%3E%3Cellipse cx='10' cy='8' rx='5' ry='3' fill='%232dd4bf' fill-opacity='.8' transform='rotate(30 10 8)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../../docs/site.css">
+<style>
+  /* Two columns, the code taking the rest of the window (the docs' grid
+     stops at 1440px and adds a contents column from 1180px) */
+  .ref { max-width: none; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; }
+  @media (max-width: 760px) { .ref { grid-template-columns: minmax(0, 1fr); } }
+  .ref-side input { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 6px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: 13px var(--mono); }
+  .ref-side summary { cursor: pointer; color: var(--faint); font: 12px/1.8 var(--mono); white-space: nowrap; }
+  .ref-side details details { margin-left: 12px; }
+  .ref-side details a { padding-left: 18px; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc .path, .doc .outline { color: var(--faint); font: 13px var(--mono); margin: -10px 0 18px; }
+  .doc .outline { margin-top: -12px; line-height: 1.9; }
+  .doc .outline a { margin-right: 14px; white-space: nowrap; }
+  .code { display: flex; background: #0f131b; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .code pre { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .code .gutter { text-align: right; user-select: none; border-right: 1px solid var(--line); padding-right: 12px; }
+  .gutter a { color: var(--faint); text-decoration: none; }
+  .gutter a:target { color: var(--yellow); }
+  .code a.import { color: inherit; text-decoration: none; border-radius: 3px; }
+  .code a.import:hover { text-decoration: underline; background: #ffffff10; }
+</style>
+</head>
+<!-- Generated from examples/projection-primer/remixes/kept.ts by scripts/build-site.ts -->
+<body data-root="../../../docs/" data-page="" data-section="source">
+<div class="ref">
+<nav class="ref-side">
+<input type="search" placeholder="Filter files" aria-label="Filter files">
+<details><summary>docs</summary><a href="../../../docs/api.md.html">api.md</a><a href="../../../docs/arraydata.md.html">arraydata.md</a><a href="../../../docs/checks.md.html">checks.md</a><a href="../../../docs/concepts.md.html">concepts.md</a><a href="../../../docs/controls.md.html">controls.md</a><a href="../../../docs/encoding.md.html">encoding.md</a><a href="../../../docs/files.md.html">files.md</a><a href="../../../docs/generators.md.html">generators.md</a><a href="../../../docs/gpu-arrays.md.html">gpu-arrays.md</a><a href="../../../docs/lifetimes.md.html">lifetimes.md</a><a href="../../../docs/multi-splat.md.html">multi-splat.md</a><a href="../../../docs/overview.md.html">overview.md</a><a href="../../../docs/params.md.html">params.md</a><a href="../../../docs/performance.md.html">performance.md</a><a href="../../../docs/projection.md.html">projection.md</a><a href="../../../docs/quickstart.md.html">quickstart.md</a><a href="../../../docs/rdx.md.html">rdx.md</a><a href="../../../docs/recipes.md.html">recipes.md</a><a href="../../../docs/renderer.md.html">renderer.md</a><a href="../../../docs/rendering.md.html">rendering.md</a><a href="../../../docs/sh.md.html">sh.md</a><a href="../../../docs/shaders.md.html">shaders.md</a><a href="../../../docs/site.js.html">site.js</a><a href="../../../docs/sorting.md.html">sorting.md</a><a href="../../../docs/splats.md.html">splats.md</a><a href="../../../docs/views.md.html">views.md</a><a href="../../../docs/wgpu.md.html">wgpu.md</a><a href="../../../docs/workers.md.html">workers.md</a><a href="../../../docs/xr.md.html">xr.md</a></details><details open><summary>examples</summary><details><summary>doom</summary><details><summary>lod</summary><a href="../../doom/lod/LodSelector.ts.html">LodSelector.ts</a><a href="../../doom/lod/lodTraversal.ts.html">lodTraversal.ts</a><a href="../../doom/lod/lodWorker.ts.html">lodWorker.ts</a></details><details><summary>sim</summary><a href="../../doom/sim/DoomAudio.ts.html">DoomAudio.ts</a><a href="../../doom/sim/DoomSim.ts.html">DoomSim.ts</a><a href="../../doom/sim/doomkeys.ts.html">doomkeys.ts</a></details><a href="../../doom/data.ts.html">data.ts</a><a href="../../doom/game.ts.html">game.ts</a><a href="../../doom/hud.ts.html">hud.ts</a><a href="../../doom/level.ts.html">level.ts</a><a href="../../doom/lighting.ts.html">lighting.ts</a><a href="../../doom/main.ts.html">main.ts</a><a href="../../doom/simWorker.ts.html">simWorker.ts</a><a href="../../doom/things.ts.html">things.ts</a></details><details><summary>film</summary><a href="../../film/audioStream.ts.html">audioStream.ts</a><a href="../../film/gpuAudio.ts.html">gpuAudio.ts</a><a href="../../film/score.ts.html">score.ts</a><a href="../../film/scoreSink.ts.html">scoreSink.ts</a><a href="../../film/text.ts.html">text.ts</a><a href="../../film/timeline.ts.html">timeline.ts</a></details><details><summary>fractals</summary><details><summary>demo</summary><details><summary>tunes</summary><a href="../../fractals/demo/tunes/aurora.ts.html">aurora.ts</a><a href="../../fractals/demo/tunes/lumen.ts.html">lumen.ts</a><a href="../../fractals/demo/tunes/tidal.ts.html">tidal.ts</a></details><a href="../../fractals/demo/airScore.ts.html">airScore.ts</a><a href="../../fractals/demo/demo.ts.html">demo.ts</a><a href="../../fractals/demo/library.ts.html">library.ts</a><a href="../../fractals/demo/music.ts.html">music.ts</a><a href="../../fractals/demo/tune.ts.html">tune.ts</a><a href="../../fractals/demo/video.ts.html">video.ts</a></details><a href="../../fractals/attractors.ts.html">attractors.ts</a><a href="../../fractals/clouds.ts.html">clouds.ts</a><a href="../../fractals/device.ts.html">device.ts</a><a href="../../fractals/kind.ts.html">kind.ts</a><a href="../../fractals/main.ts.html">main.ts</a><a href="../../fractals/morph.ts.html">morph.ts</a><a href="../../fractals/motion.ts.html">motion.ts</a><a href="../../fractals/palettes.ts.html">palettes.ts</a><a href="../../fractals/presets.ts.html">presets.ts</a><a href="../../fractals/sample.ts.html">sample.ts</a><a href="../../fractals/shade.ts.html">shade.ts</a><a href="../../fractals/shots.ts.html">shots.ts</a><a href="../../fractals/sortWorker.ts.html">sortWorker.ts</a><a href="../../fractals/surfaces.ts.html">surfaces.ts</a><a href="../../fractals/tree.ts.html">tree.ts</a></details><details><summary>fxedit</summary><details><summary>fx</summary><details><summary>nodes</summary><a href="../../fxedit/fx/nodes/color.ts.html">color.ts</a><a href="../../fxedit/fx/nodes/fields.ts.html">fields.ts</a><a href="../../fxedit/fx/nodes/index.ts.html">index.ts</a><a href="../../fxedit/fx/nodes/inputs.ts.html">inputs.ts</a><a href="../../fxedit/fx/nodes/iq.ts.html">iq.ts</a><a href="../../fxedit/fx/nodes/math.ts.html">math.ts</a><a href="../../fxedit/fx/nodes/splat.ts.html">splat.ts</a><a href="../../fxedit/fx/nodes/worldlabs.ts.html">worldlabs.ts</a></details><a href="../../fxedit/fx/graph.ts.html">graph.ts</a><a href="../../fxedit/fx/graphModifier.ts.html">graphModifier.ts</a><a href="../../fxedit/fx/index.ts.html">index.ts</a><a href="../../fxedit/fx/registry.ts.html">registry.ts</a><a href="../../fxedit/fx/types.ts.html">types.ts</a></details><a href="../../fxedit/GraphDoc.ts.html">GraphDoc.ts</a><a href="../../fxedit/GraphView.ts.html">GraphView.ts</a><a href="../../fxedit/catalog.ts.html">catalog.ts</a><a href="../../fxedit/checks.ts.html">checks.ts</a><a href="../../fxedit/controlsPane.ts.html">controlsPane.ts</a><a href="../../fxedit/editors.ts.html">editors.ts</a><a href="../../fxedit/framed.ts.html">framed.ts</a><a href="../../fxedit/juice.ts.html">juice.ts</a><a href="../../fxedit/layout.ts.html">layout.ts</a><a href="../../fxedit/main.ts.html">main.ts</a><a href="../../fxedit/palette.ts.html">palette.ts</a><a href="../../fxedit/preview.ts.html">preview.ts</a><a href="../../fxedit/settings.ts.html">settings.ts</a><a href="../../fxedit/sound.ts.html">sound.ts</a><a href="../../fxedit/springs.ts.html">springs.ts</a><a href="../../fxedit/themes.ts.html">themes.ts</a><a href="../../fxedit/wires.ts.html">wires.ts</a></details><details><summary>lcc</summary><a href="../../lcc/CollisionStream.ts.html">CollisionStream.ts</a><a href="../../lcc/Lcc2Scene.ts.html">Lcc2Scene.ts</a><a href="../../lcc/Lcc2Streamer.ts.html">Lcc2Streamer.ts</a><a href="../../lcc/LccDecoders.ts.html">LccDecoders.ts</a><a href="../../lcc/LccScene.ts.html">LccScene.ts</a><a href="../../lcc/LccStreamer.ts.html">LccStreamer.ts</a><a href="../../lcc/catalog.ts.html">catalog.ts</a><a href="../../lcc/collision.ts.html">collision.ts</a><a href="../../lcc/collisionOverlay.ts.html">collisionOverlay.ts</a><a href="../../lcc/controlsPane.ts.html">controlsPane.ts</a><a href="../../lcc/gui.ts.html">gui.ts</a><a href="../../lcc/lcc2Select.ts.html">lcc2Select.ts</a><a href="../../lcc/lccChunk.ts.html">lccChunk.ts</a><a href="../../lcc/lccDecode.ts.html">lccDecode.ts</a><a href="../../lcc/lccSh.tsl.ts.html">lccSh.tsl.ts</a><a href="../../lcc/lccWorker.ts.html">lccWorker.ts</a><a href="../../lcc/main.ts.html">main.ts</a><a href="../../lcc/quickBar.ts.html">quickBar.ts</a><a href="../../lcc/walk.ts.html">walk.ts</a><a href="../../lcc/walkCheck.ts.html">walkCheck.ts</a></details><details><summary>mpm</summary><a href="../../mpm/BoxLines.ts.html">BoxLines.ts</a><a href="../../mpm/MpmSim.ts.html">MpmSim.ts</a><a href="../../mpm/ParticleSort.ts.html">ParticleSort.ts</a><a href="../../mpm/SplatCollider.ts.html">SplatCollider.ts</a><a href="../../mpm/main.ts.html">main.ts</a></details><details open><summary>projection-primer</summary><details><summary>lessons</summary><a href="../lessons/dataPerObject.ts.html">dataPerObject.ts</a><a href="../lessons/fields.ts.html">fields.ts</a><a href="../lessons/fragmentParts.ts.html">fragmentParts.ts</a><a href="../lessons/moreThanColor.ts.html">moreThanColor.ts</a><a href="../lessons/oneSplat.ts.html">oneSplat.ts</a><a href="../lessons/orderAndBlend.ts.html">orderAndBlend.ts</a><a href="../lessons/ownThePixel.ts.html">ownThePixel.ts</a><a href="../lessons/ownWords.ts.html">ownWords.ts</a><a href="../lessons/remix.ts.html">remix.ts</a><a href="../lessons/title.ts.html">title.ts</a><a href="../lessons/vertexParts.ts.html">vertexParts.ts</a></details><details open><summary>remixes</summary><a href="fresh.ts.html">fresh.ts</a><a href="kept.ts.html" class="on">kept.ts</a></details><a href="../diagram.ts.html">diagram.ts</a><a href="../fx.ts.html">fx.ts</a><a href="../glass.ts.html">glass.ts</a><a href="../glyphs.ts.html">glyphs.ts</a><a href="../icons.ts.html">icons.ts</a><a href="../lesson.ts.html">lesson.ts</a><a href="../lessons.ts.html">lessons.ts</a><a href="../looks.ts.html">looks.ts</a><a href="../main.ts.html">main.ts</a><a href="../morph.ts.html">morph.ts</a><a href="../post.ts.html">post.ts</a><a href="../projections.ts.html">projections.ts</a><a href="../remixes.ts.html">remixes.ts</a><a href="../spring.ts.html">spring.ts</a><a href="../stage.ts.html">stage.ts</a><a href="../subjects.ts.html">subjects.ts</a><a href="../ui.ts.html">ui.ts</a></details><details><summary>quake</summary><details><summary>lod</summary><a href="../../quake/lod/LodSelector.ts.html">LodSelector.ts</a><a href="../../quake/lod/lodTraversal.ts.html">lodTraversal.ts</a><a href="../../quake/lod/lodWorker.ts.html">lodWorker.ts</a></details><details><summary>sim</summary><a href="../../quake/sim/QuakeSim.ts.html">QuakeSim.ts</a><a href="../../quake/sim/quakekeys.ts.html">quakekeys.ts</a></details><a href="../../quake/data.ts.html">data.ts</a><a href="../../quake/entities.ts.html">entities.ts</a><a href="../../quake/game.ts.html">game.ts</a><a href="../../quake/hud.ts.html">hud.ts</a><a href="../../quake/lighting.ts.html">lighting.ts</a><a href="../../quake/main.ts.html">main.ts</a><a href="../../quake/models.ts.html">models.ts</a><a href="../../quake/simWorker.ts.html">simWorker.ts</a><a href="../../quake/world.ts.html">world.ts</a></details><details><summary>scenes</summary><a href="../../scenes/main.ts.html">main.ts</a><a href="../../scenes/projections.ts.html">projections.ts</a><a href="../../scenes/scenes.ts.html">scenes.ts</a></details><details><summary>sogs</summary><a href="../../sogs/catalog.ts.html">catalog.ts</a><a href="../../sogs/controlsPane.ts.html">controlsPane.ts</a><a href="../../sogs/gpuDecode.ts.html">gpuDecode.ts</a><a href="../../sogs/gui.ts.html">gui.ts</a><a href="../../sogs/lod.ts.html">lod.ts</a><a href="../../sogs/lodStream.ts.html">lodStream.ts</a><a href="../../sogs/main.ts.html">main.ts</a><a href="../../sogs/quickBar.ts.html">quickBar.ts</a><a href="../../sogs/resident.ts.html">resident.ts</a><a href="../../sogs/sh.ts.html">sh.ts</a><a href="../../sogs/sog.ts.html">sog.ts</a><a href="../../sogs/validate.ts.html">validate.ts</a><a href="../../sogs/webp.ts.html">webp.ts</a><a href="../../sogs/zip.ts.html">zip.ts</a></details><details><summary>spark</summary><details><summary>basic-xr</summary><a href="../../spark/basic-xr/main.ts.html">main.ts</a></details><details><summary>debug-color</summary><a href="../../spark/debug-color/main.ts.html">main.ts</a></details><details><summary>depth-of-field</summary><a href="../../spark/depth-of-field/main.ts.html">main.ts</a></details><details><summary>dynamic-lighting</summary><a href="../../spark/dynamic-lighting/main.ts.html">main.ts</a></details><details><summary>editor</summary><a href="../../spark/editor/main.ts.html">main.ts</a></details><details><summary>envmap</summary><a href="../../spark/envmap/main.ts.html">main.ts</a></details><details><summary>extsplats</summary><a href="../../spark/extsplats/main.ts.html">main.ts</a></details><details><summary>glsl</summary><a href="../../spark/glsl/main.ts.html">main.ts</a></details><details><summary>hello-world</summary><a href="../../spark/hello-world/carousel.ts.html">carousel.ts</a><a href="../../spark/hello-world/main.ts.html">main.ts</a></details><details><summary>interactive-deform</summary><a href="../../spark/interactive-deform/main.ts.html">main.ts</a></details><details><summary>interactive-holes</summary><a href="../../spark/interactive-holes/main.ts.html">main.ts</a></details><details><summary>interactive-ripples</summary><a href="../../spark/interactive-ripples/main.ts.html">main.ts</a></details><details><summary>interactivity</summary><a href="../../spark/interactivity/main.ts.html">main.ts</a></details><details><summary>js</summary><a href="../../spark/js/assets.ts.html">assets.ts</a><a href="../../spark/js/construct.ts.html">construct.ts</a><a href="../../spark/js/cube.ts.html">cube.ts</a><a href="../../spark/js/examples.ts.html">examples.ts</a><a href="../../spark/js/files.ts.html">files.ts</a><a href="../../spark/js/objects.ts.html">objects.ts</a><a href="../../spark/js/page.ts.html">page.ts</a><a href="../../spark/js/raycast.ts.html">raycast.ts</a><a href="../../spark/js/sdf.ts.html">sdf.ts</a><a href="../../spark/js/snow.ts.html">snow.ts</a><a href="../../spark/js/worldEffect.ts.html">worldEffect.ts</a><a href="../../spark/js/xr.ts.html">xr.ts</a></details><details><summary>lofi</summary><a href="../../spark/lofi/main.ts.html">main.ts</a><a href="../../spark/lofi/worlds.ts.html">worlds.ts</a></details><details><summary>mobile-joystick</summary><a href="../../spark/mobile-joystick/main.ts.html">main.ts</a></details><details><summary>multiple-splats</summary><a href="../../spark/multiple-splats/main.ts.html">main.ts</a></details><details><summary>multiple-viewpoints</summary><a href="../../spark/multiple-viewpoints/main.ts.html">main.ts</a></details><details><summary>particle-animation</summary><a href="../../spark/particle-animation/main.ts.html">main.ts</a></details><details><summary>particle-simulation</summary><a href="../../spark/particle-simulation/main.ts.html">main.ts</a></details><details><summary>portal</summary><a href="../../spark/portal/main.ts.html">main.ts</a></details><details><summary>procedural-splats</summary><a href="../../spark/procedural-splats/main.ts.html">main.ts</a></details><details><summary>raycasting</summary><a href="../../spark/raycasting/main.ts.html">main.ts</a></details><details><summary>render-cube-depth</summary><a href="../../spark/render-cube-depth/main.ts.html">main.ts</a></details><details><summary>splat-dissolve-effects</summary><a href="../../spark/splat-dissolve-effects/main.ts.html">main.ts</a></details><details><summary>splat-flow</summary><a href="../../spark/splat-flow/main.ts.html">main.ts</a></details><details><summary>splat-painter</summary><a href="../../spark/splat-painter/main.ts.html">main.ts</a></details><details><summary>splat-portal</summary><a href="../../spark/splat-portal/main.ts.html">main.ts</a></details><details><summary>splat-reveal-effects</summary><a href="../../spark/splat-reveal-effects/main.ts.html">main.ts</a></details><details><summary>splat-shader-effects</summary><a href="../../spark/splat-shader-effects/main.ts.html">main.ts</a></details><details><summary>splat-texture</summary><a href="../../spark/splat-texture/main.ts.html">main.ts</a></details><details><summary>splat-transitions</summary><details><summary>effects</summary><a href="../../spark/splat-transitions/effects/explosion.ts.html">explosion.ts</a><a href="../../spark/splat-transitions/effects/flow.ts.html">flow.ts</a><a href="../../spark/splat-transitions/effects/morph.ts.html">morph.ts</a><a href="../../spark/splat-transitions/effects/spheric.ts.html">spheric.ts</a></details><a href="../../spark/splat-transitions/main.ts.html">main.ts</a></details><details><summary>viewer</summary><a href="../../spark/viewer/main.ts.html">main.ts</a></details><details><summary>webxr</summary><a href="../../spark/webxr/main.ts.html">main.ts</a></details></details><details><summary>splats</summary><a href="../../splats/catalog.ts.html">catalog.ts</a><a href="../../splats/controlsPane.ts.html">controlsPane.ts</a><a href="../../splats/gui.ts.html">gui.ts</a><a href="../../splats/main.ts.html">main.ts</a><a href="../../splats/quickBar.ts.html">quickBar.ts</a></details><details><summary>spz</summary><a href="../../spz/catalog.ts.html">catalog.ts</a><a href="../../spz/main.ts.html">main.ts</a></details><details><summary>xr</summary><a href="../../xr/main.ts.html">main.ts</a></details></details><details><summary>scripts</summary><a href="../../../scripts/build-docs.ts.html">build-docs.ts</a><a href="../../../scripts/generate-rdx.ts.html">generate-rdx.ts</a><a href="../../../scripts/inline-worker-plugin.ts.html">inline-worker-plugin.ts</a></details><details><summary>src</summary><details><summary>controls</summary><a href="../../../src/controls/CameraControls.ts.html">CameraControls.ts</a><a href="../../../src/controls/index.ts.html">index.ts</a></details><details><summary>core</summary><a href="../../../src/core/ArrayData.ts.html">ArrayData.ts</a><a href="../../../src/core/axes.ts.html">axes.ts</a><a href="../../../src/core/bundles.ts.html">bundles.ts</a><a href="../../../src/core/compress.ts.html">compress.ts</a><a href="../../../src/core/compressedPly.ts.html">compressedPly.ts</a><a href="../../../src/core/encoding.ts.html">encoding.ts</a><a href="../../../src/core/files.ts.html">files.ts</a><a href="../../../src/core/formats.ts.html">formats.ts</a><a href="../../../src/core/index.ts.html">index.ts</a><a href="../../../src/core/layout.ts.html">layout.ts</a><a href="../../../src/core/math.ts.html">math.ts</a><a href="../../../src/core/ply.ts.html">ply.ts</a><a href="../../../src/core/progress.ts.html">progress.ts</a><a href="../../../src/core/rad.ts.html">rad.ts</a><a href="../../../src/core/rdx.ts.html">rdx.ts</a><a href="../../../src/core/sh.ts.html">sh.ts</a><a href="../../../src/core/sort.ts.html">sort.ts</a><a href="../../../src/core/splats.ts.html">splats.ts</a><a href="../../../src/core/spz.ts.html">spz.ts</a><a href="../../../src/core/url.ts.html">url.ts</a><a href="../../../src/core/zstd.ts.html">zstd.ts</a></details><details><summary>gpu</summary><a href="../../../src/gpu/GpuArrayReader.ts.html">GpuArrayReader.ts</a><a href="../../../src/gpu/GpuArrayWriter.ts.html">GpuArrayWriter.ts</a><a href="../../../src/gpu/GpuArrays.ts.html">GpuArrays.ts</a><a href="../../../src/gpu/GpuProfiler.ts.html">GpuProfiler.ts</a><a href="../../../src/gpu/backend.ts.html">backend.ts</a><a href="../../../src/gpu/baseline.ts.html">baseline.ts</a><a href="../../../src/gpu/createRenderer.ts.html">createRenderer.ts</a><a href="../../../src/gpu/encoding.tsl.ts.html">encoding.tsl.ts</a><a href="../../../src/gpu/gpuFormats.ts.html">gpuFormats.ts</a><a href="../../../src/gpu/hdr.ts.html">hdr.ts</a><a href="../../../src/gpu/index.ts.html">index.ts</a><a href="../../../src/gpu/math.tsl.ts.html">math.tsl.ts</a><a href="../../../src/gpu/sh.tsl.ts.html">sh.tsl.ts</a><a href="../../../src/gpu/sortKey.tsl.ts.html">sortKey.tsl.ts</a><a href="../../../src/gpu/splatAccess.ts.html">splatAccess.ts</a><a href="../../../src/gpu/splatGenerator.ts.html">splatGenerator.ts</a><a href="../../../src/gpu/splats.tsl.ts.html">splats.tsl.ts</a><a href="../../../src/gpu/textureIo.ts.html">textureIo.ts</a><a href="../../../src/gpu/tsl.ts.html">tsl.ts</a></details><details><summary>render</summary><a href="../../../src/render/SplatCollection.ts.html">SplatCollection.ts</a><a href="../../../src/render/SplatProjection.ts.html">SplatProjection.ts</a><a href="../../../src/render/SplatProjectionProgram.ts.html">SplatProjectionProgram.ts</a><a href="../../../src/render/SplatProjector.ts.html">SplatProjector.ts</a><a href="../../../src/render/SplatRenderer.ts.html">SplatRenderer.ts</a><a href="../../../src/render/SplatView.ts.html">SplatView.ts</a><a href="../../../src/render/index.ts.html">index.ts</a><a href="../../../src/render/projection.tsl.ts.html">projection.tsl.ts</a><a href="../../../src/render/projections.tsl.ts.html">projections.tsl.ts</a><a href="../../../src/render/splatCamera.ts.html">splatCamera.ts</a><a href="../../../src/render/splatDraw.ts.html">splatDraw.ts</a><a href="../../../src/render/splatParams.ts.html">splatParams.ts</a><a href="../../../src/render/splatTransform.tsl.ts.html">splatTransform.tsl.ts</a><a href="../../../src/render/viewIndex.ts.html">viewIndex.ts</a></details><details><summary>wgpu</summary><a href="../../../src/wgpu/WgpuArrayStore.ts.html">WgpuArrayStore.ts</a><a href="../../../src/wgpu/WgpuArrayWriter.ts.html">WgpuArrayWriter.ts</a><a href="../../../src/wgpu/WgpuBuffer.ts.html">WgpuBuffer.ts</a><a href="../../../src/wgpu/WgpuCompact.ts.html">WgpuCompact.ts</a><a href="../../../src/wgpu/WgpuCompute.ts.html">WgpuCompute.ts</a><a href="../../../src/wgpu/WgpuRadixSort.ts.html">WgpuRadixSort.ts</a><a href="../../../src/wgpu/WgpuSplatSorter.ts.html">WgpuSplatSorter.ts</a><a href="../../../src/wgpu/index.ts.html">index.ts</a><a href="../../../src/wgpu/workgroupScan.ts.html">workgroupScan.ts</a></details><details><summary>worker</summary><a href="../../../src/worker/WorkerPool.ts.html">WorkerPool.ts</a><a href="../../../src/worker/coreModule.ts.html">coreModule.ts</a><a href="../../../src/worker/coreWorker.ts.html">coreWorker.ts</a><a href="../../../src/worker/index.ts.html">index.ts</a><a href="../../../src/worker/modules.d.ts.html">modules.d.ts</a><a href="../../../src/worker/splatFiles.ts.html">splatFiles.ts</a><a href="../../../src/worker/splatSort.ts.html">splatSort.ts</a></details><a href="../../../src/index.ts.html">index.ts</a></details><details><summary>test</summary><details><summary>browser</summary><details><summary>controls</summary><a href="../../../test/browser/controls/CameraControls.test.ts.html">CameraControls.test.ts</a></details><details><summary>visual</summary><a href="../../../test/browser/visual/global-setup.ts.html">global-setup.ts</a></details></details><details><summary>e2e</summary><a href="../../../test/e2e/examples.spec.ts.html">examples.spec.ts</a></details></details>
+</nav>
+<main class="doc">
+<h1>kept.ts</h1>
+<p class="path">examples/projection-primer/remixes/kept.ts · <a href="kept.ts">raw</a> · <a href="../index.html">open the example</a> · <a href="../../index.html">all examples</a> · <a href="../../../index.html">site home</a></p>
+<p class="outline">Exports: <a href="#L69">KEPT</a></p>
+<div class="code"><pre class="gutter"><a id="L1" href="#L1">1</a>
+<a id="L2" href="#L2">2</a>
+<a id="L3" href="#L3">3</a>
+<a id="L4" href="#L4">4</a>
+<a id="L5" href="#L5">5</a>
+<a id="L6" href="#L6">6</a>
+<a id="L7" href="#L7">7</a>
+<a id="L8" href="#L8">8</a>
+<a id="L9" href="#L9">9</a>
+<a id="L10" href="#L10">10</a>
+<a id="L11" href="#L11">11</a>
+<a id="L12" href="#L12">12</a>
+<a id="L13" href="#L13">13</a>
+<a id="L14" href="#L14">14</a>
+<a id="L15" href="#L15">15</a>
+<a id="L16" href="#L16">16</a>
+<a id="L17" href="#L17">17</a>
+<a id="L18" href="#L18">18</a>
+<a id="L19" href="#L19">19</a>
+<a id="L20" href="#L20">20</a>
+<a id="L21" href="#L21">21</a>
+<a id="L22" href="#L22">22</a>
+<a id="L23" href="#L23">23</a>
+<a id="L24" href="#L24">24</a>
+<a id="L25" href="#L25">25</a>
+<a id="L26" href="#L26">26</a>
+<a id="L27" href="#L27">27</a>
+<a id="L28" href="#L28">28</a>
+<a id="L29" href="#L29">29</a>
+<a id="L30" href="#L30">30</a>
+<a id="L31" href="#L31">31</a>
+<a id="L32" href="#L32">32</a>
+<a id="L33" href="#L33">33</a>
+<a id="L34" href="#L34">34</a>
+<a id="L35" href="#L35">35</a>
+<a id="L36" href="#L36">36</a>
+<a id="L37" href="#L37">37</a>
+<a id="L38" href="#L38">38</a>
+<a id="L39" href="#L39">39</a>
+<a id="L40" href="#L40">40</a>
+<a id="L41" href="#L41">41</a>
+<a id="L42" href="#L42">42</a>
+<a id="L43" href="#L43">43</a>
+<a id="L44" href="#L44">44</a>
+<a id="L45" href="#L45">45</a>
+<a id="L46" href="#L46">46</a>
+<a id="L47" href="#L47">47</a>
+<a id="L48" href="#L48">48</a>
+<a id="L49" href="#L49">49</a>
+<a id="L50" href="#L50">50</a>
+<a id="L51" href="#L51">51</a>
+<a id="L52" href="#L52">52</a>
+<a id="L53" href="#L53">53</a>
+<a id="L54" href="#L54">54</a>
+<a id="L55" href="#L55">55</a>
+<a id="L56" href="#L56">56</a>
+<a id="L57" href="#L57">57</a>
+<a id="L58" href="#L58">58</a>
+<a id="L59" href="#L59">59</a>
+<a id="L60" href="#L60">60</a>
+<a id="L61" href="#L61">61</a>
+<a id="L62" href="#L62">62</a>
+<a id="L63" href="#L63">63</a>
+<a id="L64" href="#L64">64</a>
+<a id="L65" href="#L65">65</a>
+<a id="L66" href="#L66">66</a>
+<a id="L67" href="#L67">67</a>
+<a id="L68" href="#L68">68</a>
+<a id="L69" href="#L69">69</a>
+<a id="L70" href="#L70">70</a>
+<a id="L71" href="#L71">71</a>
+<a id="L72" href="#L72">72</a>
+<a id="L73" href="#L73">73</a>
+<a id="L74" href="#L74">74</a>
+<a id="L75" href="#L75">75</a>
+<a id="L76" href="#L76">76</a>
+<a id="L77" href="#L77">77</a>
+<a id="L78" href="#L78">78</a>
+<a id="L79" href="#L79">79</a>
+<a id="L80" href="#L80">80</a>
+<a id="L81" href="#L81">81</a>
+<a id="L82" href="#L82">82</a>
+<a id="L83" href="#L83">83</a>
+<a id="L84" href="#L84">84</a>
+<a id="L85" href="#L85">85</a>
+<a id="L86" href="#L86">86</a>
+<a id="L87" href="#L87">87</a>
+<a id="L88" href="#L88">88</a>
+<a id="L89" href="#L89">89</a>
+<a id="L90" href="#L90">90</a>
+<a id="L91" href="#L91">91</a>
+<a id="L92" href="#L92">92</a>
+<a id="L93" href="#L93">93</a>
+<a id="L94" href="#L94">94</a>
+<a id="L95" href="#L95">95</a>
+<a id="L96" href="#L96">96</a>
+<a id="L97" href="#L97">97</a>
+<a id="L98" href="#L98">98</a>
+<a id="L99" href="#L99">99</a>
+<a id="L100" href="#L100">100</a>
+<a id="L101" href="#L101">101</a>
+<a id="L102" href="#L102">102</a>
+<a id="L103" href="#L103">103</a>
+<a id="L104" href="#L104">104</a>
+<a id="L105" href="#L105">105</a>
+<a id="L106" href="#L106">106</a>
+<a id="L107" href="#L107">107</a>
+<a id="L108" href="#L108">108</a>
+<a id="L109" href="#L109">109</a>
+<a id="L110" href="#L110">110</a>
+<a id="L111" href="#L111">111</a>
+<a id="L112" href="#L112">112</a>
+<a id="L113" href="#L113">113</a>
+<a id="L114" href="#L114">114</a>
+<a id="L115" href="#L115">115</a>
+<a id="L116" href="#L116">116</a>
+<a id="L117" href="#L117">117</a>
+<a id="L118" href="#L118">118</a>
+<a id="L119" href="#L119">119</a>
+<a id="L120" href="#L120">120</a>
+<a id="L121" href="#L121">121</a>
+<a id="L122" href="#L122">122</a>
+<a id="L123" href="#L123">123</a>
+<a id="L124" href="#L124">124</a>
+<a id="L125" href="#L125">125</a>
+<a id="L126" href="#L126">126</a>
+<a id="L127" href="#L127">127</a>
+<a id="L128" href="#L128">128</a>
+<a id="L129" href="#L129">129</a>
+<a id="L130" href="#L130">130</a>
+<a id="L131" href="#L131">131</a>
+<a id="L132" href="#L132">132</a>
+<a id="L133" href="#L133">133</a>
+<a id="L134" href="#L134">134</a>
+<a id="L135" href="#L135">135</a>
+<a id="L136" href="#L136">136</a>
+<a id="L137" href="#L137">137</a>
+<a id="L138" href="#L138">138</a>
+<a id="L139" href="#L139">139</a>
+<a id="L140" href="#L140">140</a>
+<a id="L141" href="#L141">141</a>
+<a id="L142" href="#L142">142</a>
+<a id="L143" href="#L143">143</a>
+<a id="L144" href="#L144">144</a>
+<a id="L145" href="#L145">145</a>
+<a id="L146" href="#L146">146</a>
+<a id="L147" href="#L147">147</a>
+<a id="L148" href="#L148">148</a>
+<a id="L149" href="#L149">149</a>
+<a id="L150" href="#L150">150</a>
+<a id="L151" href="#L151">151</a>
+<a id="L152" href="#L152">152</a>
+<a id="L153" href="#L153">153</a>
+<a id="L154" href="#L154">154</a>
+<a id="L155" href="#L155">155</a>
+<a id="L156" href="#L156">156</a>
+<a id="L157" href="#L157">157</a>
+<a id="L158" href="#L158">158</a>
+<a id="L159" href="#L159">159</a>
+<a id="L160" href="#L160">160</a>
+<a id="L161" href="#L161">161</a>
+<a id="L162" href="#L162">162</a>
+<a id="L163" href="#L163">163</a>
+<a id="L164" href="#L164">164</a>
+<a id="L165" href="#L165">165</a>
+<a id="L166" href="#L166">166</a>
+<a id="L167" href="#L167">167</a>
+<a id="L168" href="#L168">168</a>
+<a id="L169" href="#L169">169</a>
+<a id="L170" href="#L170">170</a>
+<a id="L171" href="#L171">171</a>
+<a id="L172" href="#L172">172</a>
+<a id="L173" href="#L173">173</a>
+<a id="L174" href="#L174">174</a>
+<a id="L175" href="#L175">175</a>
+<a id="L176" href="#L176">176</a>
+<a id="L177" href="#L177">177</a>
+<a id="L178" href="#L178">178</a>
+<a id="L179" href="#L179">179</a>
+<a id="L180" href="#L180">180</a>
+<a id="L181" href="#L181">181</a>
+<a id="L182" href="#L182">182</a>
+<a id="L183" href="#L183">183</a>
+<a id="L184" href="#L184">184</a>
+<a id="L185" href="#L185">185</a>
+<a id="L186" href="#L186">186</a>
+<a id="L187" href="#L187">187</a>
+<a id="L188" href="#L188">188</a>
+<a id="L189" href="#L189">189</a>
+<a id="L190" href="#L190">190</a>
+<a id="L191" href="#L191">191</a>
+<a id="L192" href="#L192">192</a>
+<a id="L193" href="#L193">193</a>
+<a id="L194" href="#L194">194</a>
+<a id="L195" href="#L195">195</a>
+<a id="L196" href="#L196">196</a>
+<a id="L197" href="#L197">197</a>
+<a id="L198" href="#L198">198</a>
+<a id="L199" href="#L199">199</a>
+<a id="L200" href="#L200">200</a>
+<a id="L201" href="#L201">201</a>
+<a id="L202" href="#L202">202</a>
+<a id="L203" href="#L203">203</a>
+<a id="L204" href="#L204">204</a>
+<a id="L205" href="#L205">205</a>
+<a id="L206" href="#L206">206</a>
+<a id="L207" href="#L207">207</a>
+<a id="L208" href="#L208">208</a>
+<a id="L209" href="#L209">209</a>
+<a id="L210" href="#L210">210</a>
+<a id="L211" href="#L211">211</a>
+<a id="L212" href="#L212">212</a>
+<a id="L213" href="#L213">213</a>
+<a id="L214" href="#L214">214</a>
+<a id="L215" href="#L215">215</a>
+<a id="L216" href="#L216">216</a>
+<a id="L217" href="#L217">217</a>
+<a id="L218" href="#L218">218</a>
+<a id="L219" href="#L219">219</a>
+<a id="L220" href="#L220">220</a>
+<a id="L221" href="#L221">221</a>
+<a id="L222" href="#L222">222</a>
+<a id="L223" href="#L223">223</a>
+<a id="L224" href="#L224">224</a>
+<a id="L225" href="#L225">225</a>
+<a id="L226" href="#L226">226</a>
+<a id="L227" href="#L227">227</a>
+<a id="L228" href="#L228">228</a>
+<a id="L229" href="#L229">229</a>
+<a id="L230" href="#L230">230</a>
+<a id="L231" href="#L231">231</a>
+<a id="L232" href="#L232">232</a>
+<a id="L233" href="#L233">233</a>
+<a id="L234" href="#L234">234</a>
+<a id="L235" href="#L235">235</a>
+<a id="L236" href="#L236">236</a>
+<a id="L237" href="#L237">237</a>
+<a id="L238" href="#L238">238</a>
+<a id="L239" href="#L239">239</a>
+<a id="L240" href="#L240">240</a>
+<a id="L241" href="#L241">241</a>
+<a id="L242" href="#L242">242</a>
+<a id="L243" href="#L243">243</a>
+<a id="L244" href="#L244">244</a>
+<a id="L245" href="#L245">245</a>
+<a id="L246" href="#L246">246</a>
+<a id="L247" href="#L247">247</a>
+<a id="L248" href="#L248">248</a>
+<a id="L249" href="#L249">249</a>
+<a id="L250" href="#L250">250</a>
+<a id="L251" href="#L251">251</a>
+<a id="L252" href="#L252">252</a>
+<a id="L253" href="#L253">253</a>
+<a id="L254" href="#L254">254</a>
+<a id="L255" href="#L255">255</a>
+<a id="L256" href="#L256">256</a>
+<a id="L257" href="#L257">257</a>
+<a id="L258" href="#L258">258</a>
+<a id="L259" href="#L259">259</a>
+<a id="L260" href="#L260">260</a>
+<a id="L261" href="#L261">261</a>
+<a id="L262" href="#L262">262</a>
+<a id="L263" href="#L263">263</a>
+<a id="L264" href="#L264">264</a>
+<a id="L265" href="#L265">265</a>
+<a id="L266" href="#L266">266</a>
+<a id="L267" href="#L267">267</a>
+<a id="L268" href="#L268">268</a>
+<a id="L269" href="#L269">269</a>
+<a id="L270" href="#L270">270</a>
+<a id="L271" href="#L271">271</a>
+<a id="L272" href="#L272">272</a>
+<a id="L273" href="#L273">273</a>
+<a id="L274" href="#L274">274</a>
+<a id="L275" href="#L275">275</a>
+<a id="L276" href="#L276">276</a>
+<a id="L277" href="#L277">277</a>
+<a id="L278" href="#L278">278</a>
+<a id="L279" href="#L279">279</a>
+<a id="L280" href="#L280">280</a>
+<a id="L281" href="#L281">281</a>
+<a id="L282" href="#L282">282</a>
+<a id="L283" href="#L283">283</a>
+<a id="L284" href="#L284">284</a>
+<a id="L285" href="#L285">285</a>
+<a id="L286" href="#L286">286</a>
+<a id="L287" href="#L287">287</a>
+<a id="L288" href="#L288">288</a>
+<a id="L289" href="#L289">289</a>
+<a id="L290" href="#L290">290</a>
+<a id="L291" href="#L291">291</a>
+<a id="L292" href="#L292">292</a>
+<a id="L293" href="#L293">293</a>
+<a id="L294" href="#L294">294</a>
+<a id="L295" href="#L295">295</a>
+<a id="L296" href="#L296">296</a>
+<a id="L297" href="#L297">297</a>
+<a id="L298" href="#L298">298</a>
+<a id="L299" href="#L299">299</a>
+<a id="L300" href="#L300">300</a>
+<a id="L301" href="#L301">301</a>
+<a id="L302" href="#L302">302</a>
+<a id="L303" href="#L303">303</a>
+<a id="L304" href="#L304">304</a>
+<a id="L305" href="#L305">305</a>
+<a id="L306" href="#L306">306</a>
+<a id="L307" href="#L307">307</a>
+<a id="L308" href="#L308">308</a>
+<a id="L309" href="#L309">309</a>
+<a id="L310" href="#L310">310</a>
+<a id="L311" href="#L311">311</a>
+<a id="L312" href="#L312">312</a>
+<a id="L313" href="#L313">313</a>
+<a id="L314" href="#L314">314</a>
+<a id="L315" href="#L315">315</a>
+<a id="L316" href="#L316">316</a>
+<a id="L317" href="#L317">317</a>
+<a id="L318" href="#L318">318</a>
+<a id="L319" href="#L319">319</a>
+<a id="L320" href="#L320">320</a>
+<a id="L321" href="#L321">321</a>
+<a id="L322" href="#L322">322</a>
+<a id="L323" href="#L323">323</a>
+<a id="L324" href="#L324">324</a>
+<a id="L325" href="#L325">325</a>
+<a id="L326" href="#L326">326</a>
+<a id="L327" href="#L327">327</a>
+<a id="L328" href="#L328">328</a>
+<a id="L329" href="#L329">329</a>
+<a id="L330" href="#L330">330</a>
+<a id="L331" href="#L331">331</a>
+<a id="L332" href="#L332">332</a>
+<a id="L333" href="#L333">333</a>
+<a id="L334" href="#L334">334</a>
+<a id="L335" href="#L335">335</a>
+<a id="L336" href="#L336">336</a>
+<a id="L337" href="#L337">337</a>
+<a id="L338" href="#L338">338</a>
+<a id="L339" href="#L339">339</a>
+<a id="L340" href="#L340">340</a>
+<a id="L341" href="#L341">341</a>
+<a id="L342" href="#L342">342</a>
+<a id="L343" href="#L343">343</a>
+<a id="L344" href="#L344">344</a>
+<a id="L345" href="#L345">345</a>
+<a id="L346" href="#L346">346</a>
+<a id="L347" href="#L347">347</a>
+<a id="L348" href="#L348">348</a>
+<a id="L349" href="#L349">349</a>
+<a id="L350" href="#L350">350</a>
+<a id="L351" href="#L351">351</a>
+<a id="L352" href="#L352">352</a>
+<a id="L353" href="#L353">353</a>
+<a id="L354" href="#L354">354</a>
+<a id="L355" href="#L355">355</a>
+<a id="L356" href="#L356">356</a>
+<a id="L357" href="#L357">357</a>
+<a id="L358" href="#L358">358</a>
+<a id="L359" href="#L359">359</a>
+<a id="L360" href="#L360">360</a>
+<a id="L361" href="#L361">361</a>
+<a id="L362" href="#L362">362</a>
+<a id="L363" href="#L363">363</a>
+<a id="L364" href="#L364">364</a>
+<a id="L365" href="#L365">365</a>
+<a id="L366" href="#L366">366</a>
+<a id="L367" href="#L367">367</a>
+<a id="L368" href="#L368">368</a>
+<a id="L369" href="#L369">369</a>
+<a id="L370" href="#L370">370</a>
+<a id="L371" href="#L371">371</a>
+<a id="L372" href="#L372">372</a>
+<a id="L373" href="#L373">373</a>
+<a id="L374" href="#L374">374</a>
+<a id="L375" href="#L375">375</a>
+<a id="L376" href="#L376">376</a>
+<a id="L377" href="#L377">377</a>
+<a id="L378" href="#L378">378</a>
+<a id="L379" href="#L379">379</a>
+<a id="L380" href="#L380">380</a>
+<a id="L381" href="#L381">381</a>
+<a id="L382" href="#L382">382</a>
+<a id="L383" href="#L383">383</a>
+<a id="L384" href="#L384">384</a>
+<a id="L385" href="#L385">385</a>
+<a id="L386" href="#L386">386</a>
+<a id="L387" href="#L387">387</a>
+<a id="L388" href="#L388">388</a>
+<a id="L389" href="#L389">389</a>
+<a id="L390" href="#L390">390</a>
+<a id="L391" href="#L391">391</a>
+<a id="L392" href="#L392">392</a>
+<a id="L393" href="#L393">393</a>
+<a id="L394" href="#L394">394</a>
+<a id="L395" href="#L395">395</a>
+<a id="L396" href="#L396">396</a>
+<a id="L397" href="#L397">397</a>
+<a id="L398" href="#L398">398</a>
+<a id="L399" href="#L399">399</a>
+<a id="L400" href="#L400">400</a>
+<a id="L401" href="#L401">401</a>
+<a id="L402" href="#L402">402</a>
+<a id="L403" href="#L403">403</a>
+<a id="L404" href="#L404">404</a>
+<a id="L405" href="#L405">405</a>
+<a id="L406" href="#L406">406</a>
+<a id="L407" href="#L407">407</a>
+<a id="L408" href="#L408">408</a>
+<a id="L409" href="#L409">409</a>
+<a id="L410" href="#L410">410</a>
+<a id="L411" href="#L411">411</a>
+<a id="L412" href="#L412">412</a>
+<a id="L413" href="#L413">413</a>
+<a id="L414" href="#L414">414</a>
+<a id="L415" href="#L415">415</a>
+<a id="L416" href="#L416">416</a>
+<a id="L417" href="#L417">417</a>
+<a id="L418" href="#L418">418</a>
+<a id="L419" href="#L419">419</a>
+<a id="L420" href="#L420">420</a>
+<a id="L421" href="#L421">421</a>
+<a id="L422" href="#L422">422</a>
+<a id="L423" href="#L423">423</a>
+<a id="L424" href="#L424">424</a>
+<a id="L425" href="#L425">425</a>
+<a id="L426" href="#L426">426</a>
+<a id="L427" href="#L427">427</a>
+<a id="L428" href="#L428">428</a>
+<a id="L429" href="#L429">429</a>
+<a id="L430" href="#L430">430</a>
+<a id="L431" href="#L431">431</a>
+<a id="L432" href="#L432">432</a>
+<a id="L433" href="#L433">433</a>
+<a id="L434" href="#L434">434</a>
+<a id="L435" href="#L435">435</a>
+<a id="L436" href="#L436">436</a>
+<a id="L437" href="#L437">437</a>
+<a id="L438" href="#L438">438</a>
+<a id="L439" href="#L439">439</a>
+<a id="L440" href="#L440">440</a>
+<a id="L441" href="#L441">441</a>
+<a id="L442" href="#L442">442</a>
+<a id="L443" href="#L443">443</a>
+<a id="L444" href="#L444">444</a>
+<a id="L445" href="#L445">445</a>
+<a id="L446" href="#L446">446</a>
+<a id="L447" href="#L447">447</a>
+<a id="L448" href="#L448">448</a>
+<a id="L449" href="#L449">449</a>
+<a id="L450" href="#L450">450</a>
+<a id="L451" href="#L451">451</a>
+<a id="L452" href="#L452">452</a>
+<a id="L453" href="#L453">453</a>
+<a id="L454" href="#L454">454</a>
+<a id="L455" href="#L455">455</a>
+<a id="L456" href="#L456">456</a>
+<a id="L457" href="#L457">457</a>
+<a id="L458" href="#L458">458</a>
+<a id="L459" href="#L459">459</a>
+<a id="L460" href="#L460">460</a>
+<a id="L461" href="#L461">461</a>
+<a id="L462" href="#L462">462</a>
+<a id="L463" href="#L463">463</a>
+<a id="L464" href="#L464">464</a>
+<a id="L465" href="#L465">465</a>
+<a id="L466" href="#L466">466</a>
+<a id="L467" href="#L467">467</a>
+<a id="L468" href="#L468">468</a>
+<a id="L469" href="#L469">469</a>
+<a id="L470" href="#L470">470</a>
+<a id="L471" href="#L471">471</a>
+<a id="L472" href="#L472">472</a>
+<a id="L473" href="#L473">473</a>
+<a id="L474" href="#L474">474</a>
+<a id="L475" href="#L475">475</a>
+<a id="L476" href="#L476">476</a>
+<a id="L477" href="#L477">477</a>
+<a id="L478" href="#L478">478</a>
+<a id="L479" href="#L479">479</a>
+<a id="L480" href="#L480">480</a>
+<a id="L481" href="#L481">481</a>
+<a id="L482" href="#L482">482</a>
+<a id="L483" href="#L483">483</a>
+<a id="L484" href="#L484">484</a>
+<a id="L485" href="#L485">485</a>
+<a id="L486" href="#L486">486</a>
+<a id="L487" href="#L487">487</a>
+<a id="L488" href="#L488">488</a>
+<a id="L489" href="#L489">489</a>
+<a id="L490" href="#L490">490</a>
+<a id="L491" href="#L491">491</a>
+<a id="L492" href="#L492">492</a>
+<a id="L493" href="#L493">493</a>
+<a id="L494" href="#L494">494</a>
+<a id="L495" href="#L495">495</a>
+<a id="L496" href="#L496">496</a>
+<a id="L497" href="#L497">497</a>
+<a id="L498" href="#L498">498</a>
+<a id="L499" href="#L499">499</a>
+<a id="L500" href="#L500">500</a>
+<a id="L501" href="#L501">501</a>
+<a id="L502" href="#L502">502</a>
+<a id="L503" href="#L503">503</a>
+<a id="L504" href="#L504">504</a>
+<a id="L505" href="#L505">505</a>
+<a id="L506" href="#L506">506</a>
+<a id="L507" href="#L507">507</a>
+<a id="L508" href="#L508">508</a>
+<a id="L509" href="#L509">509</a>
+<a id="L510" href="#L510">510</a>
+<a id="L511" href="#L511">511</a>
+<a id="L512" href="#L512">512</a>
+<a id="L513" href="#L513">513</a>
+<a id="L514" href="#L514">514</a>
+<a id="L515" href="#L515">515</a>
+<a id="L516" href="#L516">516</a>
+<a id="L517" href="#L517">517</a>
+<a id="L518" href="#L518">518</a>
+<a id="L519" href="#L519">519</a>
+<a id="L520" href="#L520">520</a>
+<a id="L521" href="#L521">521</a>
+<a id="L522" href="#L522">522</a>
+<a id="L523" href="#L523">523</a>
+<a id="L524" href="#L524">524</a>
+<a id="L525" href="#L525">525</a>
+<a id="L526" href="#L526">526</a>
+<a id="L527" href="#L527">527</a>
+<a id="L528" href="#L528">528</a>
+<a id="L529" href="#L529">529</a>
+<a id="L530" href="#L530">530</a>
+<a id="L531" href="#L531">531</a>
+<a id="L532" href="#L532">532</a>
+<a id="L533" href="#L533">533</a>
+<a id="L534" href="#L534">534</a>
+<a id="L535" href="#L535">535</a>
+<a id="L536" href="#L536">536</a>
+<a id="L537" href="#L537">537</a>
+<a id="L538" href="#L538">538</a>
+<a id="L539" href="#L539">539</a>
+<a id="L540" href="#L540">540</a>
+<a id="L541" href="#L541">541</a>
+<a id="L542" href="#L542">542</a>
+<a id="L543" href="#L543">543</a>
+<a id="L544" href="#L544">544</a>
+<a id="L545" href="#L545">545</a>
+<a id="L546" href="#L546">546</a>
+<a id="L547" href="#L547">547</a>
+<a id="L548" href="#L548">548</a>
+<a id="L549" href="#L549">549</a>
+<a id="L550" href="#L550">550</a>
+<a id="L551" href="#L551">551</a>
+<a id="L552" href="#L552">552</a>
+<a id="L553" href="#L553">553</a>
+<a id="L554" href="#L554">554</a>
+<a id="L555" href="#L555">555</a>
+<a id="L556" href="#L556">556</a>
+<a id="L557" href="#L557">557</a>
+<a id="L558" href="#L558">558</a>
+<a id="L559" href="#L559">559</a>
+<a id="L560" href="#L560">560</a>
+<a id="L561" href="#L561">561</a>
+<a id="L562" href="#L562">562</a>
+<a id="L563" href="#L563">563</a>
+<a id="L564" href="#L564">564</a>
+<a id="L565" href="#L565">565</a>
+<a id="L566" href="#L566">566</a>
+<a id="L567" href="#L567">567</a>
+<a id="L568" href="#L568">568</a>
+<a id="L569" href="#L569">569</a>
+<a id="L570" href="#L570">570</a>
+<a id="L571" href="#L571">571</a>
+<a id="L572" href="#L572">572</a>
+<a id="L573" href="#L573">573</a>
+<a id="L574" href="#L574">574</a>
+<a id="L575" href="#L575">575</a>
+<a id="L576" href="#L576">576</a>
+<a id="L577" href="#L577">577</a>
+<a id="L578" href="#L578">578</a>
+<a id="L579" href="#L579">579</a>
+<a id="L580" href="#L580">580</a>
+<a id="L581" href="#L581">581</a>
+<a id="L582" href="#L582">582</a>
+<a id="L583" href="#L583">583</a>
+<a id="L584" href="#L584">584</a>
+<a id="L585" href="#L585">585</a>
+<a id="L586" href="#L586">586</a>
+<a id="L587" href="#L587">587</a>
+<a id="L588" href="#L588">588</a>
+<a id="L589" href="#L589">589</a>
+<a id="L590" href="#L590">590</a>
+<a id="L591" href="#L591">591</a>
+<a id="L592" href="#L592">592</a>
+<a id="L593" href="#L593">593</a>
+<a id="L594" href="#L594">594</a>
+<a id="L595" href="#L595">595</a>
+<a id="L596" href="#L596">596</a>
+<a id="L597" href="#L597">597</a>
+<a id="L598" href="#L598">598</a>
+<a id="L599" href="#L599">599</a>
+<a id="L600" href="#L600">600</a>
+<a id="L601" href="#L601">601</a>
+<a id="L602" href="#L602">602</a>
+<a id="L603" href="#L603">603</a>
+<a id="L604" href="#L604">604</a>
+<a id="L605" href="#L605">605</a>
+<a id="L606" href="#L606">606</a>
+<a id="L607" href="#L607">607</a>
+<a id="L608" href="#L608">608</a>
+<a id="L609" href="#L609">609</a>
+<a id="L610" href="#L610">610</a>
+<a id="L611" href="#L611">611</a>
+<a id="L612" href="#L612">612</a>
+<a id="L613" href="#L613">613</a>
+<a id="L614" href="#L614">614</a>
+<a id="L615" href="#L615">615</a>
+<a id="L616" href="#L616">616</a>
+<a id="L617" href="#L617">617</a>
+<a id="L618" href="#L618">618</a>
+<a id="L619" href="#L619">619</a>
+<a id="L620" href="#L620">620</a>
+<a id="L621" href="#L621">621</a>
+<a id="L622" href="#L622">622</a>
+<a id="L623" href="#L623">623</a>
+<a id="L624" href="#L624">624</a>
+<a id="L625" href="#L625">625</a>
+<a id="L626" href="#L626">626</a>
+<a id="L627" href="#L627">627</a>
+<a id="L628" href="#L628">628</a>
+<a id="L629" href="#L629">629</a>
+<a id="L630" href="#L630">630</a>
+<a id="L631" href="#L631">631</a>
+<a id="L632" href="#L632">632</a>
+<a id="L633" href="#L633">633</a>
+<a id="L634" href="#L634">634</a>
+<a id="L635" href="#L635">635</a>
+<a id="L636" href="#L636">636</a>
+<a id="L637" href="#L637">637</a>
+<a id="L638" href="#L638">638</a>
+<a id="L639" href="#L639">639</a>
+<a id="L640" href="#L640">640</a>
+<a id="L641" href="#L641">641</a>
+<a id="L642" href="#L642">642</a>
+<a id="L643" href="#L643">643</a>
+<a id="L644" href="#L644">644</a>
+<a id="L645" href="#L645">645</a>
+<a id="L646" href="#L646">646</a>
+<a id="L647" href="#L647">647</a>
+<a id="L648" href="#L648">648</a>
+<a id="L649" href="#L649">649</a>
+<a id="L650" href="#L650">650</a>
+<a id="L651" href="#L651">651</a>
+<a id="L652" href="#L652">652</a>
+<a id="L653" href="#L653">653</a>
+<a id="L654" href="#L654">654</a>
+<a id="L655" href="#L655">655</a>
+<a id="L656" href="#L656">656</a>
+<a id="L657" href="#L657">657</a>
+<a id="L658" href="#L658">658</a>
+<a id="L659" href="#L659">659</a>
+<a id="L660" href="#L660">660</a>
+<a id="L661" href="#L661">661</a>
+<a id="L662" href="#L662">662</a>
+<a id="L663" href="#L663">663</a>
+<a id="L664" href="#L664">664</a>
+<a id="L665" href="#L665">665</a>
+<a id="L666" href="#L666">666</a>
+<a id="L667" href="#L667">667</a>
+<a id="L668" href="#L668">668</a>
+<a id="L669" href="#L669">669</a>
+<a id="L670" href="#L670">670</a>
+<a id="L671" href="#L671">671</a>
+<a id="L672" href="#L672">672</a>
+<a id="L673" href="#L673">673</a>
+<a id="L674" href="#L674">674</a>
+<a id="L675" href="#L675">675</a>
+<a id="L676" href="#L676">676</a>
+<a id="L677" href="#L677">677</a>
+<a id="L678" href="#L678">678</a>
+<a id="L679" href="#L679">679</a>
+<a id="L680" href="#L680">680</a>
+<a id="L681" href="#L681">681</a>
+<a id="L682" href="#L682">682</a>
+<a id="L683" href="#L683">683</a>
+<a id="L684" href="#L684">684</a>
+<a id="L685" href="#L685">685</a>
+<a id="L686" href="#L686">686</a>
+<a id="L687" href="#L687">687</a>
+<a id="L688" href="#L688">688</a>
+<a id="L689" href="#L689">689</a>
+<a id="L690" href="#L690">690</a>
+<a id="L691" href="#L691">691</a>
+<a id="L692" href="#L692">692</a>
+<a id="L693" href="#L693">693</a>
+<a id="L694" href="#L694">694</a>
+<a id="L695" href="#L695">695</a>
+<a id="L696" href="#L696">696</a>
+<a id="L697" href="#L697">697</a>
+<a id="L698" href="#L698">698</a>
+<a id="L699" href="#L699">699</a>
+<a id="L700" href="#L700">700</a>
+<a id="L701" href="#L701">701</a>
+<a id="L702" href="#L702">702</a>
+<a id="L703" href="#L703">703</a>
+<a id="L704" href="#L704">704</a>
+<a id="L705" href="#L705">705</a>
+<a id="L706" href="#L706">706</a>
+<a id="L707" href="#L707">707</a>
+<a id="L708" href="#L708">708</a>
+<a id="L709" href="#L709">709</a>
+<a id="L710" href="#L710">710</a>
+<a id="L711" href="#L711">711</a>
+<a id="L712" href="#L712">712</a>
+<a id="L713" href="#L713">713</a>
+<a id="L714" href="#L714">714</a>
+<a id="L715" href="#L715">715</a>
+<a id="L716" href="#L716">716</a>
+<a id="L717" href="#L717">717</a>
+<a id="L718" href="#L718">718</a>
+<a id="L719" href="#L719">719</a>
+<a id="L720" href="#L720">720</a>
+<a id="L721" href="#L721">721</a>
+<a id="L722" href="#L722">722</a>
+<a id="L723" href="#L723">723</a>
+<a id="L724" href="#L724">724</a>
+<a id="L725" href="#L725">725</a>
+<a id="L726" href="#L726">726</a>
+<a id="L727" href="#L727">727</a>
+<a id="L728" href="#L728">728</a>
+<a id="L729" href="#L729">729</a>
+<a id="L730" href="#L730">730</a>
+<a id="L731" href="#L731">731</a>
+<a id="L732" href="#L732">732</a>
+<a id="L733" href="#L733">733</a>
+<a id="L734" href="#L734">734</a>
+<a id="L735" href="#L735">735</a>
+<a id="L736" href="#L736">736</a>
+<a id="L737" href="#L737">737</a>
+<a id="L738" href="#L738">738</a>
+<a id="L739" href="#L739">739</a>
+<a id="L740" href="#L740">740</a>
+<a id="L741" href="#L741">741</a>
+<a id="L742" href="#L742">742</a>
+<a id="L743" href="#L743">743</a>
+<a id="L744" href="#L744">744</a>
+<a id="L745" href="#L745">745</a>
+<a id="L746" href="#L746">746</a>
+<a id="L747" href="#L747">747</a>
+<a id="L748" href="#L748">748</a>
+<a id="L749" href="#L749">749</a>
+<a id="L750" href="#L750">750</a>
+<a id="L751" href="#L751">751</a>
+<a id="L752" href="#L752">752</a>
+<a id="L753" href="#L753">753</a>
+<a id="L754" href="#L754">754</a>
+<a id="L755" href="#L755">755</a>
+<a id="L756" href="#L756">756</a>
+<a id="L757" href="#L757">757</a>
+<a id="L758" href="#L758">758</a>
+<a id="L759" href="#L759">759</a>
+<a id="L760" href="#L760">760</a>
+<a id="L761" href="#L761">761</a>
+<a id="L762" href="#L762">762</a>
+<a id="L763" href="#L763">763</a>
+<a id="L764" href="#L764">764</a>
+<a id="L765" href="#L765">765</a>
+<a id="L766" href="#L766">766</a>
+<a id="L767" href="#L767">767</a>
+<a id="L768" href="#L768">768</a>
+<a id="L769" href="#L769">769</a>
+<a id="L770" href="#L770">770</a>
+<a id="L771" href="#L771">771</a>
+<a id="L772" href="#L772">772</a>
+<a id="L773" href="#L773">773</a>
+<a id="L774" href="#L774">774</a>
+<a id="L775" href="#L775">775</a>
+<a id="L776" href="#L776">776</a>
+<a id="L777" href="#L777">777</a>
+<a id="L778" href="#L778">778</a>
+<a id="L779" href="#L779">779</a>
+<a id="L780" href="#L780">780</a>
+<a id="L781" href="#L781">781</a>
+<a id="L782" href="#L782">782</a>
+<a id="L783" href="#L783">783</a>
+<a id="L784" href="#L784">784</a>
+<a id="L785" href="#L785">785</a>
+<a id="L786" href="#L786">786</a>
+<a id="L787" href="#L787">787</a>
+<a id="L788" href="#L788">788</a>
+<a id="L789" href="#L789">789</a>
+<a id="L790" href="#L790">790</a>
+<a id="L791" href="#L791">791</a>
+<a id="L792" href="#L792">792</a>
+<a id="L793" href="#L793">793</a>
+<a id="L794" href="#L794">794</a>
+<a id="L795" href="#L795">795</a>
+<a id="L796" href="#L796">796</a>
+<a id="L797" href="#L797">797</a>
+<a id="L798" href="#L798">798</a>
+<a id="L799" href="#L799">799</a>
+<a id="L800" href="#L800">800</a>
+<a id="L801" href="#L801">801</a>
+<a id="L802" href="#L802">802</a>
+<a id="L803" href="#L803">803</a>
+<a id="L804" href="#L804">804</a>
+<a id="L805" href="#L805">805</a>
+<a id="L806" href="#L806">806</a>
+<a id="L807" href="#L807">807</a>
+<a id="L808" href="#L808">808</a>
+<a id="L809" href="#L809">809</a>
+<a id="L810" href="#L810">810</a>
+<a id="L811" href="#L811">811</a>
+<a id="L812" href="#L812">812</a>
+<a id="L813" href="#L813">813</a>
+<a id="L814" href="#L814">814</a>
+<a id="L815" href="#L815">815</a>
+<a id="L816" href="#L816">816</a>
+<a id="L817" href="#L817">817</a>
+<a id="L818" href="#L818">818</a>
+<a id="L819" href="#L819">819</a>
+<a id="L820" href="#L820">820</a>
+<a id="L821" href="#L821">821</a>
+<a id="L822" href="#L822">822</a>
+<a id="L823" href="#L823">823</a>
+<a id="L824" href="#L824">824</a>
+<a id="L825" href="#L825">825</a>
+<a id="L826" href="#L826">826</a>
+<a id="L827" href="#L827">827</a>
+<a id="L828" href="#L828">828</a>
+<a id="L829" href="#L829">829</a>
+<a id="L830" href="#L830">830</a>
+<a id="L831" href="#L831">831</a>
+<a id="L832" href="#L832">832</a>
+<a id="L833" href="#L833">833</a>
+<a id="L834" href="#L834">834</a>
+<a id="L835" href="#L835">835</a>
+<a id="L836" href="#L836">836</a>
+<a id="L837" href="#L837">837</a>
+<a id="L838" href="#L838">838</a>
+<a id="L839" href="#L839">839</a>
+<a id="L840" href="#L840">840</a>
+<a id="L841" href="#L841">841</a>
+<a id="L842" href="#L842">842</a>
+<a id="L843" href="#L843">843</a>
+<a id="L844" href="#L844">844</a>
+<a id="L845" href="#L845">845</a>
+<a id="L846" href="#L846">846</a>
+<a id="L847" href="#L847">847</a>
+<a id="L848" href="#L848">848</a>
+<a id="L849" href="#L849">849</a>
+<a id="L850" href="#L850">850</a>
+<a id="L851" href="#L851">851</a>
+<a id="L852" href="#L852">852</a>
+<a id="L853" href="#L853">853</a>
+<a id="L854" href="#L854">854</a>
+<a id="L855" href="#L855">855</a>
+<a id="L856" href="#L856">856</a>
+<a id="L857" href="#L857">857</a>
+<a id="L858" href="#L858">858</a>
+<a id="L859" href="#L859">859</a>
+<a id="L860" href="#L860">860</a>
+<a id="L861" href="#L861">861</a>
+<a id="L862" href="#L862">862</a>
+<a id="L863" href="#L863">863</a>
+<a id="L864" href="#L864">864</a>
+<a id="L865" href="#L865">865</a>
+<a id="L866" href="#L866">866</a>
+<a id="L867" href="#L867">867</a>
+<a id="L868" href="#L868">868</a>
+<a id="L869" href="#L869">869</a>
+<a id="L870" href="#L870">870</a>
+<a id="L871" href="#L871">871</a>
+<a id="L872" href="#L872">872</a>
+<a id="L873" href="#L873">873</a>
+<a id="L874" href="#L874">874</a>
+<a id="L875" href="#L875">875</a>
+<a id="L876" href="#L876">876</a>
+<a id="L877" href="#L877">877</a>
+<a id="L878" href="#L878">878</a>
+<a id="L879" href="#L879">879</a>
+<a id="L880" href="#L880">880</a>
+<a id="L881" href="#L881">881</a>
+<a id="L882" href="#L882">882</a>
+<a id="L883" href="#L883">883</a>
+<a id="L884" href="#L884">884</a>
+<a id="L885" href="#L885">885</a>
+<a id="L886" href="#L886">886</a>
+<a id="L887" href="#L887">887</a>
+<a id="L888" href="#L888">888</a>
+<a id="L889" href="#L889">889</a>
+<a id="L890" href="#L890">890</a>
+<a id="L891" href="#L891">891</a>
+<a id="L892" href="#L892">892</a>
+<a id="L893" href="#L893">893</a>
+<a id="L894" href="#L894">894</a>
+<a id="L895" href="#L895">895</a>
+<a id="L896" href="#L896">896</a>
+<a id="L897" href="#L897">897</a>
+<a id="L898" href="#L898">898</a>
+<a id="L899" href="#L899">899</a>
+<a id="L900" href="#L900">900</a>
+<a id="L901" href="#L901">901</a>
+<a id="L902" href="#L902">902</a>
+<a id="L903" href="#L903">903</a>
+<a id="L904" href="#L904">904</a>
+<a id="L905" href="#L905">905</a>
+<a id="L906" href="#L906">906</a>
+<a id="L907" href="#L907">907</a>
+<a id="L908" href="#L908">908</a>
+<a id="L909" href="#L909">909</a>
+<a id="L910" href="#L910">910</a>
+<a id="L911" href="#L911">911</a>
+<a id="L912" href="#L912">912</a>
+<a id="L913" href="#L913">913</a>
+<a id="L914" href="#L914">914</a>
+<a id="L915" href="#L915">915</a>
+<a id="L916" href="#L916">916</a>
+<a id="L917" href="#L917">917</a>
+<a id="L918" href="#L918">918</a>
+<a id="L919" href="#L919">919</a>
+<a id="L920" href="#L920">920</a>
+<a id="L921" href="#L921">921</a>
+<a id="L922" href="#L922">922</a>
+<a id="L923" href="#L923">923</a>
+<a id="L924" href="#L924">924</a>
+<a id="L925" href="#L925">925</a>
+<a id="L926" href="#L926">926</a>
+<a id="L927" href="#L927">927</a>
+<a id="L928" href="#L928">928</a>
+<a id="L929" href="#L929">929</a>
+<a id="L930" href="#L930">930</a>
+<a id="L931" href="#L931">931</a>
+<a id="L932" href="#L932">932</a>
+<a id="L933" href="#L933">933</a>
+<a id="L934" href="#L934">934</a>
+<a id="L935" href="#L935">935</a>
+<a id="L936" href="#L936">936</a>
+<a id="L937" href="#L937">937</a>
+<a id="L938" href="#L938">938</a>
+<a id="L939" href="#L939">939</a>
+<a id="L940" href="#L940">940</a>
+<a id="L941" href="#L941">941</a>
+<a id="L942" href="#L942">942</a>
+<a id="L943" href="#L943">943</a>
+<a id="L944" href="#L944">944</a>
+<a id="L945" href="#L945">945</a>
+<a id="L946" href="#L946">946</a>
+<a id="L947" href="#L947">947</a>
+<a id="L948" href="#L948">948</a>
+<a id="L949" href="#L949">949</a>
+<a id="L950" href="#L950">950</a>
+<a id="L951" href="#L951">951</a>
+<a id="L952" href="#L952">952</a>
+<a id="L953" href="#L953">953</a>
+<a id="L954" href="#L954">954</a>
+<a id="L955" href="#L955">955</a>
+<a id="L956" href="#L956">956</a>
+<a id="L957" href="#L957">957</a>
+<a id="L958" href="#L958">958</a>
+<a id="L959" href="#L959">959</a>
+<a id="L960" href="#L960">960</a>
+<a id="L961" href="#L961">961</a>
+<a id="L962" href="#L962">962</a>
+<a id="L963" href="#L963">963</a>
+<a id="L964" href="#L964">964</a>
+<a id="L965" href="#L965">965</a>
+<a id="L966" href="#L966">966</a>
+<a id="L967" href="#L967">967</a>
+<a id="L968" href="#L968">968</a>
+<a id="L969" href="#L969">969</a>
+<a id="L970" href="#L970">970</a>
+<a id="L971" href="#L971">971</a>
+<a id="L972" href="#L972">972</a>
+<a id="L973" href="#L973">973</a>
+<a id="L974" href="#L974">974</a>
+<a id="L975" href="#L975">975</a>
+<a id="L976" href="#L976">976</a>
+<a id="L977" href="#L977">977</a>
+<a id="L978" href="#L978">978</a>
+<a id="L979" href="#L979">979</a>
+<a id="L980" href="#L980">980</a>
+<a id="L981" href="#L981">981</a>
+<a id="L982" href="#L982">982</a>
+<a id="L983" href="#L983">983</a>
+<a id="L984" href="#L984">984</a>
+<a id="L985" href="#L985">985</a>
+<a id="L986" href="#L986">986</a>
+<a id="L987" href="#L987">987</a>
+<a id="L988" href="#L988">988</a>
+<a id="L989" href="#L989">989</a>
+<a id="L990" href="#L990">990</a>
+<a id="L991" href="#L991">991</a>
+<a id="L992" href="#L992">992</a>
+<a id="L993" href="#L993">993</a>
+<a id="L994" href="#L994">994</a>
+<a id="L995" href="#L995">995</a>
+<a id="L996" href="#L996">996</a>
+<a id="L997" href="#L997">997</a>
+<a id="L998" href="#L998">998</a>
+<a id="L999" href="#L999">999</a>
+<a id="L1000" href="#L1000">1000</a>
+<a id="L1001" href="#L1001">1001</a>
+<a id="L1002" href="#L1002">1002</a>
+<a id="L1003" href="#L1003">1003</a>
+<a id="L1004" href="#L1004">1004</a>
+<a id="L1005" href="#L1005">1005</a>
+<a id="L1006" href="#L1006">1006</a>
+<a id="L1007" href="#L1007">1007</a>
+<a id="L1008" href="#L1008">1008</a>
+<a id="L1009" href="#L1009">1009</a>
+<a id="L1010" href="#L1010">1010</a>
+<a id="L1011" href="#L1011">1011</a>
+<a id="L1012" href="#L1012">1012</a>
+<a id="L1013" href="#L1013">1013</a>
+<a id="L1014" href="#L1014">1014</a>
+<a id="L1015" href="#L1015">1015</a>
+<a id="L1016" href="#L1016">1016</a>
+<a id="L1017" href="#L1017">1017</a>
+<a id="L1018" href="#L1018">1018</a>
+<a id="L1019" href="#L1019">1019</a>
+<a id="L1020" href="#L1020">1020</a>
+<a id="L1021" href="#L1021">1021</a>
+<a id="L1022" href="#L1022">1022</a>
+<a id="L1023" href="#L1023">1023</a>
+<a id="L1024" href="#L1024">1024</a>
+<a id="L1025" href="#L1025">1025</a>
+<a id="L1026" href="#L1026">1026</a>
+<a id="L1027" href="#L1027">1027</a>
+<a id="L1028" href="#L1028">1028</a>
+<a id="L1029" href="#L1029">1029</a>
+<a id="L1030" href="#L1030">1030</a>
+<a id="L1031" href="#L1031">1031</a>
+<a id="L1032" href="#L1032">1032</a>
+<a id="L1033" href="#L1033">1033</a>
+<a id="L1034" href="#L1034">1034</a>
+<a id="L1035" href="#L1035">1035</a>
+<a id="L1036" href="#L1036">1036</a>
+<a id="L1037" href="#L1037">1037</a>
+<a id="L1038" href="#L1038">1038</a>
+<a id="L1039" href="#L1039">1039</a>
+<a id="L1040" href="#L1040">1040</a>
+<a id="L1041" href="#L1041">1041</a>
+<a id="L1042" href="#L1042">1042</a>
+<a id="L1043" href="#L1043">1043</a>
+<a id="L1044" href="#L1044">1044</a>
+<a id="L1045" href="#L1045">1045</a>
+<a id="L1046" href="#L1046">1046</a>
+<a id="L1047" href="#L1047">1047</a>
+<a id="L1048" href="#L1048">1048</a>
+<a id="L1049" href="#L1049">1049</a>
+<a id="L1050" href="#L1050">1050</a>
+<a id="L1051" href="#L1051">1051</a>
+<a id="L1052" href="#L1052">1052</a>
+<a id="L1053" href="#L1053">1053</a>
+<a id="L1054" href="#L1054">1054</a>
+<a id="L1055" href="#L1055">1055</a>
+<a id="L1056" href="#L1056">1056</a>
+<a id="L1057" href="#L1057">1057</a>
+<a id="L1058" href="#L1058">1058</a>
+<a id="L1059" href="#L1059">1059</a>
+<a id="L1060" href="#L1060">1060</a>
+<a id="L1061" href="#L1061">1061</a>
+<a id="L1062" href="#L1062">1062</a>
+<a id="L1063" href="#L1063">1063</a>
+<a id="L1064" href="#L1064">1064</a>
+<a id="L1065" href="#L1065">1065</a>
+<a id="L1066" href="#L1066">1066</a>
+<a id="L1067" href="#L1067">1067</a>
+<a id="L1068" href="#L1068">1068</a>
+<a id="L1069" href="#L1069">1069</a>
+<a id="L1070" href="#L1070">1070</a>
+<a id="L1071" href="#L1071">1071</a>
+<a id="L1072" href="#L1072">1072</a>
+<a id="L1073" href="#L1073">1073</a>
+<a id="L1074" href="#L1074">1074</a>
+<a id="L1075" href="#L1075">1075</a>
+<a id="L1076" href="#L1076">1076</a>
+<a id="L1077" href="#L1077">1077</a>
+<a id="L1078" href="#L1078">1078</a>
+<a id="L1079" href="#L1079">1079</a>
+<a id="L1080" href="#L1080">1080</a>
+<a id="L1081" href="#L1081">1081</a>
+<a id="L1082" href="#L1082">1082</a>
+<a id="L1083" href="#L1083">1083</a>
+<a id="L1084" href="#L1084">1084</a>
+<a id="L1085" href="#L1085">1085</a>
+<a id="L1086" href="#L1086">1086</a>
+<a id="L1087" href="#L1087">1087</a>
+<a id="L1088" href="#L1088">1088</a>
+<a id="L1089" href="#L1089">1089</a>
+<a id="L1090" href="#L1090">1090</a>
+<a id="L1091" href="#L1091">1091</a>
+<a id="L1092" href="#L1092">1092</a>
+<a id="L1093" href="#L1093">1093</a>
+<a id="L1094" href="#L1094">1094</a>
+<a id="L1095" href="#L1095">1095</a>
+<a id="L1096" href="#L1096">1096</a>
+<a id="L1097" href="#L1097">1097</a>
+<a id="L1098" href="#L1098">1098</a>
+<a id="L1099" href="#L1099">1099</a>
+<a id="L1100" href="#L1100">1100</a>
+<a id="L1101" href="#L1101">1101</a>
+<a id="L1102" href="#L1102">1102</a>
+<a id="L1103" href="#L1103">1103</a>
+<a id="L1104" href="#L1104">1104</a>
+<a id="L1105" href="#L1105">1105</a>
+<a id="L1106" href="#L1106">1106</a>
+<a id="L1107" href="#L1107">1107</a>
+<a id="L1108" href="#L1108">1108</a>
+<a id="L1109" href="#L1109">1109</a>
+<a id="L1110" href="#L1110">1110</a>
+<a id="L1111" href="#L1111">1111</a>
+<a id="L1112" href="#L1112">1112</a>
+<a id="L1113" href="#L1113">1113</a>
+<a id="L1114" href="#L1114">1114</a>
+<a id="L1115" href="#L1115">1115</a>
+<a id="L1116" href="#L1116">1116</a>
+<a id="L1117" href="#L1117">1117</a>
+<a id="L1118" href="#L1118">1118</a>
+<a id="L1119" href="#L1119">1119</a>
+<a id="L1120" href="#L1120">1120</a>
+<a id="L1121" href="#L1121">1121</a>
+<a id="L1122" href="#L1122">1122</a>
+<a id="L1123" href="#L1123">1123</a>
+<a id="L1124" href="#L1124">1124</a>
+<a id="L1125" href="#L1125">1125</a>
+<a id="L1126" href="#L1126">1126</a>
+<a id="L1127" href="#L1127">1127</a>
+<a id="L1128" href="#L1128">1128</a>
+<a id="L1129" href="#L1129">1129</a>
+<a id="L1130" href="#L1130">1130</a>
+<a id="L1131" href="#L1131">1131</a>
+<a id="L1132" href="#L1132">1132</a>
+<a id="L1133" href="#L1133">1133</a>
+<a id="L1134" href="#L1134">1134</a>
+<a id="L1135" href="#L1135">1135</a>
+<a id="L1136" href="#L1136">1136</a>
+<a id="L1137" href="#L1137">1137</a>
+<a id="L1138" href="#L1138">1138</a>
+<a id="L1139" href="#L1139">1139</a>
+<a id="L1140" href="#L1140">1140</a>
+<a id="L1141" href="#L1141">1141</a>
+<a id="L1142" href="#L1142">1142</a>
+<a id="L1143" href="#L1143">1143</a>
+<a id="L1144" href="#L1144">1144</a>
+<a id="L1145" href="#L1145">1145</a>
+<a id="L1146" href="#L1146">1146</a>
+<a id="L1147" href="#L1147">1147</a>
+<a id="L1148" href="#L1148">1148</a>
+<a id="L1149" href="#L1149">1149</a>
+<a id="L1150" href="#L1150">1150</a>
+<a id="L1151" href="#L1151">1151</a>
+<a id="L1152" href="#L1152">1152</a>
+<a id="L1153" href="#L1153">1153</a>
+<a id="L1154" href="#L1154">1154</a>
+<a id="L1155" href="#L1155">1155</a>
+<a id="L1156" href="#L1156">1156</a>
+<a id="L1157" href="#L1157">1157</a>
+<a id="L1158" href="#L1158">1158</a>
+<a id="L1159" href="#L1159">1159</a>
+<a id="L1160" href="#L1160">1160</a>
+<a id="L1161" href="#L1161">1161</a>
+<a id="L1162" href="#L1162">1162</a>
+<a id="L1163" href="#L1163">1163</a>
+<a id="L1164" href="#L1164">1164</a>
+<a id="L1165" href="#L1165">1165</a>
+<a id="L1166" href="#L1166">1166</a>
+<a id="L1167" href="#L1167">1167</a>
+<a id="L1168" href="#L1168">1168</a>
+<a id="L1169" href="#L1169">1169</a>
+<a id="L1170" href="#L1170">1170</a>
+<a id="L1171" href="#L1171">1171</a>
+<a id="L1172" href="#L1172">1172</a>
+<a id="L1173" href="#L1173">1173</a>
+<a id="L1174" href="#L1174">1174</a>
+<a id="L1175" href="#L1175">1175</a>
+<a id="L1176" href="#L1176">1176</a>
+<a id="L1177" href="#L1177">1177</a>
+<a id="L1178" href="#L1178">1178</a>
+<a id="L1179" href="#L1179">1179</a>
+<a id="L1180" href="#L1180">1180</a>
+<a id="L1181" href="#L1181">1181</a>
+<a id="L1182" href="#L1182">1182</a>
+<a id="L1183" href="#L1183">1183</a>
+<a id="L1184" href="#L1184">1184</a>
+<a id="L1185" href="#L1185">1185</a>
+<a id="L1186" href="#L1186">1186</a>
+<a id="L1187" href="#L1187">1187</a>
+<a id="L1188" href="#L1188">1188</a>
+<a id="L1189" href="#L1189">1189</a>
+<a id="L1190" href="#L1190">1190</a>
+<a id="L1191" href="#L1191">1191</a>
+<a id="L1192" href="#L1192">1192</a>
+<a id="L1193" href="#L1193">1193</a>
+<a id="L1194" href="#L1194">1194</a>
+<a id="L1195" href="#L1195">1195</a>
+<a id="L1196" href="#L1196">1196</a>
+<a id="L1197" href="#L1197">1197</a>
+<a id="L1198" href="#L1198">1198</a>
+<a id="L1199" href="#L1199">1199</a>
+<a id="L1200" href="#L1200">1200</a>
+<a id="L1201" href="#L1201">1201</a>
+<a id="L1202" href="#L1202">1202</a>
+<a id="L1203" href="#L1203">1203</a>
+<a id="L1204" href="#L1204">1204</a>
+<a id="L1205" href="#L1205">1205</a>
+<a id="L1206" href="#L1206">1206</a>
+<a id="L1207" href="#L1207">1207</a>
+<a id="L1208" href="#L1208">1208</a>
+<a id="L1209" href="#L1209">1209</a>
+<a id="L1210" href="#L1210">1210</a>
+<a id="L1211" href="#L1211">1211</a>
+<a id="L1212" href="#L1212">1212</a>
+<a id="L1213" href="#L1213">1213</a>
+<a id="L1214" href="#L1214">1214</a>
+<a id="L1215" href="#L1215">1215</a>
+<a id="L1216" href="#L1216">1216</a>
+<a id="L1217" href="#L1217">1217</a>
+<a id="L1218" href="#L1218">1218</a>
+<a id="L1219" href="#L1219">1219</a>
+<a id="L1220" href="#L1220">1220</a>
+<a id="L1221" href="#L1221">1221</a>
+<a id="L1222" href="#L1222">1222</a>
+<a id="L1223" href="#L1223">1223</a>
+<a id="L1224" href="#L1224">1224</a>
+<a id="L1225" href="#L1225">1225</a>
+<a id="L1226" href="#L1226">1226</a>
+<a id="L1227" href="#L1227">1227</a>
+<a id="L1228" href="#L1228">1228</a>
+<a id="L1229" href="#L1229">1229</a>
+<a id="L1230" href="#L1230">1230</a>
+<a id="L1231" href="#L1231">1231</a>
+<a id="L1232" href="#L1232">1232</a>
+<a id="L1233" href="#L1233">1233</a>
+<a id="L1234" href="#L1234">1234</a>
+<a id="L1235" href="#L1235">1235</a>
+<a id="L1236" href="#L1236">1236</a>
+<a id="L1237" href="#L1237">1237</a>
+<a id="L1238" href="#L1238">1238</a>
+<a id="L1239" href="#L1239">1239</a>
+<a id="L1240" href="#L1240">1240</a>
+<a id="L1241" href="#L1241">1241</a>
+<a id="L1242" href="#L1242">1242</a>
+<a id="L1243" href="#L1243">1243</a>
+<a id="L1244" href="#L1244">1244</a>
+<a id="L1245" href="#L1245">1245</a>
+<a id="L1246" href="#L1246">1246</a>
+<a id="L1247" href="#L1247">1247</a>
+<a id="L1248" href="#L1248">1248</a>
+<a id="L1249" href="#L1249">1249</a>
+<a id="L1250" href="#L1250">1250</a>
+<a id="L1251" href="#L1251">1251</a>
+<a id="L1252" href="#L1252">1252</a>
+<a id="L1253" href="#L1253">1253</a>
+<a id="L1254" href="#L1254">1254</a>
+<a id="L1255" href="#L1255">1255</a>
+<a id="L1256" href="#L1256">1256</a>
+<a id="L1257" href="#L1257">1257</a>
+<a id="L1258" href="#L1258">1258</a>
+<a id="L1259" href="#L1259">1259</a>
+<a id="L1260" href="#L1260">1260</a>
+<a id="L1261" href="#L1261">1261</a>
+<a id="L1262" href="#L1262">1262</a>
+<a id="L1263" href="#L1263">1263</a>
+<a id="L1264" href="#L1264">1264</a>
+<a id="L1265" href="#L1265">1265</a>
+<a id="L1266" href="#L1266">1266</a>
+<a id="L1267" href="#L1267">1267</a>
+<a id="L1268" href="#L1268">1268</a>
+<a id="L1269" href="#L1269">1269</a>
+<a id="L1270" href="#L1270">1270</a>
+<a id="L1271" href="#L1271">1271</a>
+<a id="L1272" href="#L1272">1272</a>
+<a id="L1273" href="#L1273">1273</a>
+<a id="L1274" href="#L1274">1274</a>
+<a id="L1275" href="#L1275">1275</a>
+<a id="L1276" href="#L1276">1276</a>
+<a id="L1277" href="#L1277">1277</a>
+<a id="L1278" href="#L1278">1278</a>
+<a id="L1279" href="#L1279">1279</a>
+<a id="L1280" href="#L1280">1280</a>
+<a id="L1281" href="#L1281">1281</a>
+<a id="L1282" href="#L1282">1282</a>
+<a id="L1283" href="#L1283">1283</a>
+<a id="L1284" href="#L1284">1284</a>
+<a id="L1285" href="#L1285">1285</a>
+<a id="L1286" href="#L1286">1286</a>
+<a id="L1287" href="#L1287">1287</a>
+<a id="L1288" href="#L1288">1288</a>
+<a id="L1289" href="#L1289">1289</a>
+<a id="L1290" href="#L1290">1290</a>
+<a id="L1291" href="#L1291">1291</a>
+<a id="L1292" href="#L1292">1292</a>
+<a id="L1293" href="#L1293">1293</a>
+<a id="L1294" href="#L1294">1294</a>
+<a id="L1295" href="#L1295">1295</a>
+<a id="L1296" href="#L1296">1296</a>
+<a id="L1297" href="#L1297">1297</a>
+<a id="L1298" href="#L1298">1298</a>
+<a id="L1299" href="#L1299">1299</a>
+<a id="L1300" href="#L1300">1300</a>
+<a id="L1301" href="#L1301">1301</a>
+<a id="L1302" href="#L1302">1302</a>
+<a id="L1303" href="#L1303">1303</a>
+<a id="L1304" href="#L1304">1304</a>
+<a id="L1305" href="#L1305">1305</a>
+<a id="L1306" href="#L1306">1306</a>
+<a id="L1307" href="#L1307">1307</a>
+<a id="L1308" href="#L1308">1308</a>
+<a id="L1309" href="#L1309">1309</a>
+<a id="L1310" href="#L1310">1310</a>
+<a id="L1311" href="#L1311">1311</a>
+<a id="L1312" href="#L1312">1312</a>
+<a id="L1313" href="#L1313">1313</a>
+<a id="L1314" href="#L1314">1314</a>
+<a id="L1315" href="#L1315">1315</a>
+<a id="L1316" href="#L1316">1316</a>
+<a id="L1317" href="#L1317">1317</a>
+<a id="L1318" href="#L1318">1318</a>
+<a id="L1319" href="#L1319">1319</a>
+<a id="L1320" href="#L1320">1320</a>
+<a id="L1321" href="#L1321">1321</a>
+<a id="L1322" href="#L1322">1322</a>
+<a id="L1323" href="#L1323">1323</a>
+<a id="L1324" href="#L1324">1324</a>
+<a id="L1325" href="#L1325">1325</a>
+<a id="L1326" href="#L1326">1326</a>
+<a id="L1327" href="#L1327">1327</a>
+<a id="L1328" href="#L1328">1328</a>
+<a id="L1329" href="#L1329">1329</a>
+<a id="L1330" href="#L1330">1330</a>
+<a id="L1331" href="#L1331">1331</a>
+<a id="L1332" href="#L1332">1332</a>
+<a id="L1333" href="#L1333">1333</a>
+<a id="L1334" href="#L1334">1334</a>
+<a id="L1335" href="#L1335">1335</a>
+<a id="L1336" href="#L1336">1336</a>
+<a id="L1337" href="#L1337">1337</a>
+<a id="L1338" href="#L1338">1338</a>
+<a id="L1339" href="#L1339">1339</a>
+<a id="L1340" href="#L1340">1340</a>
+<a id="L1341" href="#L1341">1341</a>
+<a id="L1342" href="#L1342">1342</a>
+<a id="L1343" href="#L1343">1343</a>
+<a id="L1344" href="#L1344">1344</a>
+<a id="L1345" href="#L1345">1345</a>
+<a id="L1346" href="#L1346">1346</a>
+<a id="L1347" href="#L1347">1347</a>
+<a id="L1348" href="#L1348">1348</a>
+<a id="L1349" href="#L1349">1349</a>
+<a id="L1350" href="#L1350">1350</a>
+<a id="L1351" href="#L1351">1351</a>
+<a id="L1352" href="#L1352">1352</a>
+<a id="L1353" href="#L1353">1353</a>
+<a id="L1354" href="#L1354">1354</a>
+<a id="L1355" href="#L1355">1355</a>
+<a id="L1356" href="#L1356">1356</a>
+<a id="L1357" href="#L1357">1357</a>
+<a id="L1358" href="#L1358">1358</a>
+<a id="L1359" href="#L1359">1359</a>
+<a id="L1360" href="#L1360">1360</a>
+<a id="L1361" href="#L1361">1361</a>
+<a id="L1362" href="#L1362">1362</a>
+<a id="L1363" href="#L1363">1363</a>
+<a id="L1364" href="#L1364">1364</a>
+<a id="L1365" href="#L1365">1365</a>
+<a id="L1366" href="#L1366">1366</a>
+<a id="L1367" href="#L1367">1367</a>
+<a id="L1368" href="#L1368">1368</a>
+<a id="L1369" href="#L1369">1369</a>
+<a id="L1370" href="#L1370">1370</a>
+<a id="L1371" href="#L1371">1371</a>
+<a id="L1372" href="#L1372">1372</a>
+<a id="L1373" href="#L1373">1373</a>
+<a id="L1374" href="#L1374">1374</a>
+<a id="L1375" href="#L1375">1375</a>
+<a id="L1376" href="#L1376">1376</a>
+<a id="L1377" href="#L1377">1377</a>
+<a id="L1378" href="#L1378">1378</a>
+<a id="L1379" href="#L1379">1379</a>
+<a id="L1380" href="#L1380">1380</a>
+<a id="L1381" href="#L1381">1381</a>
+<a id="L1382" href="#L1382">1382</a>
+<a id="L1383" href="#L1383">1383</a>
+<a id="L1384" href="#L1384">1384</a>
+<a id="L1385" href="#L1385">1385</a>
+<a id="L1386" href="#L1386">1386</a>
+<a id="L1387" href="#L1387">1387</a>
+<a id="L1388" href="#L1388">1388</a>
+<a id="L1389" href="#L1389">1389</a>
+<a id="L1390" href="#L1390">1390</a>
+<a id="L1391" href="#L1391">1391</a>
+<a id="L1392" href="#L1392">1392</a>
+<a id="L1393" href="#L1393">1393</a>
+<a id="L1394" href="#L1394">1394</a>
+<a id="L1395" href="#L1395">1395</a>
+<a id="L1396" href="#L1396">1396</a>
+<a id="L1397" href="#L1397">1397</a>
+<a id="L1398" href="#L1398">1398</a>
+<a id="L1399" href="#L1399">1399</a>
+<a id="L1400" href="#L1400">1400</a>
+<a id="L1401" href="#L1401">1401</a>
+<a id="L1402" href="#L1402">1402</a>
+<a id="L1403" href="#L1403">1403</a>
+<a id="L1404" href="#L1404">1404</a>
+<a id="L1405" href="#L1405">1405</a>
+<a id="L1406" href="#L1406">1406</a>
+<a id="L1407" href="#L1407">1407</a>
+<a id="L1408" href="#L1408">1408</a>
+<a id="L1409" href="#L1409">1409</a>
+<a id="L1410" href="#L1410">1410</a>
+<a id="L1411" href="#L1411">1411</a>
+<a id="L1412" href="#L1412">1412</a>
+<a id="L1413" href="#L1413">1413</a>
+<a id="L1414" href="#L1414">1414</a>
+<a id="L1415" href="#L1415">1415</a>
+<a id="L1416" href="#L1416">1416</a>
+<a id="L1417" href="#L1417">1417</a>
+<a id="L1418" href="#L1418">1418</a>
+<a id="L1419" href="#L1419">1419</a>
+<a id="L1420" href="#L1420">1420</a>
+<a id="L1421" href="#L1421">1421</a>
+<a id="L1422" href="#L1422">1422</a>
+<a id="L1423" href="#L1423">1423</a>
+<a id="L1424" href="#L1424">1424</a>
+<a id="L1425" href="#L1425">1425</a>
+<a id="L1426" href="#L1426">1426</a>
+<a id="L1427" href="#L1427">1427</a>
+<a id="L1428" href="#L1428">1428</a>
+<a id="L1429" href="#L1429">1429</a>
+<a id="L1430" href="#L1430">1430</a>
+<a id="L1431" href="#L1431">1431</a>
+<a id="L1432" href="#L1432">1432</a>
+<a id="L1433" href="#L1433">1433</a>
+<a id="L1434" href="#L1434">1434</a>
+<a id="L1435" href="#L1435">1435</a>
+<a id="L1436" href="#L1436">1436</a>
+<a id="L1437" href="#L1437">1437</a>
+<a id="L1438" href="#L1438">1438</a>
+<a id="L1439" href="#L1439">1439</a>
+<a id="L1440" href="#L1440">1440</a>
+<a id="L1441" href="#L1441">1441</a>
+<a id="L1442" href="#L1442">1442</a>
+<a id="L1443" href="#L1443">1443</a>
+<a id="L1444" href="#L1444">1444</a>
+<a id="L1445" href="#L1445">1445</a>
+<a id="L1446" href="#L1446">1446</a>
+<a id="L1447" href="#L1447">1447</a>
+<a id="L1448" href="#L1448">1448</a>
+<a id="L1449" href="#L1449">1449</a>
+<a id="L1450" href="#L1450">1450</a>
+<a id="L1451" href="#L1451">1451</a>
+<a id="L1452" href="#L1452">1452</a>
+<a id="L1453" href="#L1453">1453</a>
+<a id="L1454" href="#L1454">1454</a>
+<a id="L1455" href="#L1455">1455</a>
+<a id="L1456" href="#L1456">1456</a>
+<a id="L1457" href="#L1457">1457</a>
+<a id="L1458" href="#L1458">1458</a>
+<a id="L1459" href="#L1459">1459</a>
+<a id="L1460" href="#L1460">1460</a>
+<a id="L1461" href="#L1461">1461</a>
+<a id="L1462" href="#L1462">1462</a>
+<a id="L1463" href="#L1463">1463</a>
+<a id="L1464" href="#L1464">1464</a>
+<a id="L1465" href="#L1465">1465</a>
+<a id="L1466" href="#L1466">1466</a>
+<a id="L1467" href="#L1467">1467</a>
+<a id="L1468" href="#L1468">1468</a>
+<a id="L1469" href="#L1469">1469</a>
+<a id="L1470" href="#L1470">1470</a>
+<a id="L1471" href="#L1471">1471</a>
+<a id="L1472" href="#L1472">1472</a>
+<a id="L1473" href="#L1473">1473</a>
+<a id="L1474" href="#L1474">1474</a>
+<a id="L1475" href="#L1475">1475</a>
+<a id="L1476" href="#L1476">1476</a>
+<a id="L1477" href="#L1477">1477</a>
+<a id="L1478" href="#L1478">1478</a>
+<a id="L1479" href="#L1479">1479</a>
+<a id="L1480" href="#L1480">1480</a>
+<a id="L1481" href="#L1481">1481</a>
+<a id="L1482" href="#L1482">1482</a>
+<a id="L1483" href="#L1483">1483</a>
+<a id="L1484" href="#L1484">1484</a>
+<a id="L1485" href="#L1485">1485</a>
+<a id="L1486" href="#L1486">1486</a>
+<a id="L1487" href="#L1487">1487</a>
+<a id="L1488" href="#L1488">1488</a>
+<a id="L1489" href="#L1489">1489</a>
+<a id="L1490" href="#L1490">1490</a>
+<a id="L1491" href="#L1491">1491</a>
+<a id="L1492" href="#L1492">1492</a>
+<a id="L1493" href="#L1493">1493</a>
+<a id="L1494" href="#L1494">1494</a>
+<a id="L1495" href="#L1495">1495</a>
+<a id="L1496" href="#L1496">1496</a>
+<a id="L1497" href="#L1497">1497</a>
+<a id="L1498" href="#L1498">1498</a>
+<a id="L1499" href="#L1499">1499</a>
+<a id="L1500" href="#L1500">1500</a>
+<a id="L1501" href="#L1501">1501</a>
+<a id="L1502" href="#L1502">1502</a>
+<a id="L1503" href="#L1503">1503</a>
+<a id="L1504" href="#L1504">1504</a>
+<a id="L1505" href="#L1505">1505</a>
+<a id="L1506" href="#L1506">1506</a>
+<a id="L1507" href="#L1507">1507</a>
+<a id="L1508" href="#L1508">1508</a>
+<a id="L1509" href="#L1509">1509</a>
+<a id="L1510" href="#L1510">1510</a>
+<a id="L1511" href="#L1511">1511</a>
+<a id="L1512" href="#L1512">1512</a>
+<a id="L1513" href="#L1513">1513</a>
+<a id="L1514" href="#L1514">1514</a>
+<a id="L1515" href="#L1515">1515</a>
+<a id="L1516" href="#L1516">1516</a>
+<a id="L1517" href="#L1517">1517</a>
+<a id="L1518" href="#L1518">1518</a>
+<a id="L1519" href="#L1519">1519</a>
+<a id="L1520" href="#L1520">1520</a>
+<a id="L1521" href="#L1521">1521</a>
+<a id="L1522" href="#L1522">1522</a>
+<a id="L1523" href="#L1523">1523</a>
+<a id="L1524" href="#L1524">1524</a>
+<a id="L1525" href="#L1525">1525</a>
+<a id="L1526" href="#L1526">1526</a>
+<a id="L1527" href="#L1527">1527</a>
+<a id="L1528" href="#L1528">1528</a>
+<a id="L1529" href="#L1529">1529</a>
+<a id="L1530" href="#L1530">1530</a>
+<a id="L1531" href="#L1531">1531</a>
+<a id="L1532" href="#L1532">1532</a>
+<a id="L1533" href="#L1533">1533</a>
+<a id="L1534" href="#L1534">1534</a>
+<a id="L1535" href="#L1535">1535</a>
+<a id="L1536" href="#L1536">1536</a>
+<a id="L1537" href="#L1537">1537</a>
+<a id="L1538" href="#L1538">1538</a>
+<a id="L1539" href="#L1539">1539</a>
+<a id="L1540" href="#L1540">1540</a>
+<a id="L1541" href="#L1541">1541</a>
+<a id="L1542" href="#L1542">1542</a>
+<a id="L1543" href="#L1543">1543</a>
+<a id="L1544" href="#L1544">1544</a>
+<a id="L1545" href="#L1545">1545</a>
+<a id="L1546" href="#L1546">1546</a>
+<a id="L1547" href="#L1547">1547</a>
+<a id="L1548" href="#L1548">1548</a>
+<a id="L1549" href="#L1549">1549</a>
+<a id="L1550" href="#L1550">1550</a>
+<a id="L1551" href="#L1551">1551</a>
+<a id="L1552" href="#L1552">1552</a>
+<a id="L1553" href="#L1553">1553</a>
+<a id="L1554" href="#L1554">1554</a>
+<a id="L1555" href="#L1555">1555</a>
+<a id="L1556" href="#L1556">1556</a>
+<a id="L1557" href="#L1557">1557</a>
+<a id="L1558" href="#L1558">1558</a>
+<a id="L1559" href="#L1559">1559</a>
+<a id="L1560" href="#L1560">1560</a>
+<a id="L1561" href="#L1561">1561</a>
+<a id="L1562" href="#L1562">1562</a>
+<a id="L1563" href="#L1563">1563</a>
+<a id="L1564" href="#L1564">1564</a>
+<a id="L1565" href="#L1565">1565</a>
+<a id="L1566" href="#L1566">1566</a>
+<a id="L1567" href="#L1567">1567</a>
+<a id="L1568" href="#L1568">1568</a>
+<a id="L1569" href="#L1569">1569</a>
+<a id="L1570" href="#L1570">1570</a>
+<a id="L1571" href="#L1571">1571</a>
+<a id="L1572" href="#L1572">1572</a>
+<a id="L1573" href="#L1573">1573</a>
+<a id="L1574" href="#L1574">1574</a>
+<a id="L1575" href="#L1575">1575</a>
+<a id="L1576" href="#L1576">1576</a>
+<a id="L1577" href="#L1577">1577</a>
+<a id="L1578" href="#L1578">1578</a>
+<a id="L1579" href="#L1579">1579</a>
+<a id="L1580" href="#L1580">1580</a>
+<a id="L1581" href="#L1581">1581</a>
+<a id="L1582" href="#L1582">1582</a>
+<a id="L1583" href="#L1583">1583</a>
+<a id="L1584" href="#L1584">1584</a>
+<a id="L1585" href="#L1585">1585</a>
+<a id="L1586" href="#L1586">1586</a>
+<a id="L1587" href="#L1587">1587</a>
+<a id="L1588" href="#L1588">1588</a>
+<a id="L1589" href="#L1589">1589</a>
+<a id="L1590" href="#L1590">1590</a>
+<a id="L1591" href="#L1591">1591</a>
+<a id="L1592" href="#L1592">1592</a>
+<a id="L1593" href="#L1593">1593</a>
+<a id="L1594" href="#L1594">1594</a>
+<a id="L1595" href="#L1595">1595</a>
+<a id="L1596" href="#L1596">1596</a>
+<a id="L1597" href="#L1597">1597</a>
+<a id="L1598" href="#L1598">1598</a>
+<a id="L1599" href="#L1599">1599</a>
+<a id="L1600" href="#L1600">1600</a>
+<a id="L1601" href="#L1601">1601</a>
+<a id="L1602" href="#L1602">1602</a>
+<a id="L1603" href="#L1603">1603</a>
+<a id="L1604" href="#L1604">1604</a>
+<a id="L1605" href="#L1605">1605</a>
+<a id="L1606" href="#L1606">1606</a>
+<a id="L1607" href="#L1607">1607</a>
+<a id="L1608" href="#L1608">1608</a>
+<a id="L1609" href="#L1609">1609</a>
+<a id="L1610" href="#L1610">1610</a>
+<a id="L1611" href="#L1611">1611</a>
+<a id="L1612" href="#L1612">1612</a>
+<a id="L1613" href="#L1613">1613</a>
+<a id="L1614" href="#L1614">1614</a>
+<a id="L1615" href="#L1615">1615</a>
+<a id="L1616" href="#L1616">1616</a>
+<a id="L1617" href="#L1617">1617</a>
+<a id="L1618" href="#L1618">1618</a>
+<a id="L1619" href="#L1619">1619</a>
+<a id="L1620" href="#L1620">1620</a>
+<a id="L1621" href="#L1621">1621</a>
+<a id="L1622" href="#L1622">1622</a>
+<a id="L1623" href="#L1623">1623</a>
+<a id="L1624" href="#L1624">1624</a>
+<a id="L1625" href="#L1625">1625</a>
+<a id="L1626" href="#L1626">1626</a>
+<a id="L1627" href="#L1627">1627</a>
+<a id="L1628" href="#L1628">1628</a>
+<a id="L1629" href="#L1629">1629</a>
+<a id="L1630" href="#L1630">1630</a>
+<a id="L1631" href="#L1631">1631</a>
+<a id="L1632" href="#L1632">1632</a>
+<a id="L1633" href="#L1633">1633</a>
+<a id="L1634" href="#L1634">1634</a>
+<a id="L1635" href="#L1635">1635</a>
+<a id="L1636" href="#L1636">1636</a>
+<a id="L1637" href="#L1637">1637</a>
+<a id="L1638" href="#L1638">1638</a>
+<a id="L1639" href="#L1639">1639</a>
+<a id="L1640" href="#L1640">1640</a>
+<a id="L1641" href="#L1641">1641</a>
+<a id="L1642" href="#L1642">1642</a>
+<a id="L1643" href="#L1643">1643</a>
+<a id="L1644" href="#L1644">1644</a>
+<a id="L1645" href="#L1645">1645</a>
+<a id="L1646" href="#L1646">1646</a>
+<a id="L1647" href="#L1647">1647</a>
+<a id="L1648" href="#L1648">1648</a>
+<a id="L1649" href="#L1649">1649</a>
+<a id="L1650" href="#L1650">1650</a>
+<a id="L1651" href="#L1651">1651</a>
+<a id="L1652" href="#L1652">1652</a>
+<a id="L1653" href="#L1653">1653</a>
+<a id="L1654" href="#L1654">1654</a>
+<a id="L1655" href="#L1655">1655</a>
+<a id="L1656" href="#L1656">1656</a>
+<a id="L1657" href="#L1657">1657</a>
+<a id="L1658" href="#L1658">1658</a>
+<a id="L1659" href="#L1659">1659</a>
+<a id="L1660" href="#L1660">1660</a>
+<a id="L1661" href="#L1661">1661</a>
+<a id="L1662" href="#L1662">1662</a>
+<a id="L1663" href="#L1663">1663</a>
+<a id="L1664" href="#L1664">1664</a>
+<a id="L1665" href="#L1665">1665</a>
+<a id="L1666" href="#L1666">1666</a>
+<a id="L1667" href="#L1667">1667</a>
+<a id="L1668" href="#L1668">1668</a>
+<a id="L1669" href="#L1669">1669</a>
+<a id="L1670" href="#L1670">1670</a>
+<a id="L1671" href="#L1671">1671</a>
+<a id="L1672" href="#L1672">1672</a>
+<a id="L1673" href="#L1673">1673</a>
+<a id="L1674" href="#L1674">1674</a>
+<a id="L1675" href="#L1675">1675</a>
+<a id="L1676" href="#L1676">1676</a>
+<a id="L1677" href="#L1677">1677</a>
+<a id="L1678" href="#L1678">1678</a>
+<a id="L1679" href="#L1679">1679</a>
+<a id="L1680" href="#L1680">1680</a>
+<a id="L1681" href="#L1681">1681</a>
+<a id="L1682" href="#L1682">1682</a>
+<a id="L1683" href="#L1683">1683</a>
+<a id="L1684" href="#L1684">1684</a>
+<a id="L1685" href="#L1685">1685</a>
+<a id="L1686" href="#L1686">1686</a>
+<a id="L1687" href="#L1687">1687</a>
+<a id="L1688" href="#L1688">1688</a>
+<a id="L1689" href="#L1689">1689</a>
+<a id="L1690" href="#L1690">1690</a>
+<a id="L1691" href="#L1691">1691</a>
+<a id="L1692" href="#L1692">1692</a>
+<a id="L1693" href="#L1693">1693</a>
+<a id="L1694" href="#L1694">1694</a>
+<a id="L1695" href="#L1695">1695</a>
+<a id="L1696" href="#L1696">1696</a>
+<a id="L1697" href="#L1697">1697</a>
+<a id="L1698" href="#L1698">1698</a>
+<a id="L1699" href="#L1699">1699</a>
+<a id="L1700" href="#L1700">1700</a>
+<a id="L1701" href="#L1701">1701</a>
+<a id="L1702" href="#L1702">1702</a>
+<a id="L1703" href="#L1703">1703</a>
+<a id="L1704" href="#L1704">1704</a>
+<a id="L1705" href="#L1705">1705</a>
+<a id="L1706" href="#L1706">1706</a>
+<a id="L1707" href="#L1707">1707</a>
+<a id="L1708" href="#L1708">1708</a>
+<a id="L1709" href="#L1709">1709</a>
+<a id="L1710" href="#L1710">1710</a>
+<a id="L1711" href="#L1711">1711</a>
+<a id="L1712" href="#L1712">1712</a>
+<a id="L1713" href="#L1713">1713</a>
+<a id="L1714" href="#L1714">1714</a>
+<a id="L1715" href="#L1715">1715</a>
+<a id="L1716" href="#L1716">1716</a>
+<a id="L1717" href="#L1717">1717</a>
+<a id="L1718" href="#L1718">1718</a>
+<a id="L1719" href="#L1719">1719</a>
+<a id="L1720" href="#L1720">1720</a>
+<a id="L1721" href="#L1721">1721</a>
+<a id="L1722" href="#L1722">1722</a>
+<a id="L1723" href="#L1723">1723</a>
+<a id="L1724" href="#L1724">1724</a>
+<a id="L1725" href="#L1725">1725</a>
+<a id="L1726" href="#L1726">1726</a>
+<a id="L1727" href="#L1727">1727</a>
+<a id="L1728" href="#L1728">1728</a>
+<a id="L1729" href="#L1729">1729</a>
+<a id="L1730" href="#L1730">1730</a>
+<a id="L1731" href="#L1731">1731</a>
+<a id="L1732" href="#L1732">1732</a>
+<a id="L1733" href="#L1733">1733</a>
+<a id="L1734" href="#L1734">1734</a>
+<a id="L1735" href="#L1735">1735</a>
+<a id="L1736" href="#L1736">1736</a>
+<a id="L1737" href="#L1737">1737</a>
+<a id="L1738" href="#L1738">1738</a>
+<a id="L1739" href="#L1739">1739</a>
+<a id="L1740" href="#L1740">1740</a>
+<a id="L1741" href="#L1741">1741</a>
+<a id="L1742" href="#L1742">1742</a>
+<a id="L1743" href="#L1743">1743</a>
+<a id="L1744" href="#L1744">1744</a>
+<a id="L1745" href="#L1745">1745</a>
+<a id="L1746" href="#L1746">1746</a>
+<a id="L1747" href="#L1747">1747</a>
+<a id="L1748" href="#L1748">1748</a>
+<a id="L1749" href="#L1749">1749</a>
+<a id="L1750" href="#L1750">1750</a>
+<a id="L1751" href="#L1751">1751</a>
+<a id="L1752" href="#L1752">1752</a>
+<a id="L1753" href="#L1753">1753</a>
+<a id="L1754" href="#L1754">1754</a>
+<a id="L1755" href="#L1755">1755</a>
+<a id="L1756" href="#L1756">1756</a>
+<a id="L1757" href="#L1757">1757</a>
+<a id="L1758" href="#L1758">1758</a>
+<a id="L1759" href="#L1759">1759</a>
+<a id="L1760" href="#L1760">1760</a>
+<a id="L1761" href="#L1761">1761</a>
+<a id="L1762" href="#L1762">1762</a>
+<a id="L1763" href="#L1763">1763</a>
+<a id="L1764" href="#L1764">1764</a>
+<a id="L1765" href="#L1765">1765</a>
+<a id="L1766" href="#L1766">1766</a>
+<a id="L1767" href="#L1767">1767</a>
+<a id="L1768" href="#L1768">1768</a>
+<a id="L1769" href="#L1769">1769</a>
+<a id="L1770" href="#L1770">1770</a>
+<a id="L1771" href="#L1771">1771</a>
+<a id="L1772" href="#L1772">1772</a>
+<a id="L1773" href="#L1773">1773</a>
+<a id="L1774" href="#L1774">1774</a>
+<a id="L1775" href="#L1775">1775</a>
+<a id="L1776" href="#L1776">1776</a>
+<a id="L1777" href="#L1777">1777</a>
+<a id="L1778" href="#L1778">1778</a>
+<a id="L1779" href="#L1779">1779</a>
+<a id="L1780" href="#L1780">1780</a>
+<a id="L1781" href="#L1781">1781</a>
+<a id="L1782" href="#L1782">1782</a>
+<a id="L1783" href="#L1783">1783</a>
+<a id="L1784" href="#L1784">1784</a>
+<a id="L1785" href="#L1785">1785</a>
+<a id="L1786" href="#L1786">1786</a>
+<a id="L1787" href="#L1787">1787</a>
+<a id="L1788" href="#L1788">1788</a>
+<a id="L1789" href="#L1789">1789</a>
+<a id="L1790" href="#L1790">1790</a>
+<a id="L1791" href="#L1791">1791</a>
+<a id="L1792" href="#L1792">1792</a>
+<a id="L1793" href="#L1793">1793</a>
+<a id="L1794" href="#L1794">1794</a>
+<a id="L1795" href="#L1795">1795</a>
+<a id="L1796" href="#L1796">1796</a>
+<a id="L1797" href="#L1797">1797</a>
+<a id="L1798" href="#L1798">1798</a>
+<a id="L1799" href="#L1799">1799</a>
+<a id="L1800" href="#L1800">1800</a>
+<a id="L1801" href="#L1801">1801</a>
+<a id="L1802" href="#L1802">1802</a>
+<a id="L1803" href="#L1803">1803</a>
+<a id="L1804" href="#L1804">1804</a>
+<a id="L1805" href="#L1805">1805</a>
+<a id="L1806" href="#L1806">1806</a>
+<a id="L1807" href="#L1807">1807</a>
+<a id="L1808" href="#L1808">1808</a>
+<a id="L1809" href="#L1809">1809</a>
+<a id="L1810" href="#L1810">1810</a>
+<a id="L1811" href="#L1811">1811</a>
+<a id="L1812" href="#L1812">1812</a>
+<a id="L1813" href="#L1813">1813</a>
+<a id="L1814" href="#L1814">1814</a>
+<a id="L1815" href="#L1815">1815</a>
+<a id="L1816" href="#L1816">1816</a>
+<a id="L1817" href="#L1817">1817</a>
+<a id="L1818" href="#L1818">1818</a>
+<a id="L1819" href="#L1819">1819</a>
+<a id="L1820" href="#L1820">1820</a>
+<a id="L1821" href="#L1821">1821</a>
+<a id="L1822" href="#L1822">1822</a>
+<a id="L1823" href="#L1823">1823</a>
+<a id="L1824" href="#L1824">1824</a>
+<a id="L1825" href="#L1825">1825</a>
+<a id="L1826" href="#L1826">1826</a>
+<a id="L1827" href="#L1827">1827</a>
+<a id="L1828" href="#L1828">1828</a>
+<a id="L1829" href="#L1829">1829</a>
+<a id="L1830" href="#L1830">1830</a>
+<a id="L1831" href="#L1831">1831</a>
+<a id="L1832" href="#L1832">1832</a>
+<a id="L1833" href="#L1833">1833</a>
+<a id="L1834" href="#L1834">1834</a>
+<a id="L1835" href="#L1835">1835</a>
+<a id="L1836" href="#L1836">1836</a>
+<a id="L1837" href="#L1837">1837</a>
+<a id="L1838" href="#L1838">1838</a>
+<a id="L1839" href="#L1839">1839</a>
+<a id="L1840" href="#L1840">1840</a>
+<a id="L1841" href="#L1841">1841</a>
+<a id="L1842" href="#L1842">1842</a>
+<a id="L1843" href="#L1843">1843</a>
+<a id="L1844" href="#L1844">1844</a>
+<a id="L1845" href="#L1845">1845</a>
+<a id="L1846" href="#L1846">1846</a>
+<a id="L1847" href="#L1847">1847</a>
+<a id="L1848" href="#L1848">1848</a>
+<a id="L1849" href="#L1849">1849</a>
+<a id="L1850" href="#L1850">1850</a>
+<a id="L1851" href="#L1851">1851</a>
+<a id="L1852" href="#L1852">1852</a>
+<a id="L1853" href="#L1853">1853</a>
+<a id="L1854" href="#L1854">1854</a>
+<a id="L1855" href="#L1855">1855</a>
+<a id="L1856" href="#L1856">1856</a>
+<a id="L1857" href="#L1857">1857</a>
+<a id="L1858" href="#L1858">1858</a>
+<a id="L1859" href="#L1859">1859</a>
+<a id="L1860" href="#L1860">1860</a>
+<a id="L1861" href="#L1861">1861</a>
+<a id="L1862" href="#L1862">1862</a>
+<a id="L1863" href="#L1863">1863</a>
+<a id="L1864" href="#L1864">1864</a>
+<a id="L1865" href="#L1865">1865</a>
+<a id="L1866" href="#L1866">1866</a>
+<a id="L1867" href="#L1867">1867</a>
+<a id="L1868" href="#L1868">1868</a>
+<a id="L1869" href="#L1869">1869</a>
+<a id="L1870" href="#L1870">1870</a>
+<a id="L1871" href="#L1871">1871</a>
+<a id="L1872" href="#L1872">1872</a>
+<a id="L1873" href="#L1873">1873</a>
+<a id="L1874" href="#L1874">1874</a>
+<a id="L1875" href="#L1875">1875</a>
+<a id="L1876" href="#L1876">1876</a>
+<a id="L1877" href="#L1877">1877</a>
+<a id="L1878" href="#L1878">1878</a>
+<a id="L1879" href="#L1879">1879</a>
+<a id="L1880" href="#L1880">1880</a>
+<a id="L1881" href="#L1881">1881</a>
+<a id="L1882" href="#L1882">1882</a>
+<a id="L1883" href="#L1883">1883</a>
+<a id="L1884" href="#L1884">1884</a>
+<a id="L1885" href="#L1885">1885</a>
+<a id="L1886" href="#L1886">1886</a>
+<a id="L1887" href="#L1887">1887</a>
+<a id="L1888" href="#L1888">1888</a>
+<a id="L1889" href="#L1889">1889</a>
+<a id="L1890" href="#L1890">1890</a>
+<a id="L1891" href="#L1891">1891</a>
+<a id="L1892" href="#L1892">1892</a>
+<a id="L1893" href="#L1893">1893</a>
+<a id="L1894" href="#L1894">1894</a>
+<a id="L1895" href="#L1895">1895</a>
+<a id="L1896" href="#L1896">1896</a>
+<a id="L1897" href="#L1897">1897</a>
+<a id="L1898" href="#L1898">1898</a>
+<a id="L1899" href="#L1899">1899</a>
+<a id="L1900" href="#L1900">1900</a>
+<a id="L1901" href="#L1901">1901</a>
+<a id="L1902" href="#L1902">1902</a>
+<a id="L1903" href="#L1903">1903</a>
+<a id="L1904" href="#L1904">1904</a>
+<a id="L1905" href="#L1905">1905</a>
+<a id="L1906" href="#L1906">1906</a>
+<a id="L1907" href="#L1907">1907</a>
+<a id="L1908" href="#L1908">1908</a>
+<a id="L1909" href="#L1909">1909</a>
+<a id="L1910" href="#L1910">1910</a>
+<a id="L1911" href="#L1911">1911</a>
+<a id="L1912" href="#L1912">1912</a>
+<a id="L1913" href="#L1913">1913</a>
+<a id="L1914" href="#L1914">1914</a>
+<a id="L1915" href="#L1915">1915</a>
+<a id="L1916" href="#L1916">1916</a>
+<a id="L1917" href="#L1917">1917</a>
+<a id="L1918" href="#L1918">1918</a>
+<a id="L1919" href="#L1919">1919</a>
+<a id="L1920" href="#L1920">1920</a>
+<a id="L1921" href="#L1921">1921</a>
+<a id="L1922" href="#L1922">1922</a>
+<a id="L1923" href="#L1923">1923</a>
+<a id="L1924" href="#L1924">1924</a>
+<a id="L1925" href="#L1925">1925</a>
+<a id="L1926" href="#L1926">1926</a>
+<a id="L1927" href="#L1927">1927</a>
+<a id="L1928" href="#L1928">1928</a>
+<a id="L1929" href="#L1929">1929</a>
+<a id="L1930" href="#L1930">1930</a>
+<a id="L1931" href="#L1931">1931</a>
+<a id="L1932" href="#L1932">1932</a>
+<a id="L1933" href="#L1933">1933</a>
+<a id="L1934" href="#L1934">1934</a>
+<a id="L1935" href="#L1935">1935</a>
+<a id="L1936" href="#L1936">1936</a>
+<a id="L1937" href="#L1937">1937</a>
+<a id="L1938" href="#L1938">1938</a>
+<a id="L1939" href="#L1939">1939</a>
+<a id="L1940" href="#L1940">1940</a>
+<a id="L1941" href="#L1941">1941</a>
+<a id="L1942" href="#L1942">1942</a>
+<a id="L1943" href="#L1943">1943</a>
+<a id="L1944" href="#L1944">1944</a>
+<a id="L1945" href="#L1945">1945</a>
+<a id="L1946" href="#L1946">1946</a>
+<a id="L1947" href="#L1947">1947</a>
+<a id="L1948" href="#L1948">1948</a>
+<a id="L1949" href="#L1949">1949</a>
+<a id="L1950" href="#L1950">1950</a>
+<a id="L1951" href="#L1951">1951</a>
+<a id="L1952" href="#L1952">1952</a>
+<a id="L1953" href="#L1953">1953</a>
+<a id="L1954" href="#L1954">1954</a>
+<a id="L1955" href="#L1955">1955</a>
+<a id="L1956" href="#L1956">1956</a>
+<a id="L1957" href="#L1957">1957</a>
+<a id="L1958" href="#L1958">1958</a>
+<a id="L1959" href="#L1959">1959</a>
+<a id="L1960" href="#L1960">1960</a>
+<a id="L1961" href="#L1961">1961</a>
+<a id="L1962" href="#L1962">1962</a>
+<a id="L1963" href="#L1963">1963</a>
+<a id="L1964" href="#L1964">1964</a>
+<a id="L1965" href="#L1965">1965</a>
+<a id="L1966" href="#L1966">1966</a>
+<a id="L1967" href="#L1967">1967</a>
+<a id="L1968" href="#L1968">1968</a>
+<a id="L1969" href="#L1969">1969</a>
+<a id="L1970" href="#L1970">1970</a>
+<a id="L1971" href="#L1971">1971</a>
+<a id="L1972" href="#L1972">1972</a>
+<a id="L1973" href="#L1973">1973</a>
+<a id="L1974" href="#L1974">1974</a>
+<a id="L1975" href="#L1975">1975</a>
+<a id="L1976" href="#L1976">1976</a>
+<a id="L1977" href="#L1977">1977</a>
+<a id="L1978" href="#L1978">1978</a>
+<a id="L1979" href="#L1979">1979</a>
+<a id="L1980" href="#L1980">1980</a>
+<a id="L1981" href="#L1981">1981</a>
+<a id="L1982" href="#L1982">1982</a>
+<a id="L1983" href="#L1983">1983</a>
+<a id="L1984" href="#L1984">1984</a>
+<a id="L1985" href="#L1985">1985</a>
+<a id="L1986" href="#L1986">1986</a>
+<a id="L1987" href="#L1987">1987</a>
+<a id="L1988" href="#L1988">1988</a>
+<a id="L1989" href="#L1989">1989</a>
+<a id="L1990" href="#L1990">1990</a>
+<a id="L1991" href="#L1991">1991</a>
+<a id="L1992" href="#L1992">1992</a>
+<a id="L1993" href="#L1993">1993</a>
+<a id="L1994" href="#L1994">1994</a>
+<a id="L1995" href="#L1995">1995</a>
+<a id="L1996" href="#L1996">1996</a>
+<a id="L1997" href="#L1997">1997</a>
+<a id="L1998" href="#L1998">1998</a>
+<a id="L1999" href="#L1999">1999</a>
+<a id="L2000" href="#L2000">2000</a>
+<a id="L2001" href="#L2001">2001</a>
+<a id="L2002" href="#L2002">2002</a>
+<a id="L2003" href="#L2003">2003</a>
+<a id="L2004" href="#L2004">2004</a>
+<a id="L2005" href="#L2005">2005</a>
+<a id="L2006" href="#L2006">2006</a>
+<a id="L2007" href="#L2007">2007</a>
+<a id="L2008" href="#L2008">2008</a>
+<a id="L2009" href="#L2009">2009</a>
+<a id="L2010" href="#L2010">2010</a>
+<a id="L2011" href="#L2011">2011</a>
+<a id="L2012" href="#L2012">2012</a>
+<a id="L2013" href="#L2013">2013</a>
+<a id="L2014" href="#L2014">2014</a>
+<a id="L2015" href="#L2015">2015</a>
+<a id="L2016" href="#L2016">2016</a>
+<a id="L2017" href="#L2017">2017</a>
+<a id="L2018" href="#L2018">2018</a>
+<a id="L2019" href="#L2019">2019</a>
+<a id="L2020" href="#L2020">2020</a>
+<a id="L2021" href="#L2021">2021</a>
+<a id="L2022" href="#L2022">2022</a>
+<a id="L2023" href="#L2023">2023</a>
+<a id="L2024" href="#L2024">2024</a>
+<a id="L2025" href="#L2025">2025</a>
+<a id="L2026" href="#L2026">2026</a>
+<a id="L2027" href="#L2027">2027</a>
+<a id="L2028" href="#L2028">2028</a>
+<a id="L2029" href="#L2029">2029</a>
+<a id="L2030" href="#L2030">2030</a>
+<a id="L2031" href="#L2031">2031</a>
+<a id="L2032" href="#L2032">2032</a>
+<a id="L2033" href="#L2033">2033</a>
+<a id="L2034" href="#L2034">2034</a>
+<a id="L2035" href="#L2035">2035</a>
+<a id="L2036" href="#L2036">2036</a>
+<a id="L2037" href="#L2037">2037</a>
+<a id="L2038" href="#L2038">2038</a>
+<a id="L2039" href="#L2039">2039</a>
+<a id="L2040" href="#L2040">2040</a>
+<a id="L2041" href="#L2041">2041</a>
+<a id="L2042" href="#L2042">2042</a>
+<a id="L2043" href="#L2043">2043</a>
+<a id="L2044" href="#L2044">2044</a>
+<a id="L2045" href="#L2045">2045</a>
+<a id="L2046" href="#L2046">2046</a>
+<a id="L2047" href="#L2047">2047</a>
+<a id="L2048" href="#L2048">2048</a>
+<a id="L2049" href="#L2049">2049</a>
+<a id="L2050" href="#L2050">2050</a>
+<a id="L2051" href="#L2051">2051</a>
+<a id="L2052" href="#L2052">2052</a>
+<a id="L2053" href="#L2053">2053</a>
+<a id="L2054" href="#L2054">2054</a>
+<a id="L2055" href="#L2055">2055</a>
+<a id="L2056" href="#L2056">2056</a>
+<a id="L2057" href="#L2057">2057</a>
+<a id="L2058" href="#L2058">2058</a>
+<a id="L2059" href="#L2059">2059</a>
+<a id="L2060" href="#L2060">2060</a>
+<a id="L2061" href="#L2061">2061</a>
+<a id="L2062" href="#L2062">2062</a>
+<a id="L2063" href="#L2063">2063</a>
+<a id="L2064" href="#L2064">2064</a>
+<a id="L2065" href="#L2065">2065</a>
+<a id="L2066" href="#L2066">2066</a>
+<a id="L2067" href="#L2067">2067</a>
+<a id="L2068" href="#L2068">2068</a>
+<a id="L2069" href="#L2069">2069</a>
+<a id="L2070" href="#L2070">2070</a>
+<a id="L2071" href="#L2071">2071</a>
+<a id="L2072" href="#L2072">2072</a>
+<a id="L2073" href="#L2073">2073</a>
+<a id="L2074" href="#L2074">2074</a>
+<a id="L2075" href="#L2075">2075</a>
+<a id="L2076" href="#L2076">2076</a>
+<a id="L2077" href="#L2077">2077</a>
+<a id="L2078" href="#L2078">2078</a>
+<a id="L2079" href="#L2079">2079</a>
+<a id="L2080" href="#L2080">2080</a>
+<a id="L2081" href="#L2081">2081</a>
+<a id="L2082" href="#L2082">2082</a>
+<a id="L2083" href="#L2083">2083</a>
+<a id="L2084" href="#L2084">2084</a>
+<a id="L2085" href="#L2085">2085</a>
+<a id="L2086" href="#L2086">2086</a>
+<a id="L2087" href="#L2087">2087</a>
+<a id="L2088" href="#L2088">2088</a>
+<a id="L2089" href="#L2089">2089</a>
+<a id="L2090" href="#L2090">2090</a>
+<a id="L2091" href="#L2091">2091</a>
+<a id="L2092" href="#L2092">2092</a>
+<a id="L2093" href="#L2093">2093</a>
+<a id="L2094" href="#L2094">2094</a>
+<a id="L2095" href="#L2095">2095</a>
+<a id="L2096" href="#L2096">2096</a>
+<a id="L2097" href="#L2097">2097</a>
+<a id="L2098" href="#L2098">2098</a>
+<a id="L2099" href="#L2099">2099</a>
+<a id="L2100" href="#L2100">2100</a>
+<a id="L2101" href="#L2101">2101</a>
+<a id="L2102" href="#L2102">2102</a>
+<a id="L2103" href="#L2103">2103</a>
+<a id="L2104" href="#L2104">2104</a>
+<a id="L2105" href="#L2105">2105</a>
+<a id="L2106" href="#L2106">2106</a>
+<a id="L2107" href="#L2107">2107</a>
+<a id="L2108" href="#L2108">2108</a>
+<a id="L2109" href="#L2109">2109</a>
+<a id="L2110" href="#L2110">2110</a>
+<a id="L2111" href="#L2111">2111</a>
+<a id="L2112" href="#L2112">2112</a>
+<a id="L2113" href="#L2113">2113</a>
+<a id="L2114" href="#L2114">2114</a>
+<a id="L2115" href="#L2115">2115</a>
+<a id="L2116" href="#L2116">2116</a>
+<a id="L2117" href="#L2117">2117</a>
+<a id="L2118" href="#L2118">2118</a>
+<a id="L2119" href="#L2119">2119</a>
+<a id="L2120" href="#L2120">2120</a>
+<a id="L2121" href="#L2121">2121</a>
+<a id="L2122" href="#L2122">2122</a>
+<a id="L2123" href="#L2123">2123</a>
+<a id="L2124" href="#L2124">2124</a>
+<a id="L2125" href="#L2125">2125</a>
+<a id="L2126" href="#L2126">2126</a>
+<a id="L2127" href="#L2127">2127</a>
+<a id="L2128" href="#L2128">2128</a>
+<a id="L2129" href="#L2129">2129</a>
+<a id="L2130" href="#L2130">2130</a>
+<a id="L2131" href="#L2131">2131</a>
+<a id="L2132" href="#L2132">2132</a>
+<a id="L2133" href="#L2133">2133</a>
+<a id="L2134" href="#L2134">2134</a>
+<a id="L2135" href="#L2135">2135</a>
+<a id="L2136" href="#L2136">2136</a>
+<a id="L2137" href="#L2137">2137</a>
+<a id="L2138" href="#L2138">2138</a>
+<a id="L2139" href="#L2139">2139</a>
+<a id="L2140" href="#L2140">2140</a>
+<a id="L2141" href="#L2141">2141</a>
+<a id="L2142" href="#L2142">2142</a>
+<a id="L2143" href="#L2143">2143</a>
+<a id="L2144" href="#L2144">2144</a>
+<a id="L2145" href="#L2145">2145</a>
+<a id="L2146" href="#L2146">2146</a>
+<a id="L2147" href="#L2147">2147</a>
+<a id="L2148" href="#L2148">2148</a>
+<a id="L2149" href="#L2149">2149</a>
+<a id="L2150" href="#L2150">2150</a>
+<a id="L2151" href="#L2151">2151</a>
+<a id="L2152" href="#L2152">2152</a>
+<a id="L2153" href="#L2153">2153</a>
+<a id="L2154" href="#L2154">2154</a>
+<a id="L2155" href="#L2155">2155</a>
+<a id="L2156" href="#L2156">2156</a>
+<a id="L2157" href="#L2157">2157</a>
+<a id="L2158" href="#L2158">2158</a>
+<a id="L2159" href="#L2159">2159</a>
+<a id="L2160" href="#L2160">2160</a>
+<a id="L2161" href="#L2161">2161</a>
+<a id="L2162" href="#L2162">2162</a>
+<a id="L2163" href="#L2163">2163</a>
+<a id="L2164" href="#L2164">2164</a>
+<a id="L2165" href="#L2165">2165</a>
+<a id="L2166" href="#L2166">2166</a>
+<a id="L2167" href="#L2167">2167</a>
+<a id="L2168" href="#L2168">2168</a>
+<a id="L2169" href="#L2169">2169</a>
+<a id="L2170" href="#L2170">2170</a>
+<a id="L2171" href="#L2171">2171</a>
+<a id="L2172" href="#L2172">2172</a>
+<a id="L2173" href="#L2173">2173</a>
+<a id="L2174" href="#L2174">2174</a>
+<a id="L2175" href="#L2175">2175</a>
+<a id="L2176" href="#L2176">2176</a>
+<a id="L2177" href="#L2177">2177</a>
+<a id="L2178" href="#L2178">2178</a>
+<a id="L2179" href="#L2179">2179</a>
+<a id="L2180" href="#L2180">2180</a>
+<a id="L2181" href="#L2181">2181</a>
+<a id="L2182" href="#L2182">2182</a>
+<a id="L2183" href="#L2183">2183</a>
+<a id="L2184" href="#L2184">2184</a>
+<a id="L2185" href="#L2185">2185</a>
+<a id="L2186" href="#L2186">2186</a>
+<a id="L2187" href="#L2187">2187</a>
+<a id="L2188" href="#L2188">2188</a>
+<a id="L2189" href="#L2189">2189</a>
+<a id="L2190" href="#L2190">2190</a>
+<a id="L2191" href="#L2191">2191</a>
+<a id="L2192" href="#L2192">2192</a>
+<a id="L2193" href="#L2193">2193</a>
+<a id="L2194" href="#L2194">2194</a>
+<a id="L2195" href="#L2195">2195</a>
+<a id="L2196" href="#L2196">2196</a>
+<a id="L2197" href="#L2197">2197</a>
+<a id="L2198" href="#L2198">2198</a>
+<a id="L2199" href="#L2199">2199</a>
+<a id="L2200" href="#L2200">2200</a>
+<a id="L2201" href="#L2201">2201</a>
+<a id="L2202" href="#L2202">2202</a>
+<a id="L2203" href="#L2203">2203</a>
+<a id="L2204" href="#L2204">2204</a>
+<a id="L2205" href="#L2205">2205</a>
+<a id="L2206" href="#L2206">2206</a>
+<a id="L2207" href="#L2207">2207</a>
+<a id="L2208" href="#L2208">2208</a>
+<a id="L2209" href="#L2209">2209</a>
+<a id="L2210" href="#L2210">2210</a>
+<a id="L2211" href="#L2211">2211</a>
+<a id="L2212" href="#L2212">2212</a>
+<a id="L2213" href="#L2213">2213</a>
+<a id="L2214" href="#L2214">2214</a>
+<a id="L2215" href="#L2215">2215</a>
+<a id="L2216" href="#L2216">2216</a>
+<a id="L2217" href="#L2217">2217</a>
+<a id="L2218" href="#L2218">2218</a>
+<a id="L2219" href="#L2219">2219</a>
+<a id="L2220" href="#L2220">2220</a>
+<a id="L2221" href="#L2221">2221</a>
+<a id="L2222" href="#L2222">2222</a>
+<a id="L2223" href="#L2223">2223</a>
+<a id="L2224" href="#L2224">2224</a>
+<a id="L2225" href="#L2225">2225</a>
+<a id="L2226" href="#L2226">2226</a>
+<a id="L2227" href="#L2227">2227</a>
+<a id="L2228" href="#L2228">2228</a>
+<a id="L2229" href="#L2229">2229</a>
+<a id="L2230" href="#L2230">2230</a>
+<a id="L2231" href="#L2231">2231</a>
+<a id="L2232" href="#L2232">2232</a>
+<a id="L2233" href="#L2233">2233</a>
+<a id="L2234" href="#L2234">2234</a>
+<a id="L2235" href="#L2235">2235</a>
+<a id="L2236" href="#L2236">2236</a>
+<a id="L2237" href="#L2237">2237</a>
+<a id="L2238" href="#L2238">2238</a>
+<a id="L2239" href="#L2239">2239</a>
+<a id="L2240" href="#L2240">2240</a>
+<a id="L2241" href="#L2241">2241</a>
+<a id="L2242" href="#L2242">2242</a>
+<a id="L2243" href="#L2243">2243</a>
+<a id="L2244" href="#L2244">2244</a>
+<a id="L2245" href="#L2245">2245</a>
+<a id="L2246" href="#L2246">2246</a>
+<a id="L2247" href="#L2247">2247</a>
+<a id="L2248" href="#L2248">2248</a>
+<a id="L2249" href="#L2249">2249</a>
+<a id="L2250" href="#L2250">2250</a>
+<a id="L2251" href="#L2251">2251</a>
+<a id="L2252" href="#L2252">2252</a>
+<a id="L2253" href="#L2253">2253</a>
+<a id="L2254" href="#L2254">2254</a>
+<a id="L2255" href="#L2255">2255</a>
+<a id="L2256" href="#L2256">2256</a>
+<a id="L2257" href="#L2257">2257</a>
+<a id="L2258" href="#L2258">2258</a>
+<a id="L2259" href="#L2259">2259</a>
+<a id="L2260" href="#L2260">2260</a>
+<a id="L2261" href="#L2261">2261</a>
+<a id="L2262" href="#L2262">2262</a>
+<a id="L2263" href="#L2263">2263</a>
+<a id="L2264" href="#L2264">2264</a>
+<a id="L2265" href="#L2265">2265</a>
+<a id="L2266" href="#L2266">2266</a>
+<a id="L2267" href="#L2267">2267</a>
+<a id="L2268" href="#L2268">2268</a>
+<a id="L2269" href="#L2269">2269</a>
+<a id="L2270" href="#L2270">2270</a>
+<a id="L2271" href="#L2271">2271</a>
+<a id="L2272" href="#L2272">2272</a>
+<a id="L2273" href="#L2273">2273</a>
+<a id="L2274" href="#L2274">2274</a>
+<a id="L2275" href="#L2275">2275</a>
+<a id="L2276" href="#L2276">2276</a>
+<a id="L2277" href="#L2277">2277</a>
+<a id="L2278" href="#L2278">2278</a>
+<a id="L2279" href="#L2279">2279</a>
+<a id="L2280" href="#L2280">2280</a>
+<a id="L2281" href="#L2281">2281</a>
+<a id="L2282" href="#L2282">2282</a>
+<a id="L2283" href="#L2283">2283</a>
+<a id="L2284" href="#L2284">2284</a>
+<a id="L2285" href="#L2285">2285</a>
+<a id="L2286" href="#L2286">2286</a>
+<a id="L2287" href="#L2287">2287</a>
+<a id="L2288" href="#L2288">2288</a>
+<a id="L2289" href="#L2289">2289</a>
+<a id="L2290" href="#L2290">2290</a>
+<a id="L2291" href="#L2291">2291</a>
+<a id="L2292" href="#L2292">2292</a>
+<a id="L2293" href="#L2293">2293</a>
+<a id="L2294" href="#L2294">2294</a>
+<a id="L2295" href="#L2295">2295</a>
+<a id="L2296" href="#L2296">2296</a>
+<a id="L2297" href="#L2297">2297</a>
+<a id="L2298" href="#L2298">2298</a>
+<a id="L2299" href="#L2299">2299</a>
+<a id="L2300" href="#L2300">2300</a>
+<a id="L2301" href="#L2301">2301</a>
+<a id="L2302" href="#L2302">2302</a>
+<a id="L2303" href="#L2303">2303</a>
+<a id="L2304" href="#L2304">2304</a>
+<a id="L2305" href="#L2305">2305</a>
+<a id="L2306" href="#L2306">2306</a>
+<a id="L2307" href="#L2307">2307</a>
+<a id="L2308" href="#L2308">2308</a>
+<a id="L2309" href="#L2309">2309</a>
+<a id="L2310" href="#L2310">2310</a>
+<a id="L2311" href="#L2311">2311</a>
+<a id="L2312" href="#L2312">2312</a>
+<a id="L2313" href="#L2313">2313</a>
+<a id="L2314" href="#L2314">2314</a>
+<a id="L2315" href="#L2315">2315</a>
+<a id="L2316" href="#L2316">2316</a>
+<a id="L2317" href="#L2317">2317</a>
+<a id="L2318" href="#L2318">2318</a>
+<a id="L2319" href="#L2319">2319</a>
+<a id="L2320" href="#L2320">2320</a>
+<a id="L2321" href="#L2321">2321</a></pre><pre class="lang-ts"><code>// The remixes kept from the votes
+import {
+  ADD,
+  MID,
+  OWN_HERE,
+  QUAD,
+  any,
+  ball,
+  bloom,
+  curl,
+  moved,
+  put,
+  ring,
+  round,
+  tangle,
+  upright,
+  urn,
+  vary,
+  type Remix,
+} from <a class="import" href="../remixes.ts.html" title="examples/projection-primer/remixes.ts">"../remixes.js"</a>;
+import {
+  brushed,
+  bursts,
+  cloud,
+  heap,
+  hsl,
+  knot,
+  pond,
+  shell,
+  sphere,
+  spines,
+  standing,
+  strewn,
+  torus,
+  vase,
+  wound,
+} from <a class="import" href="../subjects.ts.html" title="examples/projection-primer/subjects.ts">"../subjects.js"</a>;
+
+// A number of the splat's own, 0 to 1, from its color
+const OWN = "const own = fract(dot(v.rgb, vec3(91, 57, 23)));";
+
+// A varying that carries each splat's depth
+const DEPTH = `  varyings: { depth: "float" },
+  vertex: {
+    placeCorner(ctx) {
+      SplatProjection.get("ewa").vertex.placeCorner(ctx);
+      ctx.out.get("depth")
+        .assign(ctx.out.get("position").w);
+    },
+  },`;
+
+// Balls in a cloud, each of a size from a least one up and a hue of a few
+const balls =
+  (
+    count: number,
+    least: number,
+    more: number,
+    hues: number[],
+    saturation: number,
+    lightness: number,
+  ) =&gt;
+  () =&gt;
+    cloud(count, 1, () =&gt; ({
+      size: least + more * Math.random(),
+      color: hsl(any(hues) + vary(12), saturation, lightness + vary(0.06)),
+      opacity: 1,
+    }));
+
+export const KEPT: Remix[] = [
+  {
+    name: "pearls",
+    note: "Shades each quad as a sphere, from the sphere's height at each pixel.",
+    subject: () =&gt;
+      round(
+        shell(
+          760,
+          (u) =&gt; ({
+            size: 0.0105 * (0.6 + 0.6 * u),
+            color: hsl(335 + u * 50 + vary(30), 0.32, 0.8 + vary(0.12)),
+            opacity: 1,
+          }),
+          9,
+          true,
+        ),
+      ),
+    scale: 1.8,
+    hue: 330,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // The quad as a ball, lit by its height over the quad
+    const p = v.uv.div(v.cutoff);
+    const far = dot(p, p);
+    const height = sqrt(max(float(1).sub(far), 0));
+    const shade = height.mul(height).mul(0.85).add(0.15);
+    const shine = pow(height, 16).mul(0.6);
+    return SplatProjection.output(
+      v.rgb.mul(shade).add(shine),
+      smoothstep(1, 0.94, far).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "bubbles",
+    note: "A soap bubble: transparent in the middle and bright at the rim, with additive blending.",
+    subject: () =&gt;
+      cloud(300, 1.05, () =&gt; ({
+        size: 0.014 + 0.032 * Math.random() ** 2,
+        color: hsl(Math.random() * 360, 0.75, 0.7),
+        opacity: 0.9,
+      })),
+    hue: 200,
+    view: { spin: 0.25 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A soap film: nearly clear inside, bright at the rim
+    const r = length(v.uv.div(v.cutoff));
+    const inside = smoothstep(1, 0.95, r);
+    const rim = smoothstep(0.7, 0.93, r).mul(inside);
+    return SplatProjection.output(v.rgb.add(0.2),
+      rim.mul(0.8).add(inside.mul(0.06)).mul(v.opacity));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "pixels",
+    note: "Each 8-pixel block reads the splat at the block's center, so a block has one color.",
+    subject: ball((_u, v) =&gt; hsl(200 + v * 40, 0.8, 0.5)),
+    look: "planet",
+    hue: 250,
+    source: `{
+  extends: "ewa",
+  fragment({ varyings: v }) {
+    // Every pixel reads the splat at the middle of its
+    // block of 8, found from how uv changes over the screen
+    const block = screenDPR.mul(8);
+    const at = screenCoordinate.xy;
+    const middle = floor(at.div(block)).add(0.5).mul(block);
+    const to = middle.sub(at);
+    const uv = v.uv.add(dFdx(v.uv).mul(to.x))
+      .add(dFdy(v.uv).mul(to.y));
+    // Four levels a channel, as an old palette has
+    const rgb = floor(v.rgb.mul(4)).add(0.5).div(4);
+    return SplatProjection.output(rgb,
+      v.opacity.mul(step(dot(uv, uv), 2)));
+  },
+}`,
+  },
+  {
+    name: "stipple",
+    note: "Dithering: a threshold that differs per pixel turns dark areas into dense ink dots.",
+    subject: tangle(() =&gt; hsl(220, 0.15, 0.62)),
+    look: "clay",
+    backdrop: [45, 0.25, 0.93],
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // A threshold that differs at every pixel: the darker
+      // the splat, the more of its pixels get ink
+      const dpr = screenDPR.mul(1.5);
+      const at = floor(screenCoordinate.xy.div(dpr));
+      const grain = fract(
+        fract(dot(at, vec2(0.06711, 0.00584))).mul(52.98));
+      const light = dot(rgb, vec3(0.3, 0.6, 0.1));
+      const dark = float(1).sub(light);
+      const ink = step(grain, dark.mul(dark).mul(1.4));
+      return { rgb: vec3(0.1, 0.08, 0.16),
+        alpha: alpha.mul(ink) };
+    },
+  },
+}`,
+  },
+  {
+    name: "poster",
+    note: "Quantizes the lighting to four flat levels between two ink colors.",
+    subject: tangle(() =&gt; hsl(0, 0, 0.75)),
+    look: "clay",
+    backdrop: [46, 0.95, 0.6],
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Four flat levels of light between two inks, as a
+      // print in few colors has
+      const light = dot(rgb, vec3(0.3, 0.6, 0.1)).mul(1.3);
+      const level = min(floor(light.mul(4)).div(3), 1);
+      return { rgb: mix(vec3(0.2, 0.05, 0.35),
+        vec3(1, 0.4, 0.35), level), alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "hologram",
+    note: "One cool color in scan lines that move down the screen, with additive blending.",
+    subject: tangle(() =&gt; hsl(200, 0.3, 0.7)),
+    look: "clay",
+    hue: 190,
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // One cool color, in lines that run over the screen
+      const y = screenCoordinate.y.div(screenDPR);
+      const line = sin(y.mul(1.4).add(time.mul(5)))
+        .mul(0.5).add(0.5);
+      const glow = dot(rgb, vec3(0.3, 0.6, 0.1)).add(0.25);
+      return { rgb: vec3(0.25, 0.9, 1).mul(glow),
+        alpha: alpha.mul(line).mul(0.1) };
+    },
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "fireflies",
+    note: "Each splat blinks on its own clock, seeded by a number derived from its color.",
+    subject: () =&gt;
+      cloud(1500, 1.1, () =&gt; ({
+        size: 0.008 + 0.016 * Math.random() ** 3,
+        color: hsl(56 + vary(50), 0.95, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 130,
+    view: { spin: 0.2 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ varyings: v, rgb, alpha }) {
+      // A number of the splat's own, from its color, sets
+      // the clock it blinks on
+      const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+      const beat = sin(time.mul(own.add(0.6).mul(2))
+        .add(own.mul(50))).mul(0.5).add(0.5);
+      return { rgb, alpha: alpha.mul(pow(beat, 5)) };
+    },
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "mosaic",
+    note: "Draws each quad as a square tile that darkens toward its edge, with grout between tiles.",
+    subject: () =&gt;
+      sphere(400, 0.85, () =&gt; ({
+        size: 0.0255,
+        color: hsl(
+          Math.random() &lt; 0.5 ? 195 + vary(50) : 25 + vary(40),
+          0.85,
+          0.5 + vary(0.25),
+        ),
+        opacity: 1,
+      })),
+    hue: 205,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A square tile to the quad's edge, inside its grout
+    const p = abs(v.uv.div(v.cutoff));
+    const edge = max(p.x, p.y);
+    const tile = v.rgb.mul(float(1.25).sub(edge.mul(0.5)));
+    const grout = smoothstep(0.8, 0.86, edge);
+    return SplatProjection.output(
+      mix(tile, vec3(0.05), grout), v.opacity);
+  },
+}`,
+  },
+  {
+    name: "honeycomb",
+    note: "A hexagon: the largest of three distances along slanted axes is below 1.",
+    subject: () =&gt;
+      torus(
+        560,
+        0.64,
+        0.28,
+        false,
+        () =&gt; ({
+          size: 0.0215,
+          color: hsl(40 + vary(14), 0.95, 0.52 + vary(0.16)),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
+    hue: 35,
+    view: { pitch: 0.55 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A hexagon: the largest of three slanted distances
+    const p = abs(v.uv.div(v.cutoff));
+    const hex = max(p.x.mul(0.866).add(p.y.mul(0.5)), p.y);
+    const honey = v.rgb.mul(float(1.35).sub(hex.mul(0.8)));
+    const wax = smoothstep(0.74, 0.8, hex);
+    return SplatProjection.output(
+      mix(honey, vec3(0.3, 0.13, 0.01), wax),
+      step(hex, 0.92).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "blossoms",
+    note: "Five petals: the edge radius varies with the angle around the quad.",
+    subject: () =&gt;
+      torus(
+        330,
+        0.72,
+        0.2,
+        true,
+        () =&gt; ({
+          size: 0.036,
+          color: hsl(
+            338 + vary(26),
+            0.85,
+            Math.random() &lt; 0.25 ? 0.95 : 0.78 + vary(0.14),
+          ),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
+    hue: 120,
+    view: { spin: 0.1, pitch: 0.1 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Five petals: the edge moves in and out as the angle
+    // goes around, and the middle is yellow
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const around = atan(p.y, p.x);
+    const edge = cos(around.mul(5)).mul(0.27).add(0.7);
+    const petal = v.rgb.mul(r.mul(0.5).add(0.6));
+    const rgb = mix(vec3(1, 0.8, 0.25), petal,
+      smoothstep(0.1, 0.2, r));
+    return SplatProjection.output(rgb,
+      smoothstep(edge, edge.sub(0.06), r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "glints",
+    note: "Bright along the quad's two axes, so each splat is a blinking four-pointed star.",
+    subject: () =&gt;
+      cloud(620, 1.05, () =&gt; ({
+        size: 0.018 + 0.03 * Math.random() ** 3,
+        color: hsl(205 + vary(70), 0.6, 0.78 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 235,
+    view: { spin: 0.18 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Bright along the quad's two axes, and blinking
+    const p = abs(v.uv.div(v.cutoff));
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const ray = float(0.01).div(p.x.mul(p.y).add(0.01))
+      .mul(float(1).sub(max(p.x, p.y)));
+    const blink = sin(time.mul(3).add(own.mul(60)))
+      .mul(0.4).add(0.6);
+    return SplatProjection.output(v.rgb,
+      ray.mul(blink).mul(v.opacity));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "raindrops",
+    note: "A ring expands from each splat's center to its edge and fades, on repeat.",
+    subject: () =&gt;
+      pond(300, 2.7, () =&gt; ({
+        size: 0.045 + 0.05 * Math.random(),
+        color: hsl(198 + vary(34), 0.75, 0.62 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 215,
+    view: { spin: 0.06, pitch: 0.5, zoom: 1.1 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A ring runs from the middle to the edge and fades,
+    // over and over, on a clock of the splat's own
+    const r = length(v.uv.div(v.cutoff));
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const age = fract(time.mul(0.45).add(own));
+    const ring = smoothstep(0.09, 0, abs(r.sub(age)));
+    return SplatProjection.output(v.rgb,
+      ring.mul(float(1).sub(age)).mul(v.opacity));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "bokeh",
+    note: "An out-of-focus light: a flat disc with a slightly brighter rim, with additive blending.",
+    subject: () =&gt;
+      cloud(150, 1.15, () =&gt; ({
+        size: 0.03 + 0.05 * Math.random() ** 2,
+        color: hsl(any([28, 42, 330, 190]) + vary(16), 0.9, 0.6),
+        opacity: 1,
+      })),
+    hue: 265,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // An out-of-focus light: a flat disc, a little brighter
+    // at its rim
+    const r = length(v.uv.div(v.cutoff));
+    const disc = smoothstep(1, 0.92, r)
+      .mul(r.mul(r).mul(0.6).add(0.4));
+    return SplatProjection.output(v.rgb,
+      disc.mul(v.opacity).mul(0.25));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "fog",
+    note: "A varying carries each splat's depth, and far splats fade to the fog color.",
+    subject: tangle((u) =&gt; hsl(20 + Math.sin(u * 6.283) * 20, 0.75, 0.55)),
+    look: "clay",
+    backdrop: [212, 0.3, 0.55],
+    source: `{
+  extends: "ewa",
+  varyings: { depth: "float" },
+  vertex: {
+    placeCorner(ctx) {
+      SplatProjection.get("ewa").vertex.placeCorner(ctx);
+      ctx.out.get("depth")
+        .assign(ctx.out.get("position").w);
+    },
+  },
+  fragment: {
+    color({ varyings: v, rgb, alpha }) {
+      // Far splats fade into the color of the air
+      const far = v.depth.sub(length(cameraPosition));
+      return { rgb: mix(rgb, vec3(0.55, 0.64, 0.75),
+        smoothstep(-0.7, 0.9, far)), alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "slice",
+    note: "A varying carries each splat's depth. Splats nearer than a moving plane are not drawn.",
+    subject: tangle((u) =&gt;
+      hsl(345 + 40 * Math.sin(u * 2 * Math.PI), 0.75, 0.55),
+    ),
+    look: "clay",
+    hue: 20,
+    source: `{
+  extends: "ewa",
+  varyings: { depth: "float" },
+  vertex: {
+    placeCorner(ctx) {
+      SplatProjection.get("ewa").vertex.placeCorner(ctx);
+      ctx.out.get("depth")
+        .assign(ctx.out.get("position").w);
+    },
+  },
+  fragment: {
+    color({ varyings: v, rgb, alpha }) {
+      // Nothing nearer than a plane that swings back and
+      // forth is drawn, and the cut glows
+      const swing = sin(time.mul(0.6)).mul(0.5).sub(0.2);
+      const plane = length(cameraPosition).add(swing);
+      const past = v.depth.sub(plane);
+      const cut = smoothstep(0.05, 0, past);
+      return { rgb: rgb.add(vec3(1, 0.55, 0.2).mul(cut)),
+        alpha: alpha.mul(step(0, past)) };
+    },
+  },
+}`,
+  },
+  {
+    name: "brush",
+    note: "Long splats along a swirl, each drawn as a brush stroke with bristle streaks.",
+    subject: (detail) =&gt;
+      brushed(Math.round(2600 * detail), 0.86, (u, v) =&gt; {
+        const wave = Math.sin(u * 2 * Math.PI * 3 + (1 - 2 * v) * 4);
+        const night = hsl(218 + vary(50), 0.75, 0.34 + vary(0.3));
+        const star = hsl(44 + vary(24), 0.95, 0.6 + vary(0.2));
+        return {
+          long: 0.06 / Math.sqrt(detail),
+          short: 0.019 / Math.sqrt(detail),
+          color: wave + vary(0.5) &gt; 0.72 ? star : night,
+        };
+      }),
+    hue: 225,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A stroke: streaks along its length, as bristles
+    // leave, and soft at its ends and sides
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const bristle = sin(p.y.mul(9).add(own.mul(60)))
+      .mul(0.2).add(0.85);
+    const body = smoothstep(1, 0.5, abs(p.x))
+      .mul(smoothstep(1, 0.8, abs(p.y)));
+    return SplatProjection.output(v.rgb.mul(bristle),
+      body.mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "yarn",
+    note: "Long splats laid end to end around a ball, each shaded as a round, twisted thread.",
+    subject: (detail) =&gt;
+      wound(Math.round(54 * detail), 84, 0.82, (circle) =&gt; ({
+        long: 0.0165,
+        short: 0.0085 / Math.sqrt(detail),
+        color: hsl(352 + vary(10), 0.75, 0.42 + 0.1 * Math.sin(circle * 2.4)),
+        opacity: 1,
+      })),
+    hue: 350,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A round thread: light in the middle of its width,
+    // with fibers that slant across it
+    const p = v.uv.div(v.cutoff);
+    const round = sqrt(max(float(1).sub(p.y.mul(p.y)), 0));
+    const twist = sin(p.x.mul(9).add(p.y.mul(5)))
+      .mul(0.14).add(0.86);
+    return SplatProjection.output(
+      v.rgb.mul(round.mul(0.9).add(0.25)).mul(twist),
+      step(abs(p.y), 1).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "sequins",
+    note: "Each splat's width oscillates like a spinning coin, and it flashes when it faces you.",
+    subject: () =&gt;
+      sphere(900, 0.84, () =&gt; ({
+        size: 0.0185,
+        color: hsl(any([325, 290, 45]) + vary(20), 0.85, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 300,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A coin seen from the side is narrow: its width swings
+    // with time, and it flashes as it faces us
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const width = cos(time.mul(own.mul(3).add(1))
+      .add(own.mul(40)));
+    const r = length(vec2(p.x.div(width), p.y));
+    const rgb = v.rgb.mul(abs(width).mul(0.8).add(0.3))
+      .add(pow(abs(width), 40));
+    return SplatProjection.output(rgb,
+      smoothstep(1, 0.9, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "peacock",
+    note: "The eye of a peacock feather: concentric rings of color, lit by the splat's brightness.",
+    subject: () =&gt;
+      shell(
+        560,
+        (u) =&gt; ({
+          size: 0.014 * (0.6 + 0.6 * u),
+          color: hsl(150, 0.5, 0.5 + vary(0.3)),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
+    scale: 1.8,
+    hue: 165,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A peacock's eye: rings of color from the middle out
+    const r = length(v.uv.div(v.cutoff));
+    const ring = (rgb, from) =&gt;
+      vec3(...rgb).mul(step(from, r));
+    const eye = vec3(0.04, 0.05, 0.35)
+      .add(ring([-0.04, 0.7, 0.45], 0.24))
+      .add(ring([0.75, -0.25, -0.7], 0.42))
+      .add(ring([-0.65, 0.05, 0.05], 0.62));
+    const lit = dot(v.rgb, vec3(0.3, 0.6, 0.1)).add(0.6);
+    return SplatProjection.output(eye.mul(lit),
+      smoothstep(1, 0.75, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "eyes",
+    note: "An eye: white, an iris in the splat's color, a pupil and a highlight.",
+    subject: () =&gt;
+      sphere(170, 0.84, () =&gt; ({
+        size: 0.042,
+        color: hsl(any([205, 95, 28, 265]) + vary(20), 0.8, 0.5 + vary(0.1)),
+        opacity: 1,
+      })),
+    hue: 265,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // An eye: white, an iris in the splat's color, a pupil
+    // and a glint
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const iris = mix(v.rgb.mul(r.mul(2).add(0.3)),
+      vec3(0.95), step(0.52, r));
+    const pupil = mix(vec3(0.02), iris, step(0.22, r));
+    const spot = length(p.sub(vec2(0.13, 0.14)));
+    const glint = step(spot, 0.07);
+    return SplatProjection.output(pupil.add(glint),
+      smoothstep(1, 0.95, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "lamps",
+    note: "A grid of lamps: each screen cell shows a round dot in the color under it.",
+    subject: ring((u) =&gt; hsl(u * 360, 0.9, 0.55)),
+    look: "clay",
+    hue: 280,
+    view: { pitch: 0.6 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // A wall of lamps: each cell of the screen shows a
+      // round dot of the color under it
+      const at = screenCoordinate.xy.div(screenDPR.mul(7));
+      const far = length(fract(at).sub(0.5));
+      const lamp = smoothstep(0.45, 0.25, far);
+      return { rgb: rgb.mul(1.3), alpha: alpha.mul(lamp) };
+    },
+  },
+}`,
+  },
+  {
+    name: "blueprint",
+    note: "Draws each splat's outline at one standard deviation, with a cross at its center.",
+    subject: () =&gt;
+      shell(
+        150,
+        (u) =&gt; ({
+          size: 0.046 * (0.6 + 0.6 * u),
+          color: hsl(0, 0, 1),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
+    scale: 1.8,
+    backdrop: [214, 0.72, 0.3],
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A drawing of the splat: its outline at one standard
+    // deviation, and a cross at its center
+    const d = length(v.uv);
+    const thin = fwidth(d);
+    const outline = smoothstep(thin.mul(1.5), 0,
+      abs(d.sub(1)));
+    const arms = min(abs(v.uv.x), abs(v.uv.y));
+    const cross = step(arms, thin).mul(step(d, 0.3));
+    return SplatProjection.output(vec3(0.85, 0.93, 1),
+      max(outline, cross).mul(0.8));
+  },
+}`,
+  },
+  {
+    name: "spines",
+    note: "Long splats pointing out of a ball, each drawn as a spine that tapers at both ends.",
+    subject: (detail) =&gt;
+      spines(Math.round(900 * detail), 0.2, 1, () =&gt; ({
+        short: 0.0065,
+        color: hsl(275 + vary(40), 0.7, 0.55 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 255,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A spine: widest in the middle of its length, round
+    // across, and lighter toward its ends
+    const p = v.uv.div(v.cutoff);
+    const wide = float(1).sub(p.x.mul(p.x));
+    const across = abs(p.y).div(max(wide, 0.001));
+    const round = sqrt(
+      max(float(1).sub(across.mul(across)), 0));
+    const rgb = v.rgb.mul(round.mul(0.8).add(0.3))
+      .add(abs(p.x).mul(0.3));
+    return SplatProjection.output(rgb,
+      step(across, 1).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "aurora",
+    note: "Each tall splat is a ray of light: bright at the base, fading to violet at the top, and shimmering.",
+    subject: (detail) =&gt;
+      standing(
+        Math.round(1700 * detail),
+        (u, v) =&gt; {
+          const half = 0.3 + 0.3 * v;
+          return [
+            (u - 0.5) * 2.5,
+            -0.65 + 0.08 * Math.sin(u * 14) + half,
+            0.3 * Math.sin(u * 9) + 0.12 * Math.sin(u * 23 + 1),
+          ];
+        },
+        (u, v) =&gt; ({
+          long: (0.3 + 0.3 * v) / Math.sqrt(8),
+          short: 0.016 / Math.sqrt(detail),
+          color: hsl(
+            140 + 30 * Math.sin(u * 8) + vary(20),
+            0.9,
+            0.5 + vary(0.1),
+          ),
+        }),
+      ),
+    hue: 225,
+    view: { spin: 0.06, pitch: 0.02 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A ray of light: bright at its foot, fading and
+    // turning violet upward, and shimmering
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const up = p.x.mul(0.5).add(0.5);
+    const shimmer = sin(time.mul(1.5).add(own.mul(40)))
+      .mul(0.35).add(0.65);
+    const ray = pow(up.oneMinus(), 1.5)
+      .mul(smoothstep(0, 0.06, up))
+      .mul(smoothstep(1, 0.2, abs(p.y)));
+    return SplatProjection.output(
+      mix(v.rgb, vec3(0.6, 0.2, 1), up),
+      ray.mul(shimmer).mul(0.09));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "hearts",
+    note: "Bends a circle's y by |x| to make a heart. The quad's axes are first rotated to the screen's, so every heart is upright.",
+    subject: () =&gt;
+      cloud(130, 1.08, () =&gt; ({
+        size: 0.03 + 0.028 * Math.random(),
+        color: hsl(345 + vary(34), 0.85, 0.56 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 335,
+    view: { spin: 0.2 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // The quad's place in the screen's axes, from how it
+    // changes from pixel to pixel, so hearts are upright
+    const p = v.uv.div(v.cutoff);
+    const dx = dFdx(p);
+    const q = vec2(dot(p, dx), dot(p, dFdy(p)))
+      .div(length(dx)).mul(1.3);
+    // A heart: a circle whose height bends with |x|
+    const y = q.y.add(0.2).sub(sqrt(abs(q.x)).mul(0.8));
+    const far = q.x.mul(q.x).add(y.mul(y));
+    const rgb = v.rgb.mul(far.mul(-0.5).add(1.25));
+    return SplatProjection.output(rgb,
+      smoothstep(1, 0.92, far).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "matrix",
+    note: "Screen cells of random-bit glyphs that change over time, in columns that light up from the top down.",
+    subject: tangle(() =&gt; hsl(120, 0.2, 0.7)),
+    look: "clay",
+    hue: 130,
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Cells of the screen, each a glyph of 3 by 5 bits
+      // drawn by chance, anew a few times a second
+      const at = screenCoordinate.xy.div(screenDPR.mul(10));
+      const cell = floor(at);
+      const bit = floor(fract(at).mul(vec2(4, 6)));
+      const seed = cell.add(bit.mul(0.37))
+        .add(floor(time.mul(3).add(cell.x)).mul(0.71));
+      const on = step(0.45, fract(
+        sin(dot(seed, vec2(12.99, 78.23))).mul(43758.5)))
+        .mul(step(bit.x, 2)).mul(step(bit.y, 4));
+      // Columns light from the top down, each on its clock
+      const fall = fract(cell.y.mul(0.05)
+        .sub(time.mul(0.5)).add(sin(cell.x.mul(91.7))));
+      const light = dot(rgb, vec3(0.3, 0.6, 0.1)).add(0.3);
+      return { rgb: mix(vec3(0.1, 1, 0.35), vec3(1),
+        pow(fall, 16)).mul(light),
+        alpha: alpha.mul(on).mul(pow(fall, 3)) };
+    },
+  },
+}`,
+  },
+  {
+    name: "gems",
+    note: "Eight facets around a flat top, each with its own flickering light.",
+    subject: () =&gt;
+      torus(
+        150,
+        0.66,
+        0.26,
+        false,
+        () =&gt; ({
+          size: 0.043,
+          color: hsl(any([350, 140, 215, 275, 45]) + vary(12), 0.85, 0.5),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
+    hue: 270,
+    view: { pitch: 0.55 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Eight facets around a flat table, each with a light
+    // of its own that comes and goes
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const turn = atan(p.y, p.x).div(0.7854);
+    const r = length(p)
+      .mul(cos(fract(turn).sub(0.5).mul(0.7854)));
+    const facet = mix(floor(turn), 9, step(r, 0.5));
+    const light = sin(facet.mul(2.4).add(time.mul(2))
+      .add(own.mul(40))).mul(0.5).add(0.5);
+    const rgb = v.rgb.mul(light.mul(0.6).add(0.6))
+      .add(pow(light, 8).mul(0.5));
+    // A dark setting around the stone
+    return SplatProjection.output(
+      rgb.mul(smoothstep(0.92, 0.84, r)),
+      step(r, 0.92).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "sunset",
+    note: "Horizontal gaps across the screen, wider where the splat is less green, like the lower half of a setting sun.",
+    subject: ball((_u, v) =&gt; hsl(322 + 88 * v, 1, 0.52 + 0.08 * v)),
+    hue: 285,
+    view: { spin: 0.2, pitch: 0 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Level gaps that rise across the screen, wider
+      // where the splat is less green: the sun's lower part
+      const y = screenCoordinate.y.div(screenDPR.mul(16));
+      const gap = float(0.5).sub(rgb.g).mul(1.2);
+      const open = step(gap, fract(y.add(time.mul(0.4))));
+      return { rgb, alpha: alpha.mul(open) };
+    },
+  },
+}`,
+  },
+  {
+    name: "lollipops",
+    note: "Stripes that rotate with the radius form a spiral, which turns over time.",
+    subject: () =&gt;
+      cloud(80, 0.98, () =&gt; ({
+        size: 0.04 + 0.03 * Math.random(),
+        color: hsl(any([350, 25, 200, 130, 285]) + vary(14), 0.85, 0.58),
+        opacity: 1,
+      })),
+    backdrop: [335, 0.75, 0.87],
+    view: { spin: 0.15 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A spiral: stripes that turn as they go outward
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const swirl = sin(atan(p.y, p.x).mul(3)
+      .add(r.mul(8)).sub(time.mul(2)));
+    const candy = mix(vec3(1), v.rgb,
+      smoothstep(-0.2, 0.2, swirl));
+    // Round: lighter in the middle than at the rim
+    const dome = sqrt(max(r.mul(r).oneMinus(), 0));
+    return SplatProjection.output(
+      candy.mul(dome.mul(0.45).add(0.6)),
+      smoothstep(1, 0.95, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "neon",
+    note: "A neon tube: a white core, the splat's color around it, and a glow that fades to the quad's edge.",
+    subject: () =&gt;
+      wound(7, 60, 0.95, (circle) =&gt; ({
+        long: 0.0334,
+        short: 0.016,
+        thick: 0.016,
+        color: hsl([330, 190, 50, 280, 150, 15, 215][circle % 7], 1, 0.55),
+      })),
+    hue: 275,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A tube of light: white at its core, its color
+    // around it, and a glow out to the quad's edge
+    const p = abs(v.uv.div(v.cutoff));
+    const core = smoothstep(0.16, 0.07, p.y);
+    const glow = pow(p.y.oneMinus(), 3).mul(0.7).add(core);
+    // Splats overlap by half along the tube, so each
+    // fades toward its ends and the sum is even
+    return SplatProjection.output(
+      mix(v.rgb, vec3(1), core),
+      glow.mul(p.x.oneMinus()));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "stars",
+    note: "Folds the angle around the quad into one of five points, each with straight edges.",
+    subject: () =&gt;
+      sphere(150, 0.84, () =&gt; ({
+        size: 0.047,
+        color: hsl(46 + vary(14), 0.95, 0.58 + vary(0.14)),
+        opacity: 1,
+      })),
+    hue: 232,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // The angle folds into one of five points, whose edge
+    // is a straight line; a point's two sides differ in
+    // light, as folded paper does
+    const p = v.uv.div(v.cutoff);
+    const side = mod(atan(p.y, p.x), 1.2566).sub(0.6283);
+    const a = abs(side);
+    const edge = length(p)
+      .mul(cos(a).add(sin(a).mul(2.67)));
+    const fold = step(0, side).mul(0.35).add(0.8);
+    return SplatProjection.output(v.rgb.mul(fold),
+      smoothstep(1, 0.94, edge).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "chrome",
+    note: "Maps brightness to a mirror's reflection: ground, a bright horizon, then sky.",
+    subject: tangle(() =&gt; hsl(0, 0, 0.72)),
+    look: "clay",
+    hue: 215,
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Light as a place in the picture a mirror shows,
+      // twice over: dark ground up to a bright horizon,
+      // then deep sky up to white
+      const light = dot(rgb, vec3(0.3, 0.6, 0.1));
+      const at = fract(light.mul(2.2));
+      const ground = mix(vec3(0.1, 0.08, 0.12),
+        vec3(1, 0.8, 0.6), smoothstep(0, 0.5, at));
+      const sky = mix(vec3(0.1, 0.25, 0.7), vec3(1),
+        smoothstep(0.5, 1, at));
+      return {
+        rgb: mix(ground, sky, step(0.5, at)), alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "clouds",
+    note: "Each soft splat is white on top and its own color underneath, from the pixel's height in the quad.",
+    subject: () =&gt;
+      heap(220, (high) =&gt; ({
+        size: 0.05 + 0.06 * Math.random() * (1 - high * 0.5),
+        color: hsl(275 + vary(50), 0.45, 0.5 + vary(0.1)),
+        opacity: 1,
+      })),
+    scale: 1.4,
+    backdrop: [16, 0.85, 0.76],
+    view: { spin: 0.08, pitch: 0.05 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ varyings: v, alpha }) {
+      // How far up the screen a pixel is in the splat, from
+      // how uv changes from one pixel to the one above
+      const dy = dFdy(v.uv);
+      const up = dot(v.uv, dy).div(length(dy));
+      // Lit from above: white on top, and the splat's own
+      // color in the shade below
+      const sun = smoothstep(-1.5, 1, up);
+      // A firmer edge than a Gaussian's
+      return { rgb: mix(v.rgb, vec3(1, 0.98, 0.95), sun),
+        alpha: smoothstep(0.1, 0.5, alpha) };
+    },
+  },
+}`,
+  },
+  {
+    name: "fireworks",
+    note: "Uses each splat's opacity as its distance from the burst's center. A burst expands, and each spark lights up as it passes, then fades.",
+    subject: () =&gt;
+      bursts(
+        [
+          { at: [-0.35, 0.35, 0], radius: 0.8, color: hsl(45, 1, 0.6) },
+          { at: [0.55, 0, 0.2], radius: 0.62, color: hsl(330, 1, 0.62) },
+          { at: [-0.1, -0.45, -0.3], radius: 0.5, color: hsl(190, 1, 0.6) },
+        ],
+        110,
+        16,
+        0.009,
+      ),
+    hue: 240,
+    view: { spin: 0.1 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Opacity here says how far out the spark is.
+    // A burst runs outward, on a clock set by its color,
+    // and each spark lights as it passes, then fades
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const age = fract(time.mul(0.35).add(own)).mul(2);
+    const since = age.sub(v.opacity);
+    const lit = step(0, since).mul(exp(since.mul(-3)));
+    const r = length(v.uv.div(v.cutoff));
+    const rgb = mix(vec3(1), v.rgb,
+      smoothstep(0, 0.2, since));
+    return SplatProjection.output(rgb,
+      smoothstep(1, 0, r).mul(lit));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "stitch",
+    note: "Screen cells, each a cross-stitch of two diagonal threads in the color under it.",
+    subject: bloom(345, 30000),
+    backdrop: [40, 0.35, 0.9],
+    view: { pitch: 0.45 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Cells of the screen, each a stitch: two slanted
+      // threads that cross, lighter along their middles
+      const at = fract(
+        screenCoordinate.xy.div(screenDPR.mul(8))).sub(0.5);
+      const thread = min(abs(at.x.add(at.y)),
+        abs(at.x.sub(at.y)));
+      const stitch = smoothstep(0.2, 0.14, thread);
+      return { rgb: rgb.mul(thread.mul(-2.5).add(1.3)),
+        alpha: alpha.mul(stitch) };
+    },
+  },
+}`,
+  },
+  {
+    name: "butterflies",
+    note: "Two wings per side, a large one above a small one, that fold as the quad's x scale oscillates.",
+    subject: () =&gt;
+      cloud(150, 1.1, () =&gt; ({
+        size: 0.032 + 0.028 * Math.random(),
+        color: hsl(any([28, 205, 50, 310]) + vary(16), 0.9, 0.55 + vary(0.1)),
+        opacity: 1,
+      })),
+    backdrop: [200, 0.7, 0.8],
+    view: { spin: 0.15 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Wings fold: the quad's x shrinks and grows with time
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const fold = abs(cos(time.mul(4).add(own.mul(40))))
+      .mul(0.7).add(0.3);
+    const w = vec2(abs(p.x).div(fold), p.y);
+    // Two lobes a side: a large wing above a small one
+    const a = atan(w.y, w.x);
+    const reach = sqrt(abs(sin(a.mul(2))))
+      .mul(step(0, a).mul(0.4).add(0.55));
+    const far = length(w).div(max(reach, 0.001));
+    // Lighter toward the body, with a dark edge
+    const rgb = mix(v.rgb.mul(far.mul(-0.5).add(1.4)),
+      vec3(0.08, 0.05, 0.1), smoothstep(0.78, 0.9, far));
+    return SplatProjection.output(rgb,
+      step(far, 1).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "downpour",
+    note: "A drop with a tail runs down each long splat, on repeat.",
+    subject: (detail) =&gt;
+      standing(
+        Math.round(1100 * detail),
+        (u, v) =&gt; {
+          const [far, around] = [Math.sqrt(u) * 1.05, v * 2 * Math.PI];
+          return [
+            Math.cos(around) * far,
+            Math.random() * 1.7 - 0.85,
+            Math.sin(around) * far,
+          ];
+        },
+        () =&gt; ({
+          long: 0.05 + 0.05 * Math.random(),
+          short: 0.004,
+          color: hsl(205 + vary(40), 0.6, 0.72 + vary(0.2)),
+        }),
+      ),
+    hue: 215,
+    view: { spin: 0.1, pitch: 0.05 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A drop runs down the splat's length, over and over,
+    // with a tail above it
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const fall = fract(time.mul(own.mul(0.4).add(0.4))
+      .add(own.mul(9)));
+    const above = p.x.sub(fall.mul(-3).add(1.5));
+    const tail = smoothstep(1, 0, above)
+      .mul(step(0, above));
+    const thin = smoothstep(1, 0, abs(p.y));
+    return SplatProjection.output(v.rgb.add(tail.mul(0.4)),
+      tail.mul(tail).mul(thin).mul(v.opacity));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "watercolor",
+    note: "A paint wash: pale inside, with a wavy darker rim where the pigment collects.",
+    subject: () =&gt;
+      sphere(80, 0.84, () =&gt; ({
+        size: 0.085,
+        color: hsl(
+          any([340, 20, 200, 265, 150]) + vary(24),
+          0.7,
+          0.5 + vary(0.16),
+        ),
+        opacity: 1,
+      })),
+    backdrop: [42, 0.45, 0.93],
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A wash of paint: pale inside, with a wavering rim
+    // where the pigment pools as it dries
+    const p = v.uv.div(v.cutoff);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    const a = atan(p.y, p.x);
+    const r = length(p)
+      .add(sin(a.mul(5).add(own.mul(40))).mul(0.07))
+      .add(sin(a.mul(11).add(own.mul(90))).mul(0.03));
+    const wash = smoothstep(0.9, 0.84, r);
+    const pool = smoothstep(0.6, 0.86, r);
+    return SplatProjection.output(
+      v.rgb.mul(pool.mul(-0.3).add(1)),
+      wash.mul(pool.mul(0.4).add(0.3)).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "maze",
+    note: "Screen tiles, each with two quarter circles in a random orientation, so the lines connect across tiles.",
+    subject: ring(() =&gt; hsl(200, 0.2, 0.62)),
+    look: "clay",
+    backdrop: [48, 0.7, 0.9],
+    view: { pitch: 0.6 },
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Tiles of the screen, each with two quarter circles
+      // that join its sides, mirrored by chance: the lines
+      // run on from tile to tile
+      const at = screenCoordinate.xy.div(screenDPR.mul(12));
+      const flip = step(0.5, fract(sin(dot(floor(at),
+        vec2(12.99, 78.23))).mul(43758.5)));
+      const f = fract(at);
+      const g = vec2(mix(f.x, f.x.oneMinus(), flip), f.y);
+      const arc = min(abs(length(g).sub(0.5)),
+        abs(length(g.sub(1)).sub(0.5)));
+      // The darker the splat, the wider its lines
+      const dark = dot(rgb, vec3(0.3, 0.6, 0.1)).oneMinus();
+      const ink = step(arc, dark.mul(0.24).add(0.02));
+      return { rgb: vec3(0.05, 0.2, 0.3),
+        alpha: alpha.mul(ink) };
+    },
+  },
+}`,
+  },
+  {
+    name: "saturns",
+    note: "A sphere with a tilted ring. The far half of the ring is hidden behind the sphere.",
+    subject: () =&gt;
+      cloud(60, 0.98, () =&gt; ({
+        size: 0.055 + 0.04 * Math.random(),
+        color: hsl(any([30, 45, 190, 280, 340]) + vary(16), 0.55, 0.64),
+        opacity: 1,
+      })),
+    hue: 250,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A ball, lit by its height over the quad
+    const p = v.uv.div(v.cutoff);
+    const far = dot(p, p).div(0.2);
+    const ball = v.rgb.mul(
+      sqrt(max(far.oneMinus(), 0)).mul(0.9).add(0.15));
+    // A level ring seen at a slant: a flat ellipse, whose
+    // far half is behind the ball
+    const ring = length(vec2(p.x, p.y.mul(3)));
+    const band = step(0.62, ring).mul(step(ring, 0.98))
+      .mul(max(step(1, far), step(p.y, 0)));
+    const rgb = mix(ball, v.rgb.mul(0.5).add(0.45), band);
+    return SplatProjection.output(rgb,
+      max(step(far, 1), band).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "weave",
+    note: "A woven pattern: the thread runs across in every other screen cell and up and down in the rest.",
+    subject: urn((u) =&gt; hsl(28 + 10 * Math.sin(u * 40), 0.6, 0.55)),
+    look: "clay",
+    hue: 30,
+    source: `{
+  extends: "ewa",
+  fragment: {
+    color({ rgb, alpha }) {
+      // Threads over and under: in every other cell of the
+      // screen the thread runs across, in the rest up and
+      // down
+      const at = screenCoordinate.xy.div(screenDPR.mul(6));
+      const cell = floor(at);
+      const over = fract(cell.x.add(cell.y).mul(0.5))
+        .mul(2);
+      const f = fract(at).sub(0.5);
+      const across = mix(f.x, f.y, over);
+      const along = mix(f.y, f.x, over);
+      // Round across its width, and darker where it dips
+      // under the next thread
+      const round = sqrt(
+        across.mul(across).mul(-3.4).add(1));
+      const dip = along.mul(along).mul(-1.6).add(1.25);
+      return { rgb: rgb.mul(round).mul(dip), alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "clocks",
+    note: "A clock face with two hands that turn at a rate set per splat.",
+    subject: () =&gt;
+      sphere(110, 0.84, () =&gt; ({
+        size: 0.052,
+        color: hsl(any([8, 40, 170, 215, 280]) + vary(10), 0.7, 0.55),
+        opacity: 1,
+      })),
+    hue: 30,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const own = fract(dot(v.rgb, vec3(91, 57, 23)));
+    // A hand: the part of a line from the middle outward
+    const hand = (turn, long, wide) =&gt; {
+      const along = vec2(sin(turn), cos(turn));
+      const off = p.x.mul(along.y).sub(p.y.mul(along.x));
+      const at = dot(p, along);
+      return step(abs(off), wide)
+        .mul(step(0, at)).mul(step(at, long));
+    };
+    const t = time.mul(own.add(0.4)).add(own.mul(50));
+    const hands = max(hand(t, 0.66, 0.035),
+      hand(t.div(12), 0.42, 0.06));
+    // A pale face inside a rim of the splat's color
+    const face = mix(vec3(0.97, 0.95, 0.9), v.rgb,
+      step(0.82, r));
+    return SplatProjection.output(
+      mix(face, vec3(0.1), hands),
+      smoothstep(1, 0.95, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "delft",
+    note: "A white tile painted in blue: a flower with eight petals, a ring around it and a dot in each corner.",
+    subject: () =&gt;
+      vase(230, () =&gt; ({
+        size: 0.034,
+        color: hsl(210, 0.2, 0.9 + vary(0.12)),
+        opacity: 1,
+      })),
+    hue: 215,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A white tile painted in blue: a flower of eight
+    // petals, a ring around it and a dot in each corner
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const petal = cos(atan(p.y, p.x).mul(8)).mul(0.12);
+    const flower = smoothstep(0.33, 0.3, r.sub(petal));
+    const ring = smoothstep(0.05, 0.03, abs(r.sub(0.62)));
+    const corner = smoothstep(0.17, 0.14,
+      length(abs(p).sub(0.84)));
+    const blue = max(flower, max(ring, corner));
+    const edge = max(abs(p.x), abs(p.y));
+    const rgb = mix(v.rgb, vec3(0.06, 0.18, 0.62), blue);
+    return SplatProjection.output(
+      rgb.mul(edge.mul(-0.25).add(1.1)),
+      step(edge, 0.94).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "swell",
+    note: "Each dot's size follows a wave that moves across the screen.",
+    subject: () =&gt;
+      torus(
+        1500,
+        0.64,
+        0.28,
+        false,
+        (u) =&gt; ({
+          size: 0.0125,
+          color: hsl(235 + 65 * Math.sin(u * 2 * Math.PI), 0.9, 0.62),
+          opacity: 1,
+        }),
+        3,
+        true,
+      ),
+    hue: 250,
+    view: { pitch: 0.55 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // The dot's size follows a wave across the screen
+    const r = length(v.uv.div(v.cutoff));
+    const at = screenCoordinate.xy.div(screenDPR.mul(60));
+    const wave = sin(at.x.add(at.y).mul(2)
+      .sub(time.mul(2.5))).mul(0.38).add(0.6);
+    return SplatProjection.output(v.rgb,
+      smoothstep(wave, wave.sub(0.1), r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "jellyfish",
+    note: "A bell that pulses, with swaying tentacles that fade out below it, with additive blending.",
+    subject: () =&gt;
+      cloud(45, 1, () =&gt; ({
+        size: 0.07 + 0.04 * Math.random(),
+        color: hsl(any([190, 280, 320, 160]) + vary(20), 0.85, 0.6),
+        opacity: 1,
+      })),
+    hue: 215,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("jellyfish")}
+    ${OWN}
+    const clock = time.mul(2).add(own.mul(40));
+    // A bell that swells and shrinks, brighter at its rim
+    const bell = length(vec2(
+      q.x.mul(sin(clock).mul(0.1).add(1)),
+      q.y.sub(0.25).mul(1.5)));
+    const dome = smoothstep(0.6, 0.5, bell)
+      .mul(step(0.2, q.y))
+      .mul(smoothstep(0.1, 0.6, bell).mul(0.7).add(0.3));
+    // Tentacles under it: lines that sway and fade
+    const sway = sin(q.y.mul(6).add(clock)).mul(0.07);
+    const strand = pow(abs(cos(q.x.add(sway).mul(13))), 12)
+      .mul(step(abs(q.x), 0.45)).mul(step(q.y, 0.2))
+      .mul(smoothstep(-0.95, 0.2, q.y));
+    return SplatProjection.output(v.rgb.add(dome.mul(0.3)),
+      dome.mul(0.8).add(strand.mul(0.5)));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "citrus",
+    note: "A citrus slice: ten segments with pale walls, a pale core, pith and a rind.",
+    subject: () =&gt;
+      sphere(110, 0.84, () =&gt; ({
+        size: 0.055,
+        color: hsl(any([28, 50, 82, 8, 350]) + vary(6), 0.95, 0.55),
+        opacity: 1,
+      })),
+    hue: 150,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A slice of fruit: ten segments with pale walls
+    // between them, a pale core, pith and a rind
+    const p = v.uv.div(v.cutoff);
+    const r = length(p);
+    const around = atan(p.y, p.x).mul(1.5915);
+    const wall = abs(fract(around).sub(0.5)).oneMinus()
+      .sub(0.5).mul(r);
+    const pale = max(step(wall, 0.04),
+      max(step(r, 0.1), step(0.8, r)));
+    // Juice: streaks from the middle outward
+    const flesh = v.rgb
+      .mul(sin(around.mul(44)).mul(0.1).add(1.05));
+    const rgb = mix(flesh, vec3(1, 0.96, 0.82), pale);
+    return SplatProjection.output(
+      mix(rgb, v.rgb.mul(0.85), step(0.89, r)),
+      smoothstep(1, 0.96, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "donuts",
+    note: "A ring of dough under icing with a wavy edge, and sprinkles placed on a grid.",
+    subject: () =&gt;
+      cloud(55, 1, () =&gt; ({
+        size: 0.06 + 0.025 * Math.random(),
+        color: hsl(
+          any([335, 25, 300, 165, 45]) + vary(10),
+          0.75,
+          any([0.75, 0.35]),
+        ),
+        opacity: 1,
+      })),
+    backdrop: [185, 0.55, 0.84],
+    view: { spin: 0.14 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff);
+    ${OWN}
+    // A ring, round across its width
+    const off = length(p).sub(0.64).div(0.36);
+    const shade = sqrt(max(off.mul(off).oneMinus(), 0))
+      .mul(0.45).add(0.65);
+    // Icing in the splat's color, with a wavy edge
+    const wave = sin(
+      atan(p.y, p.x).mul(7).add(own.mul(40)));
+    const iced = step(abs(off.add(wave.mul(0.07))), 0.6);
+    // Sprinkles: a dash in some cells of a grid, each a
+    // color of its own
+    const chance = fract(sin(dot(floor(p.mul(6)),
+      vec2(12.99, 78.23)).add(own)).mul(43758.5));
+    const dash = fract(p.mul(6)).sub(0.5).mul(vec2(1, 2.8));
+    const candy = cos(chance.mul(90).add(vec3(0, 2.1, 4.2)))
+      .mul(0.5).add(0.5);
+    const top = mix(v.rgb, candy,
+      step(length(dash), 0.32).mul(step(0.45, chance)));
+    const rgb = mix(vec3(0.85, 0.58, 0.3), top, iced);
+    return SplatProjection.output(rgb.mul(shade),
+      step(abs(off), 1).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "tesla",
+    note: "Each long splat is an electric arc that strays from its axis, least at the ends, and changes many times a second.",
+    subject: () =&gt;
+      spines(70, 0.1, 0.95, () =&gt; ({
+        short: 0.05,
+        color: hsl(270 + vary(60), 0.9, 0.6 + vary(0.1)),
+      })),
+    hue: 265,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // An arc: a line that strays from the splat's long
+    // axis, least at its ends, anew many times a second
+    const p = v.uv.div(v.cutoff);
+    ${OWN}
+    const tick = floor(time.mul(12).add(own.mul(9)));
+    const ends = p.x.mul(p.x).oneMinus();
+    const stray = sin(p.x.mul(6).add(tick.mul(2.4)))
+      .add(sin(p.x.mul(15).add(tick.mul(5.1))).mul(0.5))
+      .mul(ends).mul(0.3);
+    const far = abs(p.y.sub(stray));
+    const core = smoothstep(0.1, 0.03, far);
+    // Now and then an arc goes out
+    const live = step(0.35, fract(
+      sin(tick.add(own.mul(77))).mul(43758.5)));
+    return SplatProjection.output(
+      mix(v.rgb, vec3(1), core),
+      core.add(exp(far.mul(-5)).mul(0.35)).mul(live)
+        .mul(smoothstep(0, 0.3, ends)));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "balloons",
+    note: "An egg shape lit from the upper left, with a knot below it and a swaying string.",
+    subject: () =&gt;
+      cloud(70, 1, () =&gt; ({
+        size: 0.05 + 0.03 * Math.random(),
+        color: hsl(any([355, 30, 50, 140, 205, 280]) + vary(10), 0.9, 0.55),
+        opacity: 1,
+      })),
+    backdrop: [275, 0.5, 0.86],
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("balloons")}
+    ${OWN}
+    // A balloon: an egg, lit from the upper left
+    const egg = length(vec2(q.x, q.y.sub(0.25).mul(0.85)))
+      .div(0.6);
+    const shine = smoothstep(0.2, 0.05,
+      length(q.sub(vec2(-0.22, 0.5))));
+    const rgb = v.rgb.mul(egg.mul(egg).mul(-0.4).add(1.15))
+      .add(shine.mul(0.5));
+    // A knot under it, and a string that sways
+    const knot = step(abs(q.x), q.y.add(0.42).mul(-0.7))
+      .mul(step(-0.53, q.y));
+    const sway = sin(q.y.mul(8).add(time.mul(2))
+      .add(own.mul(40))).mul(0.04);
+    const string = step(abs(q.x.sub(sway)), 0.018)
+      .mul(step(q.y, -0.5));
+    const body = max(step(egg, 1), knot);
+    return SplatProjection.output(
+      mix(vec3(0.95), rgb, body),
+      max(body, string).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "invaders",
+    note: "A sprite of 8 by 7 cells, mirrored left to right, with random cells on. The bottom rows change so that it walks.",
+    subject: () =&gt;
+      cloud(40, 1, () =&gt; ({
+        size: 0.05 + 0.025 * Math.random(),
+        color: hsl(any([120, 180, 300, 55, 15]) + vary(16), 1, 0.6),
+        opacity: 1,
+      })),
+    hue: 250,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("sprites")}
+    ${OWN}
+    // A sprite of 8 by 7 cells, the same left and right
+    const cell = floor(
+      vec2(abs(q.x), q.y.add(0.78)).mul(4.5));
+    // Its two lowest rows change twice a second: it walks
+    const walk = floor(time.mul(2).add(own.mul(9)))
+      .mul(step(cell.y, 1));
+    // Each cell is on by a chance drawn from the splat's
+    // own number
+    const seed = cell.add(own.mul(100)).add(walk.mul(0.37));
+    const on = step(0.48, fract(
+      sin(dot(seed, vec2(12.99, 78.23))).mul(43758.5)));
+    const inside = step(cell.x, 3).mul(step(cell.y, 6))
+      .mul(step(0, cell.y));
+    return SplatProjection.output(v.rgb,
+      on.mul(inside).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "dice",
+    note: "A rounded square with the pips of a die face, 1 to 6, which changes over time.",
+    subject: () =&gt;
+      cloud(50, 1, () =&gt; ({
+        size: 0.05 + 0.02 * Math.random(),
+        color: hsl(any([355, 210, 140, 280, 30]) + vary(10), 0.8, 0.5),
+        opacity: 1,
+      })),
+    hue: 150,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff).mul(1.15);
+    ${OWN}
+    // The face shown changes now and then: 1 to 6
+    const roll = floor(time.mul(0.6).add(own.mul(7)));
+    const n = floor(fract(sin(roll.add(own.mul(91)))
+      .mul(43758.5)).mul(6)).add(1);
+    const pip = (at) =&gt; step(length(at), 0.14);
+    // The middle pip on odd faces, one diagonal from 2,
+    // the other from 4, and the sides on 6
+    const diagonal = mix(step(2, n), step(4, n),
+      step(0, p.x.mul(p.y)));
+    const side = vec2(abs(p.x).sub(0.45), p.y);
+    const pips = max(pip(p).mul(mod(n, 2)), max(
+      pip(abs(p).sub(0.45)).mul(diagonal),
+      pip(side).mul(step(6, n))));
+    // A square with round corners
+    const body = length(max(abs(p).sub(0.6), 0));
+    return SplatProjection.output(
+      mix(v.rgb, vec3(1), pips),
+      step(body, 0.25).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "smiles",
+    note: "A face with two eyes that blink, and a smile made from the lower part of a ring.",
+    subject: () =&gt;
+      cloud(70, 1, () =&gt; ({
+        size: 0.045 + 0.03 * Math.random(),
+        color: hsl(48 + vary(14), 1, 0.55 + vary(0.06)),
+        opacity: 1,
+      })),
+    hue: 265,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("faces")}
+    ${OWN}
+    const r = length(q);
+    // Two eyes, which shut now and then
+    const blink = step(0.94, fract(time.mul(0.4).add(own)))
+      .mul(5).add(1);
+    const eye = length(vec2(abs(q.x).sub(0.3),
+      q.y.sub(0.2).mul(blink)));
+    // A smile: the lower part of a ring
+    const smile = step(abs(r.sub(0.52)), 0.055)
+      .mul(step(q.y, -0.18));
+    const ink = max(step(eye, 0.11), smile);
+    const face = v.rgb.mul(r.mul(-0.35).add(1.15));
+    return SplatProjection.output(
+      mix(face, vec3(0.2, 0.1, 0), ink),
+      smoothstep(1, 0.95, r).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "atoms",
+    note: "Three elliptical orbits, each rotated 60 degrees from the last, with an electron on each and a nucleus in the middle.",
+    subject: () =&gt;
+      cloud(28, 1, () =&gt; ({
+        size: 0.075 + 0.035 * Math.random(),
+        color: hsl(any([190, 320, 50, 130]) + vary(20), 1, 0.6),
+        opacity: 1,
+      })),
+    hue: 235,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff);
+    ${OWN}
+    const t = time.mul(3).add(own.mul(40));
+    // An orbit: a flat ellipse turned by an angle, and an
+    // electron that runs around it
+    const orbit = (turn, at) =&gt; {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const o = vec2(p.x.mul(c).add(p.y.mul(s)),
+        p.y.mul(c).sub(p.x.mul(s)).mul(2.8));
+      const path = smoothstep(0.1, 0.03,
+        abs(length(o).sub(0.88)));
+      const electron = smoothstep(0.25, 0.08, length(
+        o.sub(vec2(cos(at), sin(at)).mul(0.88))));
+      return path.mul(0.35).add(electron);
+    };
+    const glow = orbit(0, t).add(orbit(1.047, t.add(2)))
+      .add(orbit(2.094, t.add(4)))
+      .add(smoothstep(0.2, 0.05, length(p)));
+    return SplatProjection.output(
+      v.rgb.add(glow.mul(0.3)), glow);
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "ghosts",
+    note: "A round head, straight sides, a wavy hem and two eyes.",
+    subject: () =&gt;
+      cloud(60, 1, () =&gt; ({
+        size: 0.05 + 0.035 * Math.random(),
+        color: hsl(any([200, 280, 330, 150]) + vary(20), 0.5, 0.88),
+        opacity: 1,
+      })),
+    hue: 275,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("ghosts")}
+    ${OWN}
+    // A round head, straight sides and a hem that waves
+    const head = length(vec2(q.x, max(q.y.sub(0.2), 0)));
+    const hem = sin(q.x.mul(15).add(time.mul(4))
+      .add(own.mul(40))).mul(0.07).sub(0.75);
+    const body = step(head, 0.6).mul(step(hem, q.y));
+    // Two eyes
+    const eye = step(length(vec2(abs(q.x).sub(0.22),
+      q.y.sub(0.25).mul(0.7))), 0.1);
+    return SplatProjection.output(
+      mix(v.rgb.mul(head.mul(-0.3).add(1.1)),
+        vec3(0.05, 0.02, 0.15), eye),
+      body.mul(0.9).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "flames",
+    note: "A flame: narrow at the base and tip, leaning as it flickers, white in the middle, with additive blending.",
+    subject: () =&gt;
+      cloud(120, 1.05, () =&gt; ({
+        size: 0.03 + 0.03 * Math.random(),
+        color: hsl(22 + vary(24), 1, 0.5),
+        opacity: 1,
+      })),
+    hue: 15,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("flames")}
+    ${OWN}
+    const up = q.y.mul(0.5).add(0.5);
+    // A flame: narrow at its foot and its tip. It leans
+    // as it flickers, more toward the tip
+    const lean = sin(time.mul(8).add(own.mul(50))
+      .add(up.mul(5))).mul(0.14).mul(up);
+    const wide = sqrt(up).mul(up.oneMinus()).mul(1.5);
+    const heat = abs(q.x.sub(lean)).div(max(wide, 0.001))
+      .oneMinus().max(0);
+    // The splat's color at its edge, white in its heart
+    return SplatProjection.output(
+      mix(v.rgb, vec3(1, 0.95, 0.7), heat.mul(heat)),
+      heat.mul(smoothstep(0, 0.05, up)));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "undersea",
+    note: "Caustic lines drift across the screen. A varying carries each splat's depth, so far splats fade into deep water.",
+    subject: curl((u) =&gt; hsl(20 + 30 * u, 0.6, 0.7)),
+    scale: 1.8,
+    look: "opal",
+    hue: 200,
+    source: `{
+  extends: "ewa",
+  varyings: { depth: "float" },
+  vertex: {
+    placeCorner(ctx) {
+      SplatProjection.get("ewa").vertex.placeCorner(ctx);
+      ctx.out.get("depth")
+        .assign(ctx.out.get("position").w);
+    },
+  },
+  fragment: {
+    color({ varyings: v, rgb, alpha }) {
+      // Light through waves: bright lines that drift over
+      // the screen
+      const at = screenCoordinate.xy.div(screenDPR.mul(45));
+      const wave = sin(at.x
+        .add(sin(at.y.add(time.mul(0.6))).mul(1.4)))
+        .mul(sin(at.y.mul(1.3).sub(time.mul(0.4))
+          .add(sin(at.x).mul(1.2))));
+      const light = pow(abs(wave).oneMinus(), 8).mul(0.6);
+      // Far splats fade into deep water
+      const far = v.depth.sub(length(cameraPosition));
+      return { rgb: mix(
+        rgb.mul(vec3(0.55, 0.85, 1)).add(light),
+        vec3(0.01, 0.12, 0.25), smoothstep(-0.7, 0.9, far)),
+        alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "sweets",
+    note: "A wrapped candy at its own angle: a round striped center with a pleated twist of wrapper on each side.",
+    subject: balls(60, 0.05, 0.03, [340, 20, 280, 170, 100, 210], 0.9, 0.55),
+    backdrop: [50, 0.8, 0.86],
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("sweets")}
+    ${OWN}
+    // A sweet lies at a tilt of its own
+    const at = rotate(q, own.sub(0.5).mul(2));
+    const r = length(at);
+    // A round middle with stripes
+    const stripe = step(0.5,
+      fract(at.x.add(at.y).mul(2.5)));
+    const ball = mix(v.rgb, vec3(1), stripe)
+      .mul(r.mul(-0.6).add(1.2));
+    // A twist of wrapper at each side, with pleats
+    const out = max(abs(at.x).sub(0.38), 0.02);
+    const twist = step(abs(at.y), out.mul(0.75))
+      .mul(step(abs(at.x), 0.92));
+    const pleat = sin(at.y.div(out).mul(9))
+      .mul(0.15).add(0.85);
+    return SplatProjection.output(
+      mix(v.rgb.mul(pleat), ball, step(r, 0.42)),
+      max(step(r, 0.42), twist).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "eggs",
+    note: "A fried egg: a white with a wobbly edge, and a round yolk off center with a highlight.",
+    subject: balls(50, 0.06, 0.035, [42, 38, 46], 1, 0.55),
+    hue: 200,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff);
+    ${OWN}
+    // The white: a blob whose edge wobbles its own way
+    const a = atan(p.y, p.x);
+    const edge = sin(a.mul(3).add(own.mul(40))).mul(0.12)
+      .add(sin(a.mul(5).add(own.mul(90))).mul(0.07))
+      .add(0.75);
+    const r = length(p);
+    const white = vec3(0.98, 0.97, 0.93)
+      .mul(smoothstep(edge, edge.sub(0.2), r)
+        .mul(0.15).add(0.85));
+    // A yolk off the middle: round, with a glint
+    const at = p.sub(vec2(own.sub(0.5).mul(0.3), 0.05));
+    const yolk = length(at);
+    const glint = step(
+      length(at.sub(vec2(-0.1, 0.12))), 0.06);
+    const dome = v.rgb.mul(yolk.mul(-1.2).add(1.25))
+      .add(glint);
+    return SplatProjection.output(
+      mix(white, dome, step(yolk, 0.33)),
+      step(r, edge).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "galaxies",
+    note: "A small galaxy at its own tilt: two spiral arms that rotate around a bright core, with additive blending.",
+    subject: balls(40, 0.09, 0.06, [200, 280, 330, 30], 0.8, 0.62),
+    hue: 250,
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+${upright("the tilts")}
+    ${OWN}
+    // A disc seen at a tilt of its own
+    const at = rotate(q, own.mul(3.14)).mul(vec2(1, 1.9));
+    const r = length(at);
+    // Two arms wind outward, and turn
+    const arm = sin(atan(at.y, at.x).mul(2)
+      .add(log(r.add(0.02)).mul(5))
+      .sub(time.mul(1.5)).add(own.mul(40)));
+    const stars = smoothstep(-0.2, 1, arm)
+      .mul(exp(r.mul(-2.5))).mul(1.5);
+    const core = exp(r.mul(-12));
+    return SplatProjection.output(
+      mix(v.rgb, vec3(1, 0.95, 0.8), core),
+      stars.add(core.mul(1.5)).mul(smoothstep(1, 0.6, r)));
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "hotdogs",
+    note: "On a long splat: a bun with round ends, a sausage that sticks out, and a wavy line of mustard.",
+    subject: () =&gt;
+      strewn(60, 1, () =&gt; ({
+        long: 0.085,
+        short: 0.03,
+        color: hsl(8 + vary(12), 0.7, 0.42 + vary(0.06)),
+      })),
+    backdrop: [195, 0.5, 0.85],
+    view: { spin: 0.12 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    const p = v.uv.div(v.cutoff);
+    // A bar with round ends: the quad is 2.8 times as
+    // long as it is wide
+    const bar = (reach, wide) =&gt; step(length(vec2(
+      max(abs(p.x).sub(reach), 0).mul(2.8), p.y)), wide);
+    // A bun, and a sausage that sticks out of it
+    const bun = bar(0.55, 0.85);
+    const sausage = bar(0.82, 0.42);
+    // A wavy line of mustard
+    const wave = sin(p.x.mul(16)).mul(0.17);
+    const mustard = step(abs(p.y.sub(wave)), 0.09)
+      .mul(step(abs(p.x), 0.85));
+    const bread = vec3(0.9, 0.65, 0.35)
+      .mul(abs(p.y).mul(-0.35).add(1.1));
+    const meat = v.rgb.mul(abs(p.y).mul(-1.2).add(1.25));
+    return SplatProjection.output(mix(mix(bread, meat,
+      sausage), vec3(1, 0.85, 0.1), mustard),
+      max(bun, sausage).mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "jelly",
+    note: "The vertex stage moves every quad. Waves travel up the subject and push it sideways, more toward the top, while it swells and shrinks.",
+    subject: urn(() =&gt; hsl(335, 0.75, 0.6)),
+    look: "jelly",
+    hue: 330,
+    source: `{
+  extends: "ewa",
+  vertex: {
+    placeCorner(ctx) {
+${MID}
+      // Waves run up the subject and push it sideways, more
+      // the higher up, and it swells and sinks: jelly
+      const high = mid.y.add(0.9);
+      const sway = sin(time.mul(6).sub(high.mul(3)))
+        .mul(high).mul(0.07);
+      const swell = sin(time.mul(3)).mul(0.06);
+      const by = vec3(sway.add(mid.x.mul(swell)),
+        high.mul(swell).negate(), 0);
+${moved("by")}
+    },
+  },
+}`,
+  },
+  {
+    name: "glitch",
+    note: "Horizontal bands of the subject jump sideways at random, many times a second. A varying tints the bands that jumped.",
+    subject: tangle(() =&gt; hsl(210, 0.2, 0.7)),
+    look: "clay",
+    hue: 200,
+    source: `{
+  extends: "ewa",
+  varyings: { torn: "float" },
+  vertex: {
+    placeCorner(ctx) {
+${MID}
+      // Level bands: by chance, anew many times a second,
+      // a band jumps sideways
+      const seed = floor(mid.y.mul(8))
+        .add(floor(time.mul(8)).mul(7.7));
+      const luck = fract(sin(seed.mul(12.99)).mul(43758.5));
+      const jump = step(0.82, luck).mul(luck.sub(0.91));
+      ctx.out.get("torn").assign(jump);
+      const by = vec3(jump.mul(4), 0, 0);
+${moved("by")}
+    },
+  },
+  fragment: {
+    // A band that jumped is tinted
+    color: ({ varyings: v, rgb, alpha }) =&gt; ({
+      rgb: mix(rgb, vec3(0.1, 1, 0.9),
+        step(0.001, abs(v.torn)).mul(0.7)), alpha }),
+  },
+}`,
+  },
+  {
+    name: "lens",
+    note: "A lens moves over the subject. Under it, splats move away from its center and grow, and those at its rim are lighter.",
+    subject: ball((_u, v) =&gt; hsl(200 + v * 40, 0.8, 0.5)),
+    look: "planet",
+    hue: 215,
+    source: `{
+  extends: "ewa",
+  varyings: { rim: "float" },
+  vertex: {
+    placeCorner(ctx) {
+${MID}
+      // A lens roams. Under it splats move away from its
+      // middle and grow, most at the middle
+      const lens = vec2(sin(time.mul(0.7)).mul(0.5),
+        sin(time.mul(1.1)).mul(0.4));
+      const off = mid.xy.sub(lens);
+      const far = length(off).div(0.45);
+      const big = smoothstep(1, 0.2, far).mul(0.9).add(1);
+      const to = vec4(lens.add(off.mul(big)), mid.z, 1);
+      const c = cameraProjectionMatrix.mul(vec4(mid, 1));
+      at.assign(at.sub(c).mul(big)
+        .add(cameraProjectionMatrix.mul(to)));
+      ctx.out.get("rim").assign(far);
+    },
+  },
+  fragment: {
+    // Splats at the lens's rim are lighter
+    color: ({ varyings: v, rgb, alpha }) =&gt; ({ rgb: rgb.add(
+      smoothstep(0.08, 0, abs(v.rim.sub(1))).mul(0.5)),
+      alpha }),
+  },
+}`,
+  },
+  {
+    name: "warp",
+    note: "Each star's quad is a streak that points away from the center of the view, longer toward the edges, with additive blending.",
+    subject: (detail) =&gt;
+      cloud(Math.round(900 * detail), 1.15, () =&gt; ({
+        size: 0.01,
+        color: hsl(any([210, 45, 0]) + vary(30), 0.7, 0.75),
+        opacity: 1,
+      })),
+    hue: 235,
+    source: `{
+  extends: "ewa",
+  vertex: {
+    quadSize: SplatProjection.fixedQuadSize,
+    placeCorner(ctx) {
+${QUAD}
+      const mid = base.center(ctx);
+      // A streak along the way out from the middle of the
+      // view, longer farther out, that grows and shrinks
+      const out = normalize(mid.xy);
+      const long = pow(sin(time.mul(0.7)).mul(0.5).add(0.5),
+        3).mul(length(mid.xy)).mul(0.35).add(0.012);
+      const side = vec2(out.y.negate(), out.x);
+      const by = vec3(out.mul(c.x.add(1).mul(long))
+        .add(side.mul(c.y.mul(0.012))), 0);
+${put("by")}
+    },
+  },
+  fragment({ varyings: v }) {
+    // Brightest at the star, the streak's inner end
+    const p = v.uv.div(v.cutoff);
+    const glow = p.y.mul(p.y).oneMinus()
+      .mul(p.x.mul(-0.45).add(0.55)).mul(0.6);
+    return SplatProjection.output(v.rgb, glow);
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "voxels",
+    note: "Snaps each splat to the center of its cell in a 3D grid in object space, and makes its quad a square that covers the cell.",
+    subject: (detail) =&gt;
+      knot(Math.round(9000 * detail), 0.95, 0.17, (u) =&gt; ({
+        size: 0.03,
+        color: hsl(140 + 60 * Math.sin(u * 2 * Math.PI), 0.7, 0.5),
+        opacity: 1,
+      })),
+    look: "clay",
+    hue: 150,
+    source: `{
+  extends: "ewa",
+  vertex: {
+    quadSize: SplatProjection.fixedQuadSize,
+    placeCorner(ctx) {
+${QUAD}
+      const mid = base.center(ctx);
+      // The middle of the splat's cell, in a grid of cubes
+      // in the subject's own space
+      const world = cameraWorldMatrix.mul(vec4(mid, 1)).xyz;
+      const cell = floor(world.mul(9)).add(0.5).div(9);
+      const to = cameraViewMatrix.mul(vec4(cell, 1)).xyz;
+      // A square there that covers the cell
+      const by = to.sub(mid).add(vec3(c.mul(0.062), 0));
+${put("by")}
+    },
+  },
+  fragment({ varyings: v }) {
+    // Darker at the square's edge
+    const p = abs(v.uv.div(v.cutoff));
+    const dim = step(max(p.x, p.y), 0.85).mul(0.4).add(0.6);
+    return SplatProjection.output(
+      v.rgb.mul(dim), v.opacity);
+  },
+}`,
+  },
+  {
+    name: "fur",
+    note: "Each splat's quad is a tuft of two hairs that points away from the subject's center and sways in a wind that crosses the screen.",
+    subject: (detail) =&gt;
+      sphere(Math.round(6000 * detail), 0.62, () =&gt; ({
+        size: 0.01,
+        color: hsl(28 + vary(14), 0.75, 0.5 + vary(0.25)),
+        opacity: 1,
+      })),
+    look: "clay",
+    hue: 30,
+    source: `{
+  extends: "ewa",
+  vertex: {
+    quadSize: SplatProjection.fixedQuadSize,
+    placeCorner(ctx) {
+${QUAD}
+      const mid = base.center(ctx);
+      // A tuft that points away from the subject's middle
+      // and up a little, and sways in a wind
+      const way = normalize(mid.xy.add(vec2(0, 0.25)));
+      const tip = c.y.add(1).mul(0.5);
+      const wind = sin(time.mul(2.5).add(mid.x.mul(4)))
+        .mul(tip).mul(tip).mul(0.09);
+      const side = vec2(way.y.negate(), way.x);
+      const by = vec3(way.mul(tip.mul(0.26))
+        .add(side.mul(c.x.mul(0.045).add(wind))), 0);
+${put("by")}
+    },
+  },
+  fragment({ varyings: v }) {
+    // Two hairs that narrow to their tips, darker at the
+    // root
+    const p = v.uv.div(v.cutoff);
+    const tip = p.y.add(1).mul(0.5);
+    const hair = step(abs(fract(p.x).sub(0.5)),
+      tip.oneMinus().mul(0.32));
+    return SplatProjection.output(
+      v.rgb.mul(tip.mul(0.8).add(0.4)),
+      hair.mul(v.opacity));
+  },
+}`,
+  },
+  {
+    name: "anaglyph",
+    note: "For red-cyan glasses: half the splats are drawn for the left eye and half for the right, offset by their depth.",
+    subject: tangle(() =&gt; hsl(0, 0, 0.5 + vary(0.5))),
+    hue: 250,
+    source: `{
+  extends: "ewa",
+  varyings: { side: "float" },
+  vertex: {
+    placeCorner(ctx) {
+${MID}
+      ${OWN_HERE}
+      // Half the splats are for the left eye and half for
+      // the right: they part by their depth, as eyes see
+      const side = step(0.5, own).mul(2).sub(1);
+      const deep = mid.z.add(length(cameraPosition));
+      ctx.out.get("side").assign(side);
+      const by = vec3(side.mul(deep.sub(0.5)), 0, 0)
+        .mul(0.07);
+${moved("by")}
+    },
+  },
+  fragment: {
+    // Red for the left eye and cyan for the right
+    color: ({ varyings: v, rgb, alpha }) =&gt; ({ rgb: mix(
+      vec3(1, 0, 0), vec3(0, 1, 1), step(0, v.side))
+      .mul(rgb.g.add(0.3)), alpha: alpha.mul(0.06) }),
+  },
+${ADD}
+}`,
+  },
+  {
+    name: "xray",
+    note: "A lens moves over the subject, and a varying holds each pixel's distance from it. Under the lens, each splat is drawn as an outline.",
+    subject: (detail) =&gt;
+      shell(
+        Math.round(2600 * detail),
+        (u) =&gt; ({
+          size: (0.011 * (0.6 + 0.6 * u)) / Math.sqrt(detail),
+          color: hsl(20 + 30 * u, 0.6, 0.6),
+          opacity: 1,
+        }),
+        9,
+        true,
+      ),
+    scale: 1.8,
+    look: "clay",
+    hue: 195,
+    source: `{
+  extends: "ewa",
+  varyings: { far: "float" },
+  vertex: {
+    placeCorner(ctx) {
+      SplatProjection.get("ewa").vertex.placeCorner(ctx);
+      // How far the corner is, in view space, from the
+      // middle of a lens that roams
+      const seen = cameraProjectionMatrixInverse
+        .mul(ctx.out.get("position"));
+      const lens = vec2(sin(time.mul(0.7)).mul(0.55),
+        sin(time.mul(1.1)).mul(0.45));
+      ctx.out.get("far").assign(length(seen.xy.sub(lens)));
+    },
+  },
+  fragment({ varyings: v }) {
+    // Under the lens a splat is only its outline, at one
+    // standard deviation
+    const d = length(v.uv);
+    const soft = exp(d.mul(d).mul(-0.5)).mul(v.opacity);
+    const line = smoothstep(0.25, 0.1, abs(d.sub(1)));
+    const under = step(v.far, 0.4);
+    const rim = smoothstep(0.03, 0.01, abs(v.far.sub(0.4)));
+    return SplatProjection.output(
+      mix(v.rgb, vec3(0.6, 0.95, 1), max(under, rim)),
+      max(mix(soft, line.mul(0.5), under), rim));
+  },
+}`,
+  },
+  {
+    name: "spectrum",
+    note: "A varying carries each splat's depth, and rainbow bands move through the subject from front to back.",
+    subject: tangle(() =&gt; hsl(0, 0, 0.75)),
+    look: "clay",
+    hue: 280,
+    source: `{
+  extends: "ewa",
+${DEPTH}
+  fragment: {
+    color({ varyings: v, rgb, alpha }) {
+      // Bands of every color run through the subject from
+      // front to back, lit as the splat is
+      const far = v.depth.sub(length(cameraPosition));
+      const band = cos(far.mul(7).sub(time.mul(2))
+        .add(vec3(0, 2.1, 4.2))).mul(0.5).add(0.5);
+      return { rgb: band.mul(rgb.g.add(0.3)), alpha };
+    },
+  },
+}`,
+  },
+  {
+    name: "moire",
+    note: "Each disc is a set of rings drawn with an inverting blend, so a third pattern appears where two sets overlap.",
+    subject: () =&gt;
+      cloud(5, 0.6, () =&gt; ({
+        size: 0.24 + 0.08 * Math.random(),
+        color: hsl(any([190, 320, 50]) + vary(20), 0.9, 0.6),
+        opacity: 1,
+      })),
+    hue: 260,
+    view: { spin: 0.25 },
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // Rings from the middle out, every other one clear
+    const r = length(v.uv.div(v.cutoff));
+    const ring = step(0.5, fract(r.mul(13)));
+    return SplatProjection.output(v.rgb,
+      ring.mul(step(r, 1)));
+  },
+  // A ring inverts what is behind it, so where two sets
+  // of rings cross a third pattern shows
+  material(m) {
+    m.blendSrc = THREE.OneMinusDstColorFactor;
+    m.blendDst = THREE.OneMinusSrcColorFactor;
+  },
+}`,
+  },
+  {
+    name: "cells",
+    note: "The blend keeps the brighter of the splat's dome and what is behind it, so overlapping domes meet in creases, like cells.",
+    subject: () =&gt;
+      sphere(320, 0.84, () =&gt; ({
+        size: 0.05,
+        color: hsl(165 + vary(50), 0.8, 0.5 + vary(0.2)),
+        opacity: 1,
+      })),
+    hue: 170,
+    source: `{
+  extends: "ewa",
+  vertex: { quadSize: SplatProjection.fixedQuadSize },
+  fragment({ varyings: v }) {
+    // A dome: brightest at its middle
+    const r = length(v.uv.div(v.cutoff));
+    const dome = sqrt(max(r.mul(r).oneMinus(), 0));
+    return SplatProjection.output(v.rgb.mul(dome),
+      step(r, 1));
+  },
+  // The blend keeps the brighter of the dome and what is
+  // behind it, so domes that overlap meet in creases
+  material(m) {
+    m.blendEquation = THREE.MaxEquation;
+    m.blendSrc = m.blendDst = THREE.OneFactor;
+    m.blendSrcAlpha = m.blendDstAlpha = THREE.OneFactor;
+  },
+}`,
+  },
+];</code></pre></div>
+</main>
+</div>
+<script src="../../../docs/site.js"></script>
+<script>
+  // The filter shows the files whose path matches and opens their folders
+  const filter = document.querySelector(".ref-side input");
+  const files = [...document.querySelectorAll(".ref-side a")];
+  const folders = [...document.querySelectorAll(".ref-side details")];
+  const initial = folders.map((folder) => folder.open);
+  filter.addEventListener("input", () => {
+    const text = filter.value.trim().toLowerCase();
+    files.forEach((a) => (a.hidden = Boolean(text) && !a.getAttribute("href").toLowerCase().includes(text)));
+    folders.forEach((folder, i) => {
+      const shown = folder.querySelector("a:not([hidden])") !== null;
+      folder.hidden = !shown;
+      folder.open = text ? shown : initial[i];
+    });
+  });
+</script>
+</body>
+</html>

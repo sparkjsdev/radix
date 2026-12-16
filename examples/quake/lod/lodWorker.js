@@ -14,17 +14,47 @@
 //       lists: [{ id, indices }] }                 changed lists (all with
 //                                                  `all`), indices transferred
 //     { type: "error", message, seq? }
-import { IndexList, NODE_STRIDE, buildNodes, selectLod, selectLodBudget,           } from "./lodTraversal.js";
+import {
+  IndexList,
+  NODE_STRIDE,
+  buildNodes,
+  selectLod,
+  selectLodBudget,
+            
+} from "./lodTraversal.js";
 
                         
                                                                 
-                                                                                                                                              
+     
+                  
+                 
+                                     
+                                     
+                                     
+                    
+     
                                   
-                                                                                                                                                             
+     
+                     
+                  
+                        
+                     
+                     
+                                                            
+                    
+      
 
                       
                                                             
-                                                                                                                                                                         
+     
+                       
+                  
+                 
+                      
+                    
+                                 
+                                                                 
+     
                                                      
 
                 
@@ -40,7 +70,12 @@ let generation = 0;
 // Whether the budget limited the last selection
 let budgetBound = false;
 
-function sameSet(a                         , b             , count        , nodes        ) {
+function sameSet(
+  a                         ,
+  b             ,
+  count        ,
+  nodes        ,
+) {
   if (!a || a.length !== count) {
     return false;
   }
@@ -70,7 +105,16 @@ function select(request                                         )           {
   let over = budgetBound;
   if (!over) {
     objects.forEach(({ id, origin, facing }, i) => {
-      visited += selectLod(trees.get(id) .nodes, { origin, facing, minDot: request.minDot, sizeLimit: request.sizeLimit }, outs[i]);
+      visited += selectLod(
+        trees.get(id) .nodes,
+        {
+          origin,
+          facing,
+          minDot: request.minDot,
+          sizeLimit: request.sizeLimit,
+        },
+        outs[i],
+      );
     });
     over = outs.reduce((sum, out) => sum + out.count, 0) > request.budget;
     if (over) {
@@ -78,11 +122,17 @@ function select(request                                         )           {
     }
   }
   if (over) {
-    const budgetTrees = objects.map(({ id, origin, facing }) => ({ nodes: trees.get(id) .nodes, origin, facing }));
+    const budgetTrees = objects.map(({ id, origin, facing }) => ({
+      nodes: trees.get(id) .nodes,
+      origin,
+      facing,
+    }));
     visited += selectLodBudget(budgetTrees, request, outs);
   }
   // Bound: the budgeted traversal stopped short of a node's children
-  budgetBound = over && outs.reduce((sum, out) => sum + out.count, 0) > request.budget * 0.98;
+  budgetBound =
+    over &&
+    outs.reduce((sum, out) => sum + out.count, 0) > request.budget * 0.98;
 
   const counts                     = [];
   const lists                                                      = [];
@@ -92,30 +142,64 @@ function select(request                                         )           {
     const { data, count } = outs[i];
     counts.push([id, count]);
     total += count;
-    if (request.all || !sameSet(tree.sent, data, count, tree.nodes.length / NODE_STRIDE)) {
+    if (
+      request.all ||
+      !sameSet(tree.sent, data, count, tree.nodes.length / NODE_STRIDE)
+    ) {
       tree.sent = data.slice(0, count);
       lists.push({ id, indices: data.slice(0, count) });
     }
   });
-  return { type: "selected", seq: request.seq, ms: performance.now() - start, visited, total, counts, lists };
+  return {
+    type: "selected",
+    seq: request.seq,
+    ms: performance.now() - start,
+    visited,
+    total,
+    counts,
+    lists,
+  };
 }
 
-function handle(request            )                                                 {
+function handle(request            )   
+                   
+                           
+  {
   if (request.type === "add") {
     const start = performance.now();
-    const nodes = "nodes" in request ? request.nodes : buildNodes(request.extA, request.extB, request.tree, request.count);
+    const nodes =
+      "nodes" in request
+        ? request.nodes
+        : buildNodes(request.extA, request.extB, request.tree, request.count);
     trees.set(request.id, { nodes });
-    return { reply: { type: "added", id: request.id, nodes: nodes.length / NODE_STRIDE, ms: performance.now() - start } };
+    return {
+      reply: {
+        type: "added",
+        id: request.id,
+        nodes: nodes.length / NODE_STRIDE,
+        ms: performance.now() - start,
+      },
+    };
   }
   if (request.type === "remove") {
     trees.delete(request.id);
     return {};
   }
   const reply = select(request);
-  return { reply, transfer: reply.type === "selected" ? reply.lists.map(({ indices }) => indices.buffer) : [] };
+  return {
+    reply,
+    transfer:
+      reply.type === "selected"
+        ? reply.lists.map(({ indices }) => indices.buffer)
+        : [],
+  };
 }
 
-const scope = globalThis                                                                                                                                                               ;
+const scope = globalThis                
+                              
+                                                               
+                                                    
+ ;
 if (scope.WorkerGlobalScope !== undefined) {
   scope.onmessage = (event                          ) => {
     try {
@@ -124,7 +208,11 @@ if (scope.WorkerGlobalScope !== undefined) {
         scope.postMessage(reply, transfer);
       }
     } catch (error) {
-      const reply           = { type: "error", message: error instanceof Error ? error.message : String(error), seq: event.data.type === "select" ? event.data.seq : undefined };
+      const reply           = {
+        type: "error",
+        message: error instanceof Error ? error.message : String(error),
+        seq: event.data.type === "select" ? event.data.seq : undefined,
+      };
       scope.postMessage(reply, []);
     }
   };

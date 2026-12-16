@@ -22,6 +22,7 @@ splatRenderer.collection = new SplatCollection([
 `onInvalidate(view?)` is called when work that Radix did, or was asked to do, needs a render to be shown:
 
 - an order `autoSort` applied (with the view it is for);
+- an order `autoSort` could not apply because the view's collection was emptied during its sort, when a collection set since still needs its sort: the render starts it;
 - a `requestSort()` (of a view, or `undefined` for every view of the renderer), unless a sort in flight will call it when its order lands.
 
 It is never called for the app's own changes (a new collection, new params, a moved object), which the app already knows about.
@@ -57,6 +58,8 @@ splatRenderer.collection = new SplatCollection([object]);
 
 On WebGPU an old collection is retired at the next assignment; on the CPU sort it stays live until a newer order is applied, a few frames later. Code that frees data on assignment instead of in `release` crashes or draws garbage on the WebGL2 path.
 
+An empty collection (`SplatCollection.EMPTY`, or any collection whose count is 0) has no sort to wait for. When the collection a view draws becomes empty, the view drops its applied order and the orders of its sorts in flight in that assignment, so with either sort the earlier collections are retired at once and nothing is drawn. The order of a sort that was in flight can no longer be applied.
+
 ## Disposal
 
 | Call | What it frees |
@@ -74,4 +77,4 @@ A renderer that is garbage-collected without `dispose()` logs a console warning,
 - Views are held until disposed. On the CPU sort, each new camera object gets a new view, and they pile up; use `viewKey` ([views.md](views.md#view-keys)).
 - A sort in flight when its view or renderer is disposed rejects its promise, makes no worker, and keeps no key arrays. A renderer disposes its views at once, and a view's sort checks for that after each step that waits (the key readback, the worker sort), so a sort never reaches a disposed renderer. An autoSort that ends this way is not reported.
 - Showing a disposed renderer again (`visible = true`) makes three draw its disposed material, as with any disposed three.js mesh: make a new renderer instead.
-- `release` may run later than expected on the CPU sort (an old order is still shown), and never if the object is still in some renderer. Check both when debugging leaks.
+- `release` may run later than expected on the CPU sort (an old order is still shown until the next collection's order is applied, or until the collection is set to an empty one), and never if the object is still in some renderer. Check both when debugging leaks.
