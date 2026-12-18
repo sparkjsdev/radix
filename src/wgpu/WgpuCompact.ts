@@ -45,7 +45,7 @@ export class WgpuCompact {
    *
    * @param options.key The key of an index, in TSL.
    * @param [options.tier="auto"] The scan tier, where "auto" picks "subgroup"
-   *   if the device has subgroups.
+   *   if getGpuCaps reports subgroups.
    */
   constructor({
     renderer,

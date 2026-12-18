@@ -256,6 +256,7 @@ export interface GpuCaps {
   maxWorkgroupStorage: number;
   float32Blendable: boolean;
   float32Filterable: boolean;
+  /** The subgroups feature, with the subgroup_id WGSL language feature the subgroup scans need. */
   subgroups: boolean;
   /** Both XR eyes in one draw, with OVR_multiview2 on WebGL2 or the WebGPU feature. */
   multiview: "ovr" | "webgpu" | false;
@@ -280,7 +281,9 @@ export function getGpuCaps(renderer: WebGPURenderer): GpuCaps {
       maxWorkgroupStorage: limits.maxComputeWorkgroupStorageSize,
       float32Blendable: renderer.hasFeature("float32-blendable"),
       float32Filterable: renderer.hasFeature("float32-filterable"),
-      subgroups: renderer.hasFeature("subgroups"),
+      subgroups:
+        renderer.hasFeature("subgroups") &&
+        navigator.gpu.wgslLanguageFeatures.has("subgroup_id"),
       multiview: backend.device!.features.has("multiview") ? "webgpu" : false,
       hdr: Hdr.canvasSupports(renderer),
     };

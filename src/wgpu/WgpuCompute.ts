@@ -46,8 +46,8 @@ export class WgpuCompute {
   /**
    * Picks the scan tier for a device.
    *
-   * @param [tier="auto"] The tier, where "auto" picks "subgroup" if the device
-   *   has subgroups.
+   * @param [tier="auto"] The tier, where "auto" picks "subgroup" if getGpuCaps
+   *   reports subgroups.
    */
   static readonly scanTier = scanTier;
   /** Each thread's rank in scan order, which in the subgroup tier can differ from its local id. */

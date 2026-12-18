@@ -101,7 +101,7 @@ export class WgpuRadixSort {
    * Builds the sort over the caller's buffers.
    *
    * @param [options.tier="auto"] The scan tier, where "auto" picks "subgroup"
-   *   if the device has subgroups.
+   *   if getGpuCaps reports subgroups.
    * @param [options.keysPerThread=8] The keys each thread sorts.
    */
   constructor({

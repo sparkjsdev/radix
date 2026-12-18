@@ -139,7 +139,7 @@ batch.submit();
 - In a batch, each dispatch sees the storage writes of the dispatches before it. A kernel queued again with a different size starts a new pass.
 - A uniform holds one value for a whole pass: set uniforms before `add`, and leave them until `submit`.
 
-**Workgroup scans** for your own kernels are static methods of `WgpuCompute`: `scanTier(renderer, tier?)` (`"subgroup"` where the device has subgroups, else `"portable"`: a `ScanTier`), `threadRank(tier, localId)` (each thread's rank in scan order), and `workgroupExclusiveScan(tier, scratch, rank, value)` (an exclusive prefix sum of one `uint` per thread, plus the total), over `SCAN_WORKGROUP` (256) threads.
+**Workgroup scans** for your own kernels are static methods of `WgpuCompute`: `scanTier(renderer, tier?)` (`"subgroup"` where `getGpuCaps` reports subgroups, else `"portable"`: a `ScanTier`), `threadRank(tier, localId)` (each thread's rank in scan order), and `workgroupExclusiveScan(tier, scratch, rank, value)` (an exclusive prefix sum of one `uint` per thread, plus the total), over `SCAN_WORKGROUP` (256) threads.
 
 ## WgpuBuffer
 
@@ -210,7 +210,7 @@ compact.compact(n);
 | `dispose()` | frees the kernels and buffers |
 
 - Each radix pass is a histogram, a block scan, and a scatter (reduce, then scan, with no forward-progress assumptions), one kernel per pass, so a whole sort fits in one `WgpuComputeBatch`. It gives the same order as the CPU's `SortKeys.sort`.
-- Scans use subgroup operations where the device has them and workgroup memory otherwise. Both tiers give the same results.
+- Scans use subgroup operations where `getGpuCaps` reports subgroups and workgroup memory otherwise. Both tiers give the same results.
 - 16 keys per thread need about 19 KB of workgroup memory and measured 10-25% slower on an Apple M3, so 8 is the default.
 - With an odd number of passes (24-bit keys), the sort ends by swapping the buffers with its scratch buffers (`WgpuBuffer.swap`) instead of copying back.
 - `WgpuCompact` uses a deterministic block scan, no atomics, and keeps the input order, so a stable sort after compaction gives the same order as sorting every element.
