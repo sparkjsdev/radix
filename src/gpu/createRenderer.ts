@@ -17,10 +17,14 @@ export type GpuBackend = "webgpu" | "webgpu-gl";
 /** A WebGPU limit to request, capped at the adapter's, or "adapter" for its full limit. */
 export type LimitRequest = number | "adapter";
 
+const NO_WEBGPU =
+  'WebGPU unavailable: backend "webgpu" does not fall back to WebGL2';
+
 /** The options of createRenderer. */
 export interface CreateRendererOptions {
   /**
-   * The backend, where "auto" uses WebGPU when available, else WebGL2.
+   * The backend, where "auto" uses WebGPU when available, else WebGL2, and
+   * "webgpu" rejects when WebGPU is unavailable.
    *
    * @default "auto"
    */
@@ -94,6 +98,9 @@ export async function createRenderer(
   const hdrOption = options.hdr ?? false;
   const xr = options.xr ?? false;
 
+  if (requested === "webgpu" && !navigator.gpu) {
+    throw new Error(NO_WEBGPU);
+  }
   const forceWebGL = requested === "webgpu-gl" || !navigator.gpu;
   const hdr =
     !forceWebGL &&
@@ -122,7 +129,8 @@ export async function createRenderer(
   };
   if (internals.gl) {
     if (requested === "webgpu") {
-      console.warn("WebGPU unavailable, using the WebGL2 backend");
+      renderer.dispose();
+      throw new Error(NO_WEBGPU);
     }
     // WebGL2 timer queries cannot nest, so only profiling keeps them
     internals.trackTimestamp =
