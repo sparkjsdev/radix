@@ -45,3 +45,45 @@ test.skipIf(!onWebGPU)(
     }
   },
 );
+
+const UNAVAILABLE = [
+  {
+    without: "navigator.gpu",
+    stub: () =>
+      vi
+        .spyOn(Navigator.prototype, "gpu", "get")
+        .mockReturnValue(undefined as unknown as GPU),
+  },
+  {
+    without: "a WebGPU adapter",
+    stub: () =>
+      vi.spyOn(GPU.prototype, "requestAdapter").mockResolvedValue(null),
+  },
+];
+
+test.for(UNAVAILABLE)(
+  "createRenderer without $without: webgpu rejects and auto uses WebGL2",
+  async ({ stub }) => {
+    const spy = stub();
+    try {
+      const canvas = document.createElement("canvas");
+      await expect(
+        createRenderer({ backend: "webgpu", canvas }),
+      ).rejects.toThrow("WebGPU unavailable");
+      expect(
+        canvas.getContext("webgpu"),
+        "the canvas after the rejection",
+      ).not.toBeNull();
+      const fallback = await createRenderer({
+        canvas: document.createElement("canvas"),
+      });
+      try {
+        expect(getGpuCaps(fallback).backend).toBe("webgpu-gl");
+      } finally {
+        fallback.dispose();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);

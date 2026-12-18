@@ -7,7 +7,7 @@
 //   ?method=        ewa (default) | 3dgut | htgs | raygs
 //   ?bits=          16 | 24 (default) | 32: the sort key width
 //   ?sort=          gpu (default, WebGPU only) | cpu
-//   ?gpu=           webgpu | webgpu-gl (default webgpu with the XR binding)
+//   ?gpu=           webgpu | webgpu-gl (default auto with the XR binding)
 //   ?xrScale=       eye-buffer scale, read when a session starts (default 1)
 //   ?multiview=1    both eyes in one draw (OVR_multiview2, WebGL2)
 //   ?stereo=1       a desktop preview of both eyes
@@ -56,8 +56,9 @@ const config = {
   method: (params.get("method") ?? "ewa") as ProjectionMethod,
   bits: Number(params.get("bits") ?? 24) as SortKeyBits,
   sort: (params.get("sort") ?? "gpu") as "gpu" | "cpu",
-  gpu: (params.get("gpu") ??
-    (hasGpuBinding ? "webgpu" : "webgpu-gl")) as GpuBackend,
+  gpu: (params.get("gpu") ?? (hasGpuBinding ? "auto" : "webgpu-gl")) as
+    | GpuBackend
+    | "auto",
   xrScale: Number(params.get("xrScale") ?? 1),
   multiview: params.get("multiview") === "1",
   stereo: params.get("stereo") === "1",
