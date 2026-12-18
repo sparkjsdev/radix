@@ -28,7 +28,7 @@ Shaders in Radix are written in TSL (three.js Shading Language) only, with no ra
 | `limits` | | WebGPU limits added to or replacing the baselines below: a number (capped at the adapter's) or `"adapter"` for the adapter's full limit (`LimitRequest`) |
 | `logarithmicDepthBuffer` | off | a logarithmic depth buffer, for scenes from centimeters to kilometers. Splats get it too: three derives a material's depth from its clip-space position when it has its own vertex shader |
 
-- If WebGPU was asked for (`backend: "webgpu"`) and device creation fails, three falls back to WebGL2 by itself and Radix logs a warning.
+- If WebGPU was asked for (`backend: "webgpu"`) and it is unavailable or device creation fails, `createRenderer` rejects. With `"auto"`, the renderer uses WebGL2 instead.
 - On WebGL2, timer queries cannot nest, so only `profile` keeps them (its phases render outside the frame's passes); `timing` alone has no effect there.
 - On WebGL2, `createRenderer` enables `EXT_color_buffer_float` (float render targets and readback; it warns when the extension is missing) and `EXT_float_blend`, and logs which parameters fall below the WebGL2 baseline.
 
