@@ -6,7 +6,7 @@ import {
   WgpuComputeBatch,
   type DispatchSize,
 } from "@sparkjsdev/radix";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { onWebGPU, test } from "../fixtures.js";
 
 const { If, atomicAdd, uint, uniform } = TSL;
@@ -164,6 +164,23 @@ webgpuTest(
       counter.dispose();
       first.dispose();
       second.dispose();
+    }
+  },
+);
+
+webgpuTest(
+  "WgpuCompute.scanTier without the subgroup_id WGSL feature",
+  ({ renderer }) => {
+    const features = vi
+      .spyOn(GPU.prototype, "wgslLanguageFeatures", "get")
+      .mockReturnValue(new Set());
+    try {
+      expect(WgpuCompute.scanTier(renderer)).toBe("portable");
+      expect(() => WgpuCompute.scanTier(renderer, "subgroup")).toThrow(
+        "Subgroups are not supported",
+      );
+    } finally {
+      features.mockRestore();
     }
   },
 );

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GpuProfiler, createRenderer, getGpuCaps } from "@sparkjsdev/radix";
-import { expect } from "vitest";
-import { test } from "../fixtures.js";
+import { expect, vi } from "vitest";
+import { onWebGPU, test } from "../fixtures.js";
 
 test("createRenderer with profile, hdr and directCanvas", async ({
   renderer,
@@ -28,3 +28,20 @@ test("createRenderer with profile, hdr and directCanvas", async ({
     other.dispose();
   }
 });
+
+test.skipIf(!onWebGPU)(
+  "getGpuCaps reports subgroups only with the subgroup_id WGSL feature",
+  ({ renderer }) => {
+    const features = vi.spyOn(GPU.prototype, "wgslLanguageFeatures", "get");
+    try {
+      features.mockReturnValue(new Set());
+      expect(getGpuCaps(renderer).subgroups, "without subgroup_id").toBe(false);
+      features.mockReturnValue(new Set(["subgroup_id"]));
+      expect(getGpuCaps(renderer).subgroups, "with subgroup_id").toBe(
+        renderer.hasFeature("subgroups"),
+      );
+    } finally {
+      features.mockRestore();
+    }
+  },
+);

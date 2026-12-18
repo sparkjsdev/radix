@@ -62,7 +62,7 @@ WebGL2 parameters to design against: 8192 texture size, 512 array layers, 4 draw
 | `maxTexturesPerStage` | sampled textures per stage | the smaller of fragment and vertex texture units |
 | `maxStorageTexturesPerStage`, `maxStorageBuffersPerStage`, `maxWorkgroupStorage` | the device's limits | 0 |
 | `float32Blendable`, `float32Filterable` | the features | `EXT_float_blend`, `OES_texture_float_linear` |
-| `subgroups` | the feature | `false` |
+| `subgroups` | the feature, with the `subgroup_id` WGSL language feature | `false` |
 | `multiview` | `"webgpu"` or `false` | `"ovr"` or `false` |
 | `hdr` | `Hdr.canvasSupports(renderer)` | `false` |
 
