@@ -7,12 +7,12 @@ import {
   type SplatRenderer,
 } from "@sparkjsdev/radix";
 
-export function xrBackend(): GpuBackend {
+export function xrBackend(): GpuBackend | "auto" {
   const param = new URLSearchParams(location.search).get("gpu");
   if (param === "webgpu" || param === "webgpu-gl") {
     return param;
   }
-  return "XRGPUBinding" in globalThis && navigator.gpu ? "webgpu" : "webgpu-gl";
+  return "XRGPUBinding" in globalThis && navigator.gpu ? "auto" : "webgpu-gl";
 }
 
 // An emulated XRWebGLLayer (IWER) has a null framebuffer; three's WebGL

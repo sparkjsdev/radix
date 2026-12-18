@@ -17,10 +17,14 @@ export type GpuBackend = "webgpu" | "webgpu-gl";
 /** A WebGPU limit to request, capped at the adapter's, or "adapter" for its full limit. */
 export type LimitRequest = number | "adapter";
 
+const NO_WEBGPU =
+  'WebGPU unavailable: backend "webgpu" does not fall back to WebGL2';
+
 /** The options of createRenderer. */
 export interface CreateRendererOptions {
   /**
-   * The backend, where "auto" uses WebGPU when available, else WebGL2.
+   * The backend, where "auto" uses WebGPU when available, else WebGL2, and
+   * "webgpu" rejects when WebGPU is unavailable.
    *
    * @default "auto"
    */
@@ -95,12 +99,22 @@ export async function createRenderer(
   const xr = options.xr ?? false;
 
   const forceWebGL = requested === "webgpu-gl" || !navigator.gpu;
+  // The adapter is requested as WebGPUBackend.init does
+  const adapter = forceWebGL
+    ? null
+    : await navigator.gpu.requestAdapter({
+        featureLevel: "compatibility",
+        xrCompatible: xr,
+      } as GPURequestAdapterOptions);
+  if (requested === "webgpu" && !adapter) {
+    throw new Error(NO_WEBGPU);
+  }
   const hdr =
     !forceWebGL &&
     (hdrOption === true || (hdrOption === "auto" && Hdr.displaySupports()));
-  const requiredLimits = forceWebGL
-    ? undefined
-    : await adapterLimits(xr, options.limits);
+  const requiredLimits = adapter
+    ? adapterLimits(adapter, options.limits)
+    : undefined;
   const renderer = new WebGPURenderer({
     canvas: options.canvas,
     antialias: options.antialias,
@@ -122,7 +136,8 @@ export async function createRenderer(
   };
   if (internals.gl) {
     if (requested === "webgpu") {
-      console.warn("WebGPU unavailable, using the WebGL2 backend");
+      renderer.dispose();
+      throw new Error(NO_WEBGPU);
     }
     // WebGL2 timer queries cannot nest, so only profiling keeps them
     internals.trackTimestamp =
@@ -146,21 +161,13 @@ export async function createRenderer(
   return renderer;
 }
 
-// Each limit is capped at the adapter's so requestDevice cannot fail, and the
-// adapter is requested as WebGPUBackend.init does. Unknown keys, which
-// requestDevice rejects, and values no better than the default are dropped.
-async function adapterLimits(
-  xrCompatible: boolean,
+// Each limit is capped at the adapter's so requestDevice cannot fail. Unknown
+// keys, which requestDevice rejects, and values no better than the default are
+// dropped.
+function adapterLimits(
+  adapter: GPUAdapter,
   overrides: Record<string, LimitRequest> = {},
 ) {
-  const adapter = await navigator.gpu.requestAdapter({
-    featureLevel: "compatibility",
-    xrCompatible,
-  } as GPURequestAdapterOptions);
-  if (!adapter) {
-    return undefined;
-  }
-
   const supported = adapter.limits as unknown as Record<string, number>;
   const limits: Record<string, number> = {};
   const short: string[] = [];
