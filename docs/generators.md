@@ -212,5 +212,6 @@ Changing data, matrices, params, the sort settings, the modifier space, or a fra
 ## Gotchas
 
 - Generators and modifiers made per frame compile per frame. Make them once.
+- Generators and modifiers run in a writer, where three.js nodes such as `cameraPosition` do not read the render's camera, scene, material, or object ([gpu-arrays.md](gpu-arrays.md#gpuarraywriter)). The view is in [`context`](#the-generator-context).
 - Each object costs one dispatch. Tens of objects are fine; for thousands, store them together (a splat atlas) and draw them as one object through one generator.
 - WebGPU's baseline allows 16 sampled textures per shader stage, and one stored layout uses 2 or more: a generator that reads many arrays at once can run out.
