@@ -14,7 +14,8 @@ const { uniform } = TSL;
 
 /**
  * The object and viewpoint, as uniforms in the generator's or modifier's space.
- * Members may be added.
+ * Generators and modifiers run outside the render, where three's nodes for its
+ * camera, scene, material or object do not work. Members may be added.
  */
 export interface SplatGeneratorContext {
   /** The head's position, the camera's or the eyes' center. */
