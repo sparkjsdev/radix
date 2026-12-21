@@ -127,7 +127,6 @@ arrays.writeBatch([
 - The writer runs as a fragment pass on both backends: one render pass per layer, each range drawn as a quad over its rows. `writeBatch` draws all the ranges that overlap a layer in one pass for that layer, so batching many ranges together saves passes. Ranges should not overlap.
 - Limits (`GpuArrayWriter.MAX_CHANNELS`, `MAX_BYTES`): at most 4 channels and 64 bytes per texel (WebGPU counts `rgba8unorm` as 8), one packing for all outputs, and renderable formats only (not `snorm8`).
 - Each write sets `count = max(count, at + count)`.
-- A write is not part of a render: three.js nodes that read a camera, scene, material, or object, such as `cameraPosition`, read the writer's own quad, scene, and orthographic camera, and throw in the compute writer. Pass values from a camera in a `uniform`.
 - `label` (default from the channels) names the render pipeline and its shaders in WebGPU errors and debuggers.
 - `arrays.write` and `writeBatch` take the compute `WgpuArrayWriter` on storage arrays and the fragment `GpuArrayWriter` on the others. The two have the same arguments and give the same texels ([wgpu.md](wgpu.md)).
 
