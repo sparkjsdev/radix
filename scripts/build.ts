@@ -3,7 +3,7 @@
 //   npm run build [-- options]
 //   --watch      rebuild the library, examples and docs as they change (npm run watch)
 //   --lib-only   dist/ alone (npm's prepare)
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { existsSync, watch } from "node:fs";
 import {
   chmod,
@@ -117,17 +117,7 @@ async function copyNotices() {
   await copyFile("THIRD_PARTY_NOTICES.txt", "dist/THIRD_PARTY_NOTICES.txt");
 }
 
-function buildTypes() {
-  const tsc = path.join(root, "node_modules/typescript/bin/tsc");
-  const configs = ["tsconfig.build.json"];
-  // The add-ons' declarations are emitted against the library's built ones
-  if (Object.keys(addons.mains).length > 0) {
-    configs.push("tsconfig.build.addons.json");
-  }
-  for (const config of configs) {
-    execFileSync(process.execPath, [tsc, "-p", config], { stdio: "inherit" });
-  }
-}
+const buildTypes = () => execSync("npm run build:types", { stdio: "inherit" });
 
 // Each add-on: addons/<name>/index.ts as dist/addons/<name>.module.js,
 // addons/<name>/core/index.ts as dist/addons/<name>/core.module.js, and each
