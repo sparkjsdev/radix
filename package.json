@@ -62,6 +62,7 @@
     "build:examples": "node scripts/build-examples.ts",
     "build:single-file": "node scripts/build-single-file.ts",
     "build:site": "node scripts/build-site.ts",
+    "build:types": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.addons.json",
     "docs": "node scripts/build-docs.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
