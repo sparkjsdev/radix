@@ -95,9 +95,10 @@
 
   <h2>What Radix lacks for the rest</h2>
   <ul>
-    <li><b>LoD selection and LoD trees.</b> Radix loads trees from RAD and RDX files but neither builds them nor
-      chooses which nodes to draw (the app passes index lists), so the LoD, streaming and foveation examples have no port.</li>
-    <li><b>Paged RAD loading</b> over HTTP range requests, and a resident-page budget across objects.</li>
+    <li><b>Spark's dynamic LoD traversal and <code>behindFoveate</code>.</b> The LoD, streaming and foveation
+      examples are ports on the <code>spark-lod</code> add-on (<code>@sparkjsdev/radix/addons/spark-lod</code>: a pager,
+      a selector and a builder, <code>js/lod.js</code>), which cuts with a 1-pixel limit and a splat budget; its
+      foveation stays at <code>coneFoveate</code> behind the viewer.</li>
     <li><b>SOG / SOGS</b> (<code>.sog</code>, <code>.zip</code>): Radix reads PLY, SPZ, RAD and RDX.</li>
     <li><b>Per-object opacity and tint</b>: the ports set them through a generator's <code>bind</code>
       (<code>js/objects.js</code>); an object param would remove the wrapper.</li>
@@ -121,9 +122,6 @@
     <li><b>A CPU splat raycast in <code>core/</code></b>: <code>js/raycast.js</code> accumulates each splat's Gaussian
       opacity along the ray and stops at 50% coverage; taking the first splat over an opacity threshold misses the
       visible surface in grass and foliage.</li>
-    <li><b>LoD selection over a loaded <code>lodTree</code></b>: LoD files draw their leaves through an index list
-      (<code>loadSplatFile</code> in <code>js/files.js</code>); a budgeted selection would unblock the LoD examples
-      for files that already carry trees.</li>
   </ol>
   <p>Notes from porting: pages with lit three.js meshes need <code>createRenderer({ directCanvas: false })</code>
     (the splats adapt to the output pass); a <code>CubeCamera</code> renders splats on the CPU sort once each face
@@ -144,8 +142,18 @@
       tells the smoke check the page has drawn.</dd>
     <dt><a href="./js/files.js">files.js</a></dt>
     <dd>Splat files on the GPU with their spherical harmonics, which Radix loads and draws seen from each view:
-      <code>loadSplatFile()</code> (a file on the GPU, a LoD file's leaves as an index list), <code>fileOf()</code>
+      <code>loadSplatFile()</code> (a file on the GPU), <code>fileOf()</code>
       and <code>fileObject()</code> (a <code>SplatObject</code> for a loaded file, with optional modifiers).</dd>
+    <dt><a href="./js/lodFiles.js">lodFiles.js</a></dt>
+    <dd>Files that may have a LoD tree, for the ports that open any file or draw a LoD file without a cut, on the
+      <code>spark-lod</code> add-on: <code>readSplats()</code> (a file's table, and its tree's leaves when it has
+      one) and <code>loadLeaves()</code> (the same on the GPU, the leaves as an index list). Only these ports and
+      the LoD ports have the add-on in their import maps.</dd>
+    <dt><a href="./js/lod.js">lod.js</a></dt>
+    <dd>What the LoD ports share, on the <code>spark-lod</code> add-on: Spark's splat budget for the device,
+      the pool's size from the address, <code>cutWhenDirty()</code> (the loop's cut), and the
+      <code>radixSparkLod</code> handle that the checks drive, with <code>checkPaging()</code> from
+      <a href="./js/lodCheck.js">lodCheck.js</a>.</dd>
     <dt><a href="./js/objects.js">objects.js</a></dt>
     <dd>Spark's <code>SplatMesh</code> on Radix, for the larger ports: <code>SplatModel</code> (an
       <code>Object3D</code> placing a file or a generator, with opacity, tint and raycasts; SH from Radix) and

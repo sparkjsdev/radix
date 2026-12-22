@@ -74,7 +74,7 @@ On the GPU, `GpuShPalette.upload(renderer, palette)` uploads a palette. `GpuShPa
 | `"ext"`, `"packed"` | that codec (RDX converts to it) |
 | `false` | SH is skipped; `meta.ignoredShDegree` records its degree |
 
-RAD files with clustered SH (from Spark's `build-lod --cluster-sh`) store `shCodeCount` entries in chunk 0's `sh1_code` to `sh3_code`, and an `sh_label` per splat in every chunk. `loadSplatFile` loads them as a palette in the `sh` codec: `shLabel` in `splats`, the entries in `shPalette`. With more than 65,536 entries the labels no longer fit `shLabel`, so they load as per-splat SH. Files without SH get no SH bundle.
+RAD files with clustered SH (from Spark's `build-lod --cluster-sh`) store `shCodeCount` entries in chunk 0's `sh1_code` to `sh3_code` (`sh4_code` too at degree 4, which Radix writes), and an `sh_label` per splat in every chunk. `loadSplatFile` loads them as a palette in the `sh` codec: `shLabel` in `splats`, the entries in `shPalette`. With more than 65,536 entries the labels no longer fit `shLabel`, so they load as per-splat SH. Files without SH get no SH bundle.
 
 ```ts
 const { splats, shPalette } = await loadSplatFile("clustered.rad");
@@ -83,7 +83,7 @@ const palette = shPalette && GpuShPalette.upload(renderer, shPalette);
 const object = SplatCollection.arrays(arrays, { shPalette: palette });
 ```
 
-Writers write the SH bundle when there is one (`sh: true`, the default); each format's limits are in [files.md](files.md#what-each-format-keeps). PLY, SPZ, and RDX keep degree 4. Compressed PLY and RAD stop at degree 3 and write the first 3 bands of degree-4 SH. Given `shPalette`, `RadFile.write` writes clustered SH (codes as `radSh`, labels as `u16`) and the other writers expand it to per-splat SH. `writeSplats` on a worker moves the palette's arrays there and back, like the table's.
+Writers write the SH bundle when there is one (`sh: true`, the default); each format's limits are in [files.md](files.md#what-each-format-keeps). PLY, SPZ, RAD, and RDX keep degree 4. Compressed PLY stops at degree 3 and writes the first 3 bands of degree-4 SH. RAD's default encodings store each band in 8 bits over a range that leaves out the 5% of its values at either end, which are stored as the range's ends. Given `shPalette`, `RadFile.write` writes clustered SH (every entry of the palette as codes in the SH's encoding, `s8` unless `radEncodings.sh` names another, and labels as `u16`) and the other writers expand it to per-splat SH. `writeSplats` on a worker moves the palette's arrays there and back, like the table's.
 
 ## Drawing
 
@@ -165,4 +165,4 @@ A palette's stride (3 or 4 texels at SH3) made no measurable difference. The ban
 - `packed` and `ext` do not reproduce SPZ's 8-bit values bit for bit, though their error is far below SPZ's own steps (1/16 and 1/8). To keep the exact SPZ bytes, load with `sh: false` and read them yourself (`SpzFile.unpack`).
 - Per-splat ext SH4 reads 6 textures (packed: 5) beside the splat layout's, out of the 16 per stage that WebGPU and WebGL2 guarantee. A generator that reads other arrays too can run out. A palette reads 2 at any degree.
 - A reader binds only arrays of its own codec; other arrays read as having no SH. `forArrays` picks the right reader for the arrays it gets.
-- Radix has no LoD tree builder, so it never merges SH. RAD files with trees already store SH per node.
+- Core has no LoD tree, so it never merges SH. The spark-lod add-on's builder does: a merged node has the mean SH of its children, weighted as its color is ([spark-lod-details.md](spark-lod-details.md#building-trees-lodbuilder-and-buildlod)).

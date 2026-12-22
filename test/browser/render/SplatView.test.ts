@@ -4,6 +4,7 @@ import {
   SortKeys,
   SplatCollection,
   SplatProjection,
+  SplatRenderer,
   TSL,
   type SplatNode,
   type SplatView,
@@ -19,6 +20,7 @@ import {
   makeCamera,
   makeSplats,
   pixelAt,
+  presentXr,
   project,
   projectionOf,
   randomSplats,
@@ -546,5 +548,59 @@ test("autoSort: a turn re-sorts a depth sort and a projection's own sort distanc
   } finally {
     splats.dispose();
     pair.dispose();
+  }
+});
+
+test("CPU sort in an XR session: one order from the middle of the eyes under the rig, and a rig that moves re-sorts", async ({
+  renderer,
+}) => {
+  const rig = new THREE.Group();
+  rig.position.set(0.5, 0, 1);
+  const eyes = [-0.3, 0.3].map((x) =>
+    Object.assign(makeCamera(renderer, [x, 0, 0]), {
+      viewport: new THREE.Vector4(0, 0, W, H),
+    }),
+  );
+  const session = presentXr(renderer, rig, eyes);
+  const { headset } = session;
+  const splats = makeSplats(renderer, {
+    collection: collectionOf(arrays),
+    sortMode: "cpu",
+    sortBits: 24,
+    autoSort: { distance: 0.5, angle: 1e9 },
+  });
+  const view = splats.viewFor("head");
+  const orderFrom = async (lens: THREE.Camera) => {
+    const order = await view.sort(lens);
+    return [...order.ordering.subarray(0, order.visible)];
+  };
+  const at = (matrixWorld: THREE.Matrix4) => {
+    const plain = makeCamera(renderer);
+    matrixWorld.decompose(plain.position, plain.quaternion, plain.scale);
+    plain.updateMatrixWorld();
+    return plain;
+  };
+  try {
+    const order = await orderFrom(headset);
+    expect(order.length).toBe(600);
+    expect(order, "from the head").toEqual(
+      await orderFrom(at(SplatRenderer.headOf(renderer, headset))),
+    );
+    expect(order, "from the first eye").not.toEqual(
+      await orderFrom(at(eyes[0].matrixWorld)),
+    );
+
+    const step = () => autoStep(view, headset);
+    const [first, still] = [await step(), await step()];
+    rig.position.x += 2;
+    session.place();
+    const moved = await step();
+    expect(first, "the first version").not.toBe(0);
+    expect(still, "at rest").toBe(first);
+    expect(moved, "after the rig moved").toBeGreaterThan(still);
+    expect(await step(), "at rest again").toBe(moved);
+  } finally {
+    session.end();
+    splats.dispose();
   }
 });

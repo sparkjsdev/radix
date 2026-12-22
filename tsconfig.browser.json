@@ -4,9 +4,11 @@
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.browser.tsbuildinfo"
   },
   "include": [
+    "addons/**/*.ts",
     "examples/**/*.ts",
     "test/browser/**/*.ts",
     "test/bench/**/*.ts",
     "src/worker/modules.d.ts"
-  ]
+  ],
+  "exclude": ["addons/*/cli/**"]
 }

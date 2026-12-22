@@ -345,7 +345,7 @@ The statics of `SplatProjection` are what the built-in methods are made of. The 
 
 Every splat is read once and projected for all eyes; the loop over the eyes unrolls in JavaScript when the shader is built.
 
-- The **head** is the camera in mono and the XR rig's pose in stereo. Splats reach the projection in head space. Words the eyes share are computed once, in head space: the center, color, opacity, rotation and scales, and the filter inflation.
+- The **head** is the camera, or in an XR session the middle of the two eyes ([xr.md](xr.md#head-and-eyes)). Splats reach the projection in head space. Words the eyes share are computed once, in head space: the center, color, opacity, rotation and scales, and the filter inflation.
 - Each **eye** computes only what differs, through `fromHead` (a uniform per eye; the identity in mono): its 2D bound or, for raygs, its quad frame.
 - The draw rebuilds eye-space data from the head words with the same `fromHead`. In the draw's shaders, `SplatCamera.viewIndex` is the eye being drawn.
 - `SplatCamera.set(renderer, camera)` (or `setViews({ head, eyes, size, ndcZMin })`) sets the uniforms. The size comes from an `ArrayCamera`'s viewport, the render target, or the canvas. It never modifies the camera: when an eye's projection uses the other clip-space convention (a camera made for WebGL used on WebGPU), the uniforms hold a converted projection.
@@ -423,5 +423,5 @@ projectCollection({
 - `programId` and `keysId`: projections with the same one share their projection programs or their keys programs.
 - `bundle(eyes)` / `outputs(eyes)`: the `projected` bundle (`w0`, `w1`, ...) and a projection writer's outputs (`projected` and `sortKeys`).
 - `project(splatNode, eyes)`: the TSL that projects one head-space splat; returns its words, whether any eye shows it, whether it is invisible regardless of the view (zero opacity or size), and its sort distance.
-- `write(splat, eyes)`: the writer body that projects `splat(index)` and writes its sort key. `writeKeys(splat, form)`: a body that writes only the sort key (the CPU sort's pass). `SplatProjectionProgram.setKeys(bits, cull, radial, depthBias)`: the key and sort uniforms.
+- `write(splat, eyes)`: the writer body that projects `splat(index)` and writes its sort key. `writeKeys(splat, form, eyes)`: a body that writes only the sort key (the CPU sort's pass). `SplatProjectionProgram.setKeys(bits, cull, radial, depthBias)`: the key and sort uniforms.
 - For the draw: `reader(eyes)`, `loadWords(reader, eyes, index)`, `vertexFields()`, `vertexStruct()`, `vertexOutputs(vertex)`, `varyingNodes()`, `vertexStage(ctx)`, and `fragmentStage(ctx)`.

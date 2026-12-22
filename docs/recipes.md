@@ -103,6 +103,8 @@ function choose(chosen: Uint32Array) {
 
 The pool settles at two or three lists: on the CPU sort an old list stays in use until a newer order is applied. A procedural subset needs no list: `SplatGenerator.fromSplats({ remap: (i) => i.mul(uint(4)) })` draws every fourth splat.
 
+For the subsets of a LoD tree, the spark-lod add-on's `LodSelector` does all of this: it cuts the tree on a worker and gives each cut as objects with pooled lists ([spark-lod.md](spark-lod.md)).
+
 ## An effect on every splat
 
 ```ts

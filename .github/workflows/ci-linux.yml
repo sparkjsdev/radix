@@ -37,6 +37,9 @@ jobs:
       - name: Core checks
         run: npm test
 
+      - name: Commands
+        run: npm run test:cli
+
       - name: Docs
         run: npm run test:docs
 

@@ -114,7 +114,8 @@ export class GpuArrays<
   /**
    * Allocates the textures of a schema.
    *
-   * @param [options.capacity=1] The elements to hold.
+   * @param [options.capacity=1] The elements to hold. With 0 nothing is
+   *   allocated until an upload or setCapacity, as after dispose.
    * @param [options.storage=false] Whether storable channels are writable from
    *   compute, which needs WebGPU.
    */
@@ -136,7 +137,9 @@ export class GpuArrays<
     this.schema = bundles;
     this.storage = storage;
     this.bundles = {} as GpuBundles<S>;
-    this.allocate(capacity);
+    if (capacity > 0) {
+      this.allocate(capacity);
+    }
   }
 
   /** Tells whether every channel of a bundle can live on the GPU. */

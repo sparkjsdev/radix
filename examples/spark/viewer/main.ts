@@ -7,13 +7,13 @@ import {
   CameraControls,
   SplatCollection,
   SplatRenderer,
-  loadSplatFile,
   writeSplats,
   type ArrayData,
   type ShPalette,
 } from "@sparkjsdev/radix";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileObject, fileOf, releaseFile } from "../js/files.js";
+import { readSplats } from "../js/lodFiles.js";
 
 const page = examplePage("viewer", {
   note: "no .splat / .ksplat / .zip / .sog; no spherical harmonics",
@@ -60,11 +60,12 @@ async function load(source: string | File) {
       ? source.split("/").pop()!.split("?")[0]
       : source.name;
   start.hidden = true;
-  const { splats: data, shPalette } = await loadSplatFile(source, {
-    name,
-    onProgress: page.progress(name),
-  });
-  const file = fileOf(renderer, data, shPalette);
+  const {
+    splats: data,
+    shPalette,
+    leaves,
+  } = await readSplats(source, { name, onProgress: page.progress(name) });
+  const file = fileOf(renderer, data, shPalette, leaves);
   const release = () => releaseFile(file);
   splats.collection = new SplatCollection([
     { ...fileObject(file, { matrixWorld: holder.matrixWorld }), release },

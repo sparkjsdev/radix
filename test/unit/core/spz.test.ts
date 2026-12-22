@@ -23,7 +23,9 @@ test("SPZ round trips: v3 (gzip) and v4 (NGSP), without the table's LoD tree", a
       opacity: 1 / 128,
       degrees: 0.6,
     });
-    expect(Splats.findLodTree(loaded), `v${version}: tree`).toBeUndefined();
+    expect(Object.keys(loaded.bundles), `v${version}: bundles`).toEqual([
+      "extSplats",
+    ]);
     expect(loaded.meta.container, `v${version}: container`).toBe(
       version === 4 ? "ngsp" : "gzip",
     );

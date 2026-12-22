@@ -208,49 +208,67 @@ test("GpuCovSplatReader loadCovSplat, and loadSplat diagonalized", async ({
   }
 });
 
-test("GpuPackedSplatReader loadSplat with the bundle's encoding", async ({
-  renderer,
-}) => {
-  const packed = new ArrayData({
-    bundles: { packed: Splats.PACKED },
-    count: N,
-  });
-  packed.bundles.packed.meta.encoding = {
-    rgbMin: -0.5,
-    rgbMax: 1.5,
-    lnScaleMin: -10,
-    lnScaleMax: 4,
-  };
-  inputs.forEach((s, i) => Splats.encodePacked(packed.bundles.packed, i, s));
-  const arrays = GpuArrays.fromData(renderer, packed);
-  try {
-    const reader = new GpuPackedSplatReader().bind(arrays, "packed");
-    const splats = await writeFloats(renderer, N, (index) =>
-      splatOutputs(reader.loadSplat(index).toVar()),
-    );
-    const centers = await writeFloats(renderer, N, (index) => [
-      vec4(reader.loadCenter(index), reader.loadOpacity(index)),
-      vec4(reader.loadRgb(index), 0),
-    ]);
-    const gpuSplats = splatsOf(splats);
-    expectSplats(
-      gpuSplats,
-      inputs.map((_, i) =>
-        Splats.decodePacked(packed.bundles.packed, i, Splats.makeSplat()),
+test.for([
+  { lodOpacity: false, label: "" },
+  { lodOpacity: true, label: ", lodOpacity and opacities up to 2" },
+])(
+  "GpuPackedSplatReader loadSplat with the bundle's encoding$label",
+  async ({ lodOpacity }, { renderer }) => {
+    const packed = new ArrayData({
+      bundles: { packed: Splats.PACKED },
+      count: N,
+    });
+    packed.bundles.packed.meta.encoding = {
+      rgbMin: -0.5,
+      rgbMax: 1.5,
+      lnScaleMin: -10,
+      lnScaleMax: 4,
+      lodOpacity,
+    };
+    inputs.forEach((s, i) =>
+      Splats.encodePacked(
+        packed.bundles.packed,
+        i,
+        lodOpacity ? { ...s, opacity: s.opacity * 2 } : s,
       ),
     );
+    const arrays = GpuArrays.fromData(renderer, packed);
+    try {
+      const reader = new GpuPackedSplatReader().bind(arrays, "packed");
+      expect(reader.opacityScale.value).toBe(lodOpacity ? 2 : 1);
+      const splats = await writeFloats(renderer, N, (index) =>
+        splatOutputs(reader.loadSplat(index).toVar()),
+      );
+      const centers = await writeFloats(renderer, N, (index) => [
+        vec4(reader.loadCenter(index), reader.loadOpacity(index)),
+        vec4(reader.loadRgb(index), 0),
+      ]);
+      const gpuSplats = splatsOf(splats);
+      expectSplats(
+        gpuSplats,
+        inputs.map((_, i) =>
+          Splats.decodePacked(packed.bundles.packed, i, Splats.makeSplat()),
+        ),
+      );
 
-    expect(
-      gpuSplats.map((_, i) => [
-        centers.a(i)[0],
-        centers.a(i)[3],
-        centers.b(i)[2],
-      ]),
-    ).toEqual(gpuSplats.map((s) => [s.center.x, s.opacity, s.rgb.b]));
-  } finally {
-    arrays.dispose();
-  }
-});
+      expect(
+        gpuSplats.map((_, i) => [
+          centers.a(i)[0],
+          centers.a(i)[3],
+          centers.b(i)[2],
+        ]),
+      ).toEqual(gpuSplats.map((s) => [s.center.x, s.opacity, s.rgb.b]));
+      if (lodOpacity) {
+        expect(
+          Math.max(...gpuSplats.map((s) => s.opacity)),
+          "the largest opacity",
+        ).toBeGreaterThan(1.5);
+      }
+    } finally {
+      arrays.dispose();
+    }
+  },
+);
 
 test("GpuSplatReader.from(arrays) picks the layout and binds to the splat bundle", async ({
   renderer,

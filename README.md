@@ -16,6 +16,7 @@ Built by [World Labs](https://www.worldlabs.ai).
 - In XR, projects and sorts the splats once for both eyes.
 - Draws with one of four projection methods (`ewa`, `3dgut`, `htgs`, `raygs`) or with one you define in TSL, from a changed color or shape to a G-buffer of your own ([docs/projection.md](docs/projection.md#writing-a-projection)).
 - Reads and writes [PLY](https://github.com/graphdeco-inria/gaussian-splatting) (also [compressed](https://blog.playcanvas.com/compressing-gaussian-splats/#compressed-ply-format)), [SPZ](https://github.com/nianticlabs/spz), [RAD](https://sparkjs.dev/docs/new-features-2.0/) and [RDX](docs/rdx.md).
+- Draws scenes too large to draw whole through an add-on, `@sparkjsdev/radix/addons/spark-lod`: level-of-detail trees built on a worker, streamed from RAD files into a GPU pool, and cut for each view under a splat budget ([docs/spark-lod.md](docs/spark-lod.md)). The package's command builds such files, in a project that has `@sparkjsdev/radix` installed: `npx spark-build-lod scene.ply`.
 
 ## Getting Started
 
@@ -117,7 +118,7 @@ npm run build   # the library, the examples and the docs' reference pages
 npm start       # the repo on port 8000
 ```
 
-Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network. Among the examples, the projection primer (`http://localhost:8000/build/examples/projection-primer/index.html`) teaches how to write a projection of your own in eight short lessons.
+Then open `http://localhost:8000/docs/index.html`. Its top bar links to the guide, the reference and the examples, which load their splat files over the network. Among the examples, the projection primer (`http://localhost:8000/build/examples/projection-primer/index.html`) teaches how to write a projection of your own in eight short lessons, and the LoD primer (`http://localhost:8000/build/examples/lod-primer/index.html`) how to draw worlds too large to draw whole, with the spark-lod add-on, in nine more.
 
 ## Credits
 
@@ -132,6 +133,7 @@ The library follows these papers, formats and projects:
 - Compressed PLY: the format of PlayCanvas's [SuperSplat](https://github.com/playcanvas/supersplat), with the scale and SH mappings of [splat-transform](https://github.com/playcanvas/splat-transform).
 - The quaternion of a rotation basis: `Quat::from_rotation_axes` in [glam](https://github.com/bitshifter/glam-rs), after `XMQuaternionRotationMatrix` in [DirectXMath](https://github.com/microsoft/DirectXMath).
 - The FSE coding of the Zstandard encoder: `fse_compress.c` and `fse.h` in [zstd](https://github.com/facebook/zstd).
+- The spark-lod add-on: the level-of-detail trees of [Spark](https://github.com/sparkjsdev/spark), their traversal, both of its tree builders, its chunk layout and its paged RAD files.
 
 The examples also follow:
 
@@ -148,6 +150,12 @@ The examples load this third-party sample data:
 - Food scans by [Tipatat](https://x.com/tipatat).
 - [Sutro Tower](https://vincentwoo.com/2025/02/18/sutro-tower-in-3d/) by [Vincent Woo](https://vincentwoo.com/about/) and Daylen Yang.
 - [Grace Cathedral](https://vincentwoo.com/3d/grace_cathedral/) by [Vincent Woo](https://vincentwoo.com/about/).
+- Coit Tower, San Francisco, by [Vincent Woo](https://vincentwoo.com/about/).
+- Jastrzębia Góra, Poland, by [Andrii Shramko](https://www.linkedin.com/in/andrii-shramko/) (Teleportour).
+- Hobbiton by Tijerin, Cozy Spaceship by Britt Casado and 100 smaller worlds, made with [World Labs](https://www.worldlabs.ai) Marble.
+- Haunted house by Ian Curtis.
+- The bicycle and garden scenes of [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., CVPR 2022).
+- The cave and ruins worlds of World Labs' Spark 2.0 examples, and their files of the Mip-NeRF 360 stump and the Deep Blending playroom.
 
 ## License
 

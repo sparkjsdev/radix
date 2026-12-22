@@ -4,18 +4,24 @@ Radix (the npm package `@sparkjsdev/radix`): tables of typed arrays, the same on
 the CPU and the GPU, and 3D Gaussian splats stored in them, drawn by
 three.js r187's `WebGPURenderer` on WebGPU or its WebGL2 backend. The repo:
 
-- `src/`: the library. `src/index.ts` is `@sparkjsdev/radix` (everything, with
+- `src/`: the main library. `src/index.ts` is `@sparkjsdev/radix` (everything, with
   three as a peer dependency) and `src/core/index.ts` is `@sparkjsdev/radix/core`
   (CPU only: no three, no DOM).
+- `addons/`: add-ons, entry points of their own on the library
+  (`addons/spark-lod/` is `@sparkjsdev/radix/addons/spark-lod`, and its
+  `core/` `@sparkjsdev/radix/addons/spark-lod/core`; "Add-ons" below).
 - `docs/`: the docs (Markdown, the generated `ref/`, and the HTML guide).
 - `examples/`: the example pages and the SparkJS ports (TypeScript).
-- `test/`: the GPU checks and the image comparison (`test/browser/`,
-  Vitest in Chrome), the example page checks (`test/e2e/`, Playwright
-  Test), and the benchmark page (`test/bench/`).
+- `test/`: the Node checks (`test/unit/`, with the add-ons' in
+  `test/unit/addons/`), the checks of the built commands (`test/cli/`), the GPU checks and the image comparison
+  (`test/browser/`, Vitest in Chrome), the example page checks
+  (`test/e2e/`, Playwright Test), and the benchmark pages (`test/bench/`).
 - `scripts/`: builds, checks and benchmarks (`package.json` lists them).
 - Built (gitignored): `dist/` (the package: `radix.module.js`,
-  `radix-core.module.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`, copied
-  from the root), `build/examples/`, `build/bench/`,
+  `radix-core.module.js`, `addons/<name>.module.js`,
+  `addons/<name>/core.module.js` and an add-on's commands
+  `addons/<name>/<command>.js`, `types/`, and `THIRD_PARTY_NOTICES.txt`,
+  copied from the root), `build/examples/`, `build/bench/`,
   `build/site/`, and the docs' reference pages in `docs/ref/`.
 
 From a clean checkout: `npm install` (its `prepare` builds `dist/`),
@@ -35,7 +41,9 @@ Docs live in `docs/`, in two forms:
   `quickstart`, `concepts`, `recipes`; `rendering`, `params`, `generators`,
   `views`, `sorting`, `lifetimes`, `xr`, `controls`; `arraydata`, `splats`,
   `encoding`, `files`, `rdx`, `workers`; `renderer`, `gpu-arrays`, `shaders`,
-  `wgpu`; `projection`, `multi-splat` (why drawing many objects in one sort
+  `wgpu`; `addons`, `spark-lod` (a guide of about 200 lines: keep it
+  that short) and `spark-lod-details` (the reference behind it);
+  `projection`, `multi-splat` (why drawing many objects in one sort
   takes collections, per-viewpoint views, versioned orders and releases: keep
   it in step when that model changes), `performance`; `api` (every export, A
   to Z) and `checks`. Every page: what it is for, an example, the concepts,
@@ -76,6 +84,8 @@ The checks that need only Node: `npm run typecheck`,
 `npm run lint` (oxlint, which also enforces the layer imports below),
 `npm run format:check`, `npm test` (Vitest; `-- spz` for one file,
 `-- -t "SPZ 4"` for tests by name) and `npm run test:docs`.
+`npm run test:cli` builds `dist/` and runs the package's commands as built
+(Vitest's `cli` project; `npm test` builds nothing).
 `npm run test:browser` runs the GPU checks in Chrome on both backends
 (Vitest; `-- CameraControls` for one file). `npm run test:visual` draws
 seeded scenes with the working tree and with the base commit
@@ -112,7 +122,7 @@ it does not always get a runner.
   Long bodies may stay module functions that a class exposes (`static
   readonly read = readPly`).
 - Verbs in names where a noun would be unclear (`SortKeys.compute`,
-  `Splats.layoutOf`, `Splats.findLodTree`, `SplatFiles.detectFormat`).
+  `Splats.layoutOf`, `Splats.findBundle`, `SplatFiles.detectFormat`).
 - Fixed-size codecs name the total bits of their code (`encodeOct24`,
   `encodeQuatOct32`, `encodeQuatOct24`); quaternion codecs say `Oct`.
 - Each layer's `index.ts` lists its exports by name: only what an app would
@@ -154,18 +164,37 @@ it does not always get a runner.
   (writes it: `"compressed-ply"`, Morton-sorted unless `sort: false`) /
   `SpzFile` (reads gzip v1-v4 and SPZ 4's NGSP / zstd container, from bytes
   or a stream; `unpack` returns the raw columns; writes v2, v3 (default) or
-  4; upstream's data only, so no LoD tree or PBR; `meta.flags` is the
+  4; upstream's data only, so no PBR; `meta.flags` is the
   header's flags byte; reads upstream's safe-orbit and coordinate-system
   records) / `Axes`
   (`axes.ts`: the 16 SPZ coordinate systems; converts splats, tables and SH;
   readers convert with `coordinateSystem`) / `Zstd` (`zstd.ts`: decodes with
   Node's zlib or fzstd; encodes with Node's zlib or its own literals-only
-  encoder) / `RadFile`, `SplatFiles` (`core/files.ts`: format detection,
+  encoder) / `RadFile` (splats and SH only, with no LoD tree: `read`,
+  `readHeader` and `readChunk` for one chunk at a time, `onChunk` giving
+  every property of a chunk decoded with the `row` it was read to, and `write` with extra `columns` and
+  `meta`, which is how an add-on reads and writes what core does not;
+  `"gz"` columns are raw deflate, as Spark's, `"zstd"` one frame, and any
+  other compression or encoding is an error naming the column, and `write`
+  takes `radCompression: "zstd"` at `zstdLevel` (19); it reads
+  every encoding Spark writes and writes them too, `radEncodings` being
+  `"auto"` (default: the compact ones Spark's encoder picks, with ranges at
+  the ranks Spark takes of a sort, found by two passes of counts: `Ranks`;
+  they round values, so a RAD file is lossy by default) or named per
+  property, `encodeNumbers` the inverse of `decodeNumbers`; tests that
+  compare read-backs exactly name `"f32"` for every property (`RAD_F32` in
+  the tests' helpers); the header has `allChunkBytes`, `bounds` (the box of
+  the centers) and `splatEncoding.lodOpacity` once an opacity is above 1;
+  every chunk's JSON has its own `splatEncoding`, so a chunk read by itself
+  keeps its opacities and SH labels; `chunkFile` hands each chunk out as it
+  is encoded and leaves `write` the header alone), `SplatFiles` (`core/files.ts`: format detection,
   decode, encode, fetch). Every reader loads SH (`sh`: `"ext"` by default;
   `false` skips it and records `meta.ignoredShDegree`; RDX keeps its stored
   codec unless asked; RAD's clustered SH becomes an `ShPalette` plus
   `shLabel`). Every writer writes SH (`sh: true`); given `shPalette`, RAD
-  writes clustered SH and the others expand it.
+  writes clustered SH and the others expand it. RAD writes every
+  entry of the palette in chunk 0, however many splats that has, which Spark
+  2.4.0 reads only where the two counts are equal.
 - `gpu/`: three.js r187 `WebGPURenderer` on its WebGPU backend or WebGL2
   fallback, TSL only. `createRenderer` (survey baselines), `Hdr`,
   `GpuProfiler`, `GpuArrays`
@@ -232,7 +261,8 @@ it does not always get a runner.
   Imports three only; nothing imports it.
 - `index.ts` (`@sparkjsdev/radix`) re-exports all six. `core/` imports no other
   layer; `gpu/` and `worker/` do not import each other, and neither imports
-  `wgpu/` or `render/`; `render/` imports all but `controls/`.
+  `wgpu/` or `render/`; `render/` imports all but `controls/`. No layer
+  imports an add-on.
 - Pages: the usage examples `examples/scenes/` (`/build/examples/scenes/index.html?scene=multi
   | views | modifiers | subset | offline | projection | gbuffer`: several
   placed objects and a generator in one sort, one renderer from two cameras
@@ -321,9 +351,16 @@ it does not always get a runner.
 - `examples/spark/`: static ports of the SparkJS 2.3.1 examples, a test of
   what Radix can do unchanged (TypeScript built as above, on the
   `dist/radix.module.js` bundle; the index
-  page and `js/examples.ts` record each example's status and Radix's gaps:
-  LoD selection and building, paged RAD, SOG, per-object opacity / tint,
-  raycasts, skinning; SH comes from Radix, `js/files.ts`). The `portal`
+  page and `js/examples.ts` record each example's status, the query the
+  examples index links it with (`smoke`), what the e2e run adds to that
+  (`check`: small pools and budgets, `debug=1`), and Radix's gaps:
+  Spark's dynamic LoD traversal and `behindFoveate`, SOG, linked portals,
+  per-object opacity / tint, raycasts, skinning; SH comes from Radix,
+  `js/files.ts`; the LoD ports run on the spark-lod add-on, `js/lod.ts`,
+  and the ports that open any file or draw a LoD file's leaves (`viewer`,
+  `editor`, `portal`) read through `js/lodFiles.ts`: only those pages map
+  the add-on, since a module that imports it puts it in the import map of
+  every page that loads the module). The `portal`
   and `splat-texture` ports define projections (Spark's custom splat
   shaders); `splat-texture` follows Spark 2.1's example, gone from 2.3.1.
   They import only the bundle and three, never
@@ -355,19 +392,21 @@ it does not always get a runner.
     rewritten by the site build for its `--data`; `dataBase(name)`, honoring
     `?data=` (a copy elsewhere);
     `fetchData(url)`, whose
-    404 names the missing address) and of `lod/`:
-    `lodTraversal.ts` (LoD selection, plus a
-    budgeted traversal), `lodWorker.ts` (a module worker: relative imports
-    only) and `LodSelector.ts` (trees on the worker, changed index lists as
-    `SplatGenerator.indices` from a pool per object, `splatObject()`
-    releasing lists to the pool; with the CPU sort, call `update()` once the
-    last collection is shown). Keep the two copies in step.
+    404 names the missing address). Both draw their LoD through the
+    `spark-lod` add-on's `LodSelector`: each object's RDX file is loaded with
+    `loadLodSplats`, the page uploads the table itself (its generators read
+    more bundles), the tree is added without splats, and each object is one
+    instance whose `make` builds its `SplatObject` over the page's lighting
+    generator. A frame cuts when `selector.isDirty(camera, instances, {
+    shownBy })` says so, and a level load awaits its first cut with
+    `traverse(..., { queue: true })`. A cut's object that never reaches a
+    collection is released by the page.
   - `examples/doom/` (`radixDoom`: `ready`, `error`, `measure()`): the
     Doom shareware port, both backends, on `doom/` on GCS. The game
     runs in a module worker
     (`simWorker.ts`) with the sim bridge in `sim/`. One world
     `SplatRenderer`: level objects (25-80 per level) are `LodSelector`
-    lists drawn by a remap-indices generator that
+    cuts drawn by a remap-indices generator that
     lights each splat from its `sector` bundle and a per-sector light table
     (`lighting.ts`); movers have live matrices; all things are one object of
     a batch generator (list entry = atlas splat | slot << 21 over a per-frame
@@ -498,8 +537,8 @@ it does not always get a runner.
   (`npm run preview`, :8002, `scripts/preview-mime.types` serves
   sources as text) and copy to any static host: the bundle, the built
   examples (in `examples/`, beside their sources, their links out of it
-  rewritten; the docs' links to them too), the docs, every `src/` and
-  `examples/` `.ts` and each repo file the docs
+  rewritten; the docs' links to them too), the docs, every `src/`,
+  `addons/` and `examples/` `.ts` and each repo file the docs
   link to (raw and as a highlighted `<file>.html` page with a file tree,
   styled by the docs' `site.css` / `site.js`; docs source links and the
   Spark list's "Radix source" point at those pages, and the top bar's Radix
@@ -509,7 +548,7 @@ it does not always get a runner.
   package's license file, Radix's `LICENSE`, and a landing `index.html`
   (the GitHub repo, the README's Getting Started section,
   how to develop, links). Of
-  `docs/`, `examples/` and `src/` it takes only the files git tracks and
+  `docs/`, `examples/`, `src/` and `addons/` it takes only the files git tracks and
   what is built from them, so a new page needs a `git add` first. Other repo paths
   are kept, so relative links work under any prefix; the build fails on a
   broken link or import-map address. `-- --data <url>` points its copies of
@@ -531,6 +570,264 @@ it does not always get a runner.
   (`scripts/publish-site.ts`) builds the site and copies it to the root of
   the `gh-pages` branch through a temporary worktree, then commits and
   pushes it (`-- --no-push` commits only; `--data` goes to the site build).
+
+## Add-ons
+
+`addons/<name>/` is an entry point of its own, built by `scripts/build.ts`
+with the library: `index.ts` as `dist/addons/<name>.module.js`
+(`@sparkjsdev/radix/addons/<name>`), and `core/index.ts`, with no three and
+no DOM, as `dist/addons/<name>/core.module.js` (`.../<name>/core`). The
+library stays outside both bundles: the main one imports
+`@sparkjsdev/radix` (also for its sources' `@sparkjsdev/radix/core`
+imports, so a page loads core once), and the core one only
+`@sparkjsdev/radix/core`, which the build checks. Each `cli/<command>.ts`
+is built as `dist/addons/<name>/<command>.js`, a command for Node that
+`package.json`'s `bin` names. `docs/addons.md` has the rest.
+
+- An add-on imports the library by its package names, never `src/` or
+  `dist/`, and three through `three/webgpu`. Its `core/` and its worker
+  module (`*Worker.ts`) import neither three nor the rest of the add-on,
+  and of the library `@sparkjsdev/radix/core` alone
+  (`npm run lint`). The library's tsconfigs check add-ons too:
+  `tsconfig.browser.json` an add-on against the library's sources,
+  `tsconfig.core.json` its core, its worker module and `test/unit/addons/` without the DOM,
+  and `tsconfig.node.json` its commands and their tests in `test/cli/`. `tsconfig.build.addons.json`
+  emits its declarations against the library's built ones.
+- Worker code: `lodWorker.ts` is inlined as a string (`?module&inline`) with
+  its `@sparkjsdev/radix/core` imports left in, and `workers.ts` points
+  them at `WorkerPool.coreUrl` (`workerCode.ts`'s `bindCore`; the build
+  checks that none is left), so the add-on's workers run on the core
+  module the library's workers run. `LodWorker` is one worker whose
+  messages are handled in the order sent, and `LodWorkers` up to 4 shared
+  ones for calls that keep no state.
+- An add-on's exports are listed in an "Export index" section of
+  `docs/<name>.md` or `docs/<name>-*.md`, which `npm run test:docs` checks.
+- `addons/spark-lod/` (`docs/spark-lod.md`, the guide, and
+  `docs/spark-lod-details.md`, every option, rule and measurement, with the
+  export index): level of detail after Spark's.
+  Core has no LoD tree, so the tree is the add-on's: `LodTree` (the
+  `lodTree` bundle files store: `node`, `uint32x2`, child count and first
+  child), `LodNodes` (the traversal's table, 5 `uint32` per node: the
+  center, `childCount | half(ln size) << 16`, the first child; a size is
+  twice the mean scale times Spark's stretch for an opacity above 1),
+  `LodRad` (RAD files with a tree, on `RadFile`'s hooks: `read`, which
+  refuses one chunk of a chunked file,
+  `readChunk`, `write`, which also puts the root splat in the header, and
+  `root(header)`), and `loadLodSplats` (a file with a tree as
+  `{ splats, lodNodes, shPalette? }` on one of the add-on's workers, the
+  splats without the `lodTree` bundle; a file without a tree rejects at
+  its first bytes with "has no LoD tree", or with `tree: "optional"`
+  resolves without `lodNodes`, which the pages that open any file use).
+  Into packed splats these turn `lodOpacity` on unless the caller sets it.
+  - `core/` (no three): `LodCut` (the traversal: every root first, then a
+    linear pass whose stack holds runs of siblings while the budget holds,
+    else a bucket queue by priority, eight buckets to an octave, so the
+    order under a budget is exact to 12.5 percent; whole trees, and chunked
+    ones whose lists are pool
+    positions with per-chunk priorities and reads; hot loops write the
+    stride and chunk size as numbers, since a bundler turns module
+    constants into variables), `LodPageTable` (all paging state as one
+    synchronous machine, `apply(event)` returning effects, a token on every
+    asynchronous result, `invariants()`, options checked by name; a retired chunk that a list still
+    reads after `overdueAfterMs`, 2 s, is overdue, and the pool plans without its
+    slot; a chunk whose load failed for good is not loaded again, and the
+    rest goes on; roots of shown trees rank above every claim, and those of
+    trees that no viewpoint asks for and no list reads below them, so they
+    stay only while there is room), `LodQueue` (the selector's
+    requests, the same shape; neither machine is exported, nor is
+    `LodFormats`), `LodForest` (what the selector's worker
+    keeps: nodes by tree and chunk, and the cuts), `LodFormats` (a pool's
+    format), `LodBuilder` (`buildNodes.ts`: the nodes under construction,
+    each with its exact opacity beside its splat, and the merge, which
+    leaves out splats with no size, no opacity or a value that is not
+    finite, and with `pbr` also merges normals, roughness and metalness;
+    `base` from 1.1 to 16, Spark's range;
+    into packed splats without `lodOpacity` a node above opacity 1 is
+    written larger and opaque, as `lodInflate` draws it;
+    `"quick"`, Spark's tiny-lod, in `LodBuilder.ts` with the
+    chunk layout after Spark's `chunk_tree_size`; `"quality"`, its
+    bhatt-lod, in `lodQuality.ts`), `loadErrors.ts` (`fileName`, so that
+    an error names a file and never its address, and `fatal`, the mark of
+    a load that no retry mends).
+  - `LodPager` (one GPU pool of 65,536-splat pages and its `LodPageTable`:
+    it only turns loads, cuts and releases into events and carries out
+    effects, its planning step in a microtask; loads that end are taken
+    in `placeLimit` to a 16 ms tick, so a source that answers at once
+    streams; its clock stops while the page is hidden; its options are
+    checked before the pool is made; it serves one selector;
+    `snapshot()` lists its chunks with their states, for tools that draw a
+    pool; a load that fails is tried again, one whose error is `fatal`
+    leaves its chunk out and sets `tree.error`, and the pager stops only
+    on an error of its own, such as an upload's; a pool of labels,
+    `sh: { palette: true }`, needs no degree, and its palettes are outside
+    the pool's memory, `stats().paletteBytes`; `device.ts` has the default
+    memory of a pool and a cache and a cut's default budget by device: iOS,
+    Android, a standalone headset, desktop) and
+    `LodSelector` (one `LodWorker` with a `LodForest`, a `LodQueue`;
+    `addTree` for a loaded tree or a `LodSource` (a streamed tree's root
+    loads from the first `traverse` call that is given it, nearest to the
+    camera first, or from `preload`), `traverse(camera,
+    instances, options)` resolving to a new `SplatObject` per instance (a
+    tree with a place in the world: `LodInstance`, whose `modifiers` make a generator
+    after its own, cached by function in `modified.ts`, or whose `make`
+    builds the object, which the types keep apart; its `budget` is by
+    default Spark's for the device, `LodSelector.deviceBudget()`),
+    whose `release` frees its index list and its claim on pages, and leaves
+    the object with empty arrays, so one shown again throws at its bind;
+    `isDirty` with `shownBy`, `isBusy`, `isStale`, `hasChanged` (Spark's
+    thresholds, 1 mm and 0.009 rad, and a lens within 1e-5), `isSettled` and
+    `settled` for a view at rest, which rejects for a tree that failed or
+    a pager that stopped, `onInvalidate`; a selector that stops resolves
+    its requests with nothing to draw, as `dispose` does, and `traverse`
+    returns nothing from then on, so the loop clears its scene then, and
+    its catch is only for an instance's own `make` that throws; returned objects are held
+    weakly, and one dropped without its release is released when it is
+    collected, with a warning; in an XR session the cut is made from
+    `SplatRenderer.headOf` of three's XR camera, with its first eye's lens; app callbacks are guarded,
+    `callbacks.ts`).
+    A reply's claims reach the pager in the task the reply came in. Sources:
+    `LodSource`, `RadSource` (a URL, a `Blob`, bytes or an app's own
+    `RadFetcher`: range requests through `RadFetcher.ts`, with `request`
+    options, a `urlModifier` and the file's query on its chunk files, of
+    which a chunk file on another origin gets none; a
+    `timeoutMs`, 30 s by default, is the longest a request may go without
+    bytes; a file is never downloaded whole, so one whose chunks are inside
+    it is refused on a server that ignores `Range`, and a header of chunk
+    files as a `Blob` or bytes; a refused request is `fatal`, and a
+    chunk that does not decode at its second try; the `timeoutMs` also
+    bounds a decode's reply, after which its worker is replaced; decodes on `LodWorkers`,
+    each of which keeps the palettes of the 8 files it decoded for last
+    and gives a file's palette with what it expands,
+    `core/radChunk.ts`), `LodMemorySource` (a tree in memory, as
+    `loadLodSplats` and `buildLod` return one, paged where `addTree` with
+    the tree uploads it whole; with `shPalette`, labels and the palette
+    with every chunk), `LodChunkCache`. `buildLod` runs the
+    builder on a worker, which an aborted signal ends. A call that waits
+    for a worker ends at its abort, and a worker that fails leaves the
+    pool at once (`WorkerLost`, which a load is tried again after).
+  - `cli/spark-build-lod.ts` is the package's `spark-build-lod` command
+    (`package.json`'s `bin`; here `npm run spark-build-lod -- <file> ...`), built
+    as `dist/addons/spark-lod/spark-build-lod.js` for Node on the package's entry
+    points by name and typechecked by `tsconfig.node.json`: a tree over
+    each PLY, SPZ, RAD or RDX file, written as `<name>-lod.rad`. Of a file
+    that has a tree it takes the leaves. Its method is `--quality` unless `--quick` (the builder's
+    own default is `"quick"`). `--chunked` (a header and `.radc` chunk
+    files, as Spark's `--rad-chunked`), `--max-sh`, crops, `--out` and
+    `--out-dir`. An output never replaces an input.
+    `test/cli/spark-build-lod.test.ts` runs the built command (`npm run
+    test:cli`, which builds `dist/` first; typechecked by
+    `tsconfig.node.json`, as the tests of a command need Node's types).
+  - Its tests are a file per module, laid out as the add-on is:
+    `test/unit/addons/spark-lod/`, with its core's in `core/`, and
+    `test/browser/addons/spark-lod/`. `test/unit/addons/spark-lod/helpers.ts`
+    holds the fixtures that the unit, browser and command tests share.
+  - The fetches of a URL are checked in Node against a stand-in for
+    `fetch` (`test/unit/addons/spark-lod/RadFetcher.test.ts`, `server.ts`,
+    which the browser's `RadSource` test also serves its files from).
+  - The protocol is checked in Node (`test/unit/addons/spark-lod/core/world.ts`,
+    `protocol.ts`: every interleaving on small cases, random runs, one
+    broken variant per rule; `LOD_PROTOCOL` reaches the test through the
+    config's `provide`) and in the browser with pool readbacks
+    (`test/browser/addons/spark-lod/LodPager.test.ts`). Keep
+    `docs/spark-lod-details.md` in step when the model, a default or a
+    measurement changes, and `docs/spark-lod.md` when what a newcomer
+    needs does.
+- `examples/lod/` (`radixLod`: `ready`, `error`, `stats()`, `settled()`,
+  `checkPaging()`):
+  the viewer for files with a LoD tree, a copy of `examples/splats/` (bar,
+  panel, gizmo, HDR, stereo, presets) on the add-on. One file at a time,
+  each in a `LodPager` and a `LodSelector` made for it and disposed with it
+  (the collection is emptied first), over one `LodChunkCache`. The assets
+  in `catalog.ts` (`?asset=`; hosted RAD files under `forge-dev-public/
+  asundqui/` and the Spark 2.0 post's `wlt-ai-cdn.art/spark-2.0/rad/`, with
+  their placement, start view and credit) and `.rad` URLs
+  stream through `RadSource`; an opened `.rad` file is paged from its
+  bytes; any other file is read whole, gets a tree from `buildLod` when it
+  has none, and is paged through a `LodMemorySource`. The pool's format
+  follows the file (SH up to its degree, labels and a palette for clustered
+  SH), and the panel's Pool folder makes a new pool. `tint.ts` is the
+  instance's tinting modifier, used while a tint is on or the cuts
+  are frozen, so a tint needs no cut then. "Copy view" gives the camera's
+  pose as a catalog `view`. Query parameters and keys are in its `main.ts`
+  header.
+- `examples/lod-scenarios/` (`radixLodScenarios`: `ready`, `error`, `stats()`,
+  `settled()`, `checkCuts()`): the add-on's parts in seven combinations (`?scenario=basic | views | pools |
+  independent | instances | subset | source`), with `debug` on, and a page
+  that explains them. Two cameras are drawn, one in a small view over the
+  other's or the two side by side (`cameras.ts`): two fly-mode
+  `CameraControls` on the one canvas, the one whose view the pointer is in
+  enabled, B circling the scene until it is steered, and each camera drawn
+  in the other's view as a marker with its foveation cones (on layers 3
+  and 4). Each cut passes its view's `height`, so the small view's is
+  coarser; the page's min pixels starts at 3 so that its budget does not
+  hide that. The small view is drawn over a backdrop quad, since a WebGPU
+  clear ignores the scissor. Every instance's modifier reads one tint
+  uniform (`tints.ts`), so a tint needs no cut. `scenarios.ts` holds each scenario with its texts, and the status of a
+  view's cuts (`due`: why a cut is requested now, or the view's state;
+  `asked`; `landed`). A docked panel shows the scenario's parts as a diagram
+  and in words and how a cut comes about (`setup.ts`, from what the
+  context recorded as the scenario made them), what each view, pager and
+  source is doing now with a log by the second (`live.ts`), and the
+  controls (`controls.ts`; `panel.ts` has the widgets). Settings a cut
+  depends on apply at once (the selectors' members, a revision the scenarios
+  compare) and go into the address; the pools' settings reload the page.
+  Query parameters and keys are in its `main.ts` header.
+- The Spark ports `lod`, `lod-on-demand`, `nonlod`, `streaming-lod`,
+  `multi-lod`, `on-demand` and `basic-xr` run on the add-on
+  (`examples/spark/js/lod.ts`: the add-on's budget per device, `?budget=`,
+  `?pages=` / `?megabytes=`, `?reserve=`, `?window=`, `?placeLimit=`,
+  `?debug=1`, a cut when the selector says one is due, and the
+  `radixSparkLod` handle that `test/e2e/examples.spec.ts` (its
+  `checkPaging()`, `lodCheck.ts`) and `bench:gpu -- --matrix lod` drive).
+- `examples/lod-primer/` (`radixLodPrimer`: `ready`, `error`, `go(n, part)`,
+  `stats()`, `checkLesson()`; both backends): a primer on the add-on in a
+  title, nine lessons and a recap, each in a few parts (`Parts`; the way on
+  walks a lesson's parts, then goes to the next lesson; `?module=`,
+  `?part=`), where everything drawn is splats. It copies the projection
+  primer's engine (`morph.ts`, `glyphs.ts`, `spring.ts`) under a look of
+  its own, a drafting sheet: `ink.ts` has the sheet's colors, one per part
+  of the add-on, the ramp of level colors, and the flat layer's projection
+  (`lod-primer-ink`: a raster's splat, or a box, disc or ring with hard
+  edges, by the splat's index), `dots.ts` shapes drawn anew every frame
+  from one table (lines, boxes, numbers in seven segments: the grid, the
+  gauges and sliders, the depth ladder, the camera's marks, the diagrams'
+  arrows and packets), and `ui.ts` the layout (a column of text, code,
+  sliders and buttons, where buttons of one `group` are a choice), whose
+  turn of a page merges the screen's splats by grid cell and splits them
+  into the next. `stage.ts` draws the world twice from one collection:
+  through the camera that every cut is made for, which the stage's
+  `CameraControls` steer in fly mode, and as the overview, from above in
+  parallel projection, which a drag turns and whose marks move the camera
+  (a button swaps the two views). The page's pointer and key listeners run
+  in the capture phase and keep every press outside the camera's view from
+  the controls. The world's projection (`discs.ts`, `lod-primer-world`,
+  extending ewa) draws Gaussians for the camera and, on the overview, each
+  splat as a disc with a rim or as a ring, by a style the world generator
+  writes into the splat's index; a uniform set before each of the two
+  renders (`drawing.overview`) lets the one world generator (`session.ts`:
+  `fromSplats` with a modifier, ext splats without SH, and packed ones for
+  a packed pool, so its programs are built once) tint by a node's level
+  (a table of levels, for a whole tree), by its size or by its chunk, cut
+  the world away above the camera or past a plane, and flash the pages
+  that land. `stage.orbit(target)` turns the camera's controls about one
+  subject, as the tree lesson does.
+  `session.ts` is a lesson's selector, pager and cut loop, for the camera
+  or for another viewpoint and view (`eye`), `lesson.ts` what lessons
+  share, `flow.ts` a diagram stepped through with a card of what crosses
+  each arrow, `trees.ts` a whole tree's levels and the cut repeated on the
+  main thread with `LodCut` for the picture of the tree, `diagram.ts`
+  tiles, arrows and packets, `wall.ts` a pool as cells by state (from
+  `pager.snapshot()`), `net.ts` the network slider (a `RadFetcher` that
+  holds bytes back), `worlds.ts` the 100 Marble worlds (`?world=`), whole
+  and cut to spheres, and a few large ones, `subjects.ts` the butterfly scan of
+  lesson 1 and the flight of its copies that lessons 2 to 4 share
+  (`lessons/flight.ts`), and `lessons/` a file per lesson. A lesson's
+  `preload` loads what it shows and builds its tree once for the page:
+  `main.ts` calls them when the page is up, and their loops on the main
+  thread rest between frames (`pace.ts`).
+  `lessonCheck.ts` is the e2e check, run on every part of a lesson: each
+  lesson says what it still waits for (`waiting()`). Query parameters and
+  keys are in its `main.ts` header.
 
 ## Rendering
 
@@ -624,6 +921,8 @@ it does not always get a runner.
   orders' and those of sorts in flight or waiting) hold their objects: an
   object's `release` (app-defined; Radix frees nothing and never looks
   inside `data`) runs once no renderer's live collection holds that object.
+  An object that comes back into a live collection after its release is
+  warned about, once.
   Renderers must be disposed (their views go too; a sort in flight then
   rejects); one garbage-collected undisposed is warned about
   (`FinalizationRegistry`) and its objects released. `view.dispose()`
@@ -650,6 +949,15 @@ it does not always get a runner.
 - `SplatCamera.set` never changes the app's cameras: an eye whose
   projection is in the other clip convention is converted (z' = (z + w) / 2
   to WebGPU's, the inverse to WebGL's).
+- The head (`SplatCamera.headWorld`, public as `SplatRenderer.headOf`) is
+  the camera, or for three's XR camera in a session the middle of its two
+  eyes: half their positions and rotations. three sets the XR cameras'
+  world matrices under the app camera's parent as it renders, and only the
+  eyes keep them through an update, so nothing calls `updateMatrixWorld()`
+  on the session's camera. The projection, the sort keys, a view's
+  re-sort test and the spark-lod selector's cuts all read that head. With
+  two eyes `sortGuard` asks each eye's lens, so the keys program is keyed
+  on the eye count too.
 - Projected words: head words, then each eye's, in `uint32x4` channels (a
   `uint32x2` last one for 1 or 2 words); keys in bundle `sortKeys` as RGBA8
   bytes, at most 12 words for the eye count in use. Changing a built-in
@@ -678,6 +986,18 @@ too and compares the images), with the GPU otherwise idle. Core benchmarks run i
 `node` on the built core bundle (`npm run bench:core`), never `tsx`: its
 `keepNames` wraps every closure and skews hot loops. Hot loops in decoders reuse one
 record (no object or array literals per splat) and avoid `Math.hypot`.
+The spark-lod add-on's benchmarks run the same way on its built core:
+`npm run bench:lod` (`scripts/bench-lod.ts`: cuts, nodes, chunk decodes
+and builds, beside Spark's wasm traversal given a checkout, `--spark`) and
+`npm run bench:lod-quality` (`scripts/bench-lod-quality.ts`: the builder's
+methods and Spark's `build-lod` by PSNR, through `test/bench/`'s
+`lod-quality.html`, which it builds and serves; by default on
+the hosted `bicycle.rdx`);
+`npm run bench:gpu -- --matrix lod` (`scripts/bench-gpu-lod.ts`) builds
+the examples and loads the streaming ports three times each, at the
+display's rate since uploads block with the frame rate unlimited, and
+`--matrix lod-tune` one world over the pager's `reserve`, `window` and
+`placeLimit`. All three time the working tree alone.
 
 ## Data model
 
@@ -692,6 +1012,14 @@ record (no object or array literals per splat) and avoid `Math.hypot`.
   `Float32Array` / `float`, `vec*`.
 - `packing` (1, 2 or 4 elements per texel) only changes the GPU layout.
   `serialize: false` bundles are skipped by RDX.
+- Packed splats hold opacities above 1 only with `PackedEncoding.lodOpacity`
+  (the opacity byte then covers 0 to 2, as Spark's
+  `splatEncoding.lodOpacity`; `GpuPackedSplatReader.opacityScale` is the
+  uniform, set by `bind`, so it compiles nothing). `Splats.convert` to
+  packed turns it on for a table with an opacity above 1, and `RadFile`
+  reads and writes it as the header's flag, unless the caller sets it.
+  `Splats.DEFAULT_PACKED_ENCODING` names no `lodOpacity`, so ranges spread
+  over it decide nothing about it.
 - No `kind` tags: channel names say what the bits are (`extA` / `extB`,
   `covA` / `covB`, `packed`; SH `extShA..F`, `packedShA..E`: a letter per
   texel); `Splats.get` / `Splats.find` / `Sh.find` and the guards check
@@ -704,7 +1032,8 @@ record (no object or array literals per splat) and avoid `Math.hypot`.
   bands in order, so a lower degree reads a prefix. Codecs have no per-file
   values: other encodings (SOG's codebooks, LCC's words) decode into ext.
   Coefficient arrays of `Sh.VALUES` (72) fit any degree. PLY, SPZ and RDX
-  keep degree 4; compressed PLY and RAD write the first 3 bands.
+  keep degree 4, and so does RAD, whose `sh4` / `sh4_code` columns extend
+  Spark's format; compressed PLY writes the first 3 bands.
   `docs/sh.md` has the layouts and measured errors.
 - Splat layouts are named `extSplats`, `covSplats`, `packedSplats`, and a
   layout's name is its standard bundle name. Loaders take `{ layout,
@@ -743,7 +1072,8 @@ Width 1024, power-of-two height up to 4096 (the largest at or below rows / 2),
 at least 2 and at most 512 layers: texel `t` is at `x = t & 1023`,
 `y = (t >> 10) & (height - 1)`, `layer = t >> (10 + yBits)`. At most 2^31
 texels. `GpuArrays.capacity` includes the layout's padding. `TextureLayout`
-does the math.
+does the math. A `GpuArrays` made with `capacity: 0` allocates nothing until
+an upload or `setCapacity`, as after `dispose()`.
 
 ## Code style
 

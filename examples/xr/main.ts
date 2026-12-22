@@ -302,14 +302,17 @@ const sortedAt = new THREE.Vector3(Infinity, 0, 0);
 const sortedDir = new THREE.Vector3();
 const head = new THREE.Vector3();
 const headDir = new THREE.Vector3();
+const headWorld = new THREE.Matrix4();
 const TURN_COS = Math.cos(THREE.MathUtils.degToRad(5));
 let sorting = false;
 
 async function workerSort(b: Build, view: THREE.Camera) {
   stats.orderAge =
     stats.sortedAtFrame < 0 ? -1 : frameNumber - stats.sortedAtFrame;
-  view.getWorldPosition(head);
-  view.getWorldDirection(headDir);
+  // The head the sort is made from: in a session the middle of the eyes
+  SplatRenderer.headOf(b.renderer, view, headWorld);
+  head.setFromMatrixPosition(headWorld);
+  headDir.set(0, 0, -1).transformDirection(headWorld);
   const remapped = b.view.order?.collection !== b.splatRenderer.collection;
   if (
     sorting ||

@@ -21,6 +21,9 @@
     "type": "git",
     "url": "git+https://github.com/sparkjsdev/radix.git"
   },
+  "bin": {
+    "spark-build-lod": "dist/addons/spark-lod/spark-build-lod.js"
+  },
   "directories": {
     "doc": "docs",
     "example": "examples",
@@ -43,11 +46,17 @@
       "types": "./dist/types/core/index.d.ts",
       "default": "./dist/radix-core.module.js"
     },
+    "./addons/*": {
+      "types": "./dist/types/addons/*/index.d.ts",
+      "default": "./dist/addons/*.module.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
     "bench:core": "node scripts/build.ts --lib-only && node scripts/bench-core-compare.ts",
     "bench:gpu": "node scripts/bench-gpu.ts",
+    "bench:lod": "node scripts/build.ts --lib-only && node --max-old-space-size=16384 scripts/bench-lod.ts",
+    "bench:lod-quality": "node scripts/build.ts --lib-only && node --max-old-space-size=16384 scripts/bench-lod-quality.ts",
     "build": "node scripts/build.ts",
     "build:bench": "node scripts/build-bench.ts",
     "build:examples": "node scripts/build-examples.ts",
@@ -62,10 +71,12 @@
     "prepare": "node scripts/build.ts --lib-only",
     "preview": "http-server build/site -a 127.0.0.1 -p 8002 -c-1 --mimetypes scripts/preview-mime.types",
     "publish:site": "node scripts/publish-site.ts",
+    "spark-build-lod": "node scripts/build.ts --lib-only && node dist/addons/spark-lod/spark-build-lod.js",
     "start": "http-server . -a 127.0.0.1 -p 8000 --cors -c-1",
     "start:lan": "http-server . -p 8000 --cors -c-1 -d false",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project webgpu --project webgpu-gl",
+    "test:cli": "node scripts/build.ts --lib-only && vitest run --project cli",
     "test:docs": "node scripts/build-docs.ts --check",
     "test:e2e": "playwright test",
     "test:visual": "vitest run --project visual-webgpu --project visual-webgpu-gl",

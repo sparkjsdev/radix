@@ -38,7 +38,7 @@ The renderer's `params` and `objectParams` are complete objects, changed in plac
 | `minContribution` | object | 0 | `ewa` only: splats whose drawn weight (opacity × the 2D Gaussian's area in pixels, 2π √det) is below this are culled; 0 keeps them all |
 | `focalDistance` | object | 0 | depth of field: the distance to the focal plane |
 | `apertureTan` | object | 0 | depth of field: the tangent of half the aperture angle. Depth of field is off while either is 0 |
-| `sortGuard` | object | 0 | CPU sort only: splats farther outside the head's view than this (in NDC, plus each splat's extent) get the invalid sort key, so the sort and the draw skip them; 0 keeps them all ([sorting.md](sorting.md#sortguard)) |
+| `sortGuard` | object | 0 | CPU sort only: splats farther outside the view than this, and with two eyes outside both (in NDC, plus each splat's extent), get the invalid sort key, so the sort and the draw skip them; 0 keeps them all ([sorting.md](sorting.md#sortguard)) |
 | `maxShDegree` | object | 4 | the highest spherical-harmonics band drawn (0 to 4), up to the generator's degree; 0 draws base colors only ([sh.md](sh.md#drawing)) |
 
 ## Notes on each

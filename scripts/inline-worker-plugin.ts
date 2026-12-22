@@ -4,17 +4,35 @@ import type { Plugin as VitePlugin } from "vitest/config";
 
 const root = path.resolve(import.meta.dirname, "..");
 const INLINE = /\?(worker|module)&inline$/;
+const ADDONS = path.join(root, "addons") + path.sep;
 
 interface InlineOptions {
   minify?: boolean;
   define?: Record<string, string>;
 }
 
+// An add-on's worker code keeps its core imports, which the add-on points at
+// the library's core module for workers (WorkerPool.coreUrl), so it carries no
+// second copy of core
+const coreExternal: Plugin = {
+  name: "core-external",
+  setup(build) {
+    build.onResolve({ filter: /^@sparkjsdev\/radix\/core$/ }, (args) => ({
+      path: args.path,
+      external: true,
+    }));
+  },
+};
+
+// The add-ons' worker code built so far, by file, for the build's checks
+export const addonModules = new Map<string, string>();
+
 async function bundleInline(
   file: string,
   kind: string,
   { minify = false, define = {} }: InlineOptions = {},
 ) {
+  const addon = file.startsWith(ADDONS);
   const result = await esbuild.build({
     entryPoints: [file],
     bundle: true,
@@ -24,8 +42,12 @@ async function bundleInline(
     define,
     write: false,
     metafile: true,
+    plugins: addon ? [coreExternal] : [],
   });
   const code = result.outputFiles[0].text;
+  if (addon) {
+    addonModules.set(file, code);
+  }
   const watchFiles = Object.keys(result.metafile.inputs);
   if (kind === "module") {
     return { contents: `export default ${JSON.stringify(code)};`, watchFiles };

@@ -420,7 +420,7 @@ const reader = GpuSplatReader.from(arrays);</pre>
 <section id="files" data-title="Files">
   <div class="eyebrow">10 · Loading and saving</div>
   <h2>Splat files</h2>
-  <p class="lede"><code>loadSplats</code> reads PLY, SPZ, RAD, and RDX into the requested layout, <code>extSplats</code> by default (plus a <code>lodTree</code> bundle when the file has a tree), and <code>writeSplats</code> writes any layout to any of these formats. Files are recognised by their first bytes, and by the file name's extension when the bytes are not conclusive. Drop a file to detect its format. The file is read only in this browser page.</p>
+  <p class="lede"><code>loadSplats</code> reads PLY, SPZ, RAD, and RDX into the requested layout, <code>extSplats</code> by default, and <code>writeSplats</code> writes any layout to any of these formats. Files are recognised by their first bytes, and by the file name's extension when the bytes are not conclusive. Drop a file to detect its format. The file is read only in this browser page.</p>
   <div class="formats reveal" id="formatCards"></div>
   <div id="drop" class="reveal">drop any file here<div class="small" id="dropOut"></div></div>
   <p class="deeper">See also: <a href="ref/files.html">Splat files</a></p>
@@ -619,7 +619,7 @@ function fitCanvas(canvas, height) {
     { bundle: "extSplats", def: "Splats.EXT", color: "var(--core)", name: "extA", format: "uint32x4", comps: 4, array: "Uint32Array", what: "center · opacity · normal" },
     { bundle: "extSplats", def: "Splats.EXT", color: "var(--core)", name: "extB", format: "uint32x4", comps: 4, array: "Uint32Array", what: "color · scales · rotation" },
     { bundle: "extSh", def: "Sh.bundle(\"ext\", 3)", color: "var(--gpu)", name: "extShA", format: "uint32x4", comps: 4, array: "Uint32Array", what: "SH coefficients 0-3 (extShB, C, D: 4-14)" },
-    { bundle: "lodTree", def: "Splats.LOD_TREE", color: "var(--wgpu)", name: "node", format: "uint32x2", comps: 2, array: "Uint32Array", what: "children" },
+    { bundle: "lodTree", def: "LodTree.BUNDLE", color: "var(--wgpu)", name: "node", format: "uint32x2", comps: 2, array: "Uint32Array", what: "children (the spark-lod add-on's)" },
   ];
   let count = 5000, capacity = alignCapacity(count);
   const render = () => {
@@ -1221,7 +1221,7 @@ arrays.count = ...;`,
   const F = [
     { id: "ply", name: "PLY", c: "var(--blue)", magic: '"ply" text header', text: "Binary 3DGS PLY, RGB point clouds, and SuperSplat compressed PLY. Read and written (compressed PLY by CompressedPlyFile), with optional PBR fields." },
     { id: "spz", name: "SPZ", c: "var(--worker)", magic: "gzip (1f 8b) or .spz", text: "Reads versions 1–4 and writes 2, 3, or 4, with spherical harmonics up to degree 4." },
-    { id: "rad", name: "RAD", c: "var(--wgpu)", magic: '"RAD0" / "RADC"', text: "Chunked columns in many encodings, and the LoD tree. Writes plain chunks." },
+    { id: "rad", name: "RAD", c: "var(--wgpu)", magic: '"RAD0" / "RADC"', text: "Chunked columns in many encodings, read whole or a chunk at a time. Writes the compact encodings Spark picks, or float32 columns." },
     { id: "rdx", name: "RDX", c: "var(--gpu)", magic: '"RDXH"', text: "Radix's own format: any bundles, in chunks that are byte-transposed and gzipped." },
   ];
   $("#formatCards").innerHTML = F.map((f) => `<div class="fmt" data-f="${f.id}"><h4 style="color:${f.c}">${f.name}</h4><div class="mono small">${f.magic}</div><p style="margin:6px 0 0;font-size:14px;color:#cfd4df">${f.text}</p></div>`).join("");

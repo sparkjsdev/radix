@@ -306,11 +306,11 @@ export class Axes {
     {
       from = data.meta.coordinateSystem as CoordinateSystem | undefined,
       shPalette,
-      progress,
+      onProgress,
     }: {
       from?: CoordinateSystem;
       shPalette?: ShPalette;
-      progress?: Progress;
+      onProgress?: Progress;
     } = {},
   ): ArrayData {
     if (!from) {
@@ -325,7 +325,7 @@ export class Axes {
       const decodeSh = found && Sh.decoder(data, found);
       const encodeSh = found && Sh.encoder(data, found);
       const coeffs = new Float32Array(Sh.VALUES);
-      const tick = counter(progress, data.count, "encoding");
+      const tick = counter(onProgress, data.count, "encoding");
       if (Splats.isCov(bundle)) {
         const s = Splats.makeCovSplat();
         for (let i = 0; i < data.count; i += 1) {

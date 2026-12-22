@@ -146,6 +146,15 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "gpu/ imports neither worker/, wgpu/, render/ nor controls/"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
               }
             ]
           }
@@ -171,6 +180,15 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "wgpu/ imports neither worker/, render/ nor controls/"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
               }
             ]
           }
@@ -192,6 +210,15 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "render/ does not import controls/"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
               }
             ]
           }
@@ -223,6 +250,15 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "core/ imports neither three nor the other layers"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
               }
             ]
           }
@@ -252,6 +288,15 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "worker/ imports core/ only"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
               }
             ]
           }
@@ -281,6 +326,128 @@
                   "@sparkjsdev/radix/*"
                 ],
                 "message": "controls/ imports three only"
+              },
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/addons",
+                  "**/addons/**",
+                  "!three/addons",
+                  "!three/addons/**"
+                ],
+                "message": "the library imports no add-on"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["addons/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "three",
+                "message": "add-ons import three through three/webgpu"
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/src", "**/src/**", "**/dist", "**/dist/**"],
+                "message": "add-ons import @sparkjsdev/radix or @sparkjsdev/radix/core, never src/ or dist/"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["addons/*/core/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sparkjsdev/radix",
+                "message": "import @sparkjsdev/radix/core",
+                "allowTypeImports": true
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["three", "three/**"],
+                "message": "an add-on's core and worker module do not import three"
+              },
+              {
+                "group": ["**/src", "**/src/**", "**/dist", "**/dist/**"],
+                "message": "add-ons import @sparkjsdev/radix or @sparkjsdev/radix/core, never src/ or dist/"
+              },
+              {
+                "group": ["..", "../**"],
+                "message": "an add-on's core and worker module import only its core/"
+              },
+              {
+                "group": ["@sparkjsdev/radix/**", "!@sparkjsdev/radix/core"],
+                "message": "an add-on's core and worker module import @sparkjsdev/radix/core alone"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["addons/*/*Worker.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sparkjsdev/radix",
+                "message": "import @sparkjsdev/radix/core",
+                "allowTypeImports": true
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["three", "three/**"],
+                "message": "an add-on's core and worker module do not import three"
+              },
+              {
+                "group": ["**/src", "**/src/**", "**/dist", "**/dist/**"],
+                "message": "add-ons import @sparkjsdev/radix or @sparkjsdev/radix/core, never src/ or dist/"
+              },
+              {
+                "group": [".", "./**", "!./core", "!./core/**", "..", "../**"],
+                "message": "an add-on's core and worker module import only its core/"
+              },
+              {
+                "group": ["@sparkjsdev/radix/**", "!@sparkjsdev/radix/core"],
+                "message": "an add-on's core and worker module import @sparkjsdev/radix/core alone"
               }
             ]
           }

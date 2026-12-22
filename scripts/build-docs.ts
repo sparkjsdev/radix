@@ -1,7 +1,8 @@
 // Converts each docs/<name>.md to docs/ref/<name>.html, with working links when read from disk
 //
 //   npm run docs [-- options]
-//   --check   fail on a broken link or anchor, or an export on no .md page (npm run test:docs)
+//   --check   fail on a broken link or anchor, a library export on no .md page, or an add-on
+//             export missing from its page's export index (npm run test:docs)
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -349,17 +350,68 @@ if (CHECK) {
     if (t.type === "code" || t.type === "codespan")
       for (const n of t.text.match(/[A-Za-z_$][\w$]*/g) ?? [])
         documented.add(n);
+  const exportsOf = (index: string) =>
+    [...index.matchAll(/export\s+(type\s+)?\{([^}]*)\}/g)]
+      .flatMap((m) =>
+        m[2].split(",").map((raw) =>
+          raw
+            .trim()
+            .replace(/^type\s+/, "")
+            .split(/\s+as\s+/)
+            .pop(),
+        ),
+      )
+      .filter((name): name is string => Boolean(name));
   for (const layer of ["core", "gpu", "wgpu", "worker", "render", "controls"]) {
-    const index = readFileSync(join(SRC, layer, "index.ts"), "utf8");
-    for (const m of index.matchAll(/export\s+(type\s+)?\{([^}]*)\}/g)) {
-      for (const raw of m[2].split(",")) {
-        const name = raw
-          .trim()
-          .replace(/^type\s+/, "")
-          .split(/\s+as\s+/)
-          .pop();
-        if (name && !documented.has(name))
-          problems.push(`${layer}/index.ts: ${name} is on no .md page`);
+    for (const name of exportsOf(
+      readFileSync(join(SRC, layer, "index.ts"), "utf8"),
+    )) {
+      if (!documented.has(name))
+        problems.push(`${layer}/index.ts: ${name} is on no .md page`);
+    }
+  }
+  // An add-on's exports are the first cells of the tables under "Export index"
+  // in one of its pages, docs/<name>.md or docs/<name>-*.md
+  const ADDONS = join(ROOT, "addons");
+  for (const addon of existsSync(ADDONS)
+    ? readdirSync(ADDONS).filter((name) =>
+        existsSync(join(ADDONS, name, "index.ts")),
+      )
+    : []) {
+    const listed = new Set<string>();
+    let found = false;
+    for (const name of mdNames.filter(
+      (n) => n === addon || n.startsWith(`${addon}-`),
+    )) {
+      let inIndex = false;
+      for (const t of sources.get(name)! as MarkedToken[]) {
+        if (t.type === "heading" && t.depth <= 2) {
+          inIndex =
+            t.depth === 2 && /^export index\b/i.test(plainText(t.tokens));
+          found ||= inIndex;
+        } else if (inIndex && t.type === "table") {
+          for (const row of t.rows)
+            for (const cell of allTokens(row[0].tokens))
+              if (cell.type === "codespan") listed.add(cell.text);
+        }
+      }
+    }
+    if (!found) {
+      problems.push(
+        `addons/${addon}: no "Export index" section in docs/${addon}.md or docs/${addon}-*.md`,
+      );
+      continue;
+    }
+    for (const entry of ["index.ts", "core/index.ts"].filter((file) =>
+      existsSync(join(ADDONS, addon, file)),
+    )) {
+      for (const name of exportsOf(
+        readFileSync(join(ADDONS, addon, entry), "utf8"),
+      )) {
+        if (!listed.has(name))
+          problems.push(
+            `addons/${addon}/${entry}: ${name} is not in the add-on's export index`,
+          );
       }
     }
   }

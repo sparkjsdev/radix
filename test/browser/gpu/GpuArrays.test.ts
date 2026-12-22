@@ -166,6 +166,42 @@ test.skipIf(onWebGPU)(
   },
 );
 
+test("GpuArrays with capacity 0 allocate nothing until they grow, and take another's textures by a swap", async ({
+  renderer,
+}) => {
+  const def = defineBundle({ v: "float32x4" });
+  const empty = new GpuArrays({ renderer, bundles: { b: def }, capacity: 0 });
+  // As after dispose: no bundle, so no texture
+  expect([empty.capacity, empty.count]).toEqual([0, 0]);
+  expect(Object.keys(empty.bundles)).toEqual([]);
+  expect(() => empty.bundle("b")).toThrow("Bundle b not in these GpuArrays");
+
+  const data = new ArrayData({ bundles: { b: def }, count: 100 });
+  data.bundles.b.channels.v.data.forEach((_, i, values) => (values[i] = i));
+  const full = GpuArrays.fromData(renderer, data);
+  const reader = new GpuArrayReader(def);
+  try {
+    // The textures move, and what gave them up holds nothing
+    empty.swap(full);
+    expect([full.capacity, full.count]).toEqual([0, 0]);
+    expect(Object.keys(full.bundles)).toEqual([]);
+    expect(empty.count).toBe(100);
+    reader.bind(empty, "b");
+    const out = await writeFloats(renderer, 100, (index) => [
+      reader.load("v", index),
+    ]);
+    expect(out.a(10)[1]).toBe(41);
+    // An upload allocates what it needs
+    full.upload(data);
+    expect(full.count).toBe(100);
+    expect(full.capacity).toBeGreaterThanOrEqual(100);
+    expect((await full.read()).bundles.b.channels.v.data[41]).toBe(41);
+  } finally {
+    empty.dispose();
+    full.dispose();
+  }
+});
+
 test("GpuArrays.swap, with the reader bound again", async ({ renderer }) => {
   const def = defineBundle({ v: "float32x4" });
   const [a, b] = [1, 2].map((k) => {

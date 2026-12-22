@@ -5,5 +5,10 @@
     "types": [],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.core.tsbuildinfo"
   },
-  "include": ["src/core/**/*.ts", "test/unit/**/*.ts"]
+  "include": [
+    "src/core/**/*.ts",
+    "addons/*/core/**/*.ts",
+    "addons/*/*Worker.ts",
+    "test/unit/**/*.ts"
+  ]
 }

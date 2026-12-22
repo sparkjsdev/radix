@@ -22,11 +22,11 @@ function writeCompressedPly(
   {
     sort = true,
     sh = true,
-    progress,
+    onProgress,
   }: {
     sort?: boolean;
     sh?: boolean;
-    progress?: Progress;
+    onProgress?: Progress;
   } = {},
 ): Uint8Array<ArrayBuffer> {
   const { count } = data;
@@ -36,7 +36,7 @@ function writeCompressedPly(
   // The format stops at degree 3
   const perChannel = found ? Sh.COEFFICIENTS[Math.min(found.degree, 3)] : 0;
   const shValues = perChannel * 3;
-  const tick = counter(progress, 2 * count, "encoding");
+  const tick = counter(onProgress, 2 * count, "encoding");
 
   const values = new Float32Array(count * VALUES);
   const s = Splats.makeExtSplat();

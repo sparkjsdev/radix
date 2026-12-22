@@ -77,7 +77,7 @@ The state is the object's pose plus `distance`. The orbit target lies that dista
 | `pointerLock` | `false` | fly mode: a click captures the pointer |
 | `inertia` | 0.15 s each | `{ look, move, pointerLook, pointerMove }` (`CameraControlsInertia`): keys and sticks ramp, pointer glide; 0 for none |
 | `modeKey` | `"KeyF"` | the key that switches mode (`""` for none) |
-| `doublePress` | 300 | milliseconds between two presses that make the second drag slide (0: never) |
+| `doublePressMs` | 300 | milliseconds between two presses that make the second drag slide (0: never) |
 | `stickDeadZone` | 0.1 | |
 | `xrMoveSpeed`, `xrTurnSpeed` | 1, 4 | XR sticks |
 

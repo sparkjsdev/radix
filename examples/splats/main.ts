@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import {
+  ArrayData,
   CameraControls,
   GpuArrays,
   GpuProfiler,
@@ -29,15 +30,15 @@ import {
   Splats,
   createRenderer,
   getGpuCaps,
-  loadSplatFile,
   writeSplats,
-  type ArrayData,
+  type LoadedSplats,
   type ProjectionMethod,
   type ShPalette,
   type ShTarget,
   type SortKeyBits,
   type SplatSource,
 } from "@sparkjsdev/radix";
+import { LodNodes, loadLodSplats } from "@sparkjsdev/radix/addons/spark-lod";
 import {
   SCANS,
   creditHtml,
@@ -176,17 +177,52 @@ const errorText = (error: unknown) =>
 const flipFiles = params.get("flip") !== "0";
 let loadRequest = 0;
 
+// The rows of a table, copied in runs
+function pickRows(table: ArrayData, rows: Uint32Array): ArrayData {
+  const out = new ArrayData({ count: rows.length, meta: table.meta });
+  for (const [bundle, { def, meta }] of Object.entries(table.bundles)) {
+    out.addBundle(bundle, def, { meta });
+  }
+  for (let at = 0; at < rows.length;) {
+    let end = at + 1;
+    while (end < rows.length && rows[end] === rows[end - 1] + 1) {
+      end += 1;
+    }
+    out.copyFrom(table, { srcStart: rows[at], dstStart: at, count: end - at });
+    at = end;
+  }
+  return out;
+}
+
+// A file with a LoD tree loads with its nodes, and any other as its splats
+// alone. The viewer shows a tree's leaves, the splats it was built from.
+async function load(
+  name: string,
+  source: SplatSource,
+  onProgress: (fraction: number, stage: string) => void,
+): Promise<LoadedSplats<typeof state.layout> & { nodes?: number }> {
+  const { splats, lodNodes, shPalette } = await loadLodSplats(source, {
+    name,
+    worker: true,
+    tree: "optional",
+    layout: state.layout,
+    sh: state.sh,
+    onProgress,
+  });
+  return lodNodes
+    ? {
+        splats: pickRows(splats, LodNodes.leaves(lodNodes)) as typeof splats,
+        shPalette,
+        nodes: lodNodes.count,
+      }
+    : { splats, shPalette };
+}
+
 async function open(name: string, source: SplatSource, scan?: Scan) {
   const request = ++loadRequest;
   const task = startTask(baseName(name));
   try {
-    const loaded = await loadSplatFile(source, {
-      name,
-      worker: true,
-      layout: state.layout,
-      sh: state.sh,
-      onProgress: task.progress,
-    });
+    const loaded = await load(name, source, task.progress);
     if (request !== loadRequest) {
       return;
     }
@@ -210,9 +246,9 @@ async function open(name: string, source: SplatSource, scan?: Scan) {
     const reloaded = current?.source === source;
     current = { name, source, scan };
     credit.innerHTML = scan?.credit ? creditHtml(scan.credit) : "";
-    if (Splats.findLodTree(loaded.splats)) {
+    if (loaded.nodes !== undefined) {
       showError(
-        `${baseName(name)} has a LoD tree: every node is drawn (no LoD rendering yet)`,
+        `${baseName(name)} has a LoD tree: its ${formatCount(loaded.splats.count)} leaves of ${formatCount(loaded.nodes)} nodes are shown`,
       );
     }
     if (!reloaded) {

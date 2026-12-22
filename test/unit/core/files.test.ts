@@ -10,6 +10,7 @@ import {
   SMALLEST_THREE_DEGREES,
   fileSource,
   COMPRESSED_BOUNDS,
+  RAD_BOUNDS,
 } from "./helpers.js";
 
 test("format detection and encodeSplats / decodeSplats", async () => {
@@ -30,16 +31,21 @@ test("format detection and encodeSplats / decodeSplats", async () => {
       source,
       format === "compressed-ply"
         ? COMPRESSED_BOUNDS
-        : {
-            center: 2 ** -12,
-            ln: 1 / 32 + 2 ** -9,
-            rgb: 0.006,
-            opacity: 1 / 128,
-            degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
-          },
+        : format === "rad"
+          ? RAD_BOUNDS
+          : {
+              center: 2 ** -12,
+              ln: 1 / 32 + 2 ** -9,
+              rgb: 0.006,
+              opacity: 1 / 128,
+              degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
+            },
     );
-    if (format === "rad" || format === "rdx") {
-      expect(loaded, `${format} tree`).toHaveTreeOf(source);
+    // RDX saves every bundle, and the splat formats only the splats and SH
+    if (format === "rdx") {
+      expect(loaded, `${format} links`).toHaveLinksOf(source);
+    } else {
+      expect(Object.keys(loaded.bundles), format).toEqual(["extSplats"]);
     }
   }
   expect(
@@ -117,19 +123,19 @@ test("decodeSplats into packedSplats (with an encoding) and covSplats, for every
     expect(
       JSON.stringify(Splats.packedEncodingOf(packed.bundles.packedSplats)),
       `${format}: encoding`,
-    ).toBe(JSON.stringify(encoding));
+    ).toBe(JSON.stringify({ ...encoding, lodOpacity: false }));
     // Half centers (within +-100), colors in 1.5 / 255 steps, log scales in
-    // 12 / 254 steps, 8-bit rotations; plus SPZ's and compressed PLY's own steps
+    // 12 / 254 steps, 8-bit rotations; plus SPZ's, compressed PLY's and RAD's own steps
     expect(packed, `${format} packed`).toMatchSplats(source, {
       center:
         format === "compressed-ply" ? COMPRESSED_BOUNDS.center + 0.04 : 0.04,
-      ln: 6 / 254 + 1 / 32 + 1e-9,
+      ln: 6 / 254 + (format === "rad" ? RAD_BOUNDS.ln : 1 / 32 + 1e-9),
       rgb: 0.75 / 255 + 0.006,
       opacity: 1 / 255 + 1 / 128,
       degrees: 2.6,
     });
-    if (format === "rad" || format === "rdx") {
-      expect(packed, `${format} tree`).toHaveTreeOf(source);
+    if (format === "rdx") {
+      expect(packed, `${format} links`).toHaveLinksOf(source);
     }
     // The same file as ext and as cov: the codecs' own rounding apart
     const { splats: ext } = await SplatFiles.decode(bytes);
@@ -149,7 +155,9 @@ test("packedSplats encoding is optional: defaults, partial fields, the file's ow
   expect(
     JSON.stringify(Splats.packedEncodingOf(plain.bundles.packedSplats)),
     "no encoding",
-  ).toBe(JSON.stringify(Splats.DEFAULT_PACKED_ENCODING));
+  ).toBe(
+    JSON.stringify({ ...Splats.DEFAULT_PACKED_ENCODING, lodOpacity: false }),
+  );
   const { splats: partial } = await SplatFiles.decode(
     await SplatFiles.encode(source, "ply"),
     { layout: "packedSplats", encoding: { rgbMax: 2 } },
@@ -157,9 +165,21 @@ test("packedSplats encoding is optional: defaults, partial fields, the file's ow
   expect(
     JSON.stringify(Splats.packedEncodingOf(partial.bundles.packedSplats)),
     "partial",
-  ).toBe(JSON.stringify({ ...Splats.DEFAULT_PACKED_ENCODING, rgbMax: 2 }));
+  ).toBe(
+    JSON.stringify({
+      ...Splats.DEFAULT_PACKED_ENCODING,
+      rgbMax: 2,
+      lodOpacity: false,
+    }),
+  );
   // An RDX of packed splats keeps its encoding unless one is given
-  const custom = { rgbMin: -1, rgbMax: 3, lnScaleMin: -9, lnScaleMax: 5 };
+  const custom = {
+    rgbMin: -1,
+    rgbMax: 3,
+    lnScaleMin: -9,
+    lnScaleMax: 5,
+    lodOpacity: false,
+  };
   const rdx = await SplatFiles.encode(
     Splats.convert(source, { layout: "packedSplats", encoding: custom }),
     "rdx",

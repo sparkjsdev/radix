@@ -19,7 +19,8 @@ import {
 } from "@sparkjsdev/radix";
 import { asset } from "../js/assets.js";
 import { examplePage, windowRenderer } from "../js/page.js";
-import { fileObject, loadSplatFile } from "../js/files.js";
+import { fileObject } from "../js/files.js";
+import { loadLeaves } from "../js/lodFiles.js";
 
 const {
   Discard,
@@ -351,7 +352,7 @@ async function load({
   holder.quaternion.fromArray(quaternion);
   scene.add(holder);
   holder.updateMatrixWorld(true);
-  const loaded = await loadSplatFile(renderer, asset(file), {
+  const loaded = await loadLeaves(renderer, asset(file), {
     layout: "packedSplats",
     onProgress: page.progress(name),
   });

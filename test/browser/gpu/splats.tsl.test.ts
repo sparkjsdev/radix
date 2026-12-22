@@ -355,9 +355,23 @@ test.for(writerKinds)(
   },
 );
 
-test.for(writerKinds)(
+test.for(
+  writerKinds.flatMap((writer) =>
+    [false, true].map((lodOpacity) => ({
+      ...writer,
+      lodOpacity,
+      label: `${writer.label}${lodOpacity ? ", lodOpacity" : ""}`,
+    })),
+  ),
+)(
   "GpuSplats.storePacked (TSL encode$label) matches the CPU's bits",
-  async ({ kind }, { renderer }) => {
+  async ({ kind, lodOpacity }, { renderer }) => {
+    const encoding = { ...Splats.DEFAULT_PACKED_ENCODING, lodOpacity };
+    // Opacities up to 2 with the flag
+    const stored = lodOpacity
+      ? floats.map((s) => ({ ...s, opacity: s.opacity * 2 }))
+      : floats;
+    const scale = lodOpacity ? 2 : 1;
     const source = inputArrays(renderer, (i) => splatVectors(floats[i]));
     const out = new GpuArrays({
       renderer,
@@ -368,17 +382,17 @@ test.for(writerKinds)(
     const reader = new GpuArrayReader(INPUTS).bind(source, "in");
     const writer = makeWriter(kind, {
       outputs: { packedSplats: Splats.PACKED },
-      write: (index, o) =>
-        GpuSplats.storePacked(o.packedSplats, splatFrom(reader, index)),
+      write: (index, o) => {
+        const s = splatFrom(reader, index).toVar();
+        s.get("opacity").mulAssign(scale);
+        GpuSplats.storePacked(o.packedSplats, s, encoding);
+      },
     });
     try {
       writeAll(out, writer, N);
       const gpuData = await out.read();
-      const cpu = new ArrayData({
-        bundles: { packedSplats: Splats.PACKED },
-        count: N,
-      });
-      floats.forEach((s, i) =>
+      const cpu = Splats.make(N, { layout: "packedSplats", encoding });
+      stored.forEach((s, i) =>
         Splats.encodePacked(cpu.bundles.packedSplats, i, s),
       );
       const indices = differing(
@@ -391,8 +405,12 @@ test.for(writerKinds)(
 
       const bundle = asLayout(gpuData.bundles.packedSplats, Splats.isPacked);
       const decoded = ALL.map((i) =>
-        Splats.decodePacked(bundle, i, Splats.makeSplat()),
+        Splats.decodePacked(bundle, i, Splats.makeSplat(), encoding),
       );
+      expectWithin(ALL, "opacity of splat", (i) => [
+        Math.abs(decoded[i].opacity - Math.min(stored[i].opacity, scale)),
+        scale / 255,
+      ]);
       expectWithin(indices, "rotation of splat", (i) => [
         quatAngle(decoded[i].quaternion, floats[i].quaternion),
         2,

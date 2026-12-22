@@ -4,7 +4,12 @@ import type { CoordinateSystem } from "./axes.js";
 import { CompressedPlyFile } from "./compressedPly.js";
 import { PlyFile } from "./ply.js";
 import { readResponse, span, type Progress } from "./progress.js";
-import { RAD_CHUNK_MAGIC, RAD_MAGIC, RadFile } from "./rad.js";
+import {
+  RAD_CHUNK_MAGIC,
+  RAD_MAGIC,
+  RadFile,
+  type RadEncodings,
+} from "./rad.js";
 import { RDX_MAGIC, RdxFile } from "./rdx.js";
 import { Sh, type ShPalette, type ShTarget } from "./sh.js";
 import {
@@ -64,9 +69,9 @@ export interface SplatWriteOptions {
    */
   coordinateSystem?: CoordinateSystem;
   /**
-   * Node's zstd level for SPZ 4, from 1 to 22.
+   * Node's zstd level for SPZ 4 and RAD's zstd columns, from 1 to 22.
    *
-   * @default 12
+   * @default 12 for SPZ, 19 for RAD
    */
   zstdLevel?: number;
   /**
@@ -94,11 +99,19 @@ export interface SplatWriteOptions {
    */
   sh?: boolean;
   /**
-   * RAD's SH encoding, where s8 is over each band's largest value per chunk.
+   * How RAD stores the splats' properties: "auto" in compact encodings picked
+   * from the data, which clip the values past their ranges, or the encodings
+   * an object names.
    *
-   * @default "s8"
+   * @default "auto"
    */
-  radSh?: "s8" | "f16" | "f32";
+  radEncodings?: "auto" | RadEncodings;
+  /**
+   * How RAD's columns are compressed. Spark reads "gz" alone.
+   *
+   * @default "gz"
+   */
+  radCompression?: "gz" | "zstd";
   /** The palette shLabel indexes, which RAD writes as clustered SH and the others per splat. */
   shPalette?: ShPalette;
 }
@@ -153,19 +166,19 @@ export class SplatFiles {
     bytes: Uint8Array<ArrayBuffer>,
     {
       name = "",
-      progress,
+      onProgress,
       layout = "extSplats" as L,
       encoding,
       sh,
       coordinateSystem,
     }: SplatLoadOptions<L> = {},
   ): Promise<LoadedSplats<L>> {
-    const options = { progress, layout, encoding, sh, coordinateSystem };
+    const options = { onProgress, layout, encoding, sh, coordinateSystem };
     switch (SplatFiles.detectFormat(bytes, name)) {
       case "rdx":
         return {
           splats: SplatFiles.withSh(
-            Splats.convert(await RdxFile.decode(bytes, { progress }), {
+            Splats.convert(await RdxFile.decode(bytes, { onProgress }), {
               layout,
               encoding,
             }),
@@ -205,13 +218,13 @@ export class SplatFiles {
   }
 
   /**
-   * Writes a table in any format: its splats and SH, with the LoD tree for
-   * RAD, or every serialized bundle for RDX.
+   * Writes a table in any format: its splats and SH, or every serialized
+   * bundle for RDX.
    */
   static async encode(
     data: ArrayData,
     format: SplatFormat,
-    options: SplatWriteOptions & { progress?: Progress } = {},
+    options: SplatWriteOptions & { onProgress?: Progress } = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     if (options.shPalette && format !== "rad" && options.sh !== false) {
       data = options.shPalette.expanded(data);
@@ -233,7 +246,7 @@ export class SplatFiles {
   /**
    * Downloads and decodes a file.
    *
-   * @param [options.progress] Reports progress, the download being the first
+   * @param [options.onProgress] Reports progress, the download being the first
    *   40%.
    * @return The splats, and a palette for RAD's clustered SH.
    */
@@ -241,7 +254,7 @@ export class SplatFiles {
     url: string,
     {
       init,
-      progress,
+      onProgress,
       ...target
     }: SplatReadOptions<L> & {
       init?: RequestInit;
@@ -251,11 +264,11 @@ export class SplatFiles {
     if (!response.ok) {
       throw new Error(`Failed to load ${fileName(url)}: ${response.status}`);
     }
-    const bytes = await readResponse(response, span(progress, 0, 0.4));
+    const bytes = await readResponse(response, span(onProgress, 0, 0.4));
     return SplatFiles.decode(bytes, {
       ...target,
       name: fileName(url),
-      progress: span(progress, 0.4, 1),
+      onProgress: span(onProgress, 0.4, 1),
     });
   }
 }

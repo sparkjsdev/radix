@@ -83,10 +83,10 @@ async function encodeRdxChunks(
   data: ArrayData,
   {
     chunkSize = RDX_CHUNK_SIZE,
-    progress,
+    onProgress,
   }: {
     chunkSize?: number;
-    progress?: Progress;
+    onProgress?: Progress;
   } = {},
 ): Promise<{
   header: Uint8Array<ArrayBuffer>;
@@ -104,7 +104,7 @@ async function encodeRdxChunks(
   const chunkCount = Math.ceil(data.count / chunkSize);
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   for (let chunk = 0; chunk < chunkCount; chunk += 1) {
-    progress?.(chunk / chunkCount, "encoding");
+    onProgress?.(chunk / chunkCount, "encoding");
     const start = chunk * chunkSize;
     const count = Math.min(chunkSize, data.count - start);
 
@@ -125,7 +125,7 @@ async function encodeRdxChunks(
     }
     chunks.push(encodeContainer(CHUNK_MAGIC, { start, count }, payloads));
   }
-  progress?.(1, "encoding");
+  onProgress?.(1, "encoding");
 
   const header: RdxHeader = {
     version: RDX_VERSION,
@@ -154,7 +154,7 @@ function rdxChunkName(headerName: string, chunk: number) {
 async function encodeRdxFiles(
   data: ArrayData,
   headerName: string,
-  options: { chunkSize?: number; progress?: Progress } = {},
+  options: { chunkSize?: number; onProgress?: Progress } = {},
 ) {
   const { header, chunks } = await encodeRdxChunks(data, options);
   const files: Record<string, Uint8Array<ArrayBuffer>> = {
@@ -166,7 +166,7 @@ async function encodeRdxFiles(
 
 async function encodeRdx(
   data: ArrayData,
-  options: { chunkSize?: number; progress?: Progress } = {},
+  options: { chunkSize?: number; onProgress?: Progress } = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { header, chunks } = await encodeRdxChunks(data, options);
   const file = new Uint8Array(
@@ -255,18 +255,18 @@ async function decodeRdxChunk(
 
 async function decodeRdx(
   bytes: Uint8Array<ArrayBuffer>,
-  { progress }: { progress?: Progress } = {},
+  { onProgress }: { onProgress?: Progress } = {},
 ): Promise<ArrayData> {
   const { header, byteLength } = decodeRdxHeader(bytes);
   const data = rdxData(header);
 
   let offset = byteLength;
   for (const [chunk, size] of header.chunks.entries()) {
-    progress?.(chunk / header.chunks.length, "decoding");
+    onProgress?.(chunk / header.chunks.length, "decoding");
     await decodeRdxChunk(header, bytes.subarray(offset, offset + size), data);
     offset += size;
   }
-  progress?.(1, "decoding");
+  onProgress?.(1, "decoding");
   return data;
 }
 

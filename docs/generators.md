@@ -187,7 +187,7 @@ Types: `SplatModifier` (`(splat: SplatNode, context?: SplatGeneratorContext) => 
 
 ## Transforms
 
-Splats arrive at the projection in head space (the camera in mono, the XR rig's pose in stereo). For each object, the CPU computes object to head in float64 and uploads one matrix, so objects far from the origin keep their precision. With a modifier, the transform splits around the modifier's space:
+Splats arrive at the projection in head space (the camera, or in an XR session the middle of the two eyes). For each object, the CPU computes object to head in float64 and uploads one matrix, so objects far from the origin keep their precision. With a modifier, the transform splits around the modifier's space:
 
 - no modifier: head × object;
 - `"view"`: head × object, then the modifier;
@@ -213,5 +213,6 @@ Changing data, matrices, params, the sort settings, the modifier space, or a fra
 
 - Generators and modifiers made per frame compile per frame. Make them once.
 - Generators and modifiers run in a writer, where three.js nodes such as `cameraPosition` do not read the render's camera, scene, material, or object ([gpu-arrays.md](gpu-arrays.md#gpuarraywriter)). The view is in [`context`](#the-generator-context).
+- `bind` runs only for an object that has `data`. A generator that binds arrays of its own still needs its objects to carry some data, which may be the object that owns the arrays.
 - Each object costs one dispatch. Tens of objects are fine; for thousands, store them together (a splat atlas) and draw them as one object through one generator.
 - WebGPU's baseline allows 16 sampled textures per shader stage, and one stored layout uses 2 or more: a generator that reads many arrays at once can run out.

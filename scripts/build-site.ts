@@ -151,13 +151,13 @@ await rm(SITE, { recursive: true, force: true });
 await mkdir(SITE, { recursive: true });
 
 const tracked = new Set(
-  git("ls-files", "-z", "--", DOCS, "examples", "src")
+  git("ls-files", "-z", "--", DOCS, "examples", "src", "addons")
     .split("\0")
     .filter(Boolean),
 );
 if (tracked.size === 0) {
   throw new Error(
-    "git ls-files lists no files in docs/, examples/ or src/: the site is built from a git checkout",
+    "git ls-files lists no files in docs/, examples/, src/ or addons/: the site is built from a git checkout",
   );
 }
 
@@ -206,11 +206,12 @@ for (const file of Object.keys(metafile.inputs)) {
   await copy(file);
 }
 
-// The sources: every .ts of the library and the examples, and what else the docs link to
+// The sources: every .ts of the library, the add-ons and the examples, and what else the docs link to
 
 const sources = new Set(
   [
     ...(await listFiles(path.join(root, "src"))),
+    ...(await listFiles(path.join(root, "addons"))),
     ...(await listFiles(path.join(root, "examples"))),
   ]
     .map((file) => posix(path.relative(root, file)))
@@ -304,13 +305,20 @@ function outlineOf(file: string, lines: string[]) {
 // The source an import names, if the site has it: relative paths as the
 // build resolves them (.js for .ts in the examples, none for .ts or
 // /index.ts in the library), "@sparkjsdev/radix" and "@sparkjsdev/radix/core" as
-// the library's indexes
+// the library's indexes, and an add-on's entry points as its indexes
 function importTarget(file: string, specifier: string) {
   if (specifier === "@sparkjsdev/radix") {
     return "src/index.ts";
   }
   if (specifier === "@sparkjsdev/radix/core") {
     return "src/core/index.ts";
+  }
+  const addon = specifier.match(
+    /^@sparkjsdev\/radix\/(addons\/[\w-]+)(\/core)?$/,
+  );
+  if (addon) {
+    const index = `${addon[1]}${addon[2] ?? ""}/index.ts`;
+    return sources.has(index) ? index : undefined;
   }
   if (!specifier.startsWith(".")) {
     return undefined;
@@ -631,7 +639,7 @@ ${ICON}
 <p>3D Gaussian splats in typed-array tables on the CPU and GPU, drawn by three.js's <code>WebGPURenderer</code> on WebGPU or its WebGL2 backend. This site has the example pages, the documentation and the sources.</p>
 
 <h2>The code</h2>
-<p>The repository is <a href="${REPO}">${REPO.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code>.</p>
+<p>The repository is <a href="${REPO}">${REPO.replace(/^https:\/\//, "")}</a>; the library (npm package <code>@sparkjsdev/radix</code>) lives in <code>src/</code> and its add-ons in <code>addons/</code>.</p>
 <p class="meta">Built from ${commit || "a working copy"} on ${new Date().toISOString().slice(0, 10)}</p>
 
 <h2>Getting started</h2>
@@ -657,7 +665,7 @@ npm run preview      # http://localhost:8002/</code></pre>
   <a href="examples/index.html"><b>Examples</b><span>The example pages (splat viewer, scenes, WebXR, games, fractals) and the ports of the SparkJS examples.</span></a>
   <a href="examples/spark/index.html"><b>Spark ports</b><span>Every SparkJS 2.3.1 example: ported, partial or blocked, and why.</span></a>
   <a href="${DOCS}/index.html"><b>Documentation</b><span>How Radix works, the API reference, recipes, and the comparison with SparkJS.</span></a>
-  <a href="src/index.ts.html"><b>Sources</b><span>The library and example sources, highlighted, with a file tree.</span></a>
+  <a href="src/index.ts.html"><b>Sources</b><span>The library, add-on and example sources, highlighted, with a file tree.</span></a>
 </div>
 </main>
 <script src="${DOCS}/site.js"></script>

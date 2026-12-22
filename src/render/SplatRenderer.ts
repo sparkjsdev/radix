@@ -156,6 +156,9 @@ export class SplatRenderer extends THREE.Mesh<
   // Undisposed renderers, and objects with a release not yet released
   private static readonly renderers = new Set<WeakRef<SplatRenderer>>();
   private static readonly watched = new Set<AnySplatObject>();
+  // Objects whose release ran: one that is drawn again has lost what it freed
+  private static readonly released = new WeakSet<AnySplatObject>();
+  private static warnedReleased = false;
   private static readonly lost = new FinalizationRegistry<RendererToken>(
     (token) => {
       console.warn(
@@ -307,6 +310,23 @@ export class SplatRenderer extends THREE.Mesh<
       mrt.blendModes[name] ??= new BlendMode(THREE.MaterialBlending);
     }
     return mrtNode;
+  }
+
+  /**
+   * The head that a render from a camera projects and sorts from: the camera, or
+   * in an XR session the middle of the two eyes, under the camera's parent.
+   *
+   * @param renderer The renderer that draws the camera.
+   * @param camera An app's camera, or three's XR camera while a session presents.
+   * @param [target] The matrix to write, by default a new one.
+   * @return The head's world matrix, in target.
+   */
+  static headOf(
+    renderer: WebGPURenderer,
+    camera: THREE.Camera,
+    target = new THREE.Matrix4(),
+  ): THREE.Matrix4 {
+    return SplatCamera.headWorld(renderer, camera, target);
   }
 
   /** The projection method: a built-in one, or a name registered with SplatProjection.define. An unregistered name throws. */
@@ -522,6 +542,15 @@ export class SplatRenderer extends THREE.Mesh<
         ? []
         : collection.objects) {
         if (object.release) {
+          if (
+            SplatRenderer.released.has(object) &&
+            !SplatRenderer.warnedReleased
+          ) {
+            SplatRenderer.warnedReleased = true;
+            console.warn(
+              "SplatRenderer: an object is in a collection again after its release ran, so it may draw what the release freed; make a new object instead",
+            );
+          }
           SplatRenderer.watched.add(object);
         }
       }
@@ -546,7 +575,10 @@ export class SplatRenderer extends THREE.Mesh<
     const done = [...SplatRenderer.watched].filter(
       (object) => !live.has(object),
     );
-    done.forEach((object) => SplatRenderer.watched.delete(object));
+    done.forEach((object) => {
+      SplatRenderer.watched.delete(object);
+      SplatRenderer.released.add(object);
+    });
     done.forEach((object) => object.release?.());
   }
 

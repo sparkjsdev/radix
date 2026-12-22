@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "./addons",
+    "outDir": "./dist/types/addons",
+    "paths": {
+      "@sparkjsdev/radix": ["./dist/types/index.d.ts"],
+      "@sparkjsdev/radix/core": ["./dist/types/core/index.d.ts"]
+    }
+  },
+  "include": ["addons/**/*.ts"],
+  "exclude": ["addons/*/cli/**"]
+}

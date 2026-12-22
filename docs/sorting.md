@@ -17,7 +17,7 @@ splatRenderer.sortRadial = false;
 
 ## Sort keys
 
-Each splat's key is its sort distance as bits, arranged so that ascending keys run back to front. By default the sort distance is the splat's distance from the head. It is measured from the head, and by default radially, so one order stays valid for every view direction from the same position, and both eyes of an XR pair share one sort.
+Each splat's key is its sort distance as bits, arranged so that ascending keys run back to front. By default the sort distance is the splat's distance from the head. It is measured from the head, and by default radially, so one order stays valid for every view direction from the same position, and both eyes of an XR pair share one sort, made from the middle of the two ([xr.md](xr.md#head-and-eyes)).
 
 | `sortBits` | GPU radix passes | CPU sort | Orders splats apart by | Use it for |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ The order arrives a few frames late. It still draws correctly, because a late or
 
 ## sortGuard
 
-The CPU sort's order lags the camera, so its keys cannot cull by the view: a splat off screen now may be on screen when the order is drawn. `objectParams.sortGuard` adds a guard band: splats farther outside the head's view than this (in NDC beyond the edges, plus each splat's extent) get the invalid key, so fewer splats are sorted and drawn.
+The CPU sort's order lags the camera, so its keys cannot cull by the view: a splat off screen now may be on screen when the order is drawn. `objectParams.sortGuard` adds a guard band: splats farther outside the view than this (in NDC beyond the edges, plus each splat's extent) get the invalid key, so fewer splats are sorted and drawn. With two eyes a splat keeps its key when it is within the guard of either eye's view, each with its own lens.
 
 - 0 (the default) keeps every splat. 0.5 reduced the WebGL2 draw by 24-68% on full turns in the benchmarks, with identical still frames. Both pages default to 0: set it from the guard band slider in `/build/examples/splats/index.html`, or with `?guard=0.5` on `/build/examples/xr/index.html`.
 - With a guard set, re-sort when the view turns, not only when it moves: `autoSort` does, using its `angle`.

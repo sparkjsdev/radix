@@ -6,6 +6,7 @@ import {
   defineBundle,
   type ExtSplat,
   type Quat,
+  type RadEncodings,
   type ShDegree,
   type Vec3,
 } from "@sparkjsdev/radix/core";
@@ -161,7 +162,10 @@ function closeSplats(a: ArrayData, b: ArrayData, bounds: SplatBounds) {
   return undefined;
 }
 
-export function fileSource(count: number, withTree: boolean) {
+// A bundle beside the splats, which RDX saves and the splat formats leave out
+export const LINKS = defineBundle({ node: "uint32x2" });
+
+export function fileSource(count: number, withLinks: boolean) {
   const data = new ArrayData({
     bundles: { extSplats: Splats.EXT },
     count,
@@ -178,9 +182,9 @@ export function fileSource(count: number, withTree: boolean) {
     };
     Splats.encodeExt(data.bundles.extSplats, i, s);
   }
-  if (withTree) {
-    const nodes = data.addBundle("lodTree", Splats.LOD_TREE).bundles.lodTree
-      .channels.node.data;
+  if (withLinks) {
+    const nodes = data.addBundle("links", LINKS).bundles.links.channels.node
+      .data;
     for (let i = 0; i < count; i += 1) {
       nodes[i * 2] = i % 7;
       nodes[i * 2 + 1] = (i * 13) % count;
@@ -188,6 +192,17 @@ export function fileSource(count: number, withTree: boolean) {
   }
   return data;
 }
+
+// Float32 columns, and SH in 8 bits over the file's whole range: what a RAD
+// file is written with where a read-back is compared with its source
+export const RAD_F32: RadEncodings = {
+  center: "f32",
+  alpha: "f32",
+  rgb: "f32",
+  scales: "f32",
+  orientation: "f32",
+  sh: "s8",
+};
 
 export function replaceText(
   file: Uint8Array,
@@ -207,6 +222,31 @@ export function replaceText(
   return out;
 }
 
+// A RAD file or chunk with its JSON edited: the magic, the JSON's length, the
+// JSON padded to 8 bytes, then what followed it
+export function editRadMeta(
+  bytes: Uint8Array,
+  edit: (meta: Record<string, unknown>) => void,
+): Uint8Array<ArrayBuffer> {
+  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(
+    4,
+    true,
+  );
+  const meta = JSON.parse(
+    new TextDecoder().decode(bytes.subarray(8, 8 + length)),
+  ) as Record<string, unknown>;
+  edit(meta);
+  const json = new TextEncoder().encode(JSON.stringify(meta));
+  const rest = bytes.subarray(8 + ((length + 7) & ~7));
+  const padded = (json.byteLength + 7) & ~7;
+  const out = new Uint8Array(8 + padded + rest.byteLength);
+  out.set(bytes.subarray(0, 4));
+  new DataView(out.buffer).setUint32(4, json.byteLength, true);
+  out.set(json, 8);
+  out.set(rest, 8 + padded);
+  return out;
+}
+
 export async function expectEachRejected(
   read: (bytes: Uint8Array<ArrayBuffer>) => Promise<unknown>,
   files: [string, Uint8Array<ArrayBuffer>][],
@@ -218,15 +258,15 @@ export async function expectEachRejected(
   }
 }
 
-function sameTree(a: ArrayData, b: ArrayData) {
-  const [ta, tb] = [Splats.findLodTree(a), Splats.findLodTree(b)];
-  if (!ta || !tb) {
-    return `tree ${!!ta} ${!!tb}`;
+export const linksOf = (data: ArrayData) =>
+  data.bundles.links?.channels.node.data as Uint32Array | undefined;
+
+function sameLinks(a: ArrayData, b: ArrayData) {
+  const [la, lb] = [linksOf(a), linksOf(b)];
+  if (!la || !lb) {
+    return `links ${!!la} ${!!lb}`;
   }
-  return compare(
-    tb.channels.node.data.subarray(0, a.count * 2),
-    ta.channels.node.data.subarray(0, a.count * 2),
-  );
+  return compare(lb.subarray(0, a.count * 2), la.subarray(0, a.count * 2));
 }
 
 // A compressed PLY's steps, plus ext's rounding, for fileSource splats in table
@@ -238,6 +278,17 @@ export const COMPRESSED_BOUNDS = {
   rgb: 1 / 510 + 2 / 255,
   opacity: 1 / 510 + 1 / 128,
   degrees: SMALLEST_THREE_DEGREES + EXT_DEGREES,
+};
+
+// RAD's default encodings, plus ext's rounding, for fileSource splats: ln
+// scales in 8 bits over -12 to 9, colors and opacity in 8 bits over 1, and
+// 8 bits for each of a rotation's two axis coordinates and for its angle
+export const RAD_BOUNDS = {
+  center: 1e-4,
+  ln: 21 / 254 / 2 + 2 ** -9,
+  rgb: 1 / 510 + 2 / 255,
+  opacity: 1 / 510 + 1 / 128,
+  degrees: 2.6,
 };
 
 // Coefficients like real scans', |c| mostly below 0.5, with a few outliers up to +-5
@@ -259,7 +310,7 @@ declare module "vitest" {
     toEqualValues(expected: ArrayLike<number>): R;
     toBeCloseToValues(expected: ArrayLike<number>, bound: number): R;
     toMatchSplats(expected: ArrayData, bounds: SplatBounds): R;
-    toHaveTreeOf(expected: ArrayData): R;
+    toHaveLinksOf(expected: ArrayData): R;
   }
 }
 
@@ -293,7 +344,7 @@ expect.extend({
   toMatchSplats(received: ArrayData, expected: ArrayData, bounds: SplatBounds) {
     return result(closeSplats(expected, received, bounds));
   },
-  toHaveTreeOf(received: ArrayData, expected: ArrayData) {
-    return result(sameTree(expected, received));
+  toHaveLinksOf(received: ArrayData, expected: ArrayData) {
+    return result(sameLinks(expected, received));
   },
 });

@@ -14,6 +14,8 @@ interface PlainSplat {
 
 export interface Part {
   splats: PlainSplat[];
+  // The layout the splats are stored in, ext by default
+  layout?: "extSplats" | "packedSplats";
   sh?: { codec: ShCodecName; degree: 1 | 2 | 3 | 4; values: Float32Array[] };
 }
 
@@ -125,7 +127,7 @@ function needles(): Scene {
 // The first column is below the renderer's default minAlpha of 0.5 / 255
 const RAMP = [0.4 / 255, 0.6 / 255, 0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1];
 
-function ramps(orthographic?: number): Scene {
+function ramps(orthographic?: number, layout?: Part["layout"]): Scene {
   const colors: Vec3[] = [
     [1, 0, 0],
     [0, 1, 0],
@@ -165,10 +167,46 @@ function ramps(orthographic?: number): Scene {
   );
 
   return {
-    name: `${orthographic ? "orthographic " : ""}color and opacity ramps`,
+    name: `${orthographic ? "orthographic " : ""}color and opacity ramps${layout === "packedSplats" ? " of packed splats" : ""}`,
     fov: 60,
     orthographic,
-    parts: [{ splats: [...ramp, ...backdrop] }],
+    parts: [{ splats: [...ramp, ...backdrop], layout }],
+  };
+}
+
+// Opacities above 1, as the merged nodes of a LoD tree have, over a backdrop:
+// ext splats hold them, and the draw makes such a splat larger and opaque
+function overlaps(): Scene {
+  const levels = [1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 255 / 128];
+  const colors: Vec3[] = [
+    [1, 0.4, 0.1],
+    [0.2, 0.6, 1],
+    [1, 1, 1],
+  ];
+  const rows = colors.flatMap((rgb, row) =>
+    levels.map((opacity, k) => ({
+      center: [
+        -1.76 + k * 0.44,
+        0.8 - row * 0.8,
+        -3 - (row * 10 + k) * 0.001,
+      ] as Vec3,
+      scales: [0.1, 0.07, 0.07] as Vec3,
+      quaternion: quaternion([0, 0, (20 * Math.PI) / 180]),
+      rgb,
+      opacity,
+    })),
+  );
+  const backdrop = [0.6, 0.15].map((value, k) => ({
+    center: [0.03, k === 0 ? 0.9 : -0.9, -5 - k * 0.001] as Vec3,
+    scales: [8, 0.5, 0.01] as Vec3,
+    quaternion: quaternion([0, 0, (0.3 * Math.PI) / 180]),
+    rgb: [value, value, value] as Vec3,
+    opacity: 1,
+  }));
+  return {
+    name: "opacities above 1",
+    fov: 60,
+    parts: [{ splats: [...rows, ...backdrop] }],
   };
 }
 
@@ -278,6 +316,8 @@ export const SCENES: Scene[] = [
   needles(),
   ramps(),
   ramps(1.75),
+  ramps(undefined, "packedSplats"),
+  overlaps(),
   shBands(),
   shBands(2.4),
   surround(),

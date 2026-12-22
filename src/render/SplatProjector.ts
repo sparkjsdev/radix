@@ -132,10 +132,7 @@ export function programOf(
   // Projections that differ only in the draw share a program
   const projection = SplatProjectionProgram.of(key.method);
   const id = key.pass === "keys" ? projection.keysId : projection.programId;
-  const name =
-    key.pass === "keys"
-      ? `${id}:${key.webgpu}`
-      : `${id}:${key.eyes}:${key.webgpu}`;
+  const name = `${id}:${key.eyes}:${key.webgpu}`;
   let writer = byKey.get(name);
   if (!writer) {
     writer = build(generator, projection, key);
@@ -299,7 +296,7 @@ function build(
 
   if (pass === "keys") {
     const outputs = { sortKeys: SortKeys.KEYS };
-    const write = projection.writeKeys(splatOf, end);
+    const write = projection.writeKeys(splatOf, end, eyes);
     const label = "radix_splatKeys";
     return webgpu
       ? new WgpuArrayWriter({ outputs, write, label })

@@ -128,7 +128,7 @@ test("swap and setFromTransferable keep bundle and channel objects", () => {
   const back = structuredClone(t, { transfer: ArrayData.transferables(t) });
   expect(channel.data.length, "transferred").toBe(0);
   back.bundles.extra = {
-    def: Splats.LOD_TREE,
+    def: defineBundle({ node: "uint32x2" }),
     meta: {},
     channels: { node: new Uint32Array(4096 * 2) },
   };

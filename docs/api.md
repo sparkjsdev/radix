@@ -27,7 +27,7 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `BundleLike` | type | core | anything with named channels of formats |
 | `ByteReader` | class | core | bytes taken in order from bytes or a stream ([files.md](files.md#splatfiles-and-the-per-format-classes)) |
 | `BytesInput` | type | core | bytes, an `ArrayBuffer`, or a stream |
-| `CallOptions` | type | worker | `{ onProgress? }` of a worker call ([workers.md](workers.md)) |
+| `CallOptions` | type | worker | `{ onProgress?, signal? }` of a worker call ([workers.md](workers.md)) |
 | `CameraControls` | class | controls | orbit and fly controls for pointer, touch, keys, gamepads, and XR ([controls.md](controls.md)) |
 | `CameraControlsInertia` | type | controls | inertia per input, in seconds |
 | `CameraControlsMode` | type | controls | `"fly" \| "orbit"` |
@@ -105,7 +105,16 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `QuadSize` | type | render | what a projection's `quadSize` part returns: `{ opacity, boundStdDev, cutoffStdDev }` |
 | `QuadSizeContext` | type | render | what the `quadSize` part gets: `{ opacity, params }` |
 | `Quat` | type | core | `{ x, y, z, w }` |
-| `RadFile` | class | core | RAD `read` and `write`, clustered SH included |
+| `RadChunk` | type | core | what `RadFile.readChunk` returns: `{ splats, shPalette?, base }` ([files.md](files.md#rad)) |
+| `RadChunkColumns` | type | core | a RAD chunk's decoded properties, as `onChunk` gets them |
+| `RadChunkOptions` | type | core | `RadFile.readChunk`'s options: `RadReadOptions` and `palette` |
+| `RadChunkRange` | type | core | one chunk of a `RadHeader`: `offset` and `bytes`, or a `filename` |
+| `RadColumn` | type | core | an extra column for `RadFile.write`: `{ property, data }` |
+| `RadEncodings` | type | core | the encodings `RadFile.write` stores each property in, by name: `center`, `alpha`, `rgb`, `scales`, `orientation`, `sh`, `shLabel` ([files.md](files.md#encodings)) |
+| `RadFile` | class | core | RAD `read`, `readHeader`, `readChunk`, and `write`, clustered SH included ([files.md](files.md#rad)) |
+| `RadHeader` | type | core | a RAD file's header, from `RadFile.readHeader` |
+| `RadReadOptions` | type | core | `RadFile.read`'s options: the read options and `onChunk` |
+| `RadWriteOptions` | type | core | `RadFile.write`'s options, with `columns` and `meta` |
 | `RadixKeysPerThread` | type | wgpu | 8 or 16 |
 | `RdxFile` | class | core | RDX files: whole, chunked, over HTTP range requests ([rdx.md](rdx.md)) |
 | `RdxHeader` | type | core | an RDX header |
@@ -154,8 +163,8 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `SplatProjection` | class | render | the projections a method can name: `define`, `get`, `names`, `remove`, and the parts and helpers they are built from ([projection.md](projection.md#writing-a-projection)) |
 | `SplatProjectionDef` | type | render | what `SplatProjection.define` takes ([projection.md](projection.md#the-definitions-members)) |
 | `SplatProjector` | class | render | the program cache: `programs`, `dispose(generator)` ([generators.md](generators.md#the-program-cache)) |
-| `SplatReadOptions` | type | core | a target layout plus `progress`, `sh`, and `coordinateSystem` |
-| `SplatRenderer` | class | render | the mesh that draws a collection ([rendering.md](rendering.md#splatrenderer)) |
+| `SplatReadOptions` | type | core | a target layout plus `onProgress`, `sh`, and `coordinateSystem` |
+| `SplatRenderer` | class | render | the mesh that draws a collection ([rendering.md](rendering.md#splatrenderer)). Its static `headOf(renderer, camera)` is the head a render sorts from, in an XR session the middle of the two eyes ([xr.md](xr.md)) |
 | `SplatRequestInit` | type | core | `fetch` options for a splat file's URL, `loadSplats`' `request` ([files.md](files.md#loadsplats)) |
 | `SplatRendererOptions` | type | render | its options |
 | `Splats` | class | core | the splat layouts on the CPU ([splats.md](splats.md#splats-the-cpu-side)) |

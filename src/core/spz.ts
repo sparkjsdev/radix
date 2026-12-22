@@ -65,7 +65,7 @@ export interface SpzWriteOptions {
    * @default 12
    */
   zstdLevel?: number;
-  progress?: Progress;
+  onProgress?: Progress;
 }
 
 /** An extension record of an SPZ file. */
@@ -280,7 +280,7 @@ async function unpackSpz(
 async function readSpz<L extends SplatLayout = "extSplats">(
   input: BytesInput,
   {
-    progress,
+    onProgress,
     sh: shTarget,
     coordinateSystem,
     ...target
@@ -349,7 +349,7 @@ async function readSpz<L extends SplatLayout = "extSplats">(
   const s = Splats.makeExtSplat();
   const color = (byte: number) => (byte / 255 - 0.5) * COLOR_SCALE + 0.5;
   const scale = (byte: number) => Math.exp(byte / 16 - 10);
-  const tick = counter(progress, count, "decoding");
+  const tick = counter(onProgress, count, "decoding");
   for (let i = 0; i < count; i += 1) {
     tick(i);
     if (version === 1) {
@@ -423,7 +423,7 @@ async function writeSpz(
     sh = true,
     coordinateSystem,
     zstdLevel,
-    progress,
+    onProgress,
   }: SpzWriteOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (version !== 2 && version !== 3 && version !== 4) {
@@ -474,7 +474,7 @@ async function writeSpz(
   };
   const s = Splats.makeExtSplat();
   const q = { x: 0, y: 0, z: 0, w: 1 };
-  const tick = counter(span(progress, 0, 0.8), count, "encoding");
+  const tick = counter(span(onProgress, 0, 0.8), count, "encoding");
   for (let i = 0; i < count; i += 1) {
     tick(i);
     decode(i, s);
@@ -510,10 +510,10 @@ async function writeSpz(
     }
   }
 
-  progress?.(0.8, "compressing");
+  onProgress?.(0.8, "compressing");
   if (version < 4) {
     const compressed = await Compression.gzip(bytes);
-    progress?.(1, "compressing");
+    onProgress?.(1, "compressing");
     return compressed;
   }
 
@@ -585,7 +585,7 @@ async function writeSpz(
     );
     headView.setUint32(at + 8, sizes[k], true);
   }
-  progress?.(1, "compressing");
+  onProgress?.(1, "compressing");
   return concat([head, ...streams]) as Uint8Array<ArrayBuffer>;
 }
 

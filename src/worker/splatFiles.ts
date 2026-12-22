@@ -132,7 +132,13 @@ async function load<L extends SplatLayout>(
           onProgress?.(fraction, stage);
         }
       : onProgress;
-    const into = { layout, encoding, sh, coordinateSystem, progress };
+    const into = {
+      layout,
+      encoding,
+      sh,
+      coordinateSystem,
+      onProgress: progress,
+    };
     const loaded = bytes
       ? await SplatFiles.decode(bytes, { ...into, name })
       : await SplatFiles.fetch(url!, { ...into, init: { ...request, signal } });
@@ -199,7 +205,7 @@ export async function writeSplats(
     return SplatFiles.encode(data, format, {
       ...options,
       shPalette,
-      progress: onProgress,
+      onProgress,
     });
   }
   const result = await target.call(

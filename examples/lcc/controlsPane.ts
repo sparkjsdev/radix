@@ -43,7 +43,12 @@ export function addControlsFolder(
     step: 0.0002,
   });
   bind("zoomSpeed", { label: "zoom", min: 0.0002, max: 0.01, step: 0.0001 });
-  bind("doublePress", { label: "double press ms", min: 0, max: 600, step: 10 });
+  bind("doublePressMs", {
+    label: "double press ms",
+    min: 0,
+    max: 600,
+    step: 10,
+  });
 
   const invert = folder.addFolder({ title: "invert", expanded: false });
   for (const [key, label] of [

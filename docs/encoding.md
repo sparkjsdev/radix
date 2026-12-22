@@ -29,7 +29,7 @@ const dir = GpuEncoding.decodeOct24(word.bitAnd(0xffffff));
 | color | ext, cov | three 8-bit magnitudes, three sign bits, and a shared 5-bit exponent | 1 / 255 of the largest channel's power of two; values above 1 and below 0 are kept |
 | color | packed | unorm8 over `[rgbMin, rgbMax]` | 1 / 255 of the range |
 | opacity | ext, cov | one byte, 128 = 1.0 | 1 / 128; up to 255 / 128 for merged LoD nodes |
-| opacity | packed | unorm8 | 1 / 255; at most 1 |
+| opacity | packed | unorm8 over 0 to 1, or over 0 to 2 with `lodOpacity` | 1 / 255 of the range; at most 1, or 2 with `lodOpacity` |
 | normal | ext, cov | `Oct24`: 12 + 12 bits; code 0 = none | within 0.06 degrees |
 | roughness, metallic | ext | unorm8 each | 1 / 255 |
 

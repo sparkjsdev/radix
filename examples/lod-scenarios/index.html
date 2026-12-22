@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Radix level of detail: scenarios</title>
+    <style>
+      :root {
+        /* The width the panel takes from the canvas and the height of the bar, set by the page */
+        --dock: 0px;
+        --top: 40px;
+        --line: #33333c;
+        --dim: #9a9aa6;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font: 12px/1.45 system-ui, sans-serif;
+        color: #ddd;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      canvas {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+      }
+      code {
+        padding: 0 3px;
+        font: 11px ui-monospace, monospace;
+        background: #2a2a33;
+        border-radius: 3px;
+      }
+      button,
+      #bar a {
+        padding: 3px 8px;
+        color: #ddd;
+        background: rgba(20, 20, 24, 0.8);
+        border: 1px solid #444;
+        border-radius: 4px;
+        font: inherit;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.active,
+      #bar a.active {
+        color: #000;
+        background: #9cf;
+        border-color: #9cf;
+      }
+
+      #bar {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+        max-width: calc(100vw - var(--dock) - 16px);
+      }
+      #bar .gap {
+        width: 12px;
+      }
+
+      /* Over the canvas: a frame and a caption on each camera's view, placed by the page */
+      #views {
+        position: fixed;
+        inset: 0 var(--dock) 0 0;
+        pointer-events: none;
+      }
+      .view {
+        position: absolute;
+        box-sizing: border-box;
+        border: 2px solid transparent;
+      }
+      .view.inset {
+        border-color: color-mix(in srgb, var(--side) 45%, #000);
+        box-shadow: 0 2px 14px #000;
+      }
+      .view.active {
+        border-color: var(--side);
+      }
+      .caption {
+        position: absolute;
+        top: var(--top);
+        left: 8px;
+        right: 8px;
+        text-shadow:
+          0 0 3px #000,
+          0 1px 2px #000;
+      }
+      .view.inset .caption {
+        top: 4px;
+      }
+      .caption b {
+        color: var(--side);
+        font-size: 14px;
+      }
+      .caption button {
+        margin-left: 6px;
+        pointer-events: auto;
+      }
+      .caption .now {
+        font-variant-numeric: tabular-nums;
+      }
+      #hint {
+        position: fixed;
+        right: calc(var(--dock) + 10px);
+        bottom: 8px;
+        color: #ccc;
+        font-size: 11px;
+        text-shadow: 0 0 3px #000;
+        pointer-events: none;
+      }
+      #notice {
+        position: fixed;
+        top: 50%;
+        left: calc((100vw - var(--dock)) / 2);
+        max-width: 60vw;
+        padding: 8px 14px;
+        overflow-wrap: anywhere;
+        background: rgba(20, 20, 24, 0.9);
+        border: 1px solid #444;
+        border-radius: 6px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+
+      #panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 3;
+        box-sizing: border-box;
+        width: min(420px, 100vw);
+        overflow-y: auto;
+        background: rgba(17, 17, 21, 0.96);
+        border-left: 1px solid var(--line);
+      }
+      #panel nav {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 6px 12px;
+        background: #111115;
+        border-bottom: 1px solid var(--line);
+      }
+      #panel > details {
+        scroll-margin-top: 38px;
+      }
+      #panel summary {
+        padding: 7px 12px;
+        font-weight: 600;
+        background: #1d1d24;
+        border-bottom: 1px solid var(--line);
+        cursor: pointer;
+      }
+      #panel .body {
+        padding: 6px 12px 10px;
+      }
+      #panel details.inner summary {
+        padding: 4px 0;
+        color: #9cf;
+        font-weight: 500;
+        background: none;
+        border: 0;
+      }
+      #panel details.inner .body {
+        padding: 0;
+      }
+      #panel h4 {
+        margin: 12px 0 4px;
+        font-size: 12px;
+      }
+      #panel p {
+        margin: 4px 0;
+      }
+      #panel ul,
+      #panel ol {
+        margin: 4px 0;
+        padding-left: 18px;
+      }
+      #panel li {
+        margin: 2px 0;
+      }
+      #panel a {
+        color: #9cf;
+      }
+      #panel .help {
+        color: var(--dim);
+        font-size: 11px;
+      }
+      #panel .note:empty {
+        display: none;
+      }
+
+      .card {
+        margin: 8px 0;
+        padding: 6px 8px;
+        background: #15151a;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      #panel .card h4 {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        align-items: center;
+        margin: 0 0 4px;
+      }
+      .badge {
+        padding: 0 8px;
+        color: #000;
+        font-size: 11px;
+        border-radius: 8px;
+      }
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px 12px;
+        margin: 3px 0;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      .stats span {
+        cursor: help;
+      }
+      .stats b {
+        color: #eee;
+        font: 600 11px ui-monospace, monospace;
+      }
+      .meter {
+        display: flex;
+        height: 8px;
+        margin: 5px 0;
+        overflow: hidden;
+        background: #26262e;
+        border-radius: 4px;
+      }
+      .meter span {
+        transition: width 0.2s;
+      }
+      .spark {
+        display: block;
+        width: 100%;
+        height: 24px;
+        margin-top: 4px;
+        background: #101014;
+        border-radius: 3px;
+      }
+      .spark polyline {
+        fill: none;
+        stroke-width: 1.2;
+        vector-effect: non-scaling-stroke;
+      }
+
+      .control {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 7px;
+      }
+      .control .name {
+        flex: 0 0 150px;
+      }
+      .control input[type="range"] {
+        flex: 1;
+        min-width: 0;
+        accent-color: #9cf;
+      }
+      .control input[type="checkbox"] {
+        accent-color: #9cf;
+      }
+      .control input[type="number"] {
+        width: 80px;
+        padding: 2px 4px;
+        color: #ddd;
+        background: #15151a;
+        border: 1px solid #444;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .control output {
+        flex: 0 0 74px;
+        font: 11px ui-monospace, monospace;
+        text-align: right;
+      }
+      .control + .help {
+        margin: 1px 0 0;
+      }
+      .choice {
+        display: flex;
+        gap: 4px;
+      }
+      #panel .body > button {
+        margin-top: 8px;
+      }
+
+      .log {
+        max-height: 240px;
+        overflow-y: auto;
+        color: #bbb;
+        font: 11px/1.5 ui-monospace, monospace;
+      }
+      .log i {
+        color: #777;
+        font-style: normal;
+      }
+
+      .diagram {
+        display: block;
+        width: 100%;
+      }
+      .diagram rect {
+        fill: #15151a;
+      }
+      .diagram path {
+        fill: none;
+        stroke-width: 1.2;
+        opacity: 0.7;
+      }
+      .diagram text {
+        font: 600 10px system-ui, sans-serif;
+      }
+      .diagram text.sub {
+        fill: var(--dim);
+        font-weight: 400;
+        font-size: 9px;
+      }
+      .diagram text.column {
+        fill: #777;
+        font-weight: 400;
+        font-size: 9px;
+        text-transform: uppercase;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.webgpu.js",
+          "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+          "three/tsl": "/node_modules/three/build/three.tsl.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+          "@sparkjsdev/radix": "/dist/radix.module.js",
+          "@sparkjsdev/radix/addons/spark-lod": "/dist/addons/spark-lod.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="views">
+      <div class="view" id="viewA"></div>
+      <div class="view" id="viewB"></div>
+    </div>
+    <div id="hint"></div>
+    <div id="notice">Loading...</div>
+    <aside id="panel"></aside>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

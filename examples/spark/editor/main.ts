@@ -1,6 +1,7 @@
 // Spark's editor: open, drop or paste splat files and set their pose, scale,
-// opacity and the render settings. Radix builds and traverses no LoD, so files
-// with a LoD tree draw their leaves, and reads no .splat, .ksplat, .zip or .sog.
+// opacity and the render settings. The port builds and cuts no LoD tree, so
+// files with one draw their leaves, and Radix reads no .splat, .ksplat, .zip
+// or .sog.
 //   ?url=                a splat file URL, repeated for several
 //   ?x= ?y= ?z=          the camera position, default 0, 0, 1
 //   ?qx= ?qy= ?qz= ?qw=  the camera rotation, default 0, 0, 0, 1
@@ -11,13 +12,13 @@ import {
   GpuSplats,
   Splats,
   TSL,
-  loadSplatFile,
   type SplatModifier,
 } from "@sparkjsdev/radix";
 import { constructGrid, textSplats } from "../js/construct.js";
 import { SplatSet, type StoredModel } from "../js/objects.js";
 import { examplePage, windowRenderer } from "../js/page.js";
 import { fileOf, releaseFile } from "../js/files.js";
+import { readSplats } from "../js/lodFiles.js";
 
 const { dot, float, max, select, uniform } = TSL;
 
@@ -180,13 +181,17 @@ async function loadFiles(
         ? source.split("/").pop()!.split("?")[0]
         : source.name;
     try {
-      const { splats: data, shPalette } = await loadSplatFile(source, {
+      const {
+        splats: data,
+        shPalette,
+        leaves,
+      } = await readSplats(source, {
         name,
         layout: settings.layout,
         encoding,
         onProgress: page.progress(name),
       });
-      const file = fileOf(renderer, data, shPalette);
+      const file = fileOf(renderer, data, shPalette, leaves);
       const model = splats.of(file, { release: () => releaseFile(file) });
       const offset = settings.loadOffset * index;
       model.position.set(offset, 0.5 * offset, 0.1 * offset);

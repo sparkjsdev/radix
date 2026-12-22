@@ -15,7 +15,10 @@ export interface Splat {
   quaternion: Quat;
   /** The base color. */
   rgb: Rgb;
-  /** The opacity, where 1 is opaque, up to 255 / 128 in ext and cov. */
+  /**
+   * The opacity, where 1 is opaque, up to 255 / 128 in ext and cov, and up to 2
+   * in packed with lodOpacity.
+   */
   opacity: number;
 }
 
@@ -47,7 +50,6 @@ export interface CovSplat {
 const EXT = defineBundle({ extA: "uint32x4", extB: "uint32x4" });
 const COV = defineBundle({ covA: "uint32x4", covB: "uint32x4" });
 const PACKED = defineBundle({ packed: "uint32x4" });
-const LOD_TREE = defineBundle({ node: "uint32x2" });
 const LAYOUTS = {
   extSplats: EXT,
   covSplats: COV,
@@ -71,7 +73,7 @@ export interface SplatBundles {
   packedSplats: PackedSplats;
 }
 
-/** The ranges of the packed layout's 8-bit color and ln scale codes. */
+/** The ranges of the packed layout's 8-bit color, ln scale and opacity codes. */
 export interface PackedEncoding {
   /**
    * The lowest color.
@@ -97,14 +99,31 @@ export interface PackedEncoding {
    * @default 9
    */
   lnScaleMax: number;
+  /**
+   * Whether the opacity byte covers 0 to 2 where it otherwise covers 0 to 1, so
+   * merged splats keep opacities above 1.
+   *
+   * @default false
+   */
+  lodOpacity?: boolean;
 }
 
+// Without lodOpacity, so a copy of it leaves that to the source and the splats
 const DEFAULT_PACKED_ENCODING: PackedEncoding = {
   rgbMin: 0,
   rgbMax: 1,
   lnScaleMin: -12,
   lnScaleMax: 9,
 };
+
+// An encoding with every field: the defaults under the ones given
+const packedEncoding = (
+  encoding?: Partial<PackedEncoding>,
+): Required<PackedEncoding> => ({
+  ...DEFAULT_PACKED_ENCODING,
+  ...encoding,
+  lodOpacity: encoding?.lodOpacity ?? false,
+});
 
 /** An ArrayData with splats of layout L in the bundle named L. */
 export type SplatData<L extends SplatLayout = "extSplats"> = ArrayData<{
@@ -122,7 +141,8 @@ export interface SplatTarget<L extends SplatLayout = SplatLayout> {
   /**
    * For packedSplats, the ranges of its codes.
    *
-   * @default the source's encoding, else Splats.DEFAULT_PACKED_ENCODING
+   * @default the source's encoding, else Splats.DEFAULT_PACKED_ENCODING, with
+   *   lodOpacity on where a splat's opacity is above 1
    */
   encoding?: Partial<PackedEncoding>;
 }
@@ -131,7 +151,7 @@ export interface SplatTarget<L extends SplatLayout = SplatLayout> {
 export type SplatReadOptions<L extends SplatLayout = "extSplats"> =
   SplatTarget<L> & {
     /** Called with the progress of the read. */
-    progress?: Progress;
+    onProgress?: Progress;
     /**
      * The codec SH is stored in, or false to skip it.
      *
@@ -367,9 +387,11 @@ function packedCodec({
   rgbMax,
   lnScaleMin,
   lnScaleMax,
+  lodOpacity,
 }: PackedEncoding) {
   const rgbRange = rgbMax - rgbMin;
   const lnStep = (lnScaleMax - lnScaleMin) / 254;
+  const opacityMax = lodOpacity ? 2 : 1;
   const color = (v: number) => Encoding.encodeUnorm8((v - rgbMin) / rgbRange);
   const scale = (v: number) =>
     v <= 0
@@ -389,7 +411,7 @@ function packedCodec({
         (color(s.rgb.r) |
           (color(s.rgb.g) << 8) |
           (color(s.rgb.b) << 16) |
-          (Encoding.encodeUnorm8(s.opacity) << 24)) >>>
+          (Encoding.encodeUnorm8(s.opacity / opacityMax) << 24)) >>>
         0;
       data[i4 + 1] =
         (Encoding.encodeHalf(s.center.x) |
@@ -413,7 +435,7 @@ function packedCodec({
       out.rgb.r = colorOf(x & 0xff);
       out.rgb.g = colorOf((x >>> 8) & 0xff);
       out.rgb.b = colorOf((x >>> 16) & 0xff);
-      out.opacity = (x >>> 24) / 255;
+      out.opacity = ((x >>> 24) / 255) * opacityMax;
 
       out.center.x = Encoding.decodeHalf(y & 0xffff);
       out.center.y = Encoding.decodeHalf(y >>> 16);
@@ -426,6 +448,21 @@ function packedCodec({
       return out;
     },
   };
+}
+
+// Whether an ext or cov bundle stores an opacity above 1, whose code is above 128
+function hasLodOpacity(bundle: SplatBundle, count: number) {
+  const words = isExtBundle(bundle)
+    ? bundle.channels.extA.data
+    : isCovBundle(bundle)
+      ? bundle.channels.covA.data
+      : undefined;
+  for (let i = 0; words && i < count; i += 1) {
+    if (words[i * 4 + 3] >>> 24 > 128) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const extWords = (bundle: ExtSplats) => {
@@ -466,13 +503,11 @@ export class Splats {
   static readonly COV = COV;
   /** The packed layout's bundle, which keeps its PackedEncoding in meta.encoding. */
   static readonly PACKED = PACKED;
-  /**
-   * A LoD tree in bundle lodTree, one node per splat holding its child count
-   * and first child's index.
-   */
-  static readonly LOD_TREE = LOD_TREE;
   static readonly LAYOUTS = LAYOUTS;
-  /** Colors from 0 to 1 and ln scales from -12 to 9. */
+  /**
+   * Colors from 0 to 1 and ln scales from -12 to 9. It names no lodOpacity, so
+   * an encoding made from it leaves that to the source and the splats.
+   */
   static readonly DEFAULT_PACKED_ENCODING: Readonly<PackedEncoding> =
     DEFAULT_PACKED_ENCODING;
 
@@ -511,11 +546,10 @@ export class Splats {
   /** Returns a packed bundle's encoding with the defaults filled in. */
   static packedEncodingOf(bundle: {
     meta: Record<string, unknown>;
-  }): PackedEncoding {
-    return {
-      ...DEFAULT_PACKED_ENCODING,
-      ...(bundle.meta.encoding as Partial<PackedEncoding> | undefined),
-    };
+  }): Required<PackedEncoding> {
+    return packedEncoding(
+      bundle.meta.encoding as Partial<PackedEncoding> | undefined,
+    );
   }
 
   /** Checks whether a bundle has the ext layout's channels. */
@@ -591,25 +625,13 @@ export class Splats {
     return found;
   }
 
-  /** Finds the lodTree bundle beside the splats. */
-  static findLodTree(
-    data: ArrayData,
-  ): ArrayBundle<typeof LOD_TREE> | undefined {
-    const bundle = data.bundles.lodTree;
-    return bundle?.channels.node?.format === "uint32x2"
-      ? (bundle as ArrayBundle<typeof LOD_TREE>)
-      : undefined;
-  }
-
   /** Adds an empty splat bundle named after its layout. */
   static add(
     data: ArrayData,
     { layout = "extSplats", encoding }: SplatTarget = {},
   ): SplatBundle {
     const meta =
-      layout === "packedSplats"
-        ? { encoding: { ...DEFAULT_PACKED_ENCODING, ...encoding } }
-        : {};
+      layout === "packedSplats" ? { encoding: packedEncoding(encoding) } : {};
     data.addBundle(layout, LAYOUTS[layout] as BundleDef, { meta });
     return data.bundles[layout] as unknown as SplatBundle;
   }
@@ -634,7 +656,8 @@ export class Splats {
    * bundle's arrays.
    *
    * @param target The layout, and for packedSplats the encoding, by default the
-   *   source's.
+   *   source's. From another layout, lodOpacity is on by default when a splat's
+   *   opacity is above 1.
    * @return data itself when it already is in the layout, else a new table.
    */
   static convert<L extends SplatLayout>(
@@ -642,16 +665,23 @@ export class Splats {
     { layout, encoding }: SplatTarget<L> & { layout: L },
   ): SplatData<L> {
     const found = Splats.get(data);
-    const source =
+    const source: Partial<PackedEncoding> | undefined =
       found.layout === "packedSplats"
         ? Splats.packedEncodingOf(found.bundle)
-        : undefined;
+        : layout === "packedSplats"
+          ? {
+              lodOpacity:
+                encoding?.lodOpacity ?? hasLodOpacity(found.bundle, data.count),
+            }
+          : undefined;
     const sameEncoding =
       !encoding ||
       layout !== "packedSplats" ||
-      (source !== undefined &&
+      (found.layout === "packedSplats" &&
         Object.entries(encoding).every(
-          ([key, value]) => source[key as keyof PackedEncoding] === value,
+          ([key, value]) =>
+            value === undefined ||
+            source![key as keyof PackedEncoding] === value,
         ));
     if (found.layout === layout && found.name === layout && sameEncoding) {
       return data as unknown as SplatData<L>;
@@ -681,7 +711,14 @@ export class Splats {
 
     const decode = Splats.decoder(found.bundle);
     const encode = Splats.encoder(
-      Splats.add(out, { layout, encoding: { ...source, ...encoding } }),
+      Splats.add(out, {
+        layout,
+        encoding: {
+          ...source,
+          ...encoding,
+          lodOpacity: encoding?.lodOpacity ?? source?.lodOpacity,
+        },
+      }),
     );
     const s = Splats.makeExtSplat();
     for (let i = 0; i < data.count; i += 1) {

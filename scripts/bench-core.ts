@@ -2,11 +2,11 @@
 //
 //   node scripts/bench-core.ts [options], which npm run bench:core runs on the working tree and the base commit
 //   --core <path>   the core bundle to time (default the package's)
-//   --file <path>   a splat file, repeatable (default the samples in CORPUS)
+//   --file <path>   a splat file, repeatable (default the hosted samples in CORPUS, downloaded to splats/ where missing)
 //   --only <part>   load | sort (default both)
 //   --rounds <n>    timed sort rounds (default 15)
 //   --json <path>   also write the results as JSON
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -20,15 +20,8 @@ import type {
   Vec3,
 } from "@sparkjsdev/radix/core";
 import { machine, machineLine } from "./bench-machine.ts";
+import { CORPUS, samples } from "./samples.ts";
 
-// Local copies of the hosted samples (scripts/hosted-data.ts); splats/ is gitignored
-const CORPUS = [
-  "splats/butterfly-ai.rdx",
-  "splats/ceramic.rdx",
-  "splats/sutro-2m.rdx",
-  "splats/bicycle.rdx",
-  "splats/grace-interior-10m.rdx",
-].filter((file) => existsSync(file));
 // readFileSync's limit
 const MAX_FILE = 2 ** 31 - 1;
 
@@ -46,7 +39,7 @@ const { SortKeys, SplatFiles, Splats } = (await import(
     ? pathToFileURL(path.resolve(values.core)).href
     : "@sparkjsdev/radix/core"
 )) as typeof Core;
-const files = values.file;
+const files = values.file.length > 0 ? values.file : await samples(CORPUS);
 const only = values.only;
 const rounds = Number(values.rounds);
 const jsonPath = values.json;
@@ -94,7 +87,7 @@ async function timedDecode(
   const { splats: data } = await SplatFiles.decode(bytes, {
     name,
     layout,
-    progress: (_, next) => {
+    onProgress: (_, next) => {
       if (next !== stage) {
         const now = performance.now();
         if (stage) {
@@ -201,6 +194,20 @@ async function benchEncode(file: string, data: ArrayData) {
     { label: "spz v3", format: "spz", options: { version: 3 } },
     { label: "spz v2", format: "spz", options: { version: 2 } },
     { label: "rad", format: "rad" },
+    {
+      label: "rad f32",
+      format: "rad",
+      options: {
+        radEncodings: {
+          center: "f32",
+          alpha: "f32",
+          rgb: "f32",
+          scales: "f32",
+          orientation: "f32",
+          sh: "s8",
+        },
+      },
+    },
     { label: "rdx", format: "rdx" },
   ];
   for (const { label, format, options } of writers) {
@@ -459,13 +466,7 @@ function benchSort(file: string, data: ArrayData) {
   );
 }
 
-if (files.length === 0 && CORPUS.length === 0) {
-  throw new Error(
-    "No splat files: pass --file <path>, or put the samples in splats/ (see CORPUS)",
-  );
-}
-
-for (const file of files.length > 0 ? files : CORPUS) {
+for (const file of files) {
   let data: ArrayData | undefined;
   if (only !== "sort") {
     data = await benchLoad(file);
