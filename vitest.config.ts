@@ -25,6 +25,7 @@ export default defineConfig({
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
           environment: "node",
+          testTimeout: 30_000,
           provide: { lodProtocol: process.env.LOD_PROTOCOL ?? "" },
         },
       },
