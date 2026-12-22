@@ -151,7 +151,7 @@ export interface CameraControlsSettings {
    *
    * @default 300
    */
-  doublePress: number;
+  doublePressMs: number;
   /**
    * Stick values below this fraction of the travel count as 0.
    *
@@ -260,7 +260,7 @@ export class CameraControls {
     pointerLock: false,
     inertia: { look: 0.15, move: 0.15, pointerLook: 0.15, pointerMove: 0.15 },
     modeKey: "KeyF",
-    doublePress: 300,
+    doublePressMs: 300,
     stickDeadZone: 0.1,
     xrMoveSpeed: 1,
     xrTurnSpeed: 4,
@@ -692,7 +692,7 @@ export class CameraControls {
     // The second of two quick presses slides
     const now = performance.now();
     const primary = event.button === 0 && this.pointers.size === 0;
-    const slides = primary && now - this.lastPress < s.doublePress;
+    const slides = primary && now - this.lastPress < s.doublePressMs;
     if (primary) {
       this.lastPress = slides ? -Infinity : now;
     }

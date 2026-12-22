@@ -4,6 +4,7 @@ import {
   ShPalette,
   Splats,
   WorkerPool,
+  defineBundle,
   loadSplatFile,
   loadSplats,
   writeSplats,
@@ -18,6 +19,7 @@ import {
 } from "../helpers.js";
 
 const inputs = randomExtSplats(2000, 777).splats;
+const LINKS = defineBundle({ node: "uint32x2" });
 
 function extSource(count: number) {
   const source = new ArrayData({
@@ -40,19 +42,20 @@ test("loadSplats / writeSplats on every worker choice give the same results", as
   const lease = await pool.acquire();
   try {
     const source = new ArrayData({
-      bundles: { extSplats: Splats.EXT, lodTree: Splats.LOD_TREE },
+      bundles: { extSplats: Splats.EXT, links: LINKS },
       count: 2000,
     });
     inputs.forEach((s, i) => Splats.encodeExt(source.bundles.extSplats, i, s));
-    source.bundles.lodTree.channels.node.data.forEach(
+    source.bundles.links.channels.node.data.forEach(
       (_, i, a) => (a[i] = i % 5),
     );
     const word = source.bundles.extSplats.channels.extB.data[123];
 
     const ply = await writeSplats(source, "ply", { worker: false, pbr: true });
-    const rad = await writeSplats(source, "rad", { worker: false });
-    const reference = await loadSplats(rad.slice(), {
-      name: "scene.rad",
+    // RDX saves every bundle
+    const rdx = await writeSplats(source, "rdx", { worker: false });
+    const reference = await loadSplats(rdx.slice(), {
+      name: "scene.rdx",
       worker: false,
     });
     const choices: [string, WorkerChoice | undefined][] = [
@@ -69,12 +72,12 @@ test("loadSplats / writeSplats on every worker choice give the same results", as
         `${name}: the data given back`,
       ).toBe(word);
       expect(
-        source.bundles.lodTree.channels.node.data[7],
+        source.bundles.links.channels.node.data[7],
         `${name}: the data given back`,
       ).toBe(2);
 
-      const loaded = await loadSplats(rad.slice(), {
-        name: "scene.rad",
+      const loaded = await loadSplats(rdx.slice(), {
+        name: "scene.rdx",
         worker,
       });
       expect(
@@ -82,8 +85,8 @@ test("loadSplats / writeSplats on every worker choice give the same results", as
         `${name}: loaded splats`,
       ).toEqual(reference.bundles.extSplats.channels.extA.data);
       expect(
-        Splats.findLodTree(loaded)?.channels.node.data[7],
-        `${name}: loaded LoD tree`,
+        (loaded as ArrayData).bundles.links?.channels.node.data[7],
+        `${name}: the loaded file's other bundle`,
       ).toBe(2);
     }
     expect(pool.workerCount).toBeGreaterThanOrEqual(1);
@@ -239,7 +242,7 @@ test("SH: RAD clustered SH through workers: the palette written there and back, 
   const rad = await writeSplats(data, "rad", {
     worker: true,
     shPalette: palette,
-    radSh: "f32",
+    radEncodings: { sh: "f32" },
   });
   expect(entries(palette), "the palette back from the worker").toEqual(words);
 

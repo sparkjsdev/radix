@@ -1,16 +1,17 @@
-// One map's world (the hosted scene.json): every
-// object's splats on the GPU (extSplats; its LoD tree in the LodSelector's
-// worker), drawn through the lighting's world generator with the index
-// list the selector picked. Brush models (doors, platforms) move with their
+// One map's world (the hosted scene.json): every object's splats on the GPU
+// (extSplats) and its LoD tree in the spark-lod selector, added without
+// splats, since the lighting's world generator draws from the object's own
+// arrays: each object is one instance whose make builds its splat object
+// from a cut's index list. Brush models (doors, platforms) move with their
 // entities (matrices only), animated textures show one frame at a time,
 // submodels only while an entity references them.
 //
 // Residency: each LoD node costs 32 bytes on the GPU (a Quake map has 18-47M
 // nodes, 0.6-1.5 GB). With `residentNodes` below a map's total (the WebGL2
 // default), only the objects nearest the camera within that many nodes stay
-// on the GPU: the rest are not selected or drawn, and are fetched again when
-// the camera comes near (residency()), farther ones freed once no
-// collection draws them.
+// on the GPU: the rest are left out of the cuts and not drawn, and are
+// fetched again when the camera comes near (residency()), farther ones freed
+// once no collection draws them.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
@@ -18,9 +19,16 @@ import {
   SplatCollection,
   loadSplats,
   type AnySplatObject,
+  type SplatObjectParams,
 } from "@sparkjsdev/radix";
+import {
+  loadLodSplats,
+  type LodList,
+  type LodInstance,
+  type LodSelector,
+  type LodTreeHandle,
+} from "@sparkjsdev/radix/addons/spark-lod";
 import { fetchData } from "./data.js";
-import type { LodObject, LodSelector } from "./lod/LodSelector.js";
 import type {
   LightMode,
   QuakeLighting,
@@ -80,12 +88,18 @@ export class WorldObject {
   readonly url: string;
   readonly light: SurfaceLight;
   readonly bounds: THREE.Box3;
-  lod!: LodObject;
+  // The object's tree in the selector, and what a cut is given for it
+  tree?: LodTreeHandle;
+  instance!: LodInstance;
+  // The splat object of the latest cut, until its release
+  cut?: AnySplatObject;
   splats?: GpuArrays;
   loading = false;
   // Animated texture frame and submodel presence, from the game
   shown = true;
   present = true;
+  // Shared by the object's cuts: a frame that is not shown culls every splat
+  readonly params: Partial<SplatObjectParams> = {};
   // Collection objects holding the splats, and whether to free them at 0
   drawn = 0;
   evicted = false;
@@ -132,6 +146,8 @@ export class World {
   private readonly brushPrev = new Map<number, BrushState>();
   private brushTick = -1;
   private residencyAt = new THREE.Vector3(Infinity, 0, 0);
+  // Cut objects that a collection has held, which their renderers release
+  private readonly held = new WeakSet<AnySplatObject>();
   private disposed = false;
 
   private constructor(
@@ -196,15 +212,19 @@ export class World {
     let loaded = 0;
     const loadOne = async () => {
       for (let object = queue.shift(); object; object = queue.shift()) {
-        const data = await loadSplats(object.url);
+        const { splats, lodNodes } = await loadLodSplats(object.url);
         if (resident.has(object)) {
-          object.splats = GpuArrays.fromData(renderer, data, {
+          object.splats = GpuArrays.fromData(renderer, splats, {
             bundles: ["extSplats"],
           });
         }
-        // add() hands the data's arrays to the worker: upload first
-        object.lod = selector.add({ data, matrixWorld: object.matrixWorld });
-        object.lod.visible = resident.has(object);
+        const owner = object;
+        owner.tree = selector.addTree({ lodNodes });
+        owner.instance = {
+          tree: owner.tree,
+          matrixWorld: owner.matrixWorld,
+          make: (list) => world.make(owner, list),
+        };
         onProgress?.((loaded += 1), world.objects.length);
       }
     };
@@ -250,7 +270,6 @@ export class World {
         (budget -= object.info.lodCount) >= 0 || object.info.kind === "sky";
       if (keep && object.evicted) {
         object.evicted = false;
-        object.lod.visible = object.present;
       } else if (keep && !object.splats && !object.loading) {
         object.loading = true;
         void loadSplats(object.url).then((data) => {
@@ -259,12 +278,10 @@ export class World {
             object.splats = GpuArrays.fromData(this.renderer, data, {
               bundles: ["extSplats"],
             });
-            object.lod.visible = object.present;
           }
         });
       } else if (!keep && object.splats && !object.evicted) {
         object.evicted = true;
-        object.lod.visible = false;
         this.free(object);
       }
     }
@@ -318,8 +335,12 @@ export class World {
         changed = true;
         object.shown = shown;
         object.present = present;
-        if (object.lod) {
-          object.lod.visible = present && !!object.splats && !object.evicted;
+        // The other frames of an animated texture stay in the collection,
+        // with their cuts, and draw nothing
+        if (shown) {
+          delete object.params.minPixelRadius;
+        } else {
+          object.params.minPixelRadius = 1e9;
         }
       }
       if (brush) {
@@ -338,42 +359,84 @@ export class World {
     return changed;
   }
 
-  // The objects to draw now: shown, present and resident, with a selection
-  splatObjects(): AnySplatObject[] {
-    const generator = this.lighting.generator;
-    return this.objects.flatMap((object): AnySplatObject[] => {
-      if (
-        !object.splats ||
-        object.evicted ||
-        !object.shown ||
-        !object.present ||
-        !object.lod
-      ) {
-        return [];
+  // Whether an object is cut and drawn: present and resident
+  private selected(object: WorldObject) {
+    return (
+      object.tree !== undefined &&
+      object.present &&
+      object.splats !== undefined &&
+      !object.evicted
+    );
+  }
+
+  // The objects a cut is asked for now, which land() takes back with the cut
+  toCut(): WorldObject[] {
+    return this.objects.filter((object) => this.selected(object));
+  }
+
+  // A cut's objects, in the order of toCut(). One that came for an object
+  // that left meanwhile, and the last one of an object when it never reached
+  // a collection, are released here, since no renderer will.
+  land(cut: WorldObject[], objects: (AnySplatObject | undefined)[]) {
+    cut.forEach((object, i) => {
+      const last = object.cut;
+      if (this.disposed || !this.selected(object)) {
+        objects[i]?.release?.();
+      } else {
+        object.cut = objects[i];
       }
-      const made = this.selector.splatObject(object.lod, (list) => {
-        object.drawn += 1;
-        return SplatCollection.object({
-          generator,
-          data: { source: object, indices: list.indices },
-          count: list.count,
-          matrixWorld: object.matrixWorld,
-          release: () => {
-            object.drawn -= 1;
-            this.free(object);
-          },
-        });
-      });
-      return made ? [made] : [];
+      if (last && last !== object.cut && !this.held.has(last)) {
+        last.release?.();
+      }
     });
+  }
+
+  // The splat object of one cut of an object, over the lighting's generator
+  private make(object: WorldObject, list: LodList): AnySplatObject {
+    object.drawn += 1;
+    const made: AnySplatObject = SplatCollection.object({
+      generator: this.lighting.generator,
+      data: { source: object, indices: list.indices },
+      count: list.count,
+      matrixWorld: object.matrixWorld,
+      params: object.params,
+      release: () => {
+        object.drawn -= 1;
+        if (object.cut === made) {
+          object.cut = undefined;
+        }
+        this.free(object);
+      },
+    });
+    return made;
+  }
+
+  // The cut objects of every present and resident object
+  splatObjects(): AnySplatObject[] {
+    const out: AnySplatObject[] = [];
+    for (const object of this.objects) {
+      const { cut } = object;
+      if (!cut) {
+        continue;
+      }
+      if (this.selected(object)) {
+        this.held.add(cut);
+        out.push(cut);
+      } else if (!this.held.has(cut)) {
+        // Left out from now on, and no renderer held it
+        cut.release?.();
+      }
+    }
+    return out;
   }
 
   // Off the selector; the splats are freed as their objects are released
   dispose() {
     this.disposed = true;
     for (const object of this.objects) {
-      if (object.lod) {
-        this.selector.remove(object.lod);
+      object.tree?.remove();
+      if (object.cut && !this.held.has(object.cut)) {
+        object.cut.release?.();
       }
       object.evicted = true;
       this.free(object);

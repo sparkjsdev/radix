@@ -11,7 +11,13 @@ import {
   type SplatFormat,
   type Vec3,
 } from "@sparkjsdev/radix/core";
-import { compare, randomUnit, fileSource, shValues } from "./helpers.js";
+import {
+  RAD_F32,
+  compare,
+  randomUnit,
+  fileSource,
+  shValues,
+} from "./helpers.js";
 
 function shSource(
   count: number,
@@ -194,10 +200,20 @@ test("SH through every writer and reader (PLY exact, the others within their for
   const cases: [SplatFormat, object, number, number][] = [
     ["ply", {}, extError.rms + 1e-9, extError.worst + 1e-9],
     ["rdx", {}, extError.rms + 1e-9, extError.worst + 1e-9],
-    ["rad", { radSh: "f32" }, extError.rms + 1e-9, extError.worst + 1e-9],
-    ["rad", { radSh: "f16" }, extError.rms + 0.05, extError.worst + 0.004],
+    [
+      "rad",
+      { radEncodings: { sh: "f32" } },
+      extError.rms + 1e-9,
+      extError.worst + 1e-9,
+    ],
+    [
+      "rad",
+      { radEncodings: { sh: "f16" } },
+      extError.rms + 0.05,
+      extError.worst + 0.004,
+    ],
     // s8 over the chunk's largest |value| (outliers of 5: steps of 5 / 127)
-    ["rad", {}, 4, 0.05],
+    ["rad", { radEncodings: RAD_F32 }, 4, 0.05],
     ["compressed-ply", { sort: false }, 40, 1.1],
     ["spz", {}, 60, 4.1],
   ];
@@ -231,7 +247,7 @@ test("SH through every writer and reader (PLY exact, the others within their for
   }
 });
 
-test("SH degree 4: PLY (72 f_rest), SPZ and RDX keep it, compressed PLY and RAD write its first 3 bands, palettes too", async () => {
+test("SH degree 4: PLY (72 f_rest), SPZ, RAD and RDX keep it, as RAD does a palette's, and compressed PLY writes its first 3 bands", async () => {
   const { data, values } = shSource(3000, "ext", 4);
   const extError = shError(data, values, 4);
   // [format, options, degree read back, RMS budget, largest error budget]
@@ -239,7 +255,13 @@ test("SH degree 4: PLY (72 f_rest), SPZ and RDX keep it, compressed PLY and RAD 
     ["ply", {}, 4, extError.rms + 1e-9, extError.worst + 1e-9],
     ["rdx", {}, 4, extError.rms + 1e-9, extError.worst + 1e-9],
     ["spz", {}, 4, 60, 4.1],
-    ["rad", { radSh: "f32" }, 3, extError.rms + 1e-9, extError.worst + 1e-9],
+    [
+      "rad",
+      { radEncodings: { sh: "f32" } },
+      4,
+      extError.rms + 1e-9,
+      extError.worst + 1e-9,
+    ],
     ["compressed-ply", { sort: false }, 3, 40, 1.1],
   ];
   for (const [format, options, degree, rms, worst] of cases) {
@@ -292,15 +314,18 @@ test("SH degree 4: PLY (72 f_rest), SPZ and RDX keep it, compressed PLY and RAD 
     Array.from({ length: 300 }, (_, i) => (i * 7) % 300),
   );
   const { splats: rad, shPalette: radPalette } = await RadFile.read(
-    await RadFile.write(labeled, { shPalette: palette, radSh: "f32" }),
+    await RadFile.write(labeled, {
+      shPalette: palette,
+      radEncodings: { sh: "f32" },
+    }),
   );
-  expect(radPalette?.degree, "RAD clustered degree 4: palette degree").toBe(3);
+  expect(radPalette?.degree, "RAD clustered degree 4: palette degree").toBe(4);
   expect(
     (rad as ArrayData).bundles.shLabel,
     "RAD clustered degree 4: labels",
   ).toBeDefined();
   expect(
-    paletteError(radPalette!, entries, 3),
+    paletteError(radPalette!, entries),
     "RAD clustered degree 4: largest error",
   ).toBeLessThanOrEqual(0.06);
 });
@@ -353,39 +378,33 @@ test("RAD clustered SH: palettes written and read back; the other writers expand
     .addBundle("shLabel", Sh.LABEL)
     .bundles.shLabel.channels.label.data.subarray(0, data.count);
   labels.forEach((_, i, a) => (a[i] = (i * 7) % 300));
-  // [radSh, largest error against the written entries]: f32 re-encodes
-  // ext values exactly; f16 and s8 (over the palette's largest |value|,
-  // outliers of 5) add their steps, then ext's (2^3 / 255 at 5)
-  for (const [radSh, budget] of [
+  // [the SH's encoding, largest error against the written entries]: f32
+  // re-encodes ext values exactly; f16 and s8 (over the palette's largest
+  // |value|, outliers of 5) add their steps, then ext's (2^3 / 255 at 5)
+  for (const [sh, budget] of [
     ["f32", 0],
     ["f16", 0.004 + 0.016],
     ["s8", 5 / 254 + 0.016],
   ] as const) {
     const bytes = await SplatFiles.encode(data, "rad", {
       shPalette: palette,
-      radSh,
+      radEncodings: { sh },
       chunkSize: 2000,
     });
     const back = await SplatFiles.decode(bytes);
     const p = back.shPalette;
-    expect(p?.codec, `${radSh}: palette codec`).toBe("ext");
-    expect(p?.degree, `${radSh}: palette degree`).toBe(3);
-    expect(p?.size, `${radSh}: palette size`).toBe(300);
-    expect(
-      Sh.find(back.splats.bundles),
-      `${radSh}: per-splat SH`,
-    ).toBeUndefined();
-    expect(labelsOf(back.splats) ?? [], `${radSh} labels`).toEqualValues(
-      labels,
+    expect(p?.codec, `${sh}: palette codec`).toBe("ext");
+    expect(p?.degree, `${sh}: palette degree`).toBe(3);
+    expect(p?.size, `${sh}: palette size`).toBe(300);
+    expect(Sh.find(back.splats.bundles), `${sh}: per-splat SH`).toBeUndefined();
+    expect(labelsOf(back.splats) ?? [], `${sh} labels`).toEqualValues(labels);
+    expect(paletteError(p!, exact), `${sh}: largest error`).toBeLessThanOrEqual(
+      budget + 1e-6,
     );
-    expect(
-      paletteError(p!, exact),
-      `${radSh}: largest error`,
-    ).toBeLessThanOrEqual(budget + 1e-6);
   }
   const bytes = await SplatFiles.encode(data, "rad", {
     shPalette: palette,
-    radSh: "f32",
+    radEncodings: { sh: "f32" },
   });
   const packed = await SplatFiles.decode(bytes, { sh: "packed" });
   const off = await SplatFiles.decode(bytes, { sh: false });

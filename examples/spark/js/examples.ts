@@ -2,7 +2,8 @@
 //   listed     shown on sparkjs.dev
 //   gone       ported from an earlier Spark: v2.3.1 has no source to link
 //   xr         needs an XR session to show everything
-//   smoke      the query string the smoke check loads its pages with
+//   smoke      the query string the examples index links its pages with, and the smoke check loads
+//   check      a query string the smoke check adds: small pools and budgets, and invariant checks
 //   smokeWait  ms the smoke check waits before its screenshot, default 1500
 //   license    the license of the scan it shows, after its link on the examples index
 export interface Example {
@@ -16,6 +17,7 @@ export interface Example {
   gaps?: string;
   xr?: boolean;
   smoke?: string;
+  check?: string;
   smokeWait?: number;
   license?: string;
 }
@@ -189,7 +191,7 @@ export const EXAMPLES: Example[] = [
     listed: true,
     smoke: "?url=https://sparkjs.dev/assets/splats/butterfly.spz",
     uses: "several files, per-file transforms and opacity, text and grid splats, bounds, normal color and clip box, render params, layouts, the four methods",
-    gaps: "no LoD (build, traverse, foveation), no .splat / .ksplat / .zip / .sog",
+    gaps: "the port builds and cuts no LoD tree (a LoD file draws its leaves), no .splat / .ksplat / .zip / .sog",
   },
   {
     name: "viewer",
@@ -206,8 +208,8 @@ export const EXAMPLES: Example[] = [
     status: "ported",
     listed: true,
     xr: true,
-    uses: "WebXR on either backend with CameraControls' XR rig; the LoD file's leaves through an index list",
-    gaps: "draws every leaf where Spark draws a LoD budget (no LoD selection)",
+    check: "?budget=600000&debug=1",
+    uses: "WebXR on either backend with CameraControls' XR rig; the file's LoD tree cut by spark-lod's LodSelector at Spark's budget, the same cut for the desktop and the headset",
   },
   {
     name: "interactive-holes",
@@ -241,16 +243,19 @@ export const EXAMPLES: Example[] = [
   {
     name: "lod-on-demand",
     title: "LoD-on-demand",
-    status: "blocked",
+    status: "ported",
     listed: true,
-    gaps: "Radix does not build LoD trees",
+    check: "?debug=1",
+    uses: "colors changed on the CPU (Splats.decoder / encoder), then a tree built from them on a worker (spark-lod's buildLod) and cut at a 50,000-splat budget; a tree built again takes the last one's place",
   },
   {
     name: "nonlod",
     title: "Simultaneous Non-LoD + LoD",
-    status: "blocked",
+    status: "ported",
     listed: true,
-    gaps: "Radix neither builds LoD trees nor selects LoD subsets",
+    check: "?debug=1",
+    uses: "one tree built with buildLod in two instances beside the original splats, index coloring as a modifier on both generators",
+    gaps: "the LoD butterflies are colored by the built tree's rows, where Spark colors by its own tree's",
   },
   {
     name: "extsplats",
@@ -262,23 +267,27 @@ export const EXAMPLES: Example[] = [
   {
     name: "streaming-lod",
     title: "Streaming LoDs",
-    status: "blocked",
+    status: "ported",
     listed: true,
-    gaps: "no paged RAD loading over range requests, no LoD selection",
+    check: "?world=spaceship&megabytes=96&budget=600000&debug=1",
+    uses: "spark-lod's RadSource, LodPager and LodSelector: four worlds of 6M to 150M splats paged over range requests into one GPU pool, Spark's cones and 1-pixel limit; ?world=, ?megabytes=, ?budget=",
+    gaps: "no behindFoveate: behind the viewer the foveation stays at coneFoveate",
   },
   {
     name: "multi-lod",
     title: "Multiple Streaming LoDs",
-    status: "blocked",
+    status: "ported",
     listed: true,
-    gaps: "no paged RAD loading, no LoD selection or page budget across objects",
+    check: "?count=50&pages=64&budget=500000&debug=1",
+    uses: "100 paged RAD files as streamed trees in one LodPager (Spark's pool of 256 pages, without SH as the files are), cut in one call into 100 objects under one budget; ?count=, ?pages=, ?budget=",
   },
   {
     name: "on-demand",
     title: "On-demand Rendering",
-    status: "blocked",
+    status: "ported",
     listed: true,
-    gaps: "its scene is a 40M-splat paged RAD (no paged loading or LoD selection); rendering on demand itself maps to SplatRenderer.onInvalidate",
+    check: "?megabytes=128&budget=800000&debug=1",
+    uses: "no animation loop: renders on OrbitControls changes, LodSelector.onInvalidate (chunks arrived or retired) and SplatRenderer.onInvalidate (CPU orders), over a 40M-splat paged RAD",
   },
   {
     name: "interactive-deform",
@@ -308,8 +317,10 @@ export const EXAMPLES: Example[] = [
   {
     name: "lod",
     title: "LoD",
-    status: "blocked",
-    gaps: "Radix neither builds LoD trees nor selects LoD subsets (foveation)",
+    status: "ported",
+    check: "?debug=1",
+    uses: "trees built on load with buildLod (a valley and two butterflies), one LodSelector at Spark's cones, rendering paused 20 s after the last move",
+    gaps: "no behindFoveate: past the cones the foveation stays at coneFoveate, where Spark's example sets 1 for the valley and 0.3 for the butterflies behind the viewer",
   },
   {
     name: "portal",
@@ -323,7 +334,7 @@ export const EXAMPLES: Example[] = [
     name: "newportal",
     title: "Multi-Portal",
     status: "blocked",
-    gaps: "needs SparkPortals (linked portal passes) and paged loading",
+    gaps: "needs SparkPortals (linked portal passes)",
   },
 ];
 

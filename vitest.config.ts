@@ -25,6 +25,15 @@ export default defineConfig({
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
           environment: "node",
+          provide: { lodProtocol: process.env.LOD_PROTOCOL ?? "" },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "cli",
+          include: ["test/cli/**/*.test.ts"],
+          environment: "node",
         },
       },
       {

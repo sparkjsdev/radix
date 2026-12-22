@@ -180,6 +180,8 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   readonly layout = "packedSplats";
   /** vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax), set by bind. */
   readonly encoding: TslNode;
+  /** What the opacity byte is scaled by, 2 with lodOpacity and else 1, set by bind. */
+  readonly opacityScale: TslNode;
 
   /** Builds a packedSplats reader, bound to nothing. */
   constructor() {
@@ -187,6 +189,7 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
     const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } =
       Splats.DEFAULT_PACKED_ENCODING;
     this.encoding = uniform(vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax));
+    this.opacityScale = uniform(1);
   }
 
   /**
@@ -199,17 +202,22 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   bind(arrays?: GpuArrays, name?: string): this {
     const bundle = arrays && splatBundleName(arrays, this.layout, name);
     super.bind(arrays, bundle);
-    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } =
+    const { rgbMin, rgbMax, lnScaleMin, lnScaleMax, lodOpacity } =
       arrays && bundle
         ? Splats.packedEncodingOf(arrays.bundle(bundle))
         : Splats.DEFAULT_PACKED_ENCODING;
     this.encoding.value.set(rgbMin, rgbMax, lnScaleMin, lnScaleMax);
+    this.opacityScale.value = lodOpacity ? 2 : 1;
     return this;
   }
 
   loadSplat(index: TslNode) {
     return GpuSplats.withIndex(
-      GpuSplats.decodePacked(this.load("packed", index), this.encoding),
+      GpuSplats.decodePacked(
+        this.load("packed", index),
+        this.encoding,
+        this.opacityScale,
+      ),
       index,
     );
   }
@@ -232,7 +240,9 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   }
 
   loadOpacity(index: TslNode) {
-    return float(this.load("packed", index).x.shiftRight(uint(24))).div(255.0);
+    return float(this.load("packed", index).x.shiftRight(uint(24)))
+      .div(255.0)
+      .mul(this.opacityScale);
   }
 }
 

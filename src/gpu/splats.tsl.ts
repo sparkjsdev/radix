@@ -207,86 +207,94 @@ const encodeCov = Fn(([c]: [TslNode]) => {
   return EncodedSplat(a, b);
 });
 
-// encoding is vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax)
-const decodePacked = Fn(([p, encoding]: [TslNode, TslNode]) => {
-  const s = SplatStruct().toVar();
-  const byte = (word: TslNode, shift: number) =>
-    float(word.shiftRight(uint(shift)).bitAnd(uint(0xff)));
-  const color = (v: TslNode) =>
-    encoding.x.add(v.div(255.0).mul(encoding.y.sub(encoding.x)));
-  s.get("rgb").assign(
-    vec3(color(byte(p.x, 0)), color(byte(p.x, 8)), color(byte(p.x, 16))),
-  );
-  s.get("opacity").assign(byte(p.x, 24).div(255.0));
-  s.get("center").assign(
-    vec3(
-      GpuEncoding.decodeHalf(p.y),
-      GpuEncoding.decodeHalf(p.y.shiftRight(uint(16))),
-      GpuEncoding.decodeHalf(p.z),
-    ),
-  );
-
-  const step = encoding.w.sub(encoding.z).div(254.0).toVar();
-  const scale = (code: TslNode) =>
-    select(
-      code.equal(0.0),
-      float(0.0),
-      exp(encoding.z.add(code.sub(1.0).mul(step))),
+// encoding is vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax); opacityScale is 2 with lodOpacity
+const decodePacked = Fn(
+  ([p, encoding, opacityScale]: [TslNode, TslNode, TslNode]) => {
+    const s = SplatStruct().toVar();
+    const byte = (word: TslNode, shift: number) =>
+      float(word.shiftRight(uint(shift)).bitAnd(uint(0xff)));
+    const color = (v: TslNode) =>
+      encoding.x.add(v.div(255.0).mul(encoding.y.sub(encoding.x)));
+    s.get("rgb").assign(
+      vec3(color(byte(p.x, 0)), color(byte(p.x, 8)), color(byte(p.x, 16))),
     );
-  s.get("scales").assign(
-    vec3(scale(byte(p.w, 0)), scale(byte(p.w, 8)), scale(byte(p.w, 16))),
-  );
-  s.get("quaternion").assign(
-    GpuEncoding.decodeQuatOct24(
-      p.z
-        .shiftRight(uint(16))
-        .bitOr(p.w.shiftRight(uint(24)).shiftLeft(uint(16))),
-    ),
-  );
-  return s;
-});
-
-const encodePacked = Fn(([s, encoding]: [TslNode, TslNode]) => {
-  const rgb = s
-    .get("rgb")
-    .sub(encoding.x)
-    .div(encoding.y.sub(encoding.x))
-    .toVar();
-  const x = GpuEncoding.encodeUnorm8(rgb.x)
-    .bitOr(GpuEncoding.encodeUnorm8(rgb.y).shiftLeft(uint(8)))
-    .bitOr(GpuEncoding.encodeUnorm8(rgb.z).shiftLeft(uint(16)))
-    .bitOr(GpuEncoding.encodeUnorm8(s.get("opacity")).shiftLeft(uint(24)));
-
-  const step = encoding.w.sub(encoding.z).div(254.0).toVar();
-  const scale = (v: TslNode) =>
-    select(
-      v.lessThanEqual(0.0),
-      uint(0),
-      uint(
-        clamp(
-          roundHalfUp(log(v).sub(encoding.z).div(step)).add(1.0),
-          1.0,
-          255.0,
-        ),
+    s.get("opacity").assign(byte(p.x, 24).div(255.0).mul(opacityScale));
+    s.get("center").assign(
+      vec3(
+        GpuEncoding.decodeHalf(p.y),
+        GpuEncoding.decodeHalf(p.y.shiftRight(uint(16))),
+        GpuEncoding.decodeHalf(p.z),
       ),
     );
-  const scales = s.get("scales").toVar();
-  const center = s.get("center").toVar();
-  const quat = GpuEncoding.encodeQuatOct24(s.get("quaternion")).toVar();
-  return uvec4(
-    x,
-    GpuEncoding.encodeHalf(center.x).bitOr(
-      GpuEncoding.encodeHalf(center.y).shiftLeft(uint(16)),
-    ),
-    GpuEncoding.encodeHalf(center.z).bitOr(
-      quat.bitAnd(uint(0xffff)).shiftLeft(uint(16)),
-    ),
-    scale(scales.x)
-      .bitOr(scale(scales.y).shiftLeft(uint(8)))
-      .bitOr(scale(scales.z).shiftLeft(uint(16)))
-      .bitOr(quat.shiftRight(uint(16)).shiftLeft(uint(24))),
-  );
-});
+
+    const step = encoding.w.sub(encoding.z).div(254.0).toVar();
+    const scale = (code: TslNode) =>
+      select(
+        code.equal(0.0),
+        float(0.0),
+        exp(encoding.z.add(code.sub(1.0).mul(step))),
+      );
+    s.get("scales").assign(
+      vec3(scale(byte(p.w, 0)), scale(byte(p.w, 8)), scale(byte(p.w, 16))),
+    );
+    s.get("quaternion").assign(
+      GpuEncoding.decodeQuatOct24(
+        p.z
+          .shiftRight(uint(16))
+          .bitOr(p.w.shiftRight(uint(24)).shiftLeft(uint(16))),
+      ),
+    );
+    return s;
+  },
+);
+
+const encodePacked = Fn(
+  ([s, encoding, opacityScale]: [TslNode, TslNode, TslNode]) => {
+    const rgb = s
+      .get("rgb")
+      .sub(encoding.x)
+      .div(encoding.y.sub(encoding.x))
+      .toVar();
+    const x = GpuEncoding.encodeUnorm8(rgb.x)
+      .bitOr(GpuEncoding.encodeUnorm8(rgb.y).shiftLeft(uint(8)))
+      .bitOr(GpuEncoding.encodeUnorm8(rgb.z).shiftLeft(uint(16)))
+      .bitOr(
+        GpuEncoding.encodeUnorm8(s.get("opacity").div(opacityScale)).shiftLeft(
+          uint(24),
+        ),
+      );
+
+    const step = encoding.w.sub(encoding.z).div(254.0).toVar();
+    const scale = (v: TslNode) =>
+      select(
+        v.lessThanEqual(0.0),
+        uint(0),
+        uint(
+          clamp(
+            roundHalfUp(log(v).sub(encoding.z).div(step)).add(1.0),
+            1.0,
+            255.0,
+          ),
+        ),
+      );
+    const scales = s.get("scales").toVar();
+    const center = s.get("center").toVar();
+    const quat = GpuEncoding.encodeQuatOct24(s.get("quaternion")).toVar();
+    return uvec4(
+      x,
+      GpuEncoding.encodeHalf(center.x).bitOr(
+        GpuEncoding.encodeHalf(center.y).shiftLeft(uint(16)),
+      ),
+      GpuEncoding.encodeHalf(center.z).bitOr(
+        quat.bitAnd(uint(0xffff)).shiftLeft(uint(16)),
+      ),
+      scale(scales.x)
+        .bitOr(scale(scales.y).shiftLeft(uint(8)))
+        .bitOr(scale(scales.z).shiftLeft(uint(16)))
+        .bitOr(quat.shiftRight(uint(16)).shiftLeft(uint(24))),
+    );
+  },
+);
 
 const toCov = Fn(([s]: [TslNode]) => {
   const c = CovSplatStruct().toVar();
@@ -333,6 +341,18 @@ const encodingVec4 = (encoding: PackedEncoding | TslNode): TslNode =>
         encoding.lnScaleMin,
         encoding.lnScaleMax,
       );
+
+// The scale given, else a plain encoding's, else 1
+const opacityScaleOf = (
+  encoding: PackedEncoding | TslNode,
+  opacityScale?: number | TslNode,
+): TslNode =>
+  float(
+    opacityScale ??
+      (!(encoding as TslNode).isNode && (encoding as PackedEncoding).lodOpacity
+        ? 2
+        : 1),
+  );
 
 /** The TSL twin of the Splats codecs, plus 3DGS and covariance conversions. */
 export class GpuSplats {
@@ -409,12 +429,19 @@ export class GpuSplats {
    *
    * @param [encoding=Splats.DEFAULT_PACKED_ENCODING] A PackedEncoding or a vec4
    *   node.
+   * @param [opacityScale] 2 for lodOpacity, else 1. By default a
+   *   PackedEncoding's, and 1 with a vec4 node.
    */
   static decodePacked(
     p: TslNode,
     encoding: PackedEncoding | TslNode = Splats.DEFAULT_PACKED_ENCODING,
+    opacityScale?: number | TslNode,
   ): SplatNode {
-    return decodePacked(p, encodingVec4(encoding));
+    return decodePacked(
+      p,
+      encodingVec4(encoding),
+      opacityScaleOf(encoding, opacityScale),
+    );
   }
 
   /**
@@ -422,12 +449,19 @@ export class GpuSplats {
    *
    * @param [encoding=Splats.DEFAULT_PACKED_ENCODING] A PackedEncoding or a vec4
    *   node.
+   * @param [opacityScale] 2 for lodOpacity, else 1. By default a
+   *   PackedEncoding's, and 1 with a vec4 node.
    */
   static encodePacked(
     s: SplatNode,
     encoding: PackedEncoding | TslNode = Splats.DEFAULT_PACKED_ENCODING,
+    opacityScale?: number | TslNode,
   ): TslNode {
-    return encodePacked(s, encodingVec4(encoding));
+    return encodePacked(
+      s,
+      encodingVec4(encoding),
+      opacityScaleOf(encoding, opacityScale),
+    );
   }
 
   /**
@@ -461,13 +495,22 @@ export class GpuSplats {
    *
    * @param [encoding=Splats.DEFAULT_PACKED_ENCODING] A PackedEncoding or a vec4
    *   node.
+   * @param [opacityScale] 2 for lodOpacity, else 1. By default a
+   *   PackedEncoding's, and 1 with a vec4 node.
    */
   static storePacked(
     out: { packed: TslNode },
     s: SplatNode,
     encoding: PackedEncoding | TslNode = Splats.DEFAULT_PACKED_ENCODING,
+    opacityScale?: number | TslNode,
   ) {
-    out.packed.assign(encodePacked(s, encodingVec4(encoding)));
+    out.packed.assign(
+      encodePacked(
+        s,
+        encodingVec4(encoding),
+        opacityScaleOf(encoding, opacityScale),
+      ),
+    );
   }
 
   /** Converts a splat to covariance form, with a zero normal. */

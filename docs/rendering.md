@@ -72,7 +72,7 @@ const collection = new SplatCollection([
 
 | Member | What it does |
 |---|---|
-| `new SplatCollection(objects)` | a collection of objects, in order; locks each object's `generator`, `data`, and `count` |
+| `new SplatCollection(objects)` | a collection of objects, in order; locks each object's `generator`, `data`, and `count`. An `undefined` entry is left out, so a list with gaps needs no filter |
 | `objects` | the objects as `MappedObject`s: `{ object, offset }`, where `offset` is the object's first splat in the projected arrays |
 | `count` | splats in all |
 | `SplatCollection.arrays(arrays, rest?)` | an object for splat arrays, drawn with their spherical harmonics. It uses one shared generator per kind (`SplatGenerator.forArrays`), so every file of a kind runs one program. `count` defaults to `arrays.count`. `rest` sets `matrixWorld`, `params`, `projectionData`, `release`, `count`, `sh` (caps the degree; 0 or `false`: no SH), and `shPalette` (an SH palette's arrays, [sh.md](sh.md)) |
@@ -128,6 +128,7 @@ const splatRenderer = new SplatRenderer({
 | `dispose()` | frees the renderer's arrays, sorter, material, and views, and releases objects only it held |
 | `SplatRenderer.sortPool` | static: the `WorkerPool` every renderer's CPU sorts share, all views of all renderers without a `sortWorker`. Made on first use, starting workers as sorts need them; it lives with the page |
 | `SplatRenderer.sortWorkers` | static: the shared pool's size, 4 by default. It is read when the pool is made, at the first CPU sort, so set it before then |
+| `SplatRenderer.headOf(renderer, camera, target?)` | static: the world matrix of the head that a render from `camera` projects and sorts from: the camera's, or in an XR session, for three's XR camera, the middle of the two eyes ([xr.md](xr.md#head-and-eyes)) |
 | `SplatRenderer.blendOutputs(mrtNode)` | static: sets every output of an MRT node without a blend mode to blend as each material does, for a pass that draws splats, and returns the node ([projection.md](projection.md#named-outputs-and-multiple-render-targets)) |
 
 The settings a render uses resolve field by field: the view's when it sets one, else the renderer's ([views.md](views.md#how-settings-resolve)). `method` and `sortMode` belong to the renderer only, because the method decides the projected arrays and the draw material. Drawing with two methods takes two renderers.

@@ -54,6 +54,7 @@ splatRenderer.collection = new SplatCollection([object]);
 - **An object frees what it owns**: a LoD subset's index list, or a file's arrays when one object draws the whole file. Resources shared by several objects (one file behind many LoD subsets) are freed by the app once all their objects are released.
 - **Use the same object wherever it is shared**: in several collections, views, or renderers. It is released after the last of them. To move an object to another renderer, add it to the new one before removing it from the old one.
 - **Synchronous**: a release runs inside the call that retired the object's last live collection (`apply`, setting a collection, a sort finishing, or `dispose()`), after the bookkeeping, so it may set a collection itself.
+- **A released object is not shown again.** Its release freed what it drew from, so in a collection again it draws freed data, or throws where its data is gone, as a spark-lod cut's object does. Radix warns the first time an object comes back after its release. Make a new object, or keep the object in a live collection for as long as it may be shown.
 - Only objects that have a `release` are tracked.
 
 On WebGPU an old collection is retired at the next assignment; on the CPU sort it stays live until a newer order is applied, a few frames later. Code that frees data on assignment instead of in `release` crashes or draws garbage on the WebGL2 path.

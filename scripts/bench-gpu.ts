@@ -20,10 +20,17 @@
 //     --gpu <name>      webgpu (default) | webgpu-gl
 //     --frames <n>      frames per variant (default 60)
 //     --rounds <n>      passes over all variants (default 3)
-import { createReadStream, existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+//   --matrix lod        the spark-lod ports while they stream (examples/spark/streaming-lod
+//                       and multi-lod, which it builds), the working tree alone, with
+//     --gpu <names>     the backends (default webgpu,webgpu-gl)
+//     --rounds <n>      loads of each page (default 3)
+//     --spark <dir>     also Spark's own streaming-lod example, from a Spark checkout with a built dist/
+//   --matrix lod-tune   the Coit Tower world over the pager's reserve, window and placeLimit, with
+//     --gpu <name>      webgpu (default) | webgpu-gl
+//     --rounds <n>      loads of each page (default 3)
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "playwright";
@@ -41,7 +48,9 @@ import {
   type Change,
   type Verdict,
 } from "./bench-base.ts";
+import { lodReport, lodRuns, timeLod } from "./bench-gpu-lod.ts";
 import { machine, machineLine, type Machine } from "./bench-machine.ts";
+import { serve } from "./bench-server.ts";
 
 // What this script reads of the page's radixBench (test/bench/main.ts)
 interface Part {
@@ -192,8 +201,9 @@ function readOptions() {
         help: { type: "boolean", default: false },
         counts: { type: "string" },
         valid: { type: "string", default: "0.9" },
-        gpu: { type: "string", default: "webgpu" },
+        gpu: { type: "string" },
         rounds: { type: "string" },
+        spark: { type: "string" },
       },
     }).values;
   } catch (error) {
@@ -384,7 +394,7 @@ const CALLS: Partial<
     },
   },
   sh: {
-    backend: options.gpu,
+    backend: options.gpu ?? "webgpu",
     async time(page) {
       const result = await page.evaluate(
         (sh) => window.radixBench.shBench(sh),
@@ -434,43 +444,6 @@ function frameRuns(build: (add: Add) => void, server: string) {
 const fmt = (value: number | undefined, digits = 2) =>
   value === undefined || Number.isNaN(value) ? "" : value.toFixed(digits);
 
-const TYPES: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".map": "application/json",
-};
-
-async function serve(dir: string) {
-  const server = createServer((request, response) => {
-    const file = path.join(
-      dir,
-      decodeURIComponent(new URL(request.url ?? "/", "http://host").pathname),
-    );
-    const notFound = () => response.writeHead(404).end();
-    if (!file.startsWith(dir + path.sep)) {
-      notFound();
-      return;
-    }
-    stat(file).then((info) => {
-      if (!info.isFile()) {
-        notFound();
-        return;
-      }
-      // performance.now() counts in 5 µs steps only in a cross-origin isolated page
-      response.writeHead(200, {
-        "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
-        "content-length": info.size,
-        "cross-origin-opener-policy": "same-origin",
-        "cross-origin-embedder-policy": "require-corp",
-      });
-      createReadStream(file).pipe(response);
-    }, notFound);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  return { server, url: `http://127.0.0.1:${port}` };
-}
-
 async function openPage(browser: Browser, url: string, backend: string) {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 1080 },
@@ -494,12 +467,75 @@ async function openPage(browser: Browser, url: string, backend: string) {
   return page;
 }
 
+// The matrices that load the spark-lod ports (bench-gpu-lod.ts)
+const LOD_MATRICES = ["lod", "lod-tune"] as const;
+
+async function lodMain(matrix: (typeof LOD_MATRICES)[number]) {
+  execFileSync(process.execPath, ["scripts/build.ts", "--lib-only"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  const { buildExamples } = await import("./build-examples.ts");
+  await buildExamples();
+  const { server, url } = await serve(root);
+  const gpus =
+    options.gpu?.split(",") ??
+    (matrix === "lod" ? ["webgpu", "webgpu-gl"] : ["webgpu"]);
+  const runs = lodRuns(matrix, url, gpus, options.spark).filter(
+    (run) => !only || only.test(run.name),
+  );
+  if (runs.length === 0) {
+    server.close();
+    throw new Error(`No run of ${matrix} matches --only ${options.only}`);
+  }
+  await mkdir(path.join(outDir, label), { recursive: true });
+  // Frames at the display's rate: without the limit the GPU process falls
+  // behind, and uploads then wait for it on the main thread
+  const browser = await chromium.launch({
+    ...chromeOptions,
+    headless: !options.headed,
+    args: [...chromeOptions.args, "--js-flags=--max-old-space-size=16384"],
+  });
+  const about: Machine = { ...machine(), chrome: browser.version() };
+  let results;
+  try {
+    results = await timeLod(browser, runs, {
+      rounds: rounds ?? 3,
+      shots: path.join(outDir, label),
+      spark: options.spark,
+    });
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  const { power, load } = machine();
+  about.end = { power, load };
+  await writeFile(
+    path.join(outDir, `${label}.json`),
+    JSON.stringify({
+      label,
+      date: new Date().toISOString(),
+      machine: about,
+      results,
+    }),
+  );
+  const text = `${lodReport(results)}\n${machineLine(about)}\n`;
+  await writeFile(path.join(outDir, `${label}.md`), text);
+  console.log(
+    `\n${text}\nWrote recordings/bench/${label}.json, .md and ${label}/*.png`,
+  );
+}
+
 async function main() {
   const frameMatrix = FRAME_MATRICES[options.matrix];
   const call = CALLS[options.matrix];
+  const lodMatrix = LOD_MATRICES.find((name) => name === options.matrix);
+  if (lodMatrix) {
+    return lodMain(lodMatrix);
+  }
   if (!frameMatrix && !call) {
     throw new Error(
-      `Unknown matrix ${options.matrix}: ${[...Object.keys(FRAME_MATRICES), ...Object.keys(CALLS)].join(" | ")}`,
+      `Unknown matrix ${options.matrix}: ${[...Object.keys(FRAME_MATRICES), ...Object.keys(CALLS), ...LOD_MATRICES].join(" | ")}`,
     );
   }
   await buildBench();

@@ -4,6 +4,7 @@ import {
   Splats,
   defineBundle,
   type ArrayBundle,
+  type PackedEncoding,
   type SplatBundle,
 } from "@sparkjsdev/radix/core";
 import {
@@ -13,6 +14,7 @@ import {
   INDICES,
   N,
   fileSource,
+  linksOf,
 } from "./helpers.js";
 
 test("getSplats / findSplats: by name, then standard names, then channel names and formats", () => {
@@ -200,10 +202,8 @@ test("convertSplats: unchanged when in the layout, converted otherwise, other bu
   const encoding = Splats.packedEncodingOf(packed.bundles.packedSplats);
   expect(encoding.rgbMin).toBe(-0.5);
   expect(encoding.lnScaleMin).toBe(Splats.DEFAULT_PACKED_ENCODING.lnScaleMin);
-  expect(
-    Splats.findLodTree(packed)?.channels.node.data,
-    "the tree's array",
-  ).toBe(Splats.findLodTree(source)?.channels.node.data);
+  expect(linksOf(packed), "the other bundle's array").toBe(linksOf(source));
+  expect(linksOf(packed)).toBeDefined();
   // Packed to ext keeps what packed holds: ext's codes are finer
   expect(
     Splats.convert(packed, { layout: "extSplats" }),
@@ -221,4 +221,82 @@ test("convertSplats: unchanged when in the layout, converted otherwise, other bu
     renamed.bundles.extSplats.channels.extA.data,
     "renamed bundle's array",
   ).toBe(named.bundles.scan.channels.extA.data);
+});
+
+test("packed lodOpacity: opacities up to 2 round-trip with it and clamp to 1 without", () => {
+  const opacities = [0, 0.25, 0.5, 1, 1.3, 255 / 128, 2, 2.5];
+  for (const lodOpacity of [true, false]) {
+    const data = Splats.make(opacities.length, {
+      layout: "packedSplats",
+      encoding: { lodOpacity },
+    });
+    const bundle = data.bundles.packedSplats;
+    expect(Splats.packedEncodingOf(bundle).lodOpacity).toBe(lodOpacity);
+    const s = Splats.makeExtSplat();
+    const encode = Splats.encoder(bundle);
+    const decode = Splats.decoder(bundle);
+    opacities.forEach((opacity, i) => encode(i, { ...s, opacity }));
+    const top = lodOpacity ? 2 : 1;
+    opacities.forEach((opacity, i) => {
+      const expected = Math.min(opacity, top);
+      for (const got of [
+        decode(i, s).opacity,
+        Splats.load(bundle, i, s).opacity,
+        Splats.decodePacked(bundle, i, s).opacity,
+      ]) {
+        expect(
+          Math.abs(got - expected),
+          `lodOpacity ${lodOpacity}: ${opacity} decoded as ${got}`,
+        ).toBeLessThanOrEqual(top / 510 + 1e-9);
+      }
+    });
+  }
+});
+
+test("Splats.convert to packed turns lodOpacity on when an opacity is above 1, unless asked", () => {
+  const flag = (table: ArrayData, encoding?: Partial<PackedEncoding>) =>
+    Splats.packedEncodingOf(
+      Splats.convert(table, { layout: "packedSplats", encoding }).bundles
+        .packedSplats,
+    ).lodOpacity;
+  const plain = fileSource(50, false);
+  const merged = fileSource(50, false);
+  const s = Splats.makeSplat();
+  Splats.load(merged.bundles.extSplats, 7, s);
+  s.opacity = 1.5;
+  Splats.store(merged.bundles.extSplats, 7, s);
+
+  expect(flag(plain), "opacities up to 1").toBe(false);
+  expect(flag(merged), "an opacity above 1").toBe(true);
+  expect(flag(merged, { lodOpacity: false }), "turned off").toBe(false);
+  expect(flag(plain, { lodOpacity: true }), "turned on").toBe(true);
+  // The default encoding names no lodOpacity, so ranges made from it decide nothing
+  expect("lodOpacity" in Splats.DEFAULT_PACKED_ENCODING).toBe(false);
+  const ranges = { ...Splats.DEFAULT_PACKED_ENCODING, rgbMax: 2 };
+  expect(flag(merged, ranges), "ranges over the default").toBe(true);
+  expect(
+    flag(plain, ranges),
+    "ranges over the default, no opacity above 1",
+  ).toBe(false);
+  expect(
+    flag(merged, { ...ranges, lodOpacity: undefined }),
+    "an undefined lodOpacity",
+  ).toBe(true);
+  expect(
+    flag(Splats.convert(merged, { layout: "covSplats" })),
+    "from cov splats",
+  ).toBe(true);
+
+  const packed = Splats.convert(merged, { layout: "packedSplats" });
+  expect(
+    Splats.load(packed.bundles.packedSplats, 7, s).opacity,
+    "the opacity above 1",
+  ).toBeCloseTo(1.5, 2);
+  // Packed to packed keeps the source's flag, and a new one decodes and encodes again
+  expect(flag(packed), "packed to packed").toBe(true);
+  const clamped = Splats.convert(packed, {
+    layout: "packedSplats",
+    encoding: { lodOpacity: false },
+  });
+  expect(Splats.load(clamped.bundles.packedSplats, 7, s).opacity).toBe(1);
 });

@@ -363,10 +363,9 @@ export class SplatView {
       return;
     }
     this.sortRequested = false;
-    camera.updateMatrixWorld();
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
-    camera.matrixWorld.decompose(position, quaternion, new THREE.Vector3());
+    this.headWorld(camera).decompose(position, quaternion, scratch.scale);
     this.sortedFrom = {
       collection: settings.collection,
       sort: sortOf(settings),
@@ -390,6 +389,11 @@ export class SplatView {
           console.error("SplatView autoSort:", error);
         }
       });
+  }
+
+  // Where a sort for camera is made from
+  private headWorld(camera: THREE.Camera) {
+    return SplatCamera.headWorld(this.splats.renderer, camera, scratch.head);
   }
 
   private unsorted() {
@@ -416,10 +420,9 @@ export class SplatView {
     ) {
       return true;
     }
-    camera.updateMatrixWorld();
     const position = scratch.position;
     const quaternion = scratch.quaternion;
-    camera.matrixWorld.decompose(position, quaternion, scratch.scale);
+    this.headWorld(camera).decompose(position, quaternion, scratch.scale);
     if (position.distanceTo(from.position) > auto.distance) {
       return true;
     }
@@ -466,6 +469,7 @@ function lensOf(camera: THREE.Camera): THREE.Matrix4 {
 }
 
 const scratch = {
+  head: new THREE.Matrix4(),
   position: new THREE.Vector3(),
   quaternion: new THREE.Quaternion(),
   scale: new THREE.Vector3(),

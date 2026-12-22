@@ -20,7 +20,7 @@ import {
   type ProjectionMethod,
   type TslNode,
 } from "@sparkjsdev/radix";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { backend, onWebGPU, test } from "../fixtures.js";
 import {
   H,
@@ -707,6 +707,63 @@ test("viewKey: renders from cameras made anew share the view of their key; by de
     expect(splats.views.size).toBe(2);
   } finally {
     [splats, red].forEach((x) => x.dispose());
+  }
+});
+
+test("SplatCollection: objects in order at their offsets, with undefined entries left out", () => {
+  const generator = SplatGenerator.fromSplats();
+  const [a, b] = [
+    { generator, count: 3 },
+    { generator, count: 5 },
+  ];
+  const collection = new SplatCollection([undefined, a, undefined, b]);
+  expect(collection.count).toBe(8);
+  expect(
+    collection.objects.map(({ object, offset }) => [object === a, offset]),
+  ).toEqual([
+    [true, 0],
+    [false, 3],
+  ]);
+  expect(collection.objects[1].object).toBe(b);
+  expect(new SplatCollection([undefined]).count).toBe(0);
+  // An object's count is locked once it is in a collection
+  expect(() => {
+    (a as { count: number }).count = 4;
+  }).toThrow(TypeError);
+});
+
+test("an object whose release ran is warned about once when it enters a collection again", ({
+  renderer,
+}) => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  // The warning is made once for the page
+  (SplatRenderer as unknown as { warnedReleased: boolean }).warnedReleased =
+    false;
+  const generator = SplatGenerator.fromSplats();
+  let released = 0;
+  const object = { generator, count: 1, release: () => (released += 1) };
+  // One without a release is not watched: nothing of it is freed
+  const plain = { generator, count: 1 };
+  const splats = makeSplats(renderer);
+  try {
+    splats.collection = new SplatCollection([object, plain]);
+    splats.collection = new SplatCollection([object]);
+    splats.collection = new SplatCollection([plain]);
+    expect(released).toBe(1);
+    expect(warned).not.toHaveBeenCalled();
+    splats.collection = new SplatCollection([object]);
+    splats.collection = new SplatCollection([plain]);
+    splats.collection = new SplatCollection([object, plain]);
+    const warnings = warned.mock.calls.map(([text]) => String(text));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(
+      "an object is in a collection again after its release ran",
+    );
+    // Its release runs again when it leaves again, as for any object
+    expect(released).toBe(2);
+  } finally {
+    warned.mockRestore();
+    splats.dispose();
   }
 });
 

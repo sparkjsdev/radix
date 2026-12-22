@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import {
   GpuArrays,
   SortKeys,
@@ -15,6 +16,7 @@ import {
   eyeCulled,
   eyeWords,
   makeCamera,
+  makeSplats,
   maxError,
   projectionOf,
   randomSplats,
@@ -132,6 +134,79 @@ test("projection: objectParams.sortGuard drops the keys of splats beyond the wid
     const guarded = await valid(0.5);
     expect(all, "guard 0: valid").toEqual([true, true, true, true]);
     expect(guarded, "guard 0.5: valid").toEqual([true, true, false, false]);
+  } finally {
+    arrays.dispose();
+  }
+});
+
+test("projection: with two eyes sortGuard keeps a splat that either eye's lens may show, in the projection and in the keys pass", async ({
+  renderer,
+}) => {
+  // Each eye sees twice as far to its own side: tangents of 1.2 and 0.6
+  const eyes = stereoEyes(renderer);
+  eyes.forEach((eye, v) => {
+    const [left, right] = v === 0 ? [-0.12, 0.06] : [-0.06, 0.12];
+    eye.projectionMatrix.makePerspective(
+      left,
+      right,
+      0.06,
+      -0.06,
+      0.1,
+      100,
+      renderer.coordinateSystem,
+    );
+    Object.assign(eye, { viewport: new THREE.Vector4(0, 0, 128, 64) });
+  });
+  const array = new THREE.ArrayCamera(eyes);
+  // Ahead, in the right eye alone (a tangent of 1), in the left eye alone, in neither
+  const splats = [
+    splat([0, 0, -4], 0.05, [1, 1, 1], 1),
+    splat([4, 0, -4], 0.05, [1, 1, 1], 1),
+    splat([-4, 0, -4], 0.05, [1, 1, 1], 1),
+    splat([8, 0, -4], 0.05, [1, 1, 1], 1),
+  ];
+  const arrays = GpuArrays.fromData(renderer, splatData(splats));
+  const collection = collectionOf(arrays);
+  const options = (guard: number) => ({
+    method: "ewa" as const,
+    sortBits: 24 as const,
+    objectParams: { sortGuard: guard },
+  });
+  const projected = async (guard: number) => {
+    const { keys } = await projectionOf(renderer, eyes, collection, {
+      head: makeCamera(renderer),
+      ...options(guard),
+    });
+    return [...keys].map((key) => key !== SortKeys.invalid(24));
+  };
+  const sorted = async (guard: number) => {
+    const splatRenderer = makeSplats(renderer, {
+      collection,
+      sortMode: "cpu",
+      ...options(guard),
+    });
+    try {
+      const order = await splatRenderer.viewFor(array).sort(array);
+      return [...order.ordering.subarray(0, order.visible)].sort();
+    } finally {
+      splatRenderer.dispose();
+    }
+  };
+  try {
+    expect(await projected(0), "guard 0: valid").toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(await projected(0.2), "guard 0.2: valid").toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(await sorted(0), "guard 0: sorted").toEqual([0, 1, 2, 3]);
+    expect(await sorted(0.2), "guard 0.2: sorted").toEqual([0, 1, 2]);
   } finally {
     arrays.dispose();
   }

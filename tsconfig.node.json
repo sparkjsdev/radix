@@ -7,5 +7,11 @@
     "allowImportingTsExtensions": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo"
   },
-  "include": ["scripts/**/*.ts", "test/e2e/**/*.ts", "*.config.ts"]
+  "include": [
+    "scripts/**/*.ts",
+    "addons/*/cli/**/*.ts",
+    "test/cli/**/*.ts",
+    "test/e2e/**/*.ts",
+    "*.config.ts"
+  ]
 }

@@ -1,21 +1,29 @@
 // The hosted levels (data.ts):
 // <level>/scene.json and one RDX file per object (extSplats, lodTree, sector), merged
 // into static clusters, mover groups (one movable sector plane
-// each) and the sky. LevelLoader fetches and decodes them on Radix's
-// worker pool, one prefetched level at a time; Level puts one on the GPU,
-// registers each object's tree with the LodSelector and makes the splat
-// objects of its current lists (lighting.level, data bound per dispatch).
+// each) and the sky. LevelLoader fetches and decodes them on the spark-lod
+// add-on's workers (loadLodSplats: the splats with their sector bundle, and
+// the tree's nodes), one prefetched level at a time; Level puts one on the
+// GPU and adds each object's tree to the LodSelector without splats, since
+// the lighting's generator draws from the object's own arrays: each object is
+// one instance whose make builds its splat object from a cut's index list.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import {
   GpuArrays,
   SplatCollection,
-  loadSplats,
   type AnySplatObject,
   type ArrayData,
 } from "@sparkjsdev/radix";
+import {
+  loadLodSplats,
+  type LodList,
+  type LodNodesData,
+  type LodInstance,
+  type LodSelector,
+  type LodTreeHandle,
+} from "@sparkjsdev/radix/addons/spark-lod";
 import { fetchData } from "./data.js";
-import type { LodObject, LodSelector } from "./lod/LodSelector.js";
 import type { DoomLighting } from "./lighting.js";
 import { SECTOR, type SimSnapshot } from "./sim/DoomSim.js";
 import type { SceneThing } from "./things.js";
@@ -54,7 +62,7 @@ export interface LevelFile {
 export interface DecodedLevel {
   url: string;
   file: LevelFile;
-  objects: { info: LevelObject; data: ArrayData }[];
+  objects: { info: LevelObject; splats: ArrayData; lodNodes: LodNodesData }[];
   bytes: number;
 }
 
@@ -100,9 +108,11 @@ export class LevelLoader {
     let bytes = 0;
     const one = async () => {
       for (let info = queue.shift(); info; info = queue.shift()) {
-        const data = await loadSplats(new URL(info.file, url).href);
-        objects.push({ info, data });
-        bytes += data.count * 34;
+        const { splats, lodNodes } = await loadLodSplats(
+          new URL(info.file, url).href,
+        );
+        objects.push({ info, splats, lodNodes });
+        bytes += splats.count * 34;
         this.onProgress?.({
           url,
           loaded: objects.length,
@@ -118,8 +128,10 @@ export class LevelLoader {
 interface Part {
   info: LevelObject;
   splats: GpuArrays;
-  lod: LodObject;
+  tree: LodTreeHandle;
   matrixWorld: THREE.Matrix4;
+  // The splat object of the latest cut, until its release
+  cut?: AnySplatObject;
   // Objects of this part in live collections; its arrays go once it is
   // removed and none is left
   live: number;
@@ -130,7 +142,12 @@ export class Level {
   readonly file: LevelFile;
   readonly url: string;
   readonly parts: Part[] = [];
+  // What a cut is given: one instance per part, in the parts' order
+  readonly instances: LodInstance[] = [];
   resident = 0;
+  // Cut objects that a collection has held, which the renderer releases
+  private readonly held = new WeakSet<AnySplatObject>();
+  private disposed = false;
   private readonly lighting: DoomLighting;
   private readonly selector: LodSelector;
 
@@ -145,7 +162,7 @@ export class Level {
     this.selector = selector;
   }
 
-  // Upload every object (a frame between every few million splats) and hand
+  // Upload every object (a frame between every few million splats) and add
   // its tree to the selector
   async upload(
     decoded: DecodedLevel,
@@ -153,19 +170,28 @@ export class Level {
     onStep: (done: number, total: number) => void,
   ) {
     let sinceFrame = 0;
-    for (const [i, { info, data }] of decoded.objects.entries()) {
+    for (const [
+      i,
+      { info, splats: data, lodNodes },
+    ] of decoded.objects.entries()) {
       const splats = GpuArrays.fromData(renderer, data, {
         bundles: ["extSplats", "sector"],
       });
       const matrixWorld = new THREE.Matrix4().fromArray(info.matrixWorld);
       this.resident += data.count;
-      this.parts.push({
+      const part: Part = {
         info,
         splats,
         matrixWorld,
-        lod: this.selector.add({ data, matrixWorld }),
+        tree: this.selector.addTree({ lodNodes }),
         live: 0,
         removed: false,
+      };
+      this.parts.push(part);
+      this.instances.push({
+        tree: part.tree,
+        matrixWorld,
+        make: (list) => this.make(part, list),
       });
       onStep(i + 1, decoded.objects.length);
       sinceFrame += data.count;
@@ -177,31 +203,54 @@ export class Level {
     decoded.objects.length = 0;
   }
 
-  // The splat objects of every part's current list
+  // The splat object of one cut of a part, over the lighting's generator
+  private make(part: Part, list: LodList): AnySplatObject {
+    part.live += 1;
+    const made: AnySplatObject = SplatCollection.object({
+      generator: this.lighting.level,
+      data: {
+        splats: part.splats,
+        indices: list.indices,
+        matrixWorld: part.matrixWorld,
+      },
+      count: list.count,
+      matrixWorld: part.matrixWorld,
+      release: () => {
+        part.live -= 1;
+        if (part.cut === made) {
+          part.cut = undefined;
+        }
+        if (part.removed && part.live === 0) {
+          part.splats.dispose();
+        }
+      },
+    });
+    return made;
+  }
+
+  // A cut's objects, in the order of instances. The last one of a part is
+  // released here when it never reached a collection, since no renderer will.
+  land(objects: (AnySplatObject | undefined)[]) {
+    this.parts.forEach((part, i) => {
+      const last = part.cut;
+      if (this.disposed) {
+        objects[i]?.release?.();
+      } else {
+        part.cut = objects[i];
+      }
+      if (last && last !== part.cut && !this.held.has(last)) {
+        last.release?.();
+      }
+    });
+  }
+
+  // The splat objects of every part's latest cut
   objects(): AnySplatObject[] {
     const out: AnySplatObject[] = [];
-    for (const part of this.parts) {
-      const object = this.selector.splatObject(part.lod, (list) => {
-        part.live += 1;
-        return SplatCollection.object({
-          generator: this.lighting.level,
-          data: {
-            splats: part.splats,
-            indices: list.indices,
-            matrixWorld: part.matrixWorld,
-          },
-          count: list.count,
-          matrixWorld: part.matrixWorld,
-          release: () => {
-            part.live -= 1;
-            if (part.removed && part.live === 0) {
-              part.splats.dispose();
-            }
-          },
-        });
-      });
-      if (object) {
-        out.push(object);
+    for (const { cut } of this.parts) {
+      if (cut) {
+        this.held.add(cut);
+        out.push(cut);
       }
     }
     return out;
@@ -240,9 +289,13 @@ export class Level {
   }
 
   dispose() {
+    this.disposed = true;
     for (const part of this.parts) {
       part.removed = true;
-      this.selector.remove(part.lod);
+      part.tree.remove();
+      if (part.cut && !this.held.has(part.cut)) {
+        part.cut.release?.();
+      }
       if (part.live === 0) {
         part.splats.dispose();
       }

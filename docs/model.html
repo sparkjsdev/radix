@@ -316,7 +316,7 @@ const bytes = await writeSplats(data, "spz", { version: 3 });</pre>
         <tr><td><span class="cls" data-c="PlyFile">PlyFile</span></td><td>3DGS PLY, point clouds, compressed PLY</td><td class="num">1.4M/s</td></tr>
         <tr><td><span class="cls" data-c="CompressedPlyFile">CompressedPlyFile</span></td><td>writes SuperSplat compressed PLY</td><td class="num">as PlyFile</td></tr>
         <tr><td><span class="cls" data-c="SpzFile">SpzFile</span></td><td>SPZ 1-4 (writes 2, 3 or 4)</td><td class="num">1.0M/s</td></tr>
-        <tr><td><span class="cls" data-c="RadFile">RadFile</span></td><td>RAD, with LoD trees</td><td class="num">1.3M/s</td></tr>
+        <tr><td><span class="cls" data-c="RadFile">RadFile</span></td><td>RAD: splats and SH</td><td class="num">1.3M/s</td></tr>
         <tr><td><span class="cls" data-c="RdxFile">RdxFile</span></td><td>any table, chunked</td><td class="num">6M/s</td></tr>
       </table>
       <p class="small" style="margin-bottom: 0">Splats decoded per second into extSplats, on one core of an M3 Max. <span class="cls" data-c="SplatFiles">SplatFiles</span> identifies the format from the first bytes of the file.</p>
@@ -547,7 +547,7 @@ const CLASSES = {
   defineBundle: ["core", "A bundle definition: channel formats, packing (elements per GPU texel), and whether files save it.", ["defineBundle({ extA: \"uint32x4\" }, { packing, serialize })"], "channel formats", "a plain-data definition", "data"],
   ArrayFormats: ["core", "What a format name means: scalar type, component count, bytes, and typed array.", ["ArrayFormats.info(\"uint32x4\")", "ArrayFormats.make(scalar, components)"], "a format name", "its description", "data"],
   TextureLayout: ["core", "Where element t sits in a 1024-wide 2D array texture, and the spans of a range.", ["TextureLayout.for(texels)", "TextureLayout.alignCapacity(n)", "layout.spans(start, count)"], "a texel count", "width, height, layers, spans", "data"],
-  Splats: ["core", "The three splat layouts on the CPU: definitions, finding, making, converting, and per-splat codecs.", ["Splats.EXT / COV / PACKED / LOD_TREE", "Splats.get(data), Splats.make(count, { layout })", "Splats.convert(data, { layout })", "Splats.load / store / loadCenter(bundle, i, out)", "Splats.encoder(bundle) / decoder(bundle)"], "tables and splat records", "splats in table rows", "twins"],
+  Splats: ["core", "The three splat layouts on the CPU: definitions, finding, making, converting, and per-splat codecs.", ["Splats.EXT / COV / PACKED", "Splats.get(data), Splats.make(count, { layout })", "Splats.convert(data, { layout })", "Splats.load / store / loadCenter(bundle, i, out)", "Splats.encoder(bundle) / decoder(bundle)"], "tables and splat records", "splats in table rows", "twins"],
   Encoding: ["core", "Bit-level codecs: half floats, HDR colors, LoD opacity, octahedral directions, and rotations.", ["Encoding.encodeHalf / decodeHalf", "Encoding.encodeExtRgb", "Encoding.encodeOct24, encodeQuatOct32, encodeQuatOct24", "Encoding.encodeOct(v, bits)"], "numbers, vectors", "packed integer codes", "twins"],
   SplatMath: ["core", "Splat geometry: normalized quaternions, covariances from scales and rotation, and back.", ["SplatMath.normalizeQuat", "SplatMath.covFromScaleQuat", "SplatMath.symEigens", "SplatMath.basisToQuat"], "scales, rotations, covariances", "the other form", "twins"],
   SortKeys: ["core", "Distances as back-to-front sort keys, and the CPU radix sort of those sort keys.", ["SortKeys.compute(distance, bits)", "SortKeys.sort({ keys, count, bits })", "SortKeys.KEYS (orders: ArrayData.INDICES)", "SortKeys.invalid(bits)"], "distances or sort keys", "sort keys, or an order", "twins"],
@@ -555,7 +555,7 @@ const CLASSES = {
   PlyFile: ["core", "Binary PLY: 3DGS files, RGB point clouds, and SuperSplat compressed PLY, with their spherical harmonics (f_rest, float32).", ["PlyFile.read(bytes, { layout, sh })", "PlyFile.write(data, { pbr, sh })"], "PLY bytes", "{ splats: an ArrayData (+ an SH bundle) }", "files"],
   CompressedPlyFile: ["core", "SuperSplat / PlayCanvas compressed PLY: 16 bytes per splat, quantized in chunks of 256, written in Morton order; SH as an sh element of bytes over \u00b14.", ["CompressedPlyFile.write(data, { sort, sh })", "CompressedPlyFile.read = PlyFile.read"], "an ArrayData", "compressed PLY bytes", "files"],
   SpzFile: ["core", "SPZ (quantized): versions 1 to 4 in gzip and SPZ 4's zstd container, SH included; writes 2, 3, or 4.", ["SpzFile.read(bytes, { layout, sh })", "SpzFile.write(data, { version: 3 })"], "SPZ bytes", "{ splats: an ArrayData }", "files"],
-  RadFile: ["core", "RAD files, with their LoD trees and SH (s8, s8_delta, f16, f32), clustered SH (a palette) included.", ["RadFile.read(bytes, { sh })", "RadFile.write(data, { radSh, shPalette })"], "RAD bytes", "{ splats (+ lodTree), shPalette? }", "files"],
+  RadFile: ["core", "RAD files: splats and SH in every encoding Spark writes, clustered SH (a palette) included, whole or a chunk at a time. Written in compact encodings picked from the data, or in the ones named. LoD trees are the spark-lod add-on's.", ["RadFile.read(bytes, { sh, onChunk })", "RadFile.readHeader(bytes), readChunk(header, bytes)", "RadFile.write(data, { radEncodings, shPalette, columns, meta })"], "RAD bytes", "{ splats, shPalette? }", "files"],
   Sh: ["core", "Spherical harmonics on the CPU: two codecs by name (ext, packed), SH bundles beside the splats, and the basis.", ["Sh.find(bundles), Sh.add(data, codec, degree)", "Sh.encoder(data) / decoder(data)", "Sh.convert(data, codec)", "Sh.evaluate(coeffs, dir, degree)"], "coefficients, tables", "SH bundles, colors", "twins"],
   ShPalette: ["core", "A table of SH entries that splats pick by label (shLabel): RAD's clustered SH and SOG's palettes.", ["ShPalette.create({ codec, degree, size })", "set(n, coeffs), get(n)", "convert(codec), expand(data, labels), expanded(data)"], "coefficients", "a palette table", "twins"],
   RdxFile: ["core", "Radix's own format: any table in compressed chunks of rows, readable with HTTP range requests.", ["RdxFile.encode(data), RdxFile.decode(bytes)", "RdxFile.encodeFiles(data, name)", "RdxFile.load(url) -> readChunk(i, into)", "RdxFile.makeData(header)"], "an ArrayData", "files, or chunks back", "files"],
@@ -771,7 +771,7 @@ const QUIZZES = {
   ],
   files: [
     ["After loadSplats returns on a worker, how many copies of the splats exist?", "One on the page: the worker decoded directly into the table's arrays, and those arrays were transferred (moved, not copied) back. GpuArrays.fromData then makes the GPU copy."],
-    ["Which format can hold a sort order, or a table of your own?", "RDX (RdxFile): it stores any table's serializable bundles. PLY, SPZ, and RAD hold splats with their spherical harmonics, and RAD a LoD tree."],
+    ["Which format can hold a sort order, or a table of your own?", "RDX (RdxFile): it stores any table's serializable bundles. PLY, SPZ, and RAD hold splats with their spherical harmonics."],
   ],
   shaders: [
     ["What makes something a SplatGenerator?", "A generateSplat(index, context) or a generateCovSplat(index, context) function returning a splat struct node, and optionally bind(data, context) to point it at an object's data. The context holds the view origin and the object's transforms in the object's space. SplatGenerator.fromSplats provides all three for stored splats (with their spherical harmonics); a custom generator can be a plain object with one function."],
@@ -908,7 +908,7 @@ const BUNDLES = {
 const TABLES = [
   { label: "extSplats", bundles: ["extSplats"], note: "A loaded file in the default layout: 32 bytes per splat, one row per splat." },
   { label: "covSplats", bundles: ["covSplats"], note: "The same splats with their covariance stored instead of scales and a rotation." },
-  { label: "packedSplats + lodTree", bundles: ["packedSplats", "lodTree"], note: "A 16-byte packed file with its Level-of-Detail tree: one tree node per row, beside the splat of that row, so both bundles share the table's count." },
+  { label: "packedSplats + lodTree", bundles: ["packedSplats", "lodTree"], note: "A 16-byte packed table with a Level-of-Detail tree, the spark-lod add-on's lodTree bundle: one tree node per row, beside the splat of that row, so both bundles share the table's count." },
   { label: "sortKeys", bundles: ["sortKeys"], note: "A table of its own: one sort key per projected splat (RGBA8), written by the projection and read by the sort. Its count follows the projected collection, not a file." },
   { label: "indices (an order)", bundles: ["indices"], note: "ArrayData.INDICES: one uint32 per row, four rows per texel (packing 4). Draw orders and LoD index lists use it; its count is the number of splats drawn or listed." },
 ];

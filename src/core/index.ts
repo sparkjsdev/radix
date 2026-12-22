@@ -35,7 +35,18 @@ export {
 export { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math.js";
 export { PlyFile } from "./ply.js";
 export type { Progress, ProgressStage } from "./progress.js";
-export { RadFile } from "./rad.js";
+export {
+  RadFile,
+  type RadChunk,
+  type RadChunkColumns,
+  type RadChunkOptions,
+  type RadChunkRange,
+  type RadColumn,
+  type RadEncodings,
+  type RadHeader,
+  type RadReadOptions,
+  type RadWriteOptions,
+} from "./rad.js";
 export { RdxFile, type RdxHeader, type RdxReader } from "./rdx.js";
 export {
   Sh,

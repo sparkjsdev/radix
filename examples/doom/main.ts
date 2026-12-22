@@ -6,24 +6,24 @@
 // sectors light the splats inside the generators (lighting.ts), and the
 // software frame's 2D layer (menus, status bar, messages) is drawn over the
 // world by a second renderer (hud.ts). One SplatRenderer draws the world:
-// the level objects' LoD lists (lod/LodSelector.ts), one object
-// of every thing and, in free fly, the HUD's screen and weapon; a new
-// collection whenever the lists or the things' views change. Without the
-// sim it is a free-fly viewer of one level.
+// the level objects' LoD cuts (the spark-lod add-on's LodSelector, level.ts),
+// one object of every thing and, in free fly, the HUD's screen and weapon; a
+// new collection whenever a cut lands or the things' views change. Without
+// the sim it is a free-fly viewer of one level.
 //
 // Both backends: WebGPU sorts on the GPU every frame; the WebGL2 fallback
 // (?gpu=webgpu-gl) sorts each view on a worker (autoSort, no sort guard,
 // requestSort when things move), shows a collection once a sort of it
-// lands, and selects LoD again only once the newest lists are drawn.
+// lands, and cuts again only once the last cut is drawn (the selector's
+// isDirty with shownBy).
 // Measured on an Apple M3 Max (headless Chrome, 1280 x 720, pixel ratio 1,
 // radixDoom.measure() while walking and turning):
 // - WebGPU (budget 3M): 60 fps on every level tried (E1M1, E1M2, E1M5,
 //   E1M6, E1M8); loop CPU 1-2.3 ms, 0.4-1.1 ms of it the 26-81 projection
-//   dispatches; LoD selections 35-55 ms on the worker.
+//   dispatches.
 // - WebGL2 (budget 1.5M): 60 fps; loop CPU 2-7 ms (p95 4-16); an order
 //   lands 30-45 ms (p95 40-57) after its sort starts (keys pass + readback
-//   20-37 ms, worker sort 7-9 ms); selections that hit the budget take
-//   130-220 ms on the worker, so LoD trails the camera at about 5 Hz.
+//   20-37 ms, worker sort 7-9 ms).
 // - Drawing every thing as its own object (369 on E1M6) took a WebGL2 frame
 //   to 32 ms (loop CPU 22 ms), hence the one batch object.
 //
@@ -37,9 +37,10 @@
 //   ?sensitivity= mouse scale for turning and free look (default 2)
 //   ?budget=     most splats selected (default 2.5M with the GPU sort, 1.5M
 //                with the CPU sort)
-//   ?lod=        finest weighted size, size * max(cos, minDot) / distance
-//                (default 0.002)
-//   ?foveate=0   distance-only LoD (minDot 1; default 0.2)
+//   ?pixels=     the size on screen below which a LoD node is not refined
+//                (default 1.5)
+//   ?foveate=0   distance-only LoD (default: detail falls with the cosine of
+//                the angle from the view axis, down to 0.2)
 //   ?guard=      objectParams.sortGuard (default 0: no guard band; CPU sort only)
 //   ?flatten=    0..1 splat look: 0 Gaussian to 2.5 std devs, 1 flat discs
 //   ?dpr=        pixel ratio (default 1)
@@ -60,7 +61,7 @@ import {
   type GpuProfile,
 } from "@sparkjsdev/radix";
 import { dataBase } from "./data.js";
-import { LodSelector } from "./lod/LodSelector.js";
+import { LodSelector } from "@sparkjsdev/radix/addons/spark-lod";
 import { DoomGame } from "./game.js";
 import { DoomHud, LoadingPanel, type ViewRect } from "./hud.js";
 import { Level, LevelLoader } from "./level.js";
@@ -94,7 +95,9 @@ addEventListener("unhandledrejection", (event) =>
   ),
 );
 
+const gpu = params.get("gpu");
 const renderer = await createRenderer({
+  backend: gpu === "webgpu" || gpu === "webgpu-gl" ? gpu : "auto",
   profile: params.get("timing") === "1" || params.get("profile") === "1",
 });
 const webgpu = getGpuCaps(renderer).backend === "webgpu";
@@ -126,11 +129,18 @@ panel.show("Splat Doom");
 // --- Rendering: lighting, LoD, the world renderer ---
 
 const lighting = new DoomLighting(renderer);
+// A node's size counts by the cosine of its angle from the view axis, down to 0.2
+const FOVEATED = {
+  coneFov0: 0,
+  coneFov: (2 * Math.acos(0.2) * 180) / Math.PI,
+  coneFoveate: 0.2,
+};
 const selector = new LodSelector({
   renderer,
-  budget: Number(params.get("budget") ?? (cpuSort ? 1_500_000 : 2_500_000)),
-  sizeLimit: Number(params.get("lod") ?? 0.002),
-  minDot: params.get("foveate") === "0" ? 1 : 0.2,
+  budget: Number(params.get("budget")) || (cpuSort ? 1_500_000 : 2_500_000),
+  minPixels: Number(params.get("pixels") ?? 1.5),
+  foveation: params.get("foveate") === "0" ? { coneFoveate: 1 } : FOVEATED,
+  onError: (error) => fail(`LoD: ${error.message}`),
 });
 const flatten = Math.max(0, Math.min(1, Number(params.get("flatten") ?? 0)));
 const splatRenderer = new SplatRenderer({
@@ -257,15 +267,9 @@ let level: Level | undefined;
 let switching = false;
 let currentMap: string | undefined;
 let demoIndex = -1;
-let lodSerial = 0;
 let dirty = true;
-const serials = new WeakMap<SplatCollection, number>();
 
 const levelUrl = (map: string) => `${base}${map}/scene.json`;
-selector.onSelect = () => {
-  lodSerial += 1;
-  dirty = true;
-};
 loader.onProgress = ({ url, loaded, total }) => {
   if (switching && url === switchingUrl) {
     panel.step(
@@ -275,17 +279,22 @@ loader.onProgress = ({ url, loaded, total }) => {
   }
 };
 
-// With the CPU sort, select again only once the newest lists are drawn (a
-// sort of a collection holding them landed), so lists never pile up behind
-// the sort
-function lodShown() {
-  const view = splatRenderer.views.get(camera);
-  return (
-    splatRenderer.sortMode === "gpu" ||
-    !view ||
-    splatRenderer.collection.count === 0 ||
-    serials.get(view.order?.collection ?? SplatCollection.EMPTY) === lodSerial
-  );
+// Cuts the level when the selector says a cut is due: the view or a mover
+// moved, and with the CPU sort the last cut is on screen
+function cutLevel() {
+  if (!level || switching) {
+    return;
+  }
+  const current = level;
+  const options = { shownBy: splatRenderer };
+  if (selector.isDirty(camera, current.instances, options)) {
+    void selector
+      .traverse(camera, current.instances, options)
+      ?.then((objects) => {
+        current.land(objects);
+        dirty = true;
+      });
+  }
 }
 
 let switchingUrl: string | undefined;
@@ -329,13 +338,20 @@ async function switchLevel(url: string, label: string) {
       ),
     );
     panel.step("Selecting detail...", 0.95);
-    while (!selector.update(camera, { force: true })) {
-      await nextFrame();
-    }
-    await selector.settle();
+    const objects = await selector.traverse(camera, next.instances, {
+      queue: true,
+    });
+    next.land(objects);
     dirty = true;
-    // Shown: the GPU sort draws it next frame, the CPU sort once its order lands
-    for (let frames = 0; frames < 600 && !lodShown(); frames += 1) {
+    // Shown: the GPU sort draws it next frame, the CPU sort once an order has it
+    const first = objects.find((object) => object !== undefined);
+    const drawn = () =>
+      splatRenderer.sortMode === "gpu" ||
+      !first ||
+      splatRenderer.views
+        .get(camera)
+        ?.order?.collection.objects.some(({ object }) => object === first);
+    for (let frames = 0; frames < 600 && !drawn(); frames += 1) {
       await nextFrame();
     }
     console.log(
@@ -426,13 +442,11 @@ function updateCollection() {
   dirty = false;
   shownThings = thingObjects;
   hudVersion = hud?.version ?? -1;
-  const collection = new SplatCollection([
+  splatRenderer.collection = new SplatCollection([
     ...(level?.objects() ?? []),
     ...thingObjects,
     ...(hud?.worldObjects() ?? []),
   ]);
-  serials.set(collection, lodSerial);
-  splatRenderer.collection = collection;
 }
 
 // --- Panel ---
@@ -441,8 +455,8 @@ const gui = new GUI({ title: "Doom" });
 gui.close();
 const settings = {
   budget: selector.budget,
-  detail: Math.log10(selector.sizeLimit),
-  foveation: selector.minDot < 1,
+  pixels: selector.minPixels,
+  foveation: params.get("foveate") !== "0",
   sort: splatRenderer.sortMode,
   flatten,
 };
@@ -452,12 +466,14 @@ lodFolder
   .name("splat budget")
   .onChange((value: number) => (selector.budget = value));
 lodFolder
-  .add(settings, "detail", -3.5, -1.5, 0.05)
-  .name("finest size (log10)")
-  .onChange((value: number) => (selector.sizeLimit = 10 ** value));
+  .add(settings, "pixels", 0.25, 16, 0.25)
+  .name("finest size (pixels)")
+  .onChange((value: number) => (selector.minPixels = value));
 lodFolder
   .add(settings, "foveation")
-  .onChange((on: boolean) => (selector.minDot = on ? 0.2 : 1));
+  .onChange(
+    (on: boolean) => (selector.foveation = on ? FOVEATED : { coneFoveate: 1 }),
+  );
 const sortControl = lodFolder
   .add(settings, "sort", ["gpu", "cpu"])
   .onChange((mode: "gpu" | "cpu") => {
@@ -583,7 +599,7 @@ async function measure({ frames = 120 }: { frames?: number } = {}) {
     loopCpuMs: stats(sample.loopMs),
     projectCpuMs: stats(sample.project),
     gpuMs: gpu,
-    lod: { ...selector.stats },
+    lod: selector.stats(),
     cpuSort:
       sample.orders.length > 0
         ? {
@@ -695,10 +711,10 @@ renderer.setAnimationLoop((now) => {
     }
   }
   hud?.update(alpha, frozenView, viewRect, camera);
-  if (!switching && lodShown()) {
-    selector.update(camera);
-  }
+  // The cut is asked for once the last one is in the collection, so that
+  // shownBy waits for its sort
   updateCollection();
+  cutLevel();
 
   phaseMs.project = 0;
   phaseMs.sort = 0;
@@ -772,7 +788,7 @@ renderer.setAnimationLoop((now) => {
         countingVisible = false;
       });
     }
-    const s = selector.stats;
+    const s = selector.stats();
     const sortLine =
       splatRenderer.sortMode === "gpu"
         ? `GPU sort: ${visible.toLocaleString()} in view`
@@ -791,7 +807,7 @@ renderer.setAnimationLoop((now) => {
           : "No level",
     );
     lines.push(
-      `drawing ${count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (budget ${selector.budget.toLocaleString()}, finest ${selector.sizeLimit.toPrecision(2)}, foveation ${selector.minDot < 1 ? "on" : "off"}); LoD ${s.workerMs.toFixed(1)} ms worker, ${s.changed} lists changed`,
+      `drawing ${count.toLocaleString()} splats in ${splatRenderer.collection.objects.length} objects (budget ${selector.budget.toLocaleString()}, finest ${selector.minPixels} px, foveation ${settings.foveation ? "on" : "off"}); cut ${s.cutMs.toFixed(1)} ms on the worker, ${s.landMs.toFixed(1)} ms for its objects`,
     );
     lines.push(`${webgpu ? "WebGPU" : "WebGL2"}, ${sortLine}`);
     if (game) {

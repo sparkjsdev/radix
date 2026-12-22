@@ -61,12 +61,16 @@ export class SplatCollection {
   /**
    * Makes a collection, locking generator, data and count on each object.
    *
-   * @param objects The objects, in drawing order.
+   * @param objects The objects, in drawing order. An undefined entry is left
+   *   out, so a list with gaps needs no filter.
    */
-  constructor(objects: readonly AnySplatObject[]) {
+  constructor(objects: readonly (AnySplatObject | undefined)[]) {
     let offset = 0;
     this.objects = Object.freeze(
-      objects.map((object) => {
+      objects.flatMap((object) => {
+        if (!object) {
+          return [];
+        }
         for (const key of LOCKED) {
           Object.defineProperty(object, key, {
             value: object[key],
@@ -77,7 +81,7 @@ export class SplatCollection {
         }
         const mapped = Object.freeze({ object, offset });
         offset += object.count;
-        return mapped;
+        return [mapped];
       }),
     );
     this.count = offset;

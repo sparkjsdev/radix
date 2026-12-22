@@ -117,7 +117,7 @@ test("CameraControls keys move, drags turn and orbit, a double press slides", as
 
     // Past the double press, so the next press is not a second one
     await new Promise((resolve) =>
-      setTimeout(resolve, controls.settings.doublePress + 50),
+      setTimeout(resolve, controls.settings.doublePressMs + 50),
     );
     camera.quaternion.copy(quaternion);
     controls.settings.mode = "orbit";
@@ -165,7 +165,7 @@ test("CameraControls a released orbit drag glides, also after a short pause, not
       pointer(canvas, "pointerup", 200, 100);
       const released = camera.quaternion.clone();
       frames(150);
-      now += controls.settings.doublePress;
+      now += controls.settings.doublePressMs;
       return camera.quaternion.angleTo(released);
     };
     const [quick, short, long] = [glide(0), glide(40), glide(250)];

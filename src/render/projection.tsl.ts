@@ -177,16 +177,24 @@ export interface SplatInView {
   blur: TslNode;
 }
 
-export function splatInView(
-  s: PreparedSplat,
-  frame: ViewFrame,
-  params: SplatParamNodes,
-): SplatInView {
+/** A splat's center in a frame, without what its lens makes of it. */
+export type CenterInView = Pick<SplatInView, "frame" | "center" | "clip">;
+
+export function centerInView(s: PreparedSplat, frame: ViewFrame): CenterInView {
   const splatCenter = (s.splat as TslNode).get("center");
   const center = (
     frame.matrix ? frame.matrix.mul(vec4(splatCenter, 1.0)).xyz : splatCenter
   ).toVar();
   const clip = frame.projection.mul(vec4(center, 1.0)).toVar();
+  return { frame, center, clip };
+}
+
+export function splatInView(
+  s: PreparedSplat,
+  frame: ViewFrame,
+  params: SplatParamNodes,
+): SplatInView {
+  const { center, clip } = centerInView(s, frame);
 
   // Depth of field: the circle of confusion, in pixel area units
   const blur = params.blurAmount.toVar();
@@ -241,11 +249,11 @@ export function cullClipXY(
   return abs(clip.x).greaterThan(limit).or(abs(clip.y).greaterThan(limit));
 }
 
-// Whether a splat may show in the head's view widened by guard, in NDC plus
-// its reach. The CPU sort's order lags the camera, so it drops only the others.
+// Whether a splat may show in a view widened by guard, in NDC plus its reach.
+// The CPU sort's order lags the camera, so it drops only the others.
 export function inSortGuard(
   { form, splat }: PreparedSplat,
-  head: SplatInView,
+  view: CenterInView,
   guard: TslNode,
   params: SplatParamNodes,
 ): TslNode {
@@ -255,7 +263,7 @@ export function inSortGuard(
       ? sqrt(max(max(s.get("xxyyzz").x, s.get("xxyyzz").y), s.get("xxyyzz").z))
       : max(max(s.get("scales").x, s.get("scales").y), s.get("scales").z);
   const radius = extent.mul(params.maxStdDev).toVar();
-  const { center, clip, frame } = head;
+  const { center, clip, frame } = view;
   const w = max(clip.w, 1e-6).toVar();
   const reach = vec2(
     frame.projection.element(0).x,

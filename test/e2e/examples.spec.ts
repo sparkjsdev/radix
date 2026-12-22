@@ -19,10 +19,20 @@ interface ExamplePage {
   path: string;
   query: string;
   ready: string;
+  // What the page reports as having failed, when it has such a handle
+  error?: string;
+  // Awaited before the picture, by a page that draws as its data arrives
+  settle?: string;
   wait?: number;
   webgpuOnly?: boolean;
   check?: string;
 }
+
+// A page whose handle says when it is ready, or why it never will be
+const handle = (name: string) => ({
+  ready: `window.${name}?.ready || window.${name}?.error`,
+  error: `window.${name}?.error`,
+});
 
 const { RADIX_LCC: lccRoot, RADIX_SPZ: spzRoot } = process.env;
 
@@ -48,15 +58,38 @@ async function lumaSpread(b64: string) {
   return Math.sqrt(Math.max(0, sumSquares / n - (sum / n) ** 2));
 }
 
-const SPARK_READY = "window.example?.ready || window.example?.error";
+// The ports that page (examples/spark/js/lodCheck.ts). Their picture is of
+// the view at rest. This wait and the check's two end with what the page was
+// waiting for, and together they are shorter than the test's own limit.
+const SPARK_PAGING = ["streaming-lod", "multi-lod", "on-demand"];
+const sparkPaging = {
+  settle: "window.radixSparkLod.settled(130000)",
+  check: "window.radixSparkLod.checkPaging()",
+};
 const sparkPages: ExamplePage[] = EXAMPLES.filter(
   (example) => example.status === "ported" || example.status === "partial",
 ).flatMap((example) =>
   pagesOf(example).map((page) => ({
     path: `spark/${page}`,
-    query: example.smoke?.replace(/^\?/, "") ?? "",
-    ready: SPARK_READY,
+    query: [example.smoke, example.check]
+      .flatMap((query) => query?.replace(/^\?/, "") ?? [])
+      .join("&"),
+    ...handle("example"),
     wait: example.smokeWait,
+    ...(SPARK_PAGING.includes(example.name) ? sparkPaging : {}),
+  })),
+);
+// The paging ports' other cases: a 40M-splat world of which only the chunks
+// in view are fetched, and 100 files in Spark's pool
+sparkPages.push(
+  ...[
+    ["streaming-lod", "world=coit&megabytes=128&budget=800000&debug=1"],
+    ["multi-lod", "debug=1"],
+  ].map(([name, query]) => ({
+    path: `spark/${name}/index.html`,
+    query,
+    ...handle("example"),
+    ...sparkPaging,
   })),
 );
 const radixPages: ExamplePage[] = [
@@ -93,6 +126,39 @@ const radixPages: ExamplePage[] = [
       ready: "window.radixProjectionPrimer?.ready",
     }),
   ),
+  // Every lesson of the LoD primer, part by part, with no sound and little motion, on
+  // one of its 100 worlds. The recap streams a small world too, where it would open on a large one.
+  ...Array.from({ length: 11 }, (_, lesson) => ({
+    path: "lod-primer/index.html",
+    query: `module=${lesson}&world=3&sound=0&motion=reduced`,
+    ...handle("radixLodPrimer"),
+    check: "window.radixLodPrimer.checkLesson()",
+  })),
+  // The LoD viewer in small pools, with the pager's and the selector's checks
+  // on: a file read by range requests into ext splats with SH, tinted by a
+  // modifier, and one of chunk files with clustered SH into packed splats with labels
+  ...["asset=sutro&tint=size", "asset=grace&layout=packed"].map((asset) => ({
+    path: "lod/index.html",
+    query: `${asset}&megabytes=96&budget=600000&debug=1`,
+    ...handle("radixLod"),
+    check: "window.radixLod.checkPaging()",
+  })),
+  // The LoD add-on's scenarios in small pools, with the pagers' and selectors' checks on
+  ...[
+    "basic",
+    "views",
+    "pools",
+    "independent",
+    "instances",
+    "subset",
+    "source",
+  ].map((scenario) => ({
+    path: "lod-scenarios/index.html",
+    // No camera circles, so every view can come to rest
+    query: `scenario=${scenario}&megabytes=48&budget=300000&orbit=0`,
+    ...handle("radixLodScenarios"),
+    check: "window.radixLodScenarios.checkCuts()",
+  })),
   {
     path: "xr/index.html",
     query: "",
@@ -119,12 +185,12 @@ const radixPages: ExamplePage[] = [
   {
     path: "doom/index.html",
     query: "warp=1,1&nosound",
-    ready: "window.radixDoom?.ready || window.radixDoom?.error",
+    ...handle("radixDoom"),
   },
   {
     path: "quake/index.html",
     query: "map=start&nosound",
-    ready: "window.radixQuake?.ready || window.radixQuake?.error",
+    ...handle("radixQuake"),
   },
   // LCC scenes (hosted samples): a Portable one with 3 cells and a Quality one
   // (SH); XGRIDS' LCC2 street (.sog), a converted LCC2 scene (.spz, SH); and
@@ -132,12 +198,12 @@ const radixPages: ExamplePage[] = [
   ...["unreal", "sutro", "street", "sutro-spz"].map((scene) => ({
     path: "lcc/index.html",
     query: `scene=${scene}${lccRoot ? `&lcc=${lccRoot}` : ""}`,
-    ready: "window.radixLcc?.ready || window.radixLcc?.error",
+    ...handle("radixLcc"),
   })),
   {
     path: "lcc/index.html",
     query: `scene=unreal&camera=walk${lccRoot ? `&lcc=${lccRoot}` : ""}`,
-    ready: "window.radixLcc?.ready || window.radixLcc?.error",
+    ...handle("radixLcc"),
     check: "window.radixLcc.checkWalk()",
   },
 ];
@@ -170,15 +236,24 @@ const test = base.extend<{ errors: void }>({
   ],
 });
 
-for (const { path, query: search, ready, wait, webgpuOnly, check } of pages) {
+for (const each of pages) {
+  const { path, query: search, ready, error, settle, wait, check } = each;
   test(`${path}${search ? `?${search}` : ""}`, async ({ page }, testInfo) => {
     const gpu = testInfo.project.name;
-    test.skip(webgpuOnly === true && gpu !== "webgpu", "WebGPU only");
+    test.skip(each.webgpuOnly === true && gpu !== "webgpu", "WebGPU only");
     const query = new URLSearchParams(search);
     query.set("gpu", gpu);
+    // What the page says failed, in words
+    const failure = () =>
+      error
+        ? page.evaluate<string>(`String(${error} || "")`)
+        : Promise.resolve("");
     await page.goto(`${path}?${query}`);
     await page.waitForFunction(ready);
-    expect(await page.evaluate("window.example?.error")).toBeFalsy();
+    expect(await failure(), "the page's error").toBe("");
+    if (settle) {
+      await page.evaluate(settle);
+    }
     // WebGL2's CPU sort and reveals that start blank take a few more frames
     await page.waitForTimeout(wait ?? 1500);
     await page.evaluate(() =>
@@ -195,6 +270,8 @@ for (const { path, query: search, ready, wait, webgpuOnly, check } of pages) {
         check,
       );
       expect(result.ok, result.reason).toBe(true);
+      // A check runs the page on, so what it reports is read again
+      expect(await failure(), "the page's error").toBe("");
     }
   });
 }

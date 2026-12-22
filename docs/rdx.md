@@ -39,7 +39,7 @@ a container (the header and every chunk):
 
 | Member | What it does |
 |---|---|
-| `RdxFile.encode(data, { chunkSize?, progress? })` | one file: the header, then every chunk |
+| `RdxFile.encode(data, { chunkSize?, onProgress? })` | one file: the header, then every chunk |
 | `RdxFile.encodeChunks(data, options?)` | `{ header, chunks }`: the pieces as separate byte arrays |
 | `RdxFile.encodeFiles(data, "scene.rdx", options?)` | a chunked set by file name: `{ "scene.rdx": header, "scene-0.rdx": chunk 0, ... }` |
 | `RdxFile.chunkName("scene.rdx", 3)` | `"scene-3.rdx"`; a query or hash after `.rdx` is kept |
@@ -50,7 +50,7 @@ a container (the header and every chunk):
 
 | Member | What it does |
 |---|---|
-| `RdxFile.decode(bytes, { progress? })` | a whole file to a table |
+| `RdxFile.decode(bytes, { onProgress? })` | a whole file to a table |
 | `RdxFile.load(url, { chunked?, init? })` | an `RdxReader` over HTTP: one request for the header and one per chunk. `chunked: true` reads a chunked set, one file per chunk. `init` is passed to `fetch` |
 | `RdxFile.open(readRange)` | an `RdxReader` over any `(start, end) => Promise<bytes>` |
 | `RdxFile.makeData(header)` | an empty table of a header's bundles, count, and meta |
@@ -61,7 +61,7 @@ An `RdxReader` has `header` and `readChunk(chunk, into)`. Chunks can be read in 
 
 - The header lists every chunk's size, so after the first request a reader can compute each chunk's offset.
 - When the server ignores range requests, the whole file is downloaded once and later reads use that copy.
-- `loadSplats` and `SplatFiles.decode` recognize RDX by its first bytes and convert its splats to the requested layout. A splat file's `lodTree` is saved like any other bundle.
+- `loadSplats` and `SplatFiles.decode` recognize RDX by its first bytes and convert its splats to the requested layout. A bundle beside the splats, such as the spark-lod add-on's `lodTree`, is saved like any other.
 
 ## Streaming into the GPU
 

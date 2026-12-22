@@ -30,7 +30,9 @@ const report = inject("report");
 
 function upload(radix: Radix, renderer: WebGPURenderer, part: Part) {
   const data = new radix.ArrayData({ count: part.splats.length });
-  const encode = radix.Splats.encoder(radix.Splats.add(data));
+  const encode = radix.Splats.encoder(
+    radix.Splats.add(data, { layout: part.layout }),
+  );
   const s = radix.Splats.makeExtSplat();
 
   part.splats.forEach((p, i) => {

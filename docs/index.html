@@ -134,7 +134,7 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
 <section id="map" data-title="Layers">
   <div class="eyebrow">Layers</div>
   <h2>Five layers; each imports only the layers below it</h2>
-  <p class="lede">All code is in <code>src/</code>, which imports nothing else from the project. Click a layer to see its classes and the pages about it. Beside them, <code>controls/</code> (<code>CameraControls</code>) imports only three.js, and nothing imports it.</p>
+  <p class="lede">The library is in <code>src/</code>, which imports nothing else from the project. Click a layer to see its classes and the pages about it. Beside them, <code>controls/</code> (<code>CameraControls</code>) imports only three.js, and nothing imports it. Add-ons, in <code>addons/</code>, are entry points of their own on the library's exports, and no layer imports one (<a href="ref/addons.html">add-ons</a>): the first is <a href="ref/spark-lod.html">spark-lod</a>, level of detail.</p>
   <div class="row reveal">
     <div class="panel" style="flex: 2 1 480px">
       <svg id="layersSvg" viewBox="0 0 760 460" role="img" aria-label="The layers of Radix">
@@ -189,8 +189,8 @@ renderer.setAnimationLoop(() =&gt; renderer.render(scene, camera));</pre>
     <div class="done"><b class="yes">✓ Sorting</b>GPU radix sort and compaction in the frame; a CPU sort on a worker for WebGL2</div>
     <div class="done"><b class="yes">✓ Scenes</b>collections of placed objects and generators, per-camera views, modifiers, and releases</div>
     <div class="done"><b class="yes">✓ Output</b>HDR canvases, headroom tone mapping, and GPU profiling</div>
-    <div class="done"><b class="yes">✓ Spherical harmonics</b>degree 1 to 3 in SH bundles (ext, packed) or palettes (RAD's clustered SH, SOG's), read and written by every format, drawn from each view</div>
-    <div><b style="color: var(--core)">Level of detail</b>Building trees and choosing LoD subsets. Trees load and save today; the Doom, Quake, SOG and LCC examples choose subsets in example code.</div>
+    <div class="done"><b class="yes">✓ Spherical harmonics</b>degree 1 to 4 in SH bundles (ext, packed) or palettes (RAD's clustered SH, SOG's), read and written by every format, drawn from each view</div>
+    <div class="done"><b class="yes">✓ Level of detail</b>the <a href="ref/spark-lod.html">spark-lod add-on</a>: trees built on a worker, RAD files paged into a GPU pool, and a cut for each view under a splat budget</div>
     <div><b style="color: var(--wgpu)">Generators</b>A library of splat generators and effects.</div>
     <div><b style="color: var(--pink)">Depth outputs</b>Soft and hard depth from the draw, for compositing with meshes.</div>
   </div>

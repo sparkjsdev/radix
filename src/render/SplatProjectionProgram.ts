@@ -7,8 +7,10 @@ import { GpuSortKeys } from "../gpu/sortKey.tsl.js";
 import { GpuSplats } from "../gpu/splats.tsl.js";
 import { TSL, type TslNode } from "../gpu/tsl.js";
 import {
+  centerInView,
   cullInvisible,
   drawnAlpha,
+  eyeFrame,
   gaussianAlpha,
   gaussianQuadSize,
   headFrame,
@@ -118,15 +120,26 @@ function wordChannels(words: number): number[] {
   return channels;
 }
 
-// Always true when sortGuard is 0
+// Whether a splat is within sortGuard of an eye's view: always true when it is 0.
+// One eye is the head. Two have lenses of their own, so each is asked.
 const guarded = (
   prepared: PreparedSplat,
   head: SplatInView,
+  eyes: number,
   params: SplatParamNodes,
-) =>
-  params.sortGuard
-    .lessThanEqual(0.0)
-    .or(inSortGuard(prepared, head, params.sortGuard, params));
+) => {
+  const views =
+    eyes === 1
+      ? [head]
+      : Array.from({ length: eyes }, (_, v) =>
+          centerInView(prepared, eyeFrame(v)),
+        );
+  return views.reduce(
+    (any: TslNode, view) =>
+      any.or(inSortGuard(prepared, view, params.sortGuard, params)),
+    params.sortGuard.lessThanEqual(0.0),
+  );
+};
 
 const sortContext = (head: SplatInView, params: SplatParamNodes) => ({
   head,
@@ -451,7 +464,7 @@ export class SplatProjectionProgram<F extends SplatForm = SplatForm> {
       words: this.flatten(projected, eyes),
       visible: projected.visible,
       invisible: cullInvisible(prepared, params),
-      guarded: guarded(prepared, head, params),
+      guarded: guarded(prepared, head, eyes, params),
       distance: this.def.sortDistance(sortContext(head, params)),
     };
   }
@@ -492,6 +505,7 @@ export class SplatProjectionProgram<F extends SplatForm = SplatForm> {
   writeKeys<K extends SplatForm>(
     splat: (index: TslNode) => SplatNodeOf<K>,
     form: K,
+    eyes: number,
   ) {
     return (index: TslNode, out: KeyOutputs) => {
       const params = SplatParams.nodes;
@@ -499,7 +513,7 @@ export class SplatProjectionProgram<F extends SplatForm = SplatForm> {
       const head = splatInView(prepared, headFrame(), params);
       const keyed = cullInvisible(prepared, params)
         .not()
-        .and(guarded(prepared, head, params));
+        .and(guarded(prepared, head, eyes, params));
       const distance = this.def.sortDistance(sortContext(head, params));
       out.sortKeys.key.assign(
         GpuSortKeys.pack(

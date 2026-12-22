@@ -4,7 +4,7 @@
 
 Radix draws 3D Gaussian splats with three.js's `WebGPURenderer`, on WebGPU or on its WebGL2 fallback, from one set of TSL shaders. It keeps data in tables of typed arrays (`ArrayData`) that have the same layout on the CPU, in workers, in files, and on the GPU (`GpuArrays`), so a splat takes the same 32 bytes in each of them.
 
-Import it as `@sparkjsdev/radix` (everything) or as `@sparkjsdev/radix/core` (only the CPU code, which doesn't use three.js and so runs in workers and in Node). The code is in `src/`; it imports no other `src/` folder.
+Import it as `@sparkjsdev/radix` (everything) or as `@sparkjsdev/radix/core` (only the CPU code, which doesn't use three.js and so runs in workers and in Node). The library is in `src/`, which imports nothing else of the repo. Add-ons are separate entry points built on the library, in `addons/` ([addons.md](addons.md)).
 
 ## A first page
 
@@ -79,6 +79,7 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 | load, save, or convert files | [files.md](files.md), [rdx.md](rdx.md), [workers.md](workers.md) |
 | draw view-dependent color (spherical harmonics) | [sh.md](sh.md) |
 | keep data of your own on the GPU, or run compute | [arraydata.md](arraydata.md), [gpu-arrays.md](gpu-arrays.md), [wgpu.md](wgpu.md) |
+| draw scenes too large to draw whole: level of detail, streamed or loaded | [spark-lod.md](spark-lod.md) |
 | understand why it works this way | [multi-splat.md](multi-splat.md), [projection.md](projection.md) |
 | make it faster | [performance.md](performance.md) |
 | compare it with SparkJS or PlayCanvas | [why.html](why.html), [bench.html](bench.html) |
@@ -127,6 +128,12 @@ Anything named `Wgpu*` needs WebGPU. Everything else also runs on WebGL2.
 - [gpu-arrays.md](gpu-arrays.md): `GpuArrays`, `GpuArrayReader`, and `GpuArrayWriter`
 - [shaders.md](shaders.md): writing TSL against Radix: splat structs, readers, codecs, and patterns
 - [wgpu.md](wgpu.md): WebGPU compute: kernels, buffers, compute writers and stores, radix sort, and compaction
+
+### Add-ons
+
+- [addons.md](addons.md): what an add-on is, how to import one, and how they are built
+- [spark-lod.md](spark-lod.md): level of detail after Spark's, as a guide: a tree, a cut and a page, the loop, budgets, building a tree, and what goes wrong most often
+- [spark-lod-details.md](spark-lod-details.md): every option, table and rule of the add-on: files, the selector, the pager, `LodCut`, the builder, the checks, and measurements
 
 ### Internals and design
 

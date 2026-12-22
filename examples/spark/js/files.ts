@@ -6,7 +6,6 @@ import {
   GpuShPalette,
   SplatCollection,
   SplatGenerator,
-  Splats,
   loadSplatFile as readSplatFile,
   type AnySplatObject,
   type ArrayData,
@@ -20,8 +19,9 @@ import {
 export interface LoadedFile {
   data: ArrayData;
   arrays: GpuArrays;
-  // A LoD file's leaves: Radix loads LoD trees but does not choose nodes,
-  // and drawing every node would stack merged parents over their children
+  // A LoD file's leaves, for the ports that draw such a file without a cut
+  // (lodFiles.ts): drawing every node would stack merged parents over their
+  // children
   indices?: GpuArrays;
   // The palette of the splats' shLabel bundle
   shPalette?: GpuArrays;
@@ -33,29 +33,32 @@ export interface LoadOptions {
   onProgress?: (fraction: number, stage: string) => void;
   // Spherical harmonics: a codec (default "ext"), or false to skip them
   sh?: ShTarget;
+  // The name whose extension tells formats apart
+  name?: string;
 }
 
 export async function loadSplatFile(
   renderer: WebGPURenderer,
   url: string,
-  { layout, encoding, onProgress, sh }: LoadOptions = {},
+  { layout, encoding, onProgress, sh, name }: LoadOptions = {},
 ): Promise<LoadedFile> {
   const { splats, shPalette } = await readSplatFile(url, {
     layout,
     encoding,
     onProgress,
     sh,
+    name,
   });
   return fileOf(renderer, splats, shPalette);
 }
 
-// A table on the GPU, its LoD tree's leaves as indices
+// A table on the GPU, with a LoD tree's leaves as indices when given
 export function fileOf(
   renderer: WebGPURenderer,
   data: ArrayData,
   shPalette?: ShPalette,
+  leaves?: Uint32Array,
 ): LoadedFile {
-  const leaves = lodLeaves(data);
   return {
     data,
     arrays: GpuArrays.fromData(renderer, data),
@@ -66,22 +69,6 @@ export function fileOf(
 
 export function releaseFile({ arrays, indices, shPalette }: LoadedFile) {
   [arrays, indices, shPalette].forEach((each) => each?.dispose());
-}
-
-function lodLeaves(data: ArrayData) {
-  const tree = Splats.findLodTree(data);
-  if (!tree) {
-    return undefined;
-  }
-  const nodes = tree.channels.node.data;
-  const leaves = new Uint32Array(data.count);
-  let count = 0;
-  for (let i = 0; i < data.count; i += 1) {
-    if (nodes[i * 2] === 0) {
-      leaves[count++] = i;
-    }
-  }
-  return leaves.subarray(0, count);
 }
 
 // modifiers run in object space

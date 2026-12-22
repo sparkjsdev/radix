@@ -13,7 +13,8 @@
     "erasableSyntaxOnly": true,
     "paths": {
       "@sparkjsdev/radix": ["./src/index.ts"],
-      "@sparkjsdev/radix/core": ["./src/core/index.ts"]
+      "@sparkjsdev/radix/core": ["./src/core/index.ts"],
+      "@sparkjsdev/radix/addons/*": ["./addons/*/index.ts"]
     }
   },
   "files": [],

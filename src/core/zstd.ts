@@ -2,10 +2,11 @@ import { decompress as fzstdDecompress } from "fzstd";
 import { pipe } from "./compress.js";
 
 interface ZlibZstd {
-  zstdCompressSync(
+  zstdCompress(
     bytes: Uint8Array,
-    options?: { params: Record<number, number> },
-  ): Uint8Array;
+    options: { params: Record<number, number> },
+    done: (error: Error | null, bytes: Uint8Array) => void,
+  ): void;
   zstdDecompressSync(bytes: Uint8Array): Uint8Array;
   constants: { ZSTD_c_compressionLevel: number };
 }
@@ -23,7 +24,7 @@ function nodeZstd(): ZlibZstd | null {
       | Partial<ZlibZstd>
       | undefined;
     zlib =
-      found?.zstdCompressSync && found.zstdDecompressSync
+      found?.zstdCompress && found.zstdDecompressSync
         ? (found as ZlibZstd)
         : null;
   }
@@ -60,13 +61,13 @@ export class Zstd {
   /**
    * Decodes one or more frames.
    *
-   * @param size The decoded size in bytes, which must match.
+   * @param [size] The decoded size in bytes, which must match when given.
    * @param [options.native=true] Whether to try the platform's zstd before
    *   fzstd.
    */
   static async decompress(
     bytes: Uint8Array,
-    size: number,
+    size?: number,
     { native = true }: { native?: boolean } = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     const zstd = native ? nodeZstd() : null;
@@ -86,7 +87,7 @@ export class Zstd {
         { cause: error },
       );
     }
-    if (out.byteLength !== size) {
+    if (size !== undefined && out.byteLength !== size) {
       throw new Error(
         `zstd stream decoded to ${out.byteLength} bytes, not ${size}`,
       );
@@ -107,11 +108,14 @@ export class Zstd {
   ): Promise<Uint8Array<ArrayBuffer>> {
     const zstd = native ? nodeZstd() : null;
     if (zstd) {
-      return own(
-        zstd.zstdCompressSync(bytes, {
-          params: { [zstd.constants.ZSTD_c_compressionLevel]: level },
-        }),
-      );
+      // On Node's threads, so columns compress side by side
+      return new Promise((resolve, reject) => {
+        zstd.zstdCompress(
+          bytes,
+          { params: { [zstd.constants.ZSTD_c_compressionLevel]: level } },
+          (error, out) => (error ? reject(error) : resolve(own(out))),
+        );
+      });
     }
     if (native && streams("compress")) {
       return pipe(

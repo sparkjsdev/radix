@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1a2530" />
+    <title>Radix level of detail primer</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #1a2530;
+        overscroll-behavior: none;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #notice {
+        margin: 20vh auto;
+        max-width: 30em;
+        padding: 0 24px;
+        color: #dde5ec;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      /* The page's text for screen readers and keyboards: the canvas draws the same as splats */
+      #mirror {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.webgpu.js",
+          "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+          "three/tsl": "/node_modules/three/build/three.tsl.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+          "@sparkjsdev/radix": "/dist/radix.module.js",
+          "@sparkjsdev/radix/addons/spark-lod": "/dist/addons/spark-lod.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <p id="notice" hidden></p>
+    <div id="mirror"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

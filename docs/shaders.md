@@ -77,7 +77,7 @@ A reader's shader code depends only on its bundle definition. `bind` points it a
 
 The TSL twins of the CPU codecs give the same bits ([encoding.md](encoding.md)):
 
-- `GpuSplats`: `decodeExt` / `encodeExt` / `decodeExtPbr`, `decodeCov` / `encodeCov`, `decodePacked` / `encodePacked` (with a `PackedEncoding` or a `vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax)` node), the `store*` functions, `toCov` / `fromCov`, `withIndex`, and `normalOf` (the axis of the smallest scale: a flat splat's normal).
+- `GpuSplats`: `decodeExt` / `encodeExt` / `decodeExtPbr`, `decodeCov` / `encodeCov`, `decodePacked` / `encodePacked` (with a `PackedEncoding`, or a `vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax)` node and an opacity scale, 2 for `lodOpacity`), the `store*` functions, `toCov` / `fromCov`, `withIndex`, and `normalOf` (the axis of the smallest scale: a flat splat's normal).
 - `GpuEncoding`: half floats, unorm8, LoD opacity, shared-exponent color, and octahedral directions and quaternions.
 - `GpuSplatMath`: `quatRotate`, `quatMul`, `quatConj`, `mat3FromMat4`, `scaleQuatMatrix`, `covFromScaleQuat`, `covMatrix`, `symEigens`, and `basisToQuat`.
 - `GpuSortKeys`: `compute(distance, bits)` (the sort key of a distance; non-finite distances give the invalid key), `invalid(bits)` (all ones), `pack(key)` (to the RGBA8 texel of a `SortKeys.KEYS` channel), and `unpack(rgba)`. `bits` is a `uint` node, so a uniform can switch widths without a rebuild ([sorting.md](sorting.md#sort-keys)).

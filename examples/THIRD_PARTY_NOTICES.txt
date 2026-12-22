@@ -8,9 +8,9 @@ THIRD_PARTY_NOTICES.txt at the repository root.
 Tweakpane 4.0.5
 https://github.com/cocopon/tweakpane
 
-The splat viewer, the SOG viewer and the effect editor, with @tweakpane/core,
-which Tweakpane's bundles hold. The npm package has no license file, so this is
-LICENSE.txt from the repository at 4.0.5.
+The splat viewer, the LoD viewer, the SOG viewer and the effect editor, with
+@tweakpane/core, which Tweakpane's bundles hold. The npm package has no license
+file, so this is LICENSE.txt from the repository at 4.0.5.
 
 MIT License
 
@@ -38,7 +38,7 @@ SOFTWARE.
 Tweakpane essentials plugin 0.2.1
 https://github.com/tweakpane/plugin-essentials
 
-The splat viewer and the SOG viewer.
+The splat viewer, the LoD viewer and the SOG viewer.
 
 MIT License
 

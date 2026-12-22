@@ -623,7 +623,7 @@ const bitSpans = (value, n, color) => Array.from({ length: n }, (_, k) => {
     { ic: "🧵", t: "WorkerPool", l: "worker/", c: "var(--worker)", title: "Decoded on a worker", text: "loadSplats runs the core/ decoder on a pooled worker. The first call creates the worker. The bytes are sent in and the arrays are returned as transferables, so nothing is copied.", code: `// default: the shared pool where the page can create
 // workers, else this thread
 loadSplats(url, { worker: true | false | pool | lease });` },
-    { ic: "▦", t: "ArrayData", l: "core/", c: "var(--core)", title: "A table on the CPU", text: "The splats are stored in the bundle named after their layout (extSplats or packedSplats), plus \"lodTree\" when the file has a tree. Splats.get finds them for any loaded layout.", code: `// layout: "extSplats" | "covSplats" | "packedSplats"
+    { ic: "▦", t: "ArrayData", l: "core/", c: "var(--core)", title: "A table on the CPU", text: "The splats are stored in the bundle named after their layout (extSplats or packedSplats). Splats.get finds them for any loaded layout.", code: `// layout: "extSplats" | "covSplats" | "packedSplats"
 const { layout, bundle } = Splats.get(data);
 Splats.load(bundle, i, splat); // any layout
 if (Splats.isExt(bundle)) Splats.loadPbr(bundle, i, pbr);` },

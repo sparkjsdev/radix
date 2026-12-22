@@ -797,6 +797,50 @@ export function stereoCamera(renderer: WebGPURenderer, x: number) {
   return { eyes, array };
 }
 
+// A stand-in for an XR session: what Radix reads of three's XR manager. As
+// three keeps them while it presents: eyes without a parent, whose world
+// matrices it sets under the app camera's parent (the rig) and which no
+// update moves, in an ArrayCamera with the first eye's pose and lens, left as
+// an update leaves a camera without a parent: where the headset is in its
+// own space.
+export function presentXr(
+  renderer: WebGPURenderer,
+  rig: THREE.Object3D,
+  eyes: THREE.PerspectiveCamera[],
+) {
+  const xr = renderer.xr as unknown as {
+    isPresenting: boolean;
+    getCamera: () => THREE.ArrayCamera;
+  };
+  const getCamera = xr.getCamera;
+  const place = () => {
+    rig.updateMatrixWorld();
+    for (const eye of eyes) {
+      eye.updateMatrix();
+      eye.matrixWorldAutoUpdate = false;
+      eye.matrixWorld.multiplyMatrices(rig.matrixWorld, eye.matrix);
+      eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
+    }
+  };
+  place();
+  const headset = new THREE.ArrayCamera(eyes);
+  headset.position.copy(eyes[0].position);
+  headset.quaternion.copy(eyes[0].quaternion);
+  headset.projectionMatrix.copy(eyes[0].projectionMatrix);
+  headset.updateMatrixWorld();
+  xr.isPresenting = true;
+  xr.getCamera = () => headset;
+  return {
+    headset,
+    // After the rig or an eye moved
+    place,
+    end() {
+      xr.isPresenting = false;
+      xr.getCamera = getCamera;
+    },
+  };
+}
+
 export function removeProjections() {
   const builtIn: readonly string[] = SplatProjection.METHODS;
   for (const name of SplatProjection.names().reverse()) {

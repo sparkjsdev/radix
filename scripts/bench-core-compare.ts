@@ -2,7 +2,7 @@
 // the base commit in turn, each run in a Node process of its own
 //
 //   npm run bench:core [-- options]
-//   --file <path>     a splat file, repeatable (default the samples in splats/)
+//   --file <path>     a splat file, repeatable (default the hosted samples, downloaded to splats/ where missing)
 //   --only <part>     load | sort (default both)
 //   --base <commit>   the commit to time against (default git merge-base HEAD main)
 //   --rounds <n>      runs of each side, after 2 warm-up runs (default 10)
@@ -18,6 +18,7 @@ import { extractBase, resolveBase } from "./base-commit.ts";
 import { libraryOptions } from "./library-options.ts";
 import { BASE_DIR, change, changeText, spread, verdict } from "./bench-base.ts";
 import { machine, machineLine } from "./bench-machine.ts";
+import { CORPUS, samples } from "./samples.ts";
 
 // What this script reads of scripts/bench-core.ts's results
 interface CoreResults {
@@ -106,6 +107,10 @@ function runSide(side: "head" | "base"): [string, number][] {
 const fmt = (value: number) => value.toFixed(value < 10 ? 2 : 0);
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+if (options.file.length === 0) {
+  // Before the runs, which would each look for them
+  await samples(CORPUS);
+}
 const base = resolveBase(options.base);
 mkdirSync(cache, { recursive: true });
 extractBase(base, BASE_DIR);

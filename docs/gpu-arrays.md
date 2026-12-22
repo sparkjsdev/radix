@@ -54,7 +54,7 @@ arrays.dispose();
 
 | Member | What it does |
 |---|---|
-| `new GpuArrays({ renderer, bundles, capacity?, storage? })` | empty textures for a schema (bundle names to definitions). `storage: true` (WebGPU only) lets compute write them |
+| `new GpuArrays({ renderer, bundles, capacity?, storage? })` | empty textures for a schema (bundle names to definitions). `capacity` is 1 by default, and with 0 nothing is allocated until an upload or `setCapacity`, as after `dispose()`. `storage: true` (WebGPU only) lets compute write them |
 | `GpuArrays.fromData(renderer, data, { bundles?, storage? })` | the GPU copy of a table: its GPU-capable bundles (or `bundles`), uploaded |
 | `GpuArrays.supports(def)` | whether every channel of a bundle can be stored on the GPU |
 | `upload(data, { bundles?, srcStart?, dstStart?, count? })` | rows `[srcStart, srcStart + count)` of `data` to `dstStart`. With no range: all of `data`, growing as needed, and `count = data.count`. With a range: `count = max(count, dstStart + count)`; the range must fit the capacity. The bundles' meta is copied |

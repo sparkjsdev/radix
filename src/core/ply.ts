@@ -85,7 +85,7 @@ interface PlyElement {
 
 async function readPly<L extends SplatLayout = "extSplats">(
   input: BytesInput,
-  { progress, sh, ...target }: SplatReadOptions<L> = {},
+  { onProgress, sh, ...target }: SplatReadOptions<L> = {},
 ): Promise<LoadedSplats<L>> {
   const bytes = await Compression.readBytes(input);
   const header = parseHeader(bytes);
@@ -109,7 +109,7 @@ async function readPly<L extends SplatLayout = "extSplats">(
         chunk,
         target,
         sh,
-        progress,
+        onProgress,
       }),
     };
   }
@@ -187,7 +187,7 @@ async function readPly<L extends SplatLayout = "extSplats">(
   // Reused, so the loop allocates nothing
   const s = Splats.makeExtSplat();
   const q = { x: 0, y: 0, z: 0, w: 1 };
-  const tick = counter(progress, vertex.count, "decoding");
+  const tick = counter(onProgress, vertex.count, "decoding");
   for (let i = 0; i < vertex.count; i += 1) {
     tick(i);
     const base = offset + i * vertex.recordSize;
@@ -243,7 +243,7 @@ function readCompressed<L extends SplatLayout>({
   chunk,
   target,
   sh: shTarget,
-  progress,
+  onProgress,
 }: {
   bytes: Uint8Array;
   header: PlyHeader;
@@ -251,7 +251,7 @@ function readCompressed<L extends SplatLayout>({
   chunk: PlyElement;
   target: SplatTarget<L>;
   sh?: ShTarget;
-  progress?: Progress;
+  onProgress?: Progress;
 }): SplatData<L> {
   for (const element of [chunk, vertex]) {
     if (element.properties.some((p) => p.countType)) {
@@ -328,7 +328,7 @@ function readCompressed<L extends SplatLayout>({
   );
   const s = Splats.makeExtSplat();
   const q = { x: 0, y: 0, z: 0, w: 1 };
-  const tick = counter(progress, vertex.count, "decoding");
+  const tick = counter(onProgress, vertex.count, "decoding");
   for (let i = 0; i < vertex.count; i += 1) {
     tick(i);
     const base = offset + i * vertex.recordSize;
@@ -409,12 +409,12 @@ function writePly(
     pbr = false,
     compatibility = false,
     sh = true,
-    progress,
+    onProgress,
   }: {
     pbr?: boolean;
     compatibility?: boolean;
     sh?: boolean;
-    progress?: Progress;
+    onProgress?: Progress;
   } = {},
 ): Uint8Array<ArrayBuffer> {
   const decode = Splats.decoder(Splats.get(data).bundle);
@@ -467,7 +467,7 @@ function writePly(
     floats.setFloat32(at, value, true);
     at += 4;
   };
-  const tick = counter(progress, data.count, "encoding");
+  const tick = counter(onProgress, data.count, "encoding");
   for (let i = 0; i < data.count; i += 1) {
     tick(i);
     decode(i, s);

@@ -40,7 +40,13 @@ const handlers = {
     },
     { progress, signal }: Context,
   ) {
-    const options = { progress, layout, encoding, sh, coordinateSystem };
+    const options = {
+      onProgress: progress,
+      layout,
+      encoding,
+      sh,
+      coordinateSystem,
+    };
     const { splats, shPalette } = bytes
       ? await SplatFiles.decode(bytes, { ...options, name })
       : await SplatFiles.fetch(url!, {
@@ -81,7 +87,7 @@ const handlers = {
       const bytes = await SplatFiles.encode(arrays, format, {
         ...options,
         shPalette: palette,
-        progress,
+        onProgress: progress,
       });
       return { bytes, error: undefined, ...back() };
     } catch (error) {

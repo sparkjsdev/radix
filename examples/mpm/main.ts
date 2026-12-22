@@ -34,10 +34,10 @@ import {
   Splats,
   createRenderer,
   getGpuCaps,
-  loadSplats,
   type ArrayData,
   type GpuProfile,
 } from "@sparkjsdev/radix";
+import { LodNodes, loadLodSplats } from "@sparkjsdev/radix/addons/spark-lod";
 import { BoxLines } from "./BoxLines.js";
 import { COLOR_MODES, MpmSim, waterSplats } from "./MpmSim.js";
 import { SplatCollider, robustSplatBounds } from "./SplatCollider.js";
@@ -123,34 +123,33 @@ let bounds = new THREE.Box3(
   new THREE.Vector3(boxSize.x / 2, boxSize.y, boxSize.z / 2),
 );
 
-// Interior LoD nodes merge their children, so they would draw and collide twice
-function leafSplats(data: ArrayData): ArrayData {
-  const tree = Splats.findLodTree(data);
-  if (!tree) {
-    return data;
+// A scan's splats. Of a file with a LoD tree, the leaves: interior nodes merge
+// their children, so they would draw and collide twice.
+async function loadLeaves(
+  url: string,
+  onProgress: (fraction: number, stage: string) => void,
+): Promise<ArrayData> {
+  const { splats, lodNodes } = await loadLodSplats(url, {
+    onProgress,
+    tree: "optional",
+  });
+  if (!lodNodes) {
+    return splats;
   }
-  const nodes = tree.channels.node.data;
-  let count = 0;
-  for (let i = 0; i < data.count; i += 1) {
-    count += nodes[i * 2] === 0 ? 1 : 0;
-  }
-  const leaves = Splats.make(count);
-  let at = 0;
-  for (let start = 0; start < data.count; start += 1) {
-    let end = start;
-    while (end < data.count && nodes[end * 2] === 0) {
+  const rows = LodNodes.leaves(lodNodes);
+  const leaves = Splats.make(rows.length);
+  for (let at = 0; at < rows.length;) {
+    let end = at + 1;
+    while (end < rows.length && rows[end] === rows[end - 1] + 1) {
       end += 1;
     }
-    if (end > start) {
-      leaves.copyFrom(data, {
-        bundles: ["extSplats"],
-        srcStart: start,
-        dstStart: at,
-        count: end - start,
-      });
-      at += end - start;
-      start = end;
-    }
+    leaves.copyFrom(splats, {
+      bundles: ["extSplats"],
+      srcStart: rows[at],
+      dstStart: at,
+      count: end - at,
+    });
+    at = end;
   }
   return leaves;
 }
@@ -164,11 +163,11 @@ let collider: SplatCollider | undefined;
 let sceneSplatCount = 0;
 if (sceneName !== "none") {
   const url = SAMPLES[sceneName] ?? sceneName;
-  const data = await loadSplats(url, {
-    onProgress: (fraction, stage) =>
+  const leaves = await loadLeaves(
+    url,
+    (fraction, stage) =>
       (status.textContent = `${sceneName}: ${stage} ${Math.round(fraction * 100)}%`),
-  });
-  const leaves = leafSplats(data);
+  );
   sceneSplatCount = leaves.count;
   document.getElementById("credit")!.innerHTML = CREDITS[sceneName] ?? "";
   scan = GpuArrays.fromData(renderer, leaves, { bundles: ["extSplats"] });

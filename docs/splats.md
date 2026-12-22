@@ -47,14 +47,15 @@ cov (32 B)
   B.z    half(ln zz) | half(c_xy) << 16
   B.w    half(c_xz) | half(c_yz) << 16       (c = sign x ln|correlation|)
 packed (16 B)
-  x      r, g, b over [rgbMin, rgbMax] and opacity, unorm8 each
+  x      r, g, b over [rgbMin, rgbMax] and opacity (over 0..1, or 0..2
+         with lodOpacity), unorm8 each
   y      half(cx) | half(cy) << 16
   z      half(cz) | the rotation's 8 + 8 bit axis << 16
   w      three 8-bit log scales over [lnScaleMin, lnScaleMax] (0 = zero)
          | the rotation's 8-bit angle << 24
 ```
 
-`Splats.LOD_TREE` (`node`: `uint32x2`, the child count and the first child's index) defines a LoD tree with one node per splat, stored next to the splats in the bundle `lodTree`. `Splats.findLodTree(data)` returns it. Files that have a tree load it into that bundle ([files.md](files.md)).
+A LoD tree is not a layout and not part of `core/`. The spark-lod add-on defines the `lodTree` bundle that files store beside the splats, and the nodes a traversal reads ([spark-lod.md](spark-lod.md)).
 
 ## Choosing a layout
 
@@ -75,7 +76,9 @@ const hdr = await loadSplats(url, {
 });
 ```
 
-**Packed encodings.** `PackedEncoding` (`rgbMin`, `rgbMax`, `lnScaleMin`, `lnScaleMax`) sets the ranges of the 8-bit codes. Every field is optional. Missing fields come from the source when it already holds packed splats (an RDX file, or `Splats.convert` from packed splats), and otherwise from `Splats.DEFAULT_PACKED_ENCODING`: colors 0 to 1, ln scales -12 to 9. The bundle keeps its encoding in `meta.encoding`; `Splats.packedEncodingOf(bundle)` returns it with the defaults filled in. Pass ranges when colors go outside 0 to 1 (HDR) or scales outside e^-12 to e^9.
+**Packed encodings.** `PackedEncoding` (`rgbMin`, `rgbMax`, `lnScaleMin`, `lnScaleMax`, `lodOpacity`) sets the ranges of the 8-bit codes. Every field is optional. Missing fields come from the source when it already holds packed splats (an RDX file, or `Splats.convert` from packed splats), and otherwise from `Splats.DEFAULT_PACKED_ENCODING`: colors 0 to 1 and ln scales -12 to 9. The default names no `lodOpacity`, so ranges spread over it, as `{ ...Splats.DEFAULT_PACKED_ENCODING, rgbMax: 2 }`, leave `lodOpacity` to the source and the splats; without one it is off. The bundle keeps its encoding in `meta.encoding`; `Splats.packedEncodingOf(bundle)` returns it with the defaults filled in. Pass ranges when colors go outside 0 to 1 (HDR) or scales outside e^-12 to e^9.
+
+**Opacities above 1.** A splat that stands for several merged splats has an opacity above 1, which the projection draws as a larger or flatter-topped splat ([params.md](params.md), `lodInflate`). Ext and cov splats store opacities up to 255 / 128. Packed splats store them only with `lodOpacity: true`, which makes the opacity byte cover 0 to 2: the CPU codecs and `GpuPackedSplatReader` halve the opacity on encode and double it on decode. Without it a packed splat's opacity is at most 1. It is the same setting as Spark's `splatEncoding.lodOpacity`. Unless the caller sets it, it is on when `Splats.convert` packs a table that has an opacity above 1, and when `RadFile.read` loads a file whose header has `splatEncoding.lodOpacity` as packed splats. `RadFile.write` writes that header field when it wrote an opacity above 1.
 
 ## Records
 
@@ -144,15 +147,14 @@ For loops over every splat, `Splats.encoder(bundle)` and `Splats.decoder(bundle)
 
 | Member | What it does |
 |---|---|
-| `EXT`, `COV`, `PACKED`, `LOD_TREE` | the bundle definitions |
+| `EXT`, `COV`, `PACKED` | the bundle definitions |
 | `LAYOUTS` | layout names to definitions |
-| `DEFAULT_PACKED_ENCODING` | `{ rgbMin: 0, rgbMax: 1, lnScaleMin: -12, lnScaleMax: 9 }` |
+| `DEFAULT_PACKED_ENCODING` | `{ rgbMin: 0, rgbMax: 1, lnScaleMin: -12, lnScaleMax: 9 }`, with no `lodOpacity` |
 | `makeSplat()`, `makePbr()`, `makeExtSplat()`, `makeCovSplat()` | new records |
 | `isExt(bundle)`, `isCov(bundle)`, `isPacked(bundle)` | type guards by channel names and formats |
 | `layoutOf(bundle)` | the layout of a bundle (`undefined` when it is none) |
 | `findBundle(bundles, name?)` | `{ name, layout }` of the splat bundle among any bundles (of an `ArrayData` or a `GpuArrays`): `name` when given, else the standard names, else any bundle of a layout |
 | `find(data, name?)`, `get(data, name?)` | `{ name, layout, bundle }` (`FoundSplats`); `get` throws when there is none |
-| `findLodTree(data)` | the `lodTree` bundle, or `undefined` |
 | `add(data, { layout?, encoding? })` | adds an empty splat bundle named after its layout (default `extSplats`) |
 | `make(count, { layout?, encoding?, meta? })` | a new `SplatData<L>` of `count` empty splats |
 | `convert(data, { layout, encoding? })` | the data in another layout: `data` itself when it already is, else a new table that shares the arrays of every other bundle |
@@ -162,7 +164,7 @@ For loops over every splat, `Splats.encoder(bundle)` and `Splats.decoder(bundle)
 | `toCov(splat, out)`, `fromCov(cov, out)` | scales plus rotation to a covariance, and back (an eigendecomposition) |
 | `packedEncodingOf(bundle)` | a packed bundle's encoding, defaults filled in |
 
-Types: `Splat`, `Pbr`, `ExtSplat`, `CovSplat`, `ExtSplats`, `CovSplats`, `PackedSplats` (typed bundles), `SplatBundle` (any of them), `SplatBundles`, `SplatLayout`, `SplatData<L>` (an `ArrayData` with layout `L`'s bundle), `SplatTarget` (`{ layout?, encoding? }`), `SplatReadOptions` (a target plus `progress`), `FoundSplats`, `BundleLike` (anything with named channels of formats), and `PackedEncoding`.
+Types: `Splat`, `Pbr`, `ExtSplat`, `CovSplat`, `ExtSplats`, `CovSplats`, `PackedSplats` (typed bundles), `SplatBundle` (any of them), `SplatBundles`, `SplatLayout`, `SplatData<L>` (an `ArrayData` with layout `L`'s bundle), `SplatTarget` (`{ layout?, encoding? }`), `SplatReadOptions` (a target plus `onProgress`), `FoundSplats`, `BundleLike` (anything with named channels of formats), and `PackedEncoding`.
 
 ## GpuSplatReader: the shader side
 
@@ -215,8 +217,8 @@ arrays.write(writer, { at: 0, count });
 | `Pbr(normal, roughness, metallic)` | a `PbrNode` |
 | `decodeExt(a, b)`, `decodeExtPbr(a, b)`, `encodeExt(splat, pbr)` | ext words (two `uvec4`) |
 | `decodeCov(a, b)`, `encodeCov(cov)` | cov words |
-| `decodePacked(p, encoding?)`, `encodePacked(splat, encoding?)` | packed words; `encoding` is a `PackedEncoding` or a TSL `vec4` |
-| `storeExt(out, splat, pbr?)`, `storeCov(out, cov)`, `storePacked(out, splat, encoding?)` | fill a writer's outputs for that layout |
+| `decodePacked(p, encoding?, opacityScale?)`, `encodePacked(splat, encoding?, opacityScale?)` | packed words; `encoding` is a `PackedEncoding` or a TSL `vec4`; `opacityScale` is 2 for `lodOpacity` and else 1 (by default a `PackedEncoding`'s, and 1 with a `vec4`) |
+| `storeExt(out, splat, pbr?)`, `storeCov(out, cov)`, `storePacked(out, splat, encoding?, opacityScale?)` | fill a writer's outputs for that layout |
 | `toCov(splat)`, `fromCov(cov)` | convert between the forms |
 | `splatOf(generator, i)`, `covSplatOf(generator, i)` | a generator's splat in the asked form, converted when the generator lacks it |
 | `withIndex(node, index)` | a copy of a splat struct with its `index` set |

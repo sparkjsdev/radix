@@ -87,6 +87,37 @@ export class SplatCamera {
     };
   }
 
+  // The head a render of camera projects and sorts from, as a world matrix:
+  // the camera's, or in an XR session the middle of three's eyes. three places
+  // its XR cameras under the app camera's parent as it renders, and only the
+  // eyes keep that through an update, so the session's camera gets none here.
+  static headWorld(
+    renderer: WebGPURenderer,
+    camera: THREE.Camera,
+    target: THREE.Matrix4,
+  ): THREE.Matrix4 {
+    const eyes = (camera as THREE.ArrayCamera).cameras ?? [];
+    const session =
+      renderer.xr.isPresenting &&
+      camera === renderer.xr.getCamera() &&
+      eyes.length > 0;
+    if (!session) {
+      camera.updateMatrixWorld();
+      return target.copy(camera.matrixWorld);
+    }
+    if (eyes.length === 1) {
+      return target.copy(eyes[0].matrixWorld);
+    }
+    const { position, quaternion, scale, position2, quaternion2 } = scratch;
+    eyes[0].matrixWorld.decompose(position, quaternion, scale);
+    eyes[1].matrixWorld.decompose(position2, quaternion2, scratch.scale2);
+    return target.compose(
+      position.add(position2).multiplyScalar(0.5),
+      quaternion.slerp(quaternion2, 0.5),
+      scale,
+    );
+  }
+
   // An eye in the renderer's other clip convention is converted in the uniforms only
   static set(renderer: WebGPURenderer, camera: THREE.Camera) {
     const array = camera as THREE.ArrayCamera;
@@ -95,7 +126,7 @@ export class SplatCamera {
         ? array.cameras
         : [camera];
     const count = Math.min(cameras.length, MAX_EYES);
-    camera.updateMatrixWorld();
+    const headWorld = SplatCamera.headWorld(renderer, camera, scratch.pose);
 
     // Eyes share one size: an ArrayCamera's first viewport, else the render
     // target, else the canvas viewport
@@ -139,7 +170,7 @@ export class SplatCamera {
         (eye as THREE.OrthographicCamera).isOrthographicCamera === true;
     }
     SplatCamera.setViews({
-      head: scratch.head.copy(camera.matrixWorld).invert(),
+      head: scratch.head.copy(headWorld).invert(),
       eyes: scratch.eyes,
       size,
       ndcZMin: webgpu ? 0 : -1,
@@ -192,4 +223,8 @@ const scratch = {
   position: new THREE.Vector3(),
   quaternion: new THREE.Quaternion(),
   scale: new THREE.Vector3(),
+  pose: new THREE.Matrix4(),
+  position2: new THREE.Vector3(),
+  quaternion2: new THREE.Quaternion(),
+  scale2: new THREE.Vector3(),
 };

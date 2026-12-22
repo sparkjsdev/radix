@@ -17,8 +17,8 @@ Definitions of the terms the other pages use, in the order they come up. Each en
 - **Splat**: one 3D Gaussian, with a center, three scales, a rotation (quaternion), a color, and an opacity. Ext splats add a normal, roughness, and metallic (PBR).
 - **Layout**: how a table stores splats. `extSplats` (32 bytes, the default), `covSplats` (32 bytes, a covariance instead of scales and rotation), and `packedSplats` (16 bytes, 8-bit codes). A layout's name is also its bundle's name: `data.bundles.extSplats`. [splats.md](splats.md)
 - **Covariance form** and **splat form**: the two ways to give a splat's shape. Splat form is scales plus a rotation (`SplatNode`); covariance form is the 3x3 covariance matrix (`CovSplatNode`). Converting splat to covariance is cheap; the reverse needs an eigendecomposition. [generators.md](generators.md#forms)
-- **LoD tree**: a level-of-detail tree stored next to the splats in a `lodTree` bundle, one node per splat. Radix loads and saves it; the app chooses which nodes to draw.
-- **LoD subset**: the splats of a LoD tree an app chose for the current camera, drawn through an index list.
+- **LoD tree**: a level-of-detail tree over splats, one node per splat row: the input splats are its leaves, and every other node is a splat that stands for the nodes below it. The library's core has no tree. The spark-lod add-on loads, builds, and saves trees, and chooses which nodes to draw. [spark-lod.md](spark-lod.md)
+- **Cut**: the nodes of a LoD tree chosen for one camera, drawn through an index list.
 - **Index list**: a table of element indices (`ArrayData.INDICES`, bundle `indices`), used for draw orders and for subsets. [generators.md](generators.md#index-lists)
 - **Splat atlas**: several objects stored together in one set of arrays, like a texture atlas, each drawn through an index list or a remap.
 
@@ -30,7 +30,7 @@ Definitions of the terms the other pages use, in the order they come up. Each en
 - **Renderer** (`SplatRenderer`): the `THREE.Mesh` that draws a collection, and the settings every viewpoint shares. Add it to a scene and render from any camera. [rendering.md](rendering.md#splatrenderer)
 - **Viewpoint** and **view** (`SplatView`): one place a renderer is drawn from, usually one camera. A view holds the settings that differ for that viewpoint and, with the CPU sort, that viewpoint's order. [views.md](views.md)
 - **View key**: the key a renderer stores a view under: the camera by default, or any value from `viewKey(camera)`. [views.md](views.md#view-keys)
-- **Head** and **eyes**: the head is the camera in mono, or the XR rig's pose in stereo; each eye is one image drawn. Splats are projected once from the head, with a small part per eye. [xr.md](xr.md)
+- **Head** and **eyes**: the head is the camera, or in an XR session the middle of the two eyes; each eye is one image drawn. Splats are projected once from the head, with a small part per eye. [xr.md](xr.md)
 - **Method** (`ProjectionMethod`): the way a renderer rasterizes splats: one of the four built in (`ewa`, `3dgut`, `htgs`, and `raygs`), or a projection the app registers under a name with `SplatProjection.define`. [projection.md](projection.md#methods)
 - **Projection**: the pass that turns each splat into a few 32-bit **words** (what the draw needs to place and shade its quad) plus a sort key. It runs in compute on WebGPU and as a fragment pass on WebGL2. [projection.md](projection.md)
 - **Params**: plain values that tune the projection and the draw (`blurAmount`, `maxStdDev`, ...). View params are shared by everything one render draws; object params can differ per object. [params.md](params.md)
