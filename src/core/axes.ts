@@ -65,6 +65,7 @@ function axesOf(system: CoordinateSystem): (readonly number[])[] {
 export interface AxesConverter {
   /** The 3x3 row-major matrix from one system's coordinates to the other's. */
   readonly matrix: number[];
+  /** Whether the two systems are the same, so that converting changes nothing. */
   readonly identity: boolean;
   /** Converts a position or direction in place. */
   vec(v: Vec3): Vec3;
@@ -286,6 +287,7 @@ export class Axes {
     return m;
   }
 
+  /** Makes a converter between two systems, for single values. */
   static converter(
     from: CoordinateSystem,
     to: CoordinateSystem,

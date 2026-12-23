@@ -167,52 +167,64 @@ export type LodPageEffect =
 
 /** Counts of a LodPageTable's chunks and slots. */
 export interface LodPageStats {
+  /** Slots in the pool, one chunk each. */
   slots: number;
-  /** Slots that hold nothing. */
+  /** Slots that hold no chunk. */
   free: number;
+  /** Chunks in a slot and available to new cuts. */
   resident: number;
-  /** Chunks retired that a live list still reads, or whose worker has not answered. */
+  /**
+   * Chunks being removed that still hold a slot, because a live object reads them or the worker has
+   * not confirmed the removal.
+   */
   retiring: number;
   /**
-   * Those of them that a live list has read for longer than overdueAfterMs. The
-   * pool does without their slots until the lists are released.
+   * Retiring chunks that live objects have read for longer than overdueAfterMs, 2 seconds by
+   * default. Their slots stay taken until those objects are released.
    */
   overdue: number;
+  /** Decoded chunks waiting for a free slot. */
   staged: number;
+  /** Chunks being fetched or decoded. */
   loading: number;
-  /** Absent chunks among those that should be resident. */
+  /** Chunks that should be in the pool but are neither loaded nor loading. */
   wanted: number;
-  /** Chunks that should be resident and whose latest load failed. */
+  /** Chunks that should be in the pool but whose latest load failed. */
   failing: number;
-  /** Chunks whose load failed for good, which are not loaded again. */
+  /** Chunks that failed to load for good and are not tried again. */
   dead: number;
-  /** Trees whose root was asked for and has no slot to come to. */
+  /**
+   * Trees that were asked for but cannot be drawn, since the pool has no slot for their root chunk.
+   */
   rootless: number;
-  /** Slots that lists of removed trees still read. */
+  /** Slots of removed trees that live objects still read. */
   held: number;
-  /** Live objects with a claim. */
+  /** Live objects with a claim on the chunks they read or want. */
   claims: number;
   /** Loads started so far. */
   loads: number;
   /** Loads that failed so far. */
   failures: number;
-  /** Chunks retired so far. */
+  /** Chunks removed so far to make room for others. */
   retired: number;
 }
 
 /** One chunk of a table, as its snapshot lists it. */
 export interface LodPageEntry {
   tree: number;
+  /** The chunk's index in its tree. */
   chunk: number;
+  /** The chunk's stage, such as "loading" or "resident". */
   state: LodPageState;
   /** Its slot in the pool, or -1 while it holds none. */
   slot: number;
   /**
-   * As of the last step: the highest over the live claims, and Infinity for
-   * the root of a tree that is asked for or drawn.
+   * How much the chunk is needed, as of the last planning step. Higher ones load first and stay
+   * longer. It is the highest that any live object gives the chunk, or Infinity for the root of a
+   * tree that is asked for or drawn.
    */
   priority: number;
-  /** The live objects whose lists read it. */
+  /** The number of live objects that read it. */
   readers: number;
   /** Whether a list that still reads it keeps its slot from the pool. */
   overdue: boolean;

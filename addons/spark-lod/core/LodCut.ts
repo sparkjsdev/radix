@@ -61,7 +61,7 @@ export interface LodCutTree {
    * @default false
    */
   ortho?: boolean;
-  /** This instance's foveation, over the call's. */
+  /** Foveation for this instance, overriding the call's. */
   foveation?: Partial<LodFoveation>;
 }
 
@@ -73,7 +73,7 @@ export interface LodCutOptions {
    * @default Infinity
    */
   budget?: number;
-  /** The foveation, over LodCut.DEFAULT_FOVEATION. */
+  /** Foveation settings. Unset ones come from LodCut.DEFAULT_FOVEATION. */
   foveation?: Partial<LodFoveation>;
   /**
    * Whether the budget is expected to stop the refinement, as the last cut of
@@ -104,9 +104,9 @@ export interface LodCutList {
 export interface LodCutResult {
   /** A list per tree, in the order given. */
   lists: LodCutList[];
-  /** The nodes selected over all the trees. */
+  /** The number of nodes selected over all the trees. */
   selected: number;
-  /** The nodes whose size was looked at. */
+  /** The number of nodes whose size was checked. */
   visited: number;
   /** Whether the budget stopped the refinement. */
   bound: boolean;

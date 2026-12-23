@@ -325,8 +325,8 @@ The statics of `SplatProjection` are what the built-in methods are made of. The 
 |---|---|
 | `SplatProjectionDef` | what `define` takes |
 | `ResolvedSplatProjection`, `BuiltinSplatProjection` | what `define` and `get` return; a built-in's stages are parts |
-| `BuiltinProjection`, `ProjectionMethod` | the four names; those or any registered name |
-| `SplatForm`, `PreparedSplat`, `SplatInView`, `ViewFrame`, `Bound` | `"splat"` or `"cov"`; the splat `project` gets; a splat in a frame; a head or eye frame; a 2D bound |
+| `BuiltinProjection`, `ProjectionMethod`, `ProjectionInputs` | the four names; those or any registered name; the splat form each of the four reads |
+| `SplatForm`, `SplatNodeOf`, `PreparedSplat`, `SplatInView`, `ViewFrame`, `Bound` | `"splat"` or `"cov"`; the struct node of a form; the splat `project` gets; a splat in a frame; a head or eye frame; a 2D bound |
 | `ProjectContext`, `ProjectedWords`, `SortDistanceContext` | what `project` gets and returns; what `sortDistance` gets |
 | `VertexContext`, `VertexOutputs`, `VertexParts`, `ResolvedVertexParts`, `SplatLook`, `QuadSizeContext`, `QuadSize`, `PlaceCornerContext` | the vertex stage's context, its `out`, and its parts (with defaults set), and what `decode`, `quadSize`, and `placeCorner` get or return |
 | `FragmentContext`, `FragmentParts`, `ResolvedFragmentParts`, `AlphaContext`, `ShadeContext`, `FragmentResult` | the fragment stage's context and parts (with defaults set), what `alpha` gets, what `color` and `outputs` get, and what a whole stage returns |

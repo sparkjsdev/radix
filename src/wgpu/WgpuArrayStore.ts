@@ -15,6 +15,7 @@ const { int, storageTexture, textureStore, uint, uniform, uvec2 } = TSL;
  * itself.
  */
 export class WgpuArrayStore<D extends BundleDef = BundleDef> {
+  /** The definition of the bundle it writes. */
   readonly def: D;
   // log2 and mask of the bound layout's height
   private yBits: TslNode;

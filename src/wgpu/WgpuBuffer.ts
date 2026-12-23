@@ -20,8 +20,11 @@ const { storage } = TSL;
  * Growing or swapping keeps its TSL node, so shaders built on it keep working.
  */
 export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
+  /** The renderer whose device holds the buffer. */
   readonly renderer: WebGPURenderer;
+  /** The format of one element. */
   readonly format: F;
+  /** Whether the elements are atomic, as TSL's atomic functions need. */
   readonly atomic: boolean;
   /** Whether the buffer holds indirect dispatch arguments. */
   readonly indirect: boolean;
@@ -29,6 +32,7 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
   readonly gpuOnly: boolean;
   /** three's attribute for the buffer, replaced when it grows or swaps. */
   attribute: StorageBufferAttribute;
+  /** The buffer's TSL node, which stays the same when it grows or swaps. */
   node: TslNode;
   /** The size in elements. */
   capacity: number;
@@ -94,14 +98,17 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     }
   }
 
+  /** Components per element. */
   get components() {
     return ArrayFormats.info(this.format).components;
   }
 
+  /** The buffer's size, in bytes. */
   get byteLength() {
     return this.capacity * ArrayFormats.info(this.format).bytes;
   }
 
+  /** Returns an element's TSL node, to read or assign. */
   element(index: TslNode): TslNode {
     return this.node.element(index);
   }
@@ -278,6 +285,7 @@ export class WgpuBuffer<F extends ArrayFormat = ArrayFormat> {
     return new array(buffer, 0, count * components) as ArrayOf<F>;
   }
 
+  /** Frees the GPU buffer. */
   dispose() {
     this.release(this.attribute);
     this.capacity = 0;

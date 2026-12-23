@@ -5,6 +5,7 @@ export type BundleChannels = Record<string, ArrayFormat>;
 
 /** A named set of channels that belong together. */
 export interface BundleDef<C extends BundleChannels = BundleChannels> {
+  /** The format of each channel, by name. */
   channels: C;
   /** Elements per GPU texel, which leaves the CPU arrays unchanged. */
   packing: 1 | 2 | 4;

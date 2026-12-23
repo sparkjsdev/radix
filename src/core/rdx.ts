@@ -15,10 +15,13 @@ const HEAD_READ_BYTES = 64 * 1024;
 
 /** The header of an RDX file. */
 export interface RdxHeader {
+  /** The version of the RDX format. */
   version: number;
+  /** The number of rows in the table. */
   count: number;
-  /** Rows per chunk, a multiple of 4096, with the rest in the last chunk. */
+  /** Rows per chunk, a multiple of 4096. The last chunk holds the rest. */
   chunkSize: number;
+  /** The table's metadata. */
   meta: Record<string, unknown>;
   /** The serialized bundles, in payload order. */
   bundles: Record<string, { def: BundleDef; meta: Record<string, unknown> }>;
@@ -272,7 +275,9 @@ async function decodeRdx(
 
 /** Reads an RDX file's chunks, in any order. */
 export interface RdxReader {
+  /** The file's header. */
   header: RdxHeader;
+  /** Reads a chunk into its rows of a table, such as one from RdxFile.makeData. */
   readChunk(chunk: number, into: ArrayData): Promise<void>;
 }
 
@@ -376,6 +381,7 @@ export class RdxFile {
    * @param [options.chunkSize=65536] Rows per chunk, a multiple of 4096.
    */
   static readonly encode = encodeRdx;
+  /** Decodes a whole file into a new table. */
   static readonly decode = decodeRdx;
   /**
    * Writes the header and the chunks as separate pieces.
@@ -407,6 +413,7 @@ export class RdxFile {
   static readonly decodeHeader = decodeRdxHeader;
   /** Makes an empty table for a file's chunks. */
   static readonly makeData = rdxData;
+  /** Decodes a chunk into its rows of a table, which grows to fit. */
   static readonly decodeChunk = decodeRdxChunk;
   /**
    * Opens a whole file through a range reader, with one read per chunk.

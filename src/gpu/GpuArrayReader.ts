@@ -29,6 +29,7 @@ class ArrayTextureNode extends TextureNode {
 
 /** TSL reads of one bundle, bound to any GpuArrays without rebuilding the shader. */
 export class GpuArrayReader<D extends BundleDef = BundleDef> {
+  /** The definition of the bundle it reads. */
   readonly def: D;
   /** A uint uniform, past which load() reads zero. */
   readonly count: TslNode;
@@ -40,7 +41,7 @@ export class GpuArrayReader<D extends BundleDef = BundleDef> {
     { format: ArrayFormat; texelFormat: ArrayFormat; node: TslNode }
   > = {};
 
-  /** Builds the reads of a bundle, bound to nothing. */
+  /** Builds the shader code that reads a bundle. It reads zero until bind is called. */
   constructor(def: D) {
     this.def = def;
     this.count = uniform(0, "uint");

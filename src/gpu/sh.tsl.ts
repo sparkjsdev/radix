@@ -30,6 +30,7 @@ const COMPONENTS = ["x", "y", "z", "w"] as const;
 
 /** A codec's TSL decoder, where texel(j) gives the entry's uvec4 texel j. */
 export interface GpuShCodec {
+  /** The codec's name, "ext" or "packed". */
   readonly name: ShCodecName;
   /**
    * Decodes a band's coefficients.
@@ -157,17 +158,18 @@ export class GpuSh {
    */
   static readonly maxDegree: TslNode = uniform(Sh.MAX_DEGREE, "uint");
 
+  /** Returns a codec's decoder. An unknown name throws. */
   static codec(name: ShCodecName): GpuShCodec {
     return CODECS[Sh.codec(name).name];
   }
 
   /**
-   * The SH color along a unit direction. coefficients(b) runs in a branch on
-   * min(maxDegree, limit) >= b, nested in band b - 1's.
+   * Returns the SH color along a direction. Bands above the degree cap are skipped in the shader,
+   * so their coefficients are not read.
    *
    * @param dir The unit direction.
-   * @param coefficients Gives a band's vec3 coefficients.
-   * @param [options.cap=true] Whether to branch on the degree cap.
+   * @param coefficients Gives a band's vec3 coefficients. It is called once per band, from band 1.
+   * @param [options.cap=true] Whether to skip the bands above maxDegree and limit.
    * @param [options.limit] A uint node that also caps the degree.
    */
   static evaluate(
@@ -206,7 +208,9 @@ export class GpuSh {
 
 /** Reads the SH of stored splats, per splat or from a palette. */
 export class GpuShReader {
+  /** The codec it decodes. SH in another is ignored. */
   readonly codec: ShCodecName;
+  /** The highest SH band it reads. SH of a lower degree uses the bands it has. */
   readonly degree: ShDegree;
   /** Whether it reads labels and palette entries rather than per-splat SH. */
   readonly palette: boolean;
@@ -219,7 +223,7 @@ export class GpuShReader {
   private bound: TslNode;
 
   /**
-   * Builds a reader, bound to nothing.
+   * Builds a reader. It reads zero until bind is called.
    *
    * @param [options.palette=false] Whether to read labels and palette entries.
    */
@@ -294,8 +298,8 @@ export class GpuShReader {
   }
 
   /**
-   * Reads the SH of arrays from now on. Lower degrees read what they have, and
-   * no SH reads zero.
+   * Reads the SH of these arrays from now on. SH of a lower degree uses the bands it has, and SH in
+   * another codec adds no color.
    */
   bind(arrays?: GpuArrays, palette?: GpuArrays): this {
     if (this.labels) {
@@ -406,6 +410,7 @@ export class GpuShReader {
 
 /** SH palettes on the GPU, where element t is entry floor(t / stride), texel t % stride. */
 export class GpuShPalette {
+  /** Uploads a palette, for StoredSplats.shPalette or GpuShReader.bind. */
   static upload(renderer: WebGPURenderer, palette: ShPalette): GpuArrays {
     return GpuArrays.fromData(renderer, palette.data);
   }
@@ -413,7 +418,7 @@ export class GpuShPalette {
   /**
    * Makes an empty palette for a GPU writer to fill.
    *
-   * @param options.size The entries.
+   * @param options.size The number of entries.
    * @param [options.stride=ShPalette.strideOf(codec, degree)] Texels per entry.
    * @param [options.storage=false] Whether compute can write it.
    */

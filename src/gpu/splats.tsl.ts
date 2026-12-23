@@ -35,13 +35,18 @@ declare const structBrand: unique symbol;
 /** A struct node of known fields, branded so one kind cannot stand in for another. */
 export interface StructNode<Fields extends string, Brand extends string> {
   readonly [structBrand]: Brand;
+  /** Returns a field's node, which can be assigned on a TSL variable. */
   get(field: Fields): TslNode;
+  /** Copies the struct into a TSL variable, whose fields can be assigned. */
   toVar(name?: string): StructNode<Fields, Brand>;
   /** Assigns the whole struct, on a var. */
   assign(value: StructNode<Fields, Brand>): unknown;
 }
 
-/** A splat's 3DGS fields, plus the uint index in what made it, 0 when unset. */
+/**
+ * A splat as scales and a rotation. Its index field is the splat's index in what made it, 0 when
+ * unset.
+ */
 export type SplatNode = StructNode<
   "center" | "scales" | "quaternion" | "rgb" | "opacity" | "index",
   "Splat"
@@ -354,7 +359,10 @@ const opacityScaleOf = (
         : 1),
   );
 
-/** The TSL twin of the Splats codecs, plus 3DGS and covariance conversions. */
+/**
+ * The TSL twin of the Splats codecs, plus conversions between covariances and scales with a
+ * rotation.
+ */
 export class GpuSplats {
   /**
    * Builds a splat struct. Missing fields are zero.
@@ -518,14 +526,13 @@ export class GpuSplats {
     return toCov(s);
   }
 
-  /** Converts a cov splat to 3DGS form by a Jacobi eigen decomposition. */
+  /** Converts a cov splat to scales and a rotation, by a Jacobi eigendecomposition. */
   static fromCov(c: CovSplatNode): SplatNode {
     return fromCov(c);
   }
 
   /**
-   * Generates a splat in 3DGS form, converting when the generator has only
-   * covariances.
+   * Generates a splat as scales and a rotation, converting when the generator has only covariances.
    *
    * @param [context=SplatGenerator.context] The generator context.
    */
@@ -540,8 +547,8 @@ export class GpuSplats {
   }
 
   /**
-   * Generates a splat in covariance form, converting when the generator has
-   * only 3DGS splats.
+   * Generates a splat as a covariance, converting when the generator has only scales and a
+   * rotation.
    *
    * @param [context=SplatGenerator.context] The generator context.
    */

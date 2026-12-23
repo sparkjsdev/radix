@@ -10,9 +10,11 @@ import type { SplatObjectParams } from "./splatParams.js";
 
 /** Splats of a generator placed in the world, one entry of a collection. */
 export interface SplatObject<Data = unknown> {
+  /** What makes the object's splats, in the object's own space. */
   readonly generator: SplatGenerator<Data>;
   /** What generator.bind gets before each of the object's dispatches. */
   readonly data?: Data;
+  /** The number of splats, which the generator makes at indices 0 to count - 1. */
   readonly count: number;
   /**
    * The object's world transform, or a function returning it, read every render.
@@ -20,7 +22,7 @@ export interface SplatObject<Data = unknown> {
    * @default the identity
    */
   matrixWorld?: THREE.Matrix4 | (() => THREE.Matrix4);
-  /** Object params over the view's and the renderer's, read every render. */
+  /** Object params overriding the view's and the renderer's, read every render. */
   params?: Partial<SplatObjectParams>;
   /** What the projection's bind gets before each of the object's dispatches, read every render. */
   projectionData?: unknown;
@@ -33,12 +35,15 @@ export interface SplatObject<Data = unknown> {
 
 /** A splat object of any data. */
 export type AnySplatObject = Omit<SplatObject, "generator" | "data"> & {
+  /** What makes the object's splats, in the object's own space. */
   readonly generator: AnySplatGenerator;
+  /** What generator.bind gets before each of the object's dispatches. */
   readonly data?: unknown;
 };
 
 /** An object of a collection, at its offset in the projected splats. */
 export interface MappedObject {
+  /** The object given to the collection. */
   readonly object: AnySplatObject;
   /** The index of the object's first splat in the projected splats. */
   readonly offset: number;
@@ -52,8 +57,10 @@ const LOCKED = ["generator", "data", "count"] as const;
  * objects it holds or in their counts needs a new collection.
  */
 export class SplatCollection {
+  /** A collection with no objects, which draws nothing. */
   static readonly EMPTY = new SplatCollection([]);
 
+  /** The objects in the order given, each with the offset of its first splat. */
   readonly objects: readonly MappedObject[];
   /** The number of splats in all objects. */
   readonly count: number;

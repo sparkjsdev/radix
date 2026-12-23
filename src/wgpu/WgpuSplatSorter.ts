@@ -13,9 +13,10 @@ const { uint } = TSL;
 
 /** Sorts projected splats back to front on the GPU, on the WebGPU backend only. */
 export class WgpuSplatSorter {
-  /** The splats per instance of the indirect draw. */
+  /** Splats per instance of the indirect draw. */
   static readonly QUADS_PER_INSTANCE = 1024;
 
+  /** The renderer that runs the kernels. */
   readonly renderer: WebGPURenderer;
   /** The sorted splat indices, in draw order. */
   readonly values: WgpuBuffer<"uint32">;
@@ -29,6 +30,7 @@ export class WgpuSplatSorter {
   private radix: WgpuRadixSort;
   private args: WgpuCompute;
 
+  /** Builds the compute kernels. It throws without the WebGPU backend. */
   constructor(renderer: WebGPURenderer) {
     requireWebGPU(renderer, "WgpuSplatSorter");
     this.renderer = renderer;
@@ -86,6 +88,7 @@ export class WgpuSplatSorter {
     return (await this.compact.count.read(0, 1))[0];
   }
 
+  /** Frees the kernels and all buffers, including values and indirect. */
   dispose() {
     this.compact.dispose();
     this.radix.dispose();

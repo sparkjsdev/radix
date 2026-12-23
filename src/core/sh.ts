@@ -50,8 +50,11 @@ export interface ShCodec {
 
 /** A per-splat SH bundle, as Sh.find returns it. */
 export interface FoundSh {
+  /** The bundle's name. */
   name: string;
+  /** The codec of the bundle's SH. */
   codec: ShCodecName;
+  /** The bundle's SH degree, the highest band it stores. */
   degree: ShDegree;
 }
 
@@ -75,34 +78,6 @@ const PACKED_CHANNELS: Record<ShDegree, string[]> = {
 
 const SCALE_BIAS = 192;
 const SCALE_STEPS = 16;
-
-/**
- * Returns the packed codec's scale byte for a band.
- *
- * @param max The band's largest absolute value.
- */
-export function encodeShScale(max: number) {
-  if (!(max > 0)) {
-    return 0;
-  }
-  let code = Math.max(
-    1,
-    Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS),
-  );
-  while (code < 255 && decodeShScale(code) < max) {
-    code += 1;
-  }
-  return code;
-}
-
-/**
- * Returns the largest absolute value a packed codec's scale byte stands for.
- *
- * @return The value, 0 for code 0.
- */
-export function decodeShScale(code: number) {
-  return code === 0 ? 0 : 2 ** ((code - SCALE_BIAS) / SCALE_STEPS);
-}
 
 const getByte = (words: Uint32Array, at: number, b: number) =>
   (words[at + (b >> 2)] >>> ((b & 3) * 8)) & 0xff;
@@ -173,8 +148,8 @@ const packed: ShCodec = {
       for (let v = first; v < end; v += 1) {
         max = Math.max(max, Math.abs(coeffs[v]));
       }
-      const code = encodeShScale(max);
-      const scale = decodeShScale(code);
+      const code = Sh.encodeScale(max);
+      const scale = Sh.decodeScale(code);
       putByte(code);
       for (let v = first; v < end; v += 1) {
         putByte(
@@ -194,7 +169,7 @@ const packed: ShCodec = {
     for (let band = 0; band < degree; band += 1) {
       const first = COEFFICIENTS[band] * 3;
       const end = COEFFICIENTS[band + 1] * 3;
-      const scale = decodeShScale(getByte(words, at, byte)) / 127;
+      const scale = Sh.decodeScale(getByte(words, at, byte)) / 127;
       for (let v = first; v < end; v += 1) {
         out[v] =
           ((getByte(words, at, byte + 1 + v - first) << 24) >> 24) * scale;
@@ -243,6 +218,7 @@ const shDegreeOf = (n: number): ShDegree | undefined =>
 export class Sh {
   /** RGB coefficients per degree, without the DC band. */
   static readonly COEFFICIENTS = COEFFICIENTS;
+  /** The highest SH degree Radix supports. */
   static readonly MAX_DEGREE = MAX_DEGREE;
   /** The values of a degree-4 entry, so an array of this length fits any degree. */
   static readonly VALUES = VALUES;
@@ -256,6 +232,34 @@ export class Sh {
       throw new Error(`Unknown SH codec ${name}`);
     }
     return codec;
+  }
+
+  /**
+   * Encodes a band's largest value as the packed codec's scale byte, rounding up.
+   *
+   * @param max The band's largest absolute value.
+   */
+  static encodeScale(max: number) {
+    if (!(max > 0)) {
+      return 0;
+    }
+    let code = Math.max(
+      1,
+      Math.min(255, Math.ceil(Math.log2(max) * SCALE_STEPS) + SCALE_BIAS),
+    );
+    while (code < 255 && Sh.decodeScale(code) < max) {
+      code += 1;
+    }
+    return code;
+  }
+
+  /**
+   * Decodes the packed codec's scale byte to a band's largest absolute value.
+   *
+   * @return The value, 0 for code 0.
+   */
+  static decodeScale(code: number) {
+    return code === 0 ? 0 : 2 ** ((code - SCALE_BIAS) / SCALE_STEPS);
   }
 
   /** Returns the texels of an entry. */
@@ -571,6 +575,7 @@ const PALETTE = defineBundle({ shEntries: "uint32x4" });
 export class ShPalette {
   /** The bundle of the palette's table, named shPalette. */
   static readonly BUNDLE = PALETTE;
+  /** The palette's table, with stride rows per entry. */
   readonly data: ArrayData<{ shPalette: typeof PALETTE }>;
 
   /** Wraps a table with an shPalette bundle, throwing for any other. */
@@ -625,14 +630,17 @@ export class ShPalette {
     return this.data.bundles.shPalette.meta;
   }
 
+  /** The codec of the entries. */
   get codec(): ShCodecName {
     return Sh.codec(this.meta.codec as string).name;
   }
 
+  /** The SH degree of the entries, the highest band they store. */
   get degree(): ShDegree {
     return this.meta.degree as ShDegree;
   }
 
+  /** The number of entries. */
   get size(): number {
     return this.meta.size as number;
   }

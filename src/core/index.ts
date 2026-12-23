@@ -51,8 +51,6 @@ export { RdxFile, type RdxHeader, type RdxReader } from "./rdx.js";
 export {
   Sh,
   ShPalette,
-  decodeShScale,
-  encodeShScale,
   type FoundSh,
   type ShCodec,
   type ShCodecName,

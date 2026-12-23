@@ -95,11 +95,15 @@ export type ProjectionMethod =
   | BuiltinProjection
   | (string & Record<never, never>);
 
-// The splat form each built-in method reads
+/** The splat form each built-in method reads, by the method's name. */
 export interface ProjectionInputs {
+  /** Reads a covariance. */
   ewa: "cov";
+  /** Reads scales and a rotation. */
   "3dgut": "splat";
+  /** Reads scales and a rotation. */
   htgs: "splat";
+  /** Reads scales and a rotation. */
   raygs: "splat";
 }
 
@@ -126,6 +130,7 @@ export interface ProjectContext<F extends SplatForm = SplatForm> {
   head: SplatInView;
   /** The number of eyes, 1 or 2, known when the program is built. */
   eyes: number;
+  /** The view and object params as uniform nodes. */
   params: SplatParamNodes;
 }
 
@@ -143,6 +148,7 @@ export interface ProjectedWords {
 export interface SortDistanceContext {
   /** The splat in the head's view. */
   head: SplatInView;
+  /** The view and object params as uniform nodes. */
   params: SplatParamNodes;
   /** A bool node: the renderer's or view's sortRadial. */
   sortRadial: TslNode;
@@ -154,6 +160,7 @@ export interface SortDistanceContext {
 export interface SplatLook {
   /** A bool node: whether this eye draws the splat. */
   visible: TslNode;
+  /** The sRGB color. */
   rgb: TslNode;
   /** The stored opacity, where a value above 1 is a LoD stretch. */
   opacity: TslNode;
@@ -163,6 +170,7 @@ export interface SplatLook {
 export interface QuadSizeContext {
   /** The opacity decode returned. */
   opacity: TslNode;
+  /** The view and object params as uniform nodes. */
   params: SplatParamNodes;
 }
 
@@ -186,6 +194,7 @@ export interface VertexContext {
   view: EyeNodes;
   /** The corner, a vec2 in [-1, 1]^2. */
   corner: TslNode;
+  /** The view and object params as uniform nodes. */
   params: SplatParamNodes;
   /** What the stage assigns: out.get("position") in clip space, and each varying by name. */
   out: VertexOutputs;
@@ -193,7 +202,9 @@ export interface VertexContext {
 
 /** What the placeCorner part gets. */
 export interface PlaceCornerContext extends VertexContext {
+  /** The standard deviations the projected bound covers, from quadSize. */
   boundStdDev: TslNode;
+  /** The standard deviations the quad should cover, from quadSize. */
   cutoffStdDev: TslNode;
 }
 
@@ -220,6 +231,7 @@ export interface VertexParts {
 export interface FragmentContext {
   /** The declared varyings, and rgb, opacity and cutoff. */
   varyings: SplatVaryings;
+  /** The view and object params as uniform nodes. */
   params: SplatParamNodes;
   /** The eye being drawn. */
   view: EyeNodes;
@@ -233,7 +245,9 @@ export interface AlphaContext extends FragmentContext {
 
 /** What the color and outputs parts get. */
 export interface ShadeContext extends FragmentContext {
+  /** The splat's sRGB color. The outputs part gets the one that the color part returned. */
   rgb: TslNode;
+  /** The alpha part's result. The outputs part gets the alpha drawn, at most 1. */
   alpha: TslNode;
 }
 
@@ -264,7 +278,10 @@ export interface FragmentParts {
 /** What a whole fragment stage returns: the premultiplied color, alone or as output beside named values. */
 export type FragmentResult =
   | TslNode
-  | ({ output: TslNode } & Record<string, TslNode>);
+  | ({
+      /** The fragment's premultiplied color, as a vec4. */
+      output: TslNode;
+    } & Record<string, TslNode>);
 
 /**
  * A projection: how splats become uint words, and how the draw places and
@@ -313,20 +330,41 @@ export interface SplatProjectionDef<F extends SplatForm = SplatForm> {
 
 /** A registered projection: its definition after extends, with every default set. */
 export interface ResolvedSplatProjection<F extends SplatForm = SplatForm> {
+  /** The name it is registered under. */
   readonly name: string;
+  /** The splat form project gets: "splat" has scales and a rotation, "cov" a covariance. */
   readonly input: F;
+  /** The uint32 words per splat that every eye shares. */
   readonly headWords: number;
+  /** The uint32 words per splat for each eye. */
   readonly eyeWords: number;
+  /**
+   * The declared varyings with their types, the base's included, but not rgb, opacity and cutoff.
+   */
   readonly varyings: Readonly<Record<string, SplatVaryingType>>;
+  /**
+   * Makes one splat's words. A projection that extends this one can call it from its own project.
+   */
   project(ctx: ProjectContext<F>): ProjectedWords;
+  /** The distance the sort key is made from, 0 or more, where larger draws first. */
   sortDistance(ctx: SortDistanceContext): TslNode;
+  /**
+   * Sets the uniforms project reads, before each object's dispatch. Unset when neither the
+   * definition nor its base has one.
+   */
   readonly bind?: (data: unknown, context: SplatBindContext) => void;
+  /** The vertex stage: parts with their defaults set, or one function. */
   readonly vertex:
     | Readonly<ResolvedVertexParts>
     | ((ctx: VertexContext) => void);
+  /** The fragment stage: parts with their defaults set, or one function. */
   readonly fragment:
     | Readonly<ResolvedFragmentParts>
     | ((ctx: FragmentContext) => FragmentResult);
+  /**
+   * Sets the draw material's state, such as its blending. Unset when neither the definition nor its
+   * base has one.
+   */
   readonly material?: (material: NodeMaterial) => void;
 }
 
@@ -344,7 +382,9 @@ export type ResolvedFragmentParts = Required<
 export interface BuiltinSplatProjection<
   F extends SplatForm = SplatForm,
 > extends ResolvedSplatProjection<F> {
+  /** The vertex stage's parts, all set. */
   readonly vertex: Readonly<Required<VertexParts>>;
+  /** The fragment stage's parts, all set. */
   readonly fragment: Readonly<Required<FragmentParts>>;
 }
 

@@ -60,7 +60,7 @@ export interface RadRequests {
   failed: number;
   /** Fetches stopped because their chunk was no longer wanted. */
   aborted: number;
-  /** The bytes received. */
+  /** Bytes received. */
   bytes: number;
 }
 

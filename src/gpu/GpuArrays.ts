@@ -20,9 +20,11 @@ import { copyTexels, readTexels, uploadTexels } from "./textureIo.js";
 
 /** A channel of a GpuBundle, in an array texture. */
 export interface GpuChannel {
+  /** The format of one element. */
   format: ArrayFormat;
   /** The format of a texel of packing elements, so uint32 packed 4 is uint32x4. */
   texelFormat: ArrayFormat;
+  /** The channel's texture, replaced when the arrays are reallocated. */
   texture: THREE.DataArrayTexture | StorageArrayTexture;
   /** Whether compute can write it, in storage arrays and storable formats. */
   storage: boolean;
@@ -30,9 +32,11 @@ export interface GpuChannel {
 
 /** A bundle's channels on the GPU. */
 export interface GpuBundle<D extends BundleDef = BundleDef> {
+  /** The bundle's definition. */
   def: D;
   /** The texture layout, ceil(capacity / packing) texels per channel. */
   layout: TextureLayout;
+  /** The channels by name, each with its texture. */
   channels: { [K in keyof D["channels"]]: GpuChannel };
   /** The bundle's metadata, carried by upload, read and copyFrom. */
   meta: Record<string, unknown>;
@@ -94,7 +98,9 @@ export class GpuArrays<
   S extends Schema = Schema,
   Storage extends boolean = boolean,
 > {
+  /** The renderer whose device holds the textures. */
   readonly renderer: WebGPURenderer;
+  /** The definition of each bundle, by name. */
   readonly schema: S;
   /**
    * Whether storable channels are writable from compute, on WebGPU only.
@@ -102,12 +108,13 @@ export class GpuArrays<
    * @default false
    */
   readonly storage: Storage;
-  /** The valid elements. */
+  /** The number of valid elements. */
   count = 0;
-  /** The elements the textures hold, including the layout's padding. */
+  /** The number of elements the textures hold, including the layout's padding. */
   capacity = 0;
-  /** Grows whenever these methods change the contents. */
+  /** Increases each time a method of this class changes the contents. */
   version = 0;
+  /** The bundles by name. Reallocating or swapping the textures replaces this object. */
   bundles: GpuBundles<S>;
   private targets = new Map<string, THREE.RenderTarget>();
 
@@ -280,11 +287,12 @@ export class GpuArrays<
   }
 
   /**
-   * Reads elements back into a new ArrayData, or into.
+   * Reads elements back from the GPU, into a new table or a given one.
    *
    * @param [options.bundles] The bundles to read, by default all.
    * @param [options.start=0] The first element.
    * @param [options.count=count - start] The elements to read.
+   * @param [options.into] The table to read into, by default a new one.
    */
   async read({
     bundles,
@@ -445,7 +453,7 @@ export class GpuArrays<
   }
 
   /**
-   * Narrows the type so compute writers are accepted.
+   * Checks whether compute can write these arrays, so that TypeScript accepts compute writers.
    *
    * @return Whether compute can write these arrays.
    */
@@ -537,6 +545,7 @@ export class GpuArrays<
     return bundle;
   }
 
+  /** Frees the textures. An upload or setCapacity allocates new ones. */
   dispose() {
     this.releaseTextures();
     this.bundles = {} as GpuBundles<S>;

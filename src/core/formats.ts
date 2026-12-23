@@ -77,13 +77,17 @@ const SCALARS: Record<
 
 /** The parts and sizes of an array format. */
 export interface FormatInfo {
+  /** The format's name, such as "uint32x4". */
   format: ArrayFormat;
+  /** The type of a component, such as "uint32". */
   scalar: ScalarType;
+  /** Components per element, such as 4 for "uint32x4". */
   components: number;
   /** The size of a scalar, in bytes. */
   scalarBytes: number;
   /** The size of an element, in bytes. */
   bytes: number;
+  /** The class of the CPU array, Uint16Array for float16. */
   array: TypedArrayConstructor;
   /** Whether the GPU can store the format. */
   gpu: boolean;

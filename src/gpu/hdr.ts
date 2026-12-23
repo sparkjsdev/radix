@@ -92,7 +92,10 @@ export interface HdrToneMapping {
   /** The exposure multiplier before tone mapping, renderer.toneMappingExposure. */
   get exposure(): number;
   set exposure(value: number);
-  /** Turning it on sets the renderer's tone mapping and sRGB output, and off restores them. */
+  /**
+   * Whether the tone mapping is in use. Turning it on sets the renderer's tone mapping and output
+   * color space, and turning it off restores the earlier ones.
+   */
   get enabled(): boolean;
   set enabled(on: boolean);
 }

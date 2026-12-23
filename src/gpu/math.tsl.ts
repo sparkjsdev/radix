@@ -227,6 +227,7 @@ export class GpuSplatMath {
   /** Multiplies quaternions, q1 applied after q2. */
   static readonly quatMul: (q1: TslNode, q2: TslNode) => TslNode = quatMul;
 
+  /** Returns a quaternion's conjugate, the inverse of a unit one. */
   static quatConj(q: TslNode): TslNode {
     return vec4(q.xyz.negate(), q.w);
   }

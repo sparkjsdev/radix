@@ -34,7 +34,10 @@ export type SplatRequestInit = Omit<
 
 /** Read options, plus a name whose extension tells formats apart when the first bytes do not. */
 export type SplatLoadOptions<L extends SplatLayout = "extSplats"> =
-  SplatReadOptions<L> & { name?: string };
+  SplatReadOptions<L> & {
+    /** The file's name or URL, whose extension gives the format when the first bytes do not. */
+    name?: string;
+  };
 
 /** The options of every writer, each format reading its own. */
 export interface SplatWriteOptions {
@@ -69,13 +72,14 @@ export interface SplatWriteOptions {
    */
   coordinateSystem?: CoordinateSystem;
   /**
-   * Node's zstd level for SPZ 4 and RAD's zstd columns, from 1 to 22.
+   * The zstd level in Node for SPZ 4 and RAD's zstd columns, from 1 to 22.
    *
    * @default 12 for SPZ, 19 for RAD
    */
   zstdLevel?: number;
   /**
-   * Fraction bits of SPZ's 24-bit fixed-point centers.
+   * Fraction bits of each of SPZ's 24-bit center coordinates. More give finer positions but a
+   * smaller range.
    *
    * @default 12
    */

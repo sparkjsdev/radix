@@ -7,8 +7,7 @@ export type CameraControlsMode = "fly" | "orbit";
 /** The inertia of keys, sticks and pointer glides. */
 export interface CameraControlsInertia {
   /**
-   * Seconds for keys and sticks to reach or leave full turn speed, or 0 for
-   * none.
+   * Seconds for keys and sticks to reach or leave full turn speed, or 0 for none.
    *
    * @default 0.15
    */
@@ -60,7 +59,7 @@ export interface CameraControlsSettings {
    */
   pointerLookSpeed: number;
   /**
-   * Meters panned or slid per pixel, per unit of distance in orbit mode.
+   * Meters panned or slid per pixel dragged, times the orbit distance in orbit mode.
    *
    * @default 0.002
    */
@@ -138,6 +137,7 @@ export interface CameraControlsSettings {
    * @default false
    */
   pointerLock: boolean;
+  /** How gradually turns and moves start and stop, per kind of input. */
   inertia: CameraControlsInertia;
   /**
    * The KeyboardEvent.code that switches mode, or "" for none.
@@ -146,8 +146,8 @@ export interface CameraControlsSettings {
    */
   modeKey: string;
   /**
-   * Milliseconds between two presses that make the second drag slide, or 0 for
-   * never.
+   * The longest time between two presses that makes the second drag slide, in milliseconds, or 0
+   * for never.
    *
    * @default 300
    */
@@ -174,7 +174,9 @@ export interface CameraControlsSettings {
 
 /** The part of renderer.xr that the controls read. */
 export interface XrInput {
+  /** Whether an XR session is presenting. */
   isPresenting: boolean;
+  /** Returns the current XR session, or null if there is none. */
   getSession(): XRSession | null;
 }
 
@@ -239,6 +241,7 @@ interface Pointer {
  *   and down, right trigger and grip are fast and slow.
  */
 export class CameraControls {
+  /** The settings used where the page passes none. */
   static readonly DEFAULTS: CameraControlsSettings = {
     mode: "fly",
     moveSpeed: 1,
@@ -266,6 +269,7 @@ export class CameraControls {
     xrTurnSpeed: 4,
   };
 
+  /** The canvas that pointer input is read from. */
   readonly canvas: HTMLCanvasElement;
   /** The camera, or an object carrying it. */
   object: THREE.Object3D;
@@ -333,7 +337,7 @@ export class CameraControls {
    * Starts reading input from the canvas and the document.
    *
    * @param options.object The camera, or an object carrying it.
-   * @param [options.settings] The page's defaults over CameraControls.DEFAULTS.
+   * @param [options.settings] The page's settings, which override CameraControls.DEFAULTS.
    * @param [options.xr] renderer.xr, for moving the rig with XR controllers.
    * @param [options.rig=object.parent] What the XR sticks move. Its parent must
    *   be the scene.
@@ -398,6 +402,7 @@ export class CameraControls {
     window.addEventListener("blur", () => this.keys.clear(), { signal });
   }
 
+  /** Stops reading input and releases a captured pointer. */
   dispose() {
     this.abort.abort();
     if (document.pointerLockElement === this.canvas) {

@@ -25,7 +25,9 @@ const taken = () =>
  * in its pool, where addTree with the tree itself uploads every splat.
  */
 export class LodMemorySource implements LodSource {
+  /** The number of nodes in the tree. */
   readonly count: number;
+  /** The number of chunks. The last one may have fewer nodes. */
   readonly chunks: number;
   private readonly splats: ArrayData;
   private readonly nodes: Uint32Array;
@@ -75,6 +77,7 @@ export class LodMemorySource implements LodSource {
     ];
   }
 
+  /** Copies one chunk's splats and nodes out of the tree. */
   load(
     chunk: number,
     { signal }: Partial<LodLoadOptions> = {},
