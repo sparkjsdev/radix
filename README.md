@@ -14,9 +14,9 @@ Built by [World Labs](https://www.worldlabs.ai).
 - On WebGPU, sorts and draws entirely on the GPU.
 - Makes each splat in the projection shader, so it can come from a file, from arrays a GPU simulation writes, or from a formula.
 - In XR, projects and sorts the splats once for both eyes.
-- Draws with one of four projection methods (`ewa`, `3dgut`, `htgs`, `raygs`) or with one you define in TSL, from a changed color or shape to a G-buffer of your own ([docs/projection.md](docs/projection.md#writing-a-projection)).
-- Reads and writes [PLY](https://github.com/graphdeco-inria/gaussian-splatting) (also [compressed](https://blog.playcanvas.com/compressing-gaussian-splats/#compressed-ply-format)), [SPZ](https://github.com/nianticlabs/spz), [RAD](https://sparkjs.dev/docs/new-features-2.0/) and [RDX](docs/rdx.md).
-- Draws scenes too large to draw whole through an add-on, `@sparkjsdev/radix/addons/spark-lod`: level-of-detail trees built on a worker, streamed from RAD files into a GPU pool, and cut for each view under a splat budget ([docs/spark-lod.md](docs/spark-lod.md)). The package's command builds such files, in a project that has `@sparkjsdev/radix` installed: `npx spark-build-lod scene.ply`.
+- Draws with one of four projection methods (`ewa`, `3dgut`, `htgs`, `raygs`) or with one you define in TSL, from a changed color or shape to a G-buffer of your own ([projection docs](https://sparkjs.dev/radix/docs/ref/projection.html#writing-a-projection)).
+- Reads and writes [PLY](https://github.com/graphdeco-inria/gaussian-splatting) (also [compressed](https://blog.playcanvas.com/compressing-gaussian-splats/#compressed-ply-format)), [SPZ](https://github.com/nianticlabs/spz), [RAD](https://sparkjs.dev/docs/new-features-2.0/) and [RDX](https://sparkjs.dev/radix/docs/ref/rdx.html).
+- Draws scenes too large to draw whole through an add-on, `@sparkjsdev/radix/addons/spark-lod`: level-of-detail trees built on a worker, streamed from RAD files into a GPU pool, and cut for each view under a splat budget ([spark-lod docs](https://sparkjs.dev/radix/docs/ref/spark-lod.html)). The package's command builds such files, in a project that has `@sparkjsdev/radix` installed: `npx spark-build-lod scene.ply`.
 
 ## Getting Started
 
@@ -96,7 +96,7 @@ TypeScript apps need TypeScript 5.7 or newer. TypeScript 5.7 to 5.9 also need `@
 
 ### Without three.js
 
-`@sparkjsdev/radix` is the whole library, with `three` as a peer dependency. `@sparkjsdev/radix/core` is its CPU part alone, with the readers and writers for PLY, compressed PLY, SPZ, RAD and RDX ([docs/files.md](docs/files.md)). It needs neither three.js nor a browser, so it runs in workers and in Node, for example to convert a PLY file to SPZ:
+`@sparkjsdev/radix` is the whole library, with `three` as a peer dependency. `@sparkjsdev/radix/core` is its CPU part alone, with the readers and writers for PLY, compressed PLY, SPZ, RAD and RDX ([files docs](https://sparkjs.dev/radix/docs/ref/files.html)). It needs neither three.js nor a browser, so it runs in workers and in Node, for example to convert a PLY file to SPZ:
 
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
@@ -108,7 +108,7 @@ writeFileSync("scene.spz", await SplatFiles.encode(splats, "spz"));
 
 ## Docs and examples
 
-The docs are the Markdown pages in `docs/`, listed in [docs/overview.md](docs/overview.md).
+The docs are at [sparkjs.dev/radix/docs](https://sparkjs.dev/radix/docs/), built from the Markdown pages in `docs/`.
 
 To build and serve the docs and the examples from a checkout, use Node 26, the version in `.nvmrc` (`nvm use` switches to it):
 
