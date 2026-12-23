@@ -21,8 +21,10 @@ import {
 import { SPZ_MAGIC, SpzFile } from "./spz.js";
 import { fileName } from "./url.js";
 
+const FORMATS = ["ply", "compressed-ply", "spz", "rad", "rdx"] as const;
+
 /** The splat file formats that Radix reads and writes. */
-export type SplatFormat = "ply" | "compressed-ply" | "spz" | "rad" | "rdx";
+export type SplatFormat = (typeof FORMATS)[number];
 
 /**
  * fetch options for a splat file's URL. The load's own signal aborts it.
@@ -120,6 +122,12 @@ export interface SplatWriteOptions {
   shPalette?: ShPalette;
 }
 
+// A server can answer a missing file with an HTML page and status 200
+const isHtml = (bytes: Uint8Array) =>
+  /^\s*<(!doctype html|html)/i.test(
+    new TextDecoder().decode(bytes.slice(0, 256)),
+  );
+
 /** Reads and writes every splat format on the current thread. */
 export class SplatFiles {
   /**
@@ -146,6 +154,10 @@ export class SplatFiles {
     if (bytes[0] === 0x70 && bytes[1] === 0x6c && bytes[2] === 0x79) {
       return "ply";
     }
+    const file = name ? `: ${fileName(name)}` : "";
+    if (isHtml(bytes)) {
+      throw new Error(`Not a splat file but an HTML page${file}`);
+    }
     const extension = name
       .toLowerCase()
       .replace(/[?#].*$/, "")
@@ -158,7 +170,9 @@ export class SplatFiles {
     ) {
       return "spz";
     }
-    throw new Error(`Unknown splat file format${name ? `: ${name}` : ""}`);
+    throw new Error(
+      `Unknown splat file format${file} (expected ${FORMATS.join(", ")})`,
+    );
   }
 
   /**

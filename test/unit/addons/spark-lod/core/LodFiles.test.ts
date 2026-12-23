@@ -15,6 +15,19 @@ const wordsOf = (nodes: {
   bundles: { lodNodes: { channels: { node: { data: Uint32Array } } } };
 }) => nodes.bundles.lodNodes.channels.node.data;
 
+test("LodFiles.fetch shows only the file name of a URL given as the name", async () => {
+  const url = "https://cdn.example/token=SECRET/tree.rad?sig=SECRET";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  try {
+    await expect(LodFiles.fetch(url, { name: url })).rejects.toThrow(
+      /^Failed to load tree\.rad: 404$/,
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("LodFiles.decode: splats without a lodTree bundle and their nodes, from RAD and RDX, other bundles kept", async () => {
   const count = 2500;
   const source = treeSource(count);
