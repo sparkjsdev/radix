@@ -65,7 +65,7 @@ export interface SplatViewOptions {
   sortDepthBias?: number;
   /**
    * How far the camera may move or turn before the view re-sorts on the CPU, or false to sort only
-   * on requestSort or sort.
+   * on requestSort or sort. It overrides the renderer's.
    */
   autoSort?: AutoSort | false;
 }
@@ -103,7 +103,7 @@ export class SplatView {
   sortDepthBias?: number;
   /**
    * How far the camera may move or turn before the view re-sorts on the CPU, or false to sort only
-   * on requestSort or sort.
+   * on requestSort or sort. It overrides the renderer's.
    */
   autoSort?: AutoSort | false;
 

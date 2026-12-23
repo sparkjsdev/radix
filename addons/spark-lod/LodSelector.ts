@@ -749,6 +749,8 @@ export class LodSelector {
    * @param tree.splats A table, whose splat and SH bundles the selector
    *   uploads and frees; the app's own arrays; or nothing, for a tree whose
    *   instances all have a make.
+   * @param tree.shPalette The palette of a tree with clustered SH: a table, which
+   *   the selector uploads and frees with the splats' table, or the app's own arrays.
    */
   addTree(tree: {
     splats?: ArrayData | GpuArrays;

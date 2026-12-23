@@ -248,7 +248,9 @@ export interface RadWriteOptions {
    * chunk, and its lodOpacity is taken as given.
    */
   meta?: {
+    /** Fields for the file header's JSON. */
     header?: Record<string, unknown>;
+    /** Fields for the JSON of every chunk. */
     chunk?: Record<string, unknown>;
   };
   /**

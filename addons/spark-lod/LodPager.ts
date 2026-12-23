@@ -139,6 +139,8 @@ export interface LodPagerOptions {
    * in a row, and logs an error for each tree with a chunk that failed for
    * good.
    *
+   * @param load.source The source of the tree the chunk belongs to.
+   * @param load.chunk The chunk's index in its tree, from 0, the root's chunk.
    * @param load.failures The chunk's failed loads in a row, this one included.
    * @param load.final Whether the load failed for good, so the chunk is not
    *   tried again. Otherwise it is, after a wait.
