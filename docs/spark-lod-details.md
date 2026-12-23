@@ -516,7 +516,7 @@ const file = await LodRad.write(built.splats);
 
 - The input's splats are the tree's leaves. Splats with no size, with no opacity (one that the ext encoding rounds to 0 included), or with a center or a scale that is not finite are left out, and bundles other than the splats and SH are not kept. A splat whose rotation is zero or not finite is kept, unrotated, where Spark's tool drops it. Readers keep every splat of a file: leaving splats out is the builder's.
 - A merged node has the mean center, color and SH of its children, weighted by area times opacity, the covariance of their mixture as scales and a rotation, and an opacity above 1 where they overlap. With `pbr: true` it also has their mean normal, roughness and metalness.
-- Every node's children are consecutive rows after it, and the rows are laid out as Spark's `chunk_tree` does: a batch of waiting nodes refines its largest first until a chunk of 65,536 is full, and what still waits goes on in batches by place. A chunk therefore holds the nodes of one region at one range of sizes, which is what makes a tree page well.
+- Every node's children are consecutive rows after it, and the rows are laid out after Spark's `chunk_tree`: a batch of waiting nodes refines its largest first, by the size that a cut compares where Spark takes the longest side, until a chunk of 65,536 is full, and what still waits goes on in batches by place. A chunk therefore holds the nodes of one region at one range of sizes, which is what makes a tree page well.
 
 | Option (`LodBuildOptions`) | Default | What it does |
 |---|---|---|

@@ -539,6 +539,42 @@ test("a built tree is laid out in chunks of nearby nodes, and LodRad writes and 
   );
 });
 
+test("a chunk is filled in the order that a cut refines: the largest node by the cut's size first", () => {
+  const input = cloud(20000, 21, false);
+  // Every other splat long and thin, so the longest side orders them otherwise
+  const splat = Splats.makeExtSplat();
+  const decode = Splats.decoder(ext(input));
+  const encode = Splats.encoder(ext(input));
+  for (let i = 0; i < input.count; i += 2) {
+    decode(i, splat);
+    splat.scales.x *= 8;
+    splat.scales.y /= 8;
+    encode(i, splat);
+  }
+  for (const method of ["quick", "quality"] as const) {
+    const { lodNodes } = LodBuilder.build(input, { method });
+    expect(lodNodes.count, method).toBeLessThan(65536);
+    const refined: { row: number; childStart: number; size: number }[] = [];
+    for (let i = 0; i < lodNodes.count; i += 1) {
+      if (LodNodes.childCount(lodNodes, i) > 0) {
+        refined.push({
+          row: i,
+          childStart: LodNodes.childStart(lodNodes, i),
+          size: LodNodes.nodeSize(lodNodes, i),
+        });
+      }
+    }
+    refined.sort((x, y) => x.childStart - y.childStart);
+    // A node that waited while the one before it was refined is no larger
+    const early = refined.filter(
+      ({ row, size }, k) =>
+        k > 0 && row < refined[k - 1].childStart && size > refined[k - 1].size,
+    );
+    expect(refined.length, method).toBeGreaterThan(1000);
+    expect(early, method).toEqual([]);
+  }
+});
+
 test("LodBuilder.build with method quality: the same leaves under parents that outweigh what they stand for", () => {
   const input = cloud(20000, 4, false);
   const { splats, lodNodes } = LodBuilder.build(input, { method: "quality" });

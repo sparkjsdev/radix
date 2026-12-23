@@ -19,7 +19,7 @@ import {
   scaledAxes,
   scalesOf,
 } from "./buildNodes.js";
-import { LodNodes, type LodNodesData } from "./LodNodes.js";
+import { LodNodes, cutSize, type LodNodesData } from "./LodNodes.js";
 import { quality } from "./lodQuality.js";
 import { LodTree } from "./LodTree.js";
 
@@ -332,16 +332,23 @@ class SizeHeap {
 
 // The order of the nodes in the tree's table, after Spark's chunk_tree_size:
 // the root first and every node's children together, after their parent. A
-// batch of waiting nodes refines its largest first until a chunk is full,
-// and what still waits is split in space into the next batches, so a chunk
-// holds the nodes of one region at one range of sizes.
+// batch of waiting nodes refines its largest first, by the size that a cut
+// compares, until a chunk is full, and what still waits is split in space into
+// the next batches, so a chunk holds the nodes of one region at one range of
+// sizes.
 function layout(
   nodes: BuildNodes,
   root: number,
   tree: ReturnType<typeof childrenOf>,
 ) {
-  const { count, sizes, centers, b } = nodes;
+  const { count, centers, a, b } = nodes;
   const { counts, starts, children } = tree;
+  const sizes = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const { x, y, z } = scalesOf(b, i, scales);
+    const opacity = Encoding.decodeLodOpacity(a[i * 4 + 3] >>> 24);
+    sizes[i] = cutSize(x, y, z, opacity);
+  }
   // order[new] is the old index, and first[old] the new index of its first child
   const order = new Uint32Array(count);
   const first = new Uint32Array(count);

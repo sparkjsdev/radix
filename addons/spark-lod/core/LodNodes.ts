@@ -21,6 +21,9 @@ export type LodNodesData = ArrayData<{ lodNodes: typeof LOD_NODES }>;
 const expansion = (opacity: number) =>
   opacity <= 1 ? 1 : 1 + 0.7 * (Math.min(opacity * 4 - 3, 5) - 1);
 
+export const cutSize = (x: number, y: number, z: number, opacity: number) =>
+  2 * expansion(opacity) * ((x + y + z) / 3);
+
 // exp of every half float, so a size decodes with one load
 let expHalfTable: Float32Array | undefined;
 const expHalf = () => {
@@ -97,8 +100,8 @@ export class LodNodes {
       floats[o] = s.center.x;
       floats[o + 1] = s.center.y;
       floats[o + 2] = s.center.z;
-      const size =
-        2 * expansion(s.opacity) * ((s.scales.x + s.scales.y + s.scales.z) / 3);
+      const { x, y, z } = s.scales;
+      const size = cutSize(x, y, z, s.opacity);
       // A zero size is the half of -Infinity
       words[o + 3] =
         (childCount | (Encoding.encodeHalf(Math.log(size)) << 16)) >>> 0;
@@ -138,10 +141,12 @@ export class LodNodes {
       floats[o] = center[i * 3];
       floats[o + 1] = center[i * 3 + 1];
       floats[o + 2] = center[i * 3 + 2];
-      const size =
-        2 *
-        expansion(opacity[i]) *
-        ((scales[i * 3] + scales[i * 3 + 1] + scales[i * 3 + 2]) / 3);
+      const size = cutSize(
+        scales[i * 3],
+        scales[i * 3 + 1],
+        scales[i * 3 + 2],
+        opacity[i],
+      );
       words[o + 3] =
         (childCount[i] | (Encoding.encodeHalf(Math.log(size)) << 16)) >>> 0;
       words[o + 4] = childStart[i];
