@@ -8,7 +8,7 @@
 //   --reporter=list,html  also an HTML report, with the canvas each test attaches (npx playwright show-report)
 //   RADIX_BASE=<url>      the server (default one of its own)
 //   RADIX_SITE=1          the static site, served by npm run preview (RADIX_BASE defaults to http://localhost:8002)
-//   RADIX_PORT=<port>     its own server's port on 127.0.0.1 (default 8010)
+//   RADIX_PORT=<port>     its own server's port on 127.0.0.1 (default a free one)
 //   RADIX_SINGLE=1        the single-file builds (npm run build:single-file) instead, without Spark ports
 //   RADIX_LCC=<url>       the LCC pages' samples folder, LCC2 ones from its lcc2/ sibling (default the hosted one)
 //   RADIX_SPZ=<url>       the SPZ page's samples folder (default the hosted one)

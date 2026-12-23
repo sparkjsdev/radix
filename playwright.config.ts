@@ -1,11 +1,10 @@
 import { defineConfig } from "@playwright/test";
 import { chromeOptions } from "./scripts/chrome-options.ts";
 
-const port = process.env.RADIX_PORT ?? "8010";
 const site = Boolean(process.env.RADIX_SITE);
 const external =
   process.env.RADIX_BASE ?? (site ? "http://localhost:8002" : undefined);
-const base = external ?? `http://127.0.0.1:${port}`;
+const base = external ?? `http://127.0.0.1:${process.env.SERVER_PORT}`;
 const chrome = {
   viewport: { width: 960, height: 600 },
   launchOptions: {
@@ -27,8 +26,8 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: `npx http-server . -a 127.0.0.1 -p ${port} --cors -c-1`,
-        url: `${base}/build/examples/index.html`,
+        command: `npx http-server . -a 127.0.0.1 -p ${process.env.RADIX_PORT ?? 0} --cors -c-1`,
+        wait: { stdout: /http:\/\/127\.0\.0\.1:.*?(?<server_port>\d{4,})/ },
         reuseExistingServer: false,
       },
 });
