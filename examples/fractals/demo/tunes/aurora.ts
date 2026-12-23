@@ -4,7 +4,7 @@
 // shakers swing. Wind under the intro, a breakdown of bells at half speed
 // for the 4D Buddhabrot, the hook an octave up in the last chorus, and a
 // long D major chord under the title.
-import { tempo } from "../../../film/timeline.js";
+import { tempo } from "../film/timeline.js";
 import type { AirScore } from "../airScore.js";
 import type { Tune } from "../tune.js";
 

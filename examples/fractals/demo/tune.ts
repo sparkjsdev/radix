@@ -3,7 +3,7 @@
 // camera move around the preset's view, sometimes a palette per beat), the
 // lines are the type over it, and `compose` writes the music onto an
 // AirScore, whose marks the picture follows (video.ts).
-import type { ScoreMix } from "../../film/score.js";
+import type { ScoreMix } from "./film/score.js";
 import type { AirScore } from "./airScore.js";
 
 export interface Move {

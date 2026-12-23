@@ -26,8 +26,8 @@
 // (`window.film`: ready, duration, seek, audio, shots): every fractal
 // baked up front, 900k samples unless ?splats= says otherwise.
 import type { WebGPURenderer } from "three/webgpu";
-import { GpuScore } from "../../film/gpuAudio.js";
-import { buildScore, toWav, type ScoreData } from "../../film/score.js";
+import { GpuScore } from "./film/gpuAudio.js";
+import { buildScore, toWav, type ScoreData } from "./film/score.js";
 import {
   Budget,
   tableBytes,
