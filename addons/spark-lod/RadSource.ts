@@ -123,7 +123,7 @@ export class RadSource implements LodSource {
   // Chunks whose last decode failed: a second failure is the file's
   private readonly undecoded = new Set<number>();
 
-  /** @internal Made by RadSource.open */
+  /** Use RadSource.open, which reads the header and checks the file. */
   constructor(
     fetcher: RadFetcher,
     header: RadHeader,

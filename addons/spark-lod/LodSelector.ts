@@ -490,7 +490,7 @@ export class LodTreeHandle {
   private readonly owned: GpuArrays[];
   private gone = false;
 
-  /** @internal Made by LodSelector.addTree */
+  /** Use LodSelector.addTree, which also adds the tree to the selector. */
   constructor(
     selector: LodSelector,
     init: {
