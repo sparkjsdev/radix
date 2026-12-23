@@ -10,7 +10,14 @@ import { TextureLayout } from "./layout.js";
 // Distributive, so a typed ArrayData fits where ArrayData is expected
 /** A typed-array column of capacity * components scalars. */
 export type ArrayChannel<F extends ArrayFormat = ArrayFormat> =
-  F extends ArrayFormat ? { format: F; data: ArrayOf<F> } : never;
+  F extends ArrayFormat
+    ? {
+        /** The format of one element. */
+        format: F;
+        /** The components of every row, one row after another. */
+        data: ArrayOf<F>;
+      }
+    : never;
 
 /** A bundle of an ArrayData. */
 export interface ArrayBundle<D extends BundleDef = BundleDef> {
@@ -39,8 +46,11 @@ export interface TransferableArrayData {
   bundles: Record<
     string,
     {
+      /** The bundle's definition. */
       def: BundleDef;
+      /** The bundle's metadata. */
       meta: Record<string, unknown>;
+      /** The channels' arrays, by channel name. */
       channels: Record<string, TypedArray>;
     }
   >;

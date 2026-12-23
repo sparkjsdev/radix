@@ -179,8 +179,8 @@ export interface LodPageStats {
    */
   retiring: number;
   /**
-   * Retiring chunks that live objects have read for longer than overdueAfterMs, 2 seconds by
-   * default. Their slots stay taken until those objects are released.
+   * Retiring chunks that live objects have read for longer than 2 seconds. Their slots stay taken
+   * until those objects are released.
    */
   overdue: number;
   /** Decoded chunks waiting for a free slot. */
