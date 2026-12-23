@@ -134,7 +134,11 @@ export class SplatView {
     this.key = key;
   }
 
-  /** What this view draws instead of the renderer's collection. */
+  /**
+   * What this view draws instead of the renderer's collection. With the CPU sort
+   * the earlier one is drawn until an order of this one is applied. An empty
+   * one is shown at once.
+   */
   get collection(): SplatCollection | undefined {
     return this._collection;
   }
@@ -150,7 +154,10 @@ export class SplatView {
     return this._order;
   }
 
-  /** Sorts again at the next render, for changes autoSort can't see. */
+  /**
+   * Sorts again at the next render, for changes autoSort can't see. It calls
+   * onInvalidate, so on-demand rendering never stops if every frame calls it.
+   */
   requestSort() {
     this.wantSort();
     if (!this.autoSorting) {
@@ -160,7 +167,8 @@ export class SplatView {
 
   /**
    * Sorts the view's collection from a camera, on a worker. In gpu mode it needs
-   * the renderer's sortWorker.
+   * the renderer's sortWorker. It reads each object's matrixWorld as it is, so
+   * update world matrices first.
    */
   async sort(camera: THREE.Camera): Promise<SplatOrder> {
     this.checkDisposed();
@@ -263,7 +271,10 @@ export class SplatView {
     return true;
   }
 
-  /** Frees the view and takes it off its renderer. */
+  /**
+   * Frees the view and takes it off its renderer, which releases the objects only
+   * it held.
+   */
   dispose() {
     if (this.disposed) {
       return;

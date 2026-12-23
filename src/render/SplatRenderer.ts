@@ -157,6 +157,8 @@ let sharedSortPool: WorkerPool | undefined;
  *
  * - sortMode "gpu" sorts every render on WebGPU.
  * - sortMode "cpu" draws each view's order, sorted on a worker a few frames late.
+ *   A view draws nothing until its first order is applied, so a single render
+ *   awaits the view's sort and applies it first.
  */
 export class SplatRenderer extends THREE.Mesh<
   THREE.InstancedBufferGeometry,
@@ -364,7 +366,11 @@ export class SplatRenderer extends THREE.Mesh<
     this._method = method;
   }
 
-  /** What every viewpoint draws unless its view sets its own. */
+  /**
+   * What every viewpoint draws unless its view sets its own. With the CPU sort
+   * the earlier one is drawn until an order of this one is applied. An empty
+   * one is shown at once.
+   */
   get collection(): SplatCollection {
     return this._collection;
   }
@@ -400,7 +406,8 @@ export class SplatRenderer extends THREE.Mesh<
   }
 
   /**
-   * Returns the view of a key, made on first use.
+   * Returns the view of a key, made on first use. The renderer keeps it, and the
+   * objects its order draws, until the view is disposed.
    *
    * @param key A camera, or any value.
    */
@@ -423,7 +430,10 @@ export class SplatRenderer extends THREE.Mesh<
     return view;
   }
 
-  /** Sorts every view again at its next render, and calls onInvalidate. */
+  /**
+   * Sorts every view again at its next render, and calls onInvalidate, so
+   * on-demand rendering never stops if every frame calls it.
+   */
   requestSort() {
     this._views.forEach((view) => view.wantSort());
     this.onInvalidate?.();

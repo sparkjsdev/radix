@@ -29,7 +29,9 @@ export interface SplatObject<Data = unknown> {
   projectionData?: unknown;
   /**
    * Called once no renderer uses this object any more, to free or pool what it
-   * owns. Where data is shared, share one object, so this runs once.
+   * owns. With the CPU sort that is a few frames after its collection is
+   * replaced. A released object is not drawn again: make a new one. Data that
+   * several objects read is freed by the app after the last of them.
    */
   release?: () => void;
 }
