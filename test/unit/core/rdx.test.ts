@@ -235,7 +235,7 @@ test("errors show a URL's file name only", async () => {
         SplatFiles.fetch(
           "https://cdn.example/token=SECRET/scene.bin?sig=SECRET#a",
         ),
-      "Unknown splat file format: scene.bin",
+      "Unknown splat file format: scene.bin (expected ply, compressed-ply, spz, rad, rdx)",
     ],
     [
       () =>

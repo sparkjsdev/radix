@@ -58,6 +58,16 @@ test("format detection and encodeSplats / decodeSplats", async () => {
   ).toBe("spz");
 });
 
+test("an HTML page in place of a file has an error of its own, whatever its extension", () => {
+  for (const page of ["<!DOCTYPE html><html>", "\ufeff\n<html lang='en'>"]) {
+    for (const name of ["scene.ply", "scene.spz"]) {
+      expect(() =>
+        SplatFiles.detectFormat(new TextEncoder().encode(page), name),
+      ).toThrow(`Not a splat file but an HTML page: ${name}`);
+    }
+  }
+});
+
 // Covariances of two loads of the same splats agree to a given share of the trace
 function closeCovs(a: ArrayData, b: ArrayData, relative: number) {
   const [fa, fb] = [Splats.get(a).bundle, Splats.get(b).bundle];

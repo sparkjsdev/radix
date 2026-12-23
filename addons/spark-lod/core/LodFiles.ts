@@ -190,7 +190,7 @@ export class LodFiles {
       ...target
     }: SplatLoadOptions<L> & { init?: RequestInit; tree?: LodTreeNeed } = {},
   ): Promise<LodSplatsOrPlain<L>> {
-    const file = name ?? fileName(url);
+    const file = fileName(name ?? url);
     const response = await fetch(url, init);
     if (!response.ok) {
       throw new Error(`Failed to load ${file}: ${response.status}`);
