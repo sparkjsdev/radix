@@ -137,7 +137,7 @@ async function prepare({
   });
 
   const arrays = GpuArrays.fromData(renderer, splats, {
-    bundles: [found.name],
+    bundles: ["extSplats"],
   });
   const collection = new SplatCollection([
     {
@@ -173,9 +173,8 @@ async function score({ url, budgets }: QualityConfig): Promise<QualityResult> {
     sh: false,
     worker: false,
   });
-  const found = Splats.get(splats);
   const arrays = GpuArrays.fromData(renderer, splats, {
-    bundles: [found.name],
+    bundles: ["extSplats"],
   });
   const generator = SplatGenerator.forArrays(arrays, { remap: "indices" });
   const words = lodNodes.bundles.lodNodes.channels.node.data;

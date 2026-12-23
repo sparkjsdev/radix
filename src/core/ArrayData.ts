@@ -215,7 +215,7 @@ export class ArrayData<S extends Schema = Schema> {
       dstStart = 0,
       count = src.count - srcStart,
     }: {
-      bundles?: string[];
+      bundles?: (keyof S & string)[];
       srcStart?: number;
       dstStart?: number;
       count?: number;

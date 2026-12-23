@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import type { ShDegree } from "../core/sh.js";
 import { Splats, type BundleLike } from "../core/splats.js";
 import type { GpuArrays } from "../gpu/GpuArrays.js";
 import {
@@ -119,7 +120,7 @@ export class SplatCollection {
       shPalette,
       ...object
     }: Partial<Omit<SplatObject, "generator" | "data">> & {
-      sh?: number | false;
+      sh?: ShDegree | 0 | false;
       shPalette?: GpuArrays;
     } = {},
   ): SplatObject<StoredSplats> {

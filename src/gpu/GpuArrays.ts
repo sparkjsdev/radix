@@ -172,7 +172,7 @@ export class GpuArrays<
       bundles,
       storage,
     }: {
-      bundles?: string[];
+      bundles?: (keyof S & string)[];
       storage?: Storage;
     } = {},
   ): GpuArrays<S, Storage> {
@@ -213,7 +213,7 @@ export class GpuArrays<
       dstStart = 0,
       count,
     }: {
-      bundles?: string[];
+      bundles?: (keyof S & string)[];
       srcStart?: number;
       dstStart?: number;
       count?: number;
@@ -300,7 +300,7 @@ export class GpuArrays<
     count = this.count - start,
     into,
   }: {
-    bundles?: string[];
+    bundles?: (keyof S & string)[];
     start?: number;
     count?: number;
     into?: ArrayData;
@@ -366,7 +366,7 @@ export class GpuArrays<
       dstStart = 0,
       count,
     }: {
-      bundles?: string[];
+      bundles?: (keyof S & string)[];
       srcStart?: number;
       dstStart?: number;
       count?: number;

@@ -82,7 +82,9 @@ export interface CreateRendererOptions {
    */
   hdr?: boolean | "auto";
   /** WebGPU limits added to or replacing the baselines. */
-  limits?: Record<string, LimitRequest>;
+  limits?: Partial<
+    Record<Exclude<keyof GPUSupportedLimits, "__brand">, LimitRequest>
+  >;
   /**
    * Whether to use a logarithmic depth buffer.
    *
