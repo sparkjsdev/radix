@@ -31,6 +31,10 @@ Nothing yet.
 - **Storage arrays accept only compute writers.** `GpuArrays` made with
   `storage: true` refuse a `GpuArrayWriter`: use a `WgpuArrayWriter`. Their
   storage channels are now three's `StorageArrayTexture`.
+- **A splat draw's `fragmentNode` is an output struct.** It was a color, so a
+  material change that wraps it as one no longer compiles. To change the color,
+  define a projection with `SplatProjection.define` that extends the method in
+  use and has its own fragment `color`, and set it as `splatRenderer.method`.
 
 ### Added
 
