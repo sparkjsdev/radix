@@ -4,7 +4,7 @@
 // beat and snaps on two and four; a choir and a glass hook in the drops;
 // a breakdown for the tree in blossom; the last chord moves to G major
 // under the title.
-import { tempo } from "../../../film/timeline.js";
+import { tempo } from "../film/timeline.js";
 import type { AirScore } from "../airScore.js";
 import type { Tune } from "../tune.js";
 

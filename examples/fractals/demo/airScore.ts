@@ -4,7 +4,7 @@
 // kit. Every instrument the picture follows leaves a mark (kicks, melodic
 // hits, chord changes, impacts, risers), so the film's bloom, sparkle,
 // colors and flashes move with the music it hears (video.ts).
-import { Score, env, midi } from "../../film/score.js";
+import { Score, env, midi } from "./film/score.js";
 
 export type MarkKind = "kick" | "hit" | "chord" | "impact" | "rise";
 

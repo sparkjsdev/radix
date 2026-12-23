@@ -5,7 +5,7 @@
 // syncopated hook; glass pings in the delay. A breakdown of choir and slow
 // chops for the Buddhabrot and its inverse, and a second groove with a
 // glass arp over it.
-import { tempo } from "../../../film/timeline.js";
+import { tempo } from "../film/timeline.js";
 import type { AirScore } from "../airScore.js";
 import type { Tune } from "../tune.js";
 

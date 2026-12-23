@@ -7,9 +7,9 @@
 // `failed` if it isn't there (the demo then synthesizes or plays silent).
 // Both pause by suspending their audio context, which stops the clock.
 import type { WebGPURenderer } from "three/webgpu";
-import { ScoreStream, heardTime } from "../../film/audioStream.js";
-import { GpuScore } from "../../film/gpuAudio.js";
-import type { ScoreData } from "../../film/score.js";
+import { ScoreStream, heardTime } from "./film/audioStream.js";
+import { GpuScore } from "./film/gpuAudio.js";
+import type { ScoreData } from "./film/score.js";
 
 // The hosted files: a dated GCS folder
 export const AUDIO_ROOT =

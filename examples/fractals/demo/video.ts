@@ -18,14 +18,8 @@ import {
   SplatRenderer,
   TSL,
 } from "@sparkjsdev/radix";
-import { Captions } from "../../film/text.js";
-import {
-  clamp01,
-  easeInOut,
-  lerp,
-  smooth,
-  tempo,
-} from "../../film/timeline.js";
+import { Captions } from "./film/text.js";
+import { clamp01, easeInOut, lerp, smooth, tempo } from "./film/timeline.js";
 import {
   TRANSITIONS,
   makeMorphUniforms,
