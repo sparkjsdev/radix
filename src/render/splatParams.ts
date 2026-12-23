@@ -25,7 +25,7 @@ export interface SplatViewParams {
   falloff: number;
 }
 
-/** Params per object, over the view's and the renderer's. */
+/** Params per object. An object's own override the view's, which override the renderer's. */
 export interface SplatObjectParams {
   /**
    * Whether LoD opacities above 1 grow the splat instead of its opacity.
@@ -64,7 +64,8 @@ export interface SplatObjectParams {
    */
   maxPixelRadius: number;
   /**
-   * The opacity times area in pixels below which ewa culls a splat.
+   * The least a splat must add to the image to be drawn, as opacity times area in pixels. Only ewa
+   * uses it, and 0 keeps every splat.
    *
    * @default 0
    */

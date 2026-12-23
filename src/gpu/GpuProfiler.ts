@@ -7,11 +7,11 @@ import {
 
 /** The times GpuProfiler.collect averages per frame. */
 export interface GpuProfile {
-  /** Milliseconds per frame of each phase. */
+  /** GPU milliseconds per frame, by phase name. */
   gpu: Record<string, number>;
-  /** Milliseconds per frame of each phase. */
+  /** CPU milliseconds per frame, by phase name. */
   cpu: Record<string, number>;
-  /** The resolved frames the GPU times average over. */
+  /** The number of frames the GPU times average over. */
   frames: number;
 }
 

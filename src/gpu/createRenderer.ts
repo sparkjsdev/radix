@@ -29,7 +29,17 @@ export interface CreateRendererOptions {
    * @default "auto"
    */
   backend?: GpuBackend | "auto";
+  /**
+   * The canvas to draw to.
+   *
+   * @default a new canvas, available as renderer.domElement
+   */
   canvas?: HTMLCanvasElement;
+  /**
+   * Whether to use 4x multisample anti-aliasing (MSAA), which smooths the edges of meshes.
+   *
+   * @default false
+   */
   antialias?: boolean;
   /**
    * Whether to enable renderer.xr before init, so the WebGPU adapter is
@@ -243,12 +253,15 @@ function checkWebGL2(gl: WebGL2RenderingContext) {
 
 /** What a renderer's device supports. */
 export interface GpuCaps {
+  /** The backend in use: WebGPU, or three's WebGL2 backend. */
   backend: GpuBackend;
   /** Whether compute shaders and storage resources are available, on WebGPU only. */
   compute: boolean;
   /** The largest texture width or height, in texels. */
   maxTextureSize: number;
+  /** The most layers of an array texture. */
   maxTextureLayers: number;
+  /** The most color textures one render pass can draw to. */
   maxColorAttachments: number;
   /**
    * The most sampled textures per shader stage, on WebGL2 the lower of the
@@ -259,13 +272,21 @@ export interface GpuCaps {
   maxStorageTexturesPerStage: number;
   /** The most storage buffers per shader stage, 0 on WebGL2. */
   maxStorageBuffersPerStage: number;
-  /** Workgroup storage in bytes, 0 on WebGL2. */
+  /** The most workgroup memory a compute shader can use, in bytes, 0 on WebGL2. */
   maxWorkgroupStorage: number;
+  /** Whether draws to 32-bit float textures can blend. */
   float32Blendable: boolean;
+  /** Whether 32-bit float textures support linear filtering. */
   float32Filterable: boolean;
-  /** The subgroups feature, with the subgroup_id WGSL language feature the subgroup scans need. */
+  /**
+   * Whether shaders can use subgroups, which takes the subgroups feature and the subgroup_id WGSL
+   * language feature.
+   */
   subgroups: boolean;
-  /** Both XR eyes in one draw, with OVR_multiview2 on WebGL2 or the WebGPU feature. */
+  /**
+   * How one draw can cover both XR eyes: "ovr" with OVR_multiview2 on WebGL2, "webgpu" with the
+   * WebGPU feature, or false.
+   */
   multiview: "ovr" | "webgpu" | false;
   /** Whether the canvas shows values above 1 brighter than white. */
   hdr: boolean;

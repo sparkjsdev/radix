@@ -1,19 +1,24 @@
 /** A rectangle of texels in one layer. */
 export interface TexelSpan {
+  /** The first texel's column. */
   x: number;
+  /** The first texel's row in the layer. */
   y: number;
+  /** The layer's index. */
   layer: number;
   /** The width, in texels. */
   width: number;
   /** The height, in rows. */
   rows: number;
-  /** Texels from the start of the range. */
+  /** Texels of the range before this rectangle. */
   offset: number;
 }
 
 /** A rectangle of texels copied between two layouts. */
 export interface CopySpan {
+  /** The first texel's position in the source. */
   src: { x: number; y: number; layer: number };
+  /** The first texel's position in the target. */
   dst: { x: number; y: number; layer: number };
   /** The width, in texels. */
   width: number;
@@ -32,14 +37,14 @@ export class TextureLayout {
   static readonly WIDTH = 1024;
   /** The most elements per texel. */
   static readonly MAX_PACKING = 4;
-  /** Elements that fill whole rows at every packing. */
+  /** The fewest elements that fill whole rows at every packing. */
   static readonly ROW_ELEMENTS =
     TextureLayout.WIDTH * TextureLayout.MAX_PACKING;
   // Every WebGL2 device's MAX_TEXTURE_SIZE allows this
   /** The largest height, in rows. */
   static readonly MAX_HEIGHT = 4096;
   /**
-   * Every WebGL2 device allows this many. createRenderer raises WebGPU's
+   * The most layers. Every WebGL2 device supports this many, and createRenderer raises WebGPU's
    * default of 256.
    */
   static readonly MAX_LAYERS = 512;
@@ -48,11 +53,13 @@ export class TextureLayout {
   readonly width: number;
   /** Rows per layer. */
   readonly height: number;
+  /** The number of layers, from 2 to MAX_LAYERS. */
   readonly layers: number;
   /** The base-2 log of width. */
   readonly xBits: number;
   /** The base-2 log of height. */
   readonly yBits: number;
+  /** Texels in all layers, including unused ones at the end. */
   readonly texels: number;
 
   private constructor(height: number, layers: number) {

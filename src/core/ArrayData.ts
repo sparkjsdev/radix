@@ -14,8 +14,11 @@ export type ArrayChannel<F extends ArrayFormat = ArrayFormat> =
 
 /** A bundle of an ArrayData. */
 export interface ArrayBundle<D extends BundleDef = BundleDef> {
+  /** The bundle's definition. */
   def: D;
+  /** The channels by name, each with its format and array. */
   channels: { [K in keyof D["channels"]]: ArrayChannel<D["channels"][K]> };
+  /** The bundle's metadata, which RDX files save. */
   meta: Record<string, unknown>;
 }
 
@@ -26,9 +29,13 @@ export type ArrayBundles<S extends Schema> = {
 
 /** An ArrayData as a plain object, for postMessage. */
 export interface TransferableArrayData {
+  /** The number of valid rows. */
   count: number;
+  /** The number of allocated rows. */
   capacity: number;
+  /** The table's metadata. */
   meta: Record<string, unknown>;
+  /** The bundles by name, each with its definition, metadata and arrays. */
   bundles: Record<
     string,
     {
@@ -52,6 +59,7 @@ export class ArrayData<S extends Schema = Schema> {
   count: number;
   /** The number of allocated rows. */
   capacity: number;
+  /** The bundles by name. Add and remove them with addBundle and removeBundle. */
   bundles: ArrayBundles<S>;
   /** The table's own metadata, which RDX files save. */
   meta: Record<string, unknown>;

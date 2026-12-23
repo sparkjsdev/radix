@@ -20,7 +20,7 @@ import type { ModifierSpace } from "./splatTransform.tsl.js";
 export interface SplatOrder {
   /** The collection it was sorted for. */
   readonly collection: SplatCollection;
-  /** Counts the view's sorts, in the order they started. */
+  /** The sort's number in its view, from 1, in the order the sorts started. */
   readonly version: number;
   /** Splat indices back to front. */
   readonly ordering: Uint32Array<ArrayBuffer>;
@@ -47,20 +47,26 @@ export interface AutoSort {
 export interface SplatViewOptions {
   /** What the view draws instead of the renderer's collection. */
   collection?: SplatCollection;
+  /** View params overriding the renderer's, merged into the view's own. */
   params?: Partial<SplatViewParams>;
+  /** Object params overriding the renderer's, merged into the view's own. */
   objectParams?: Partial<SplatObjectParams>;
-  /** A modifier over the renderer's, or null for none. */
+  /** A modifier overriding the renderer's, or null for none. */
   modifier?: SplatModifier | null;
-  /** A covariance modifier over the renderer's, or null for none. */
+  /** A covariance modifier overriding the renderer's, or null for none. */
   covModifier?: CovSplatModifier | null;
+  /** The space the modifiers run in, overriding the renderer's. */
   modifierSpace?: ModifierSpace;
-  /** The sort key width, in bits. */
+  /** The sort key width in bits, overriding the renderer's. */
   sortBits?: SortKeyBits;
-  /** Whether splats sort by their distance from the head, or by depth. */
+  /** Whether splats sort by distance from the head or by depth, overriding the renderer's. */
   sortRadial?: boolean;
-  /** What the depth sort adds to each depth. */
+  /** What the depth sort adds to each depth, overriding the renderer's. */
   sortDepthBias?: number;
-  /** When the CPU sort re-sorts, or false for only on request. */
+  /**
+   * How far the camera may move or turn before the view re-sorts on the CPU, or false to sort only
+   * on requestSort or sort.
+   */
   autoSort?: AutoSort | false;
 }
 
@@ -77,21 +83,28 @@ export interface ViewSettings extends ProjectSettings {
 export class SplatView {
   /** The renderer this view belongs to. */
   readonly splats: SplatRenderer;
+  /** The view's key in its renderer, a camera or any value. */
   readonly key: unknown;
+  /** View params overriding the renderer's. */
   params: Partial<SplatViewParams> = {};
+  /** Object params overriding the renderer's. */
   objectParams: Partial<SplatObjectParams> = {};
-  /** A modifier over the renderer's, or null for none. */
+  /** A modifier overriding the renderer's, or null for none. */
   modifier?: SplatModifier | null;
-  /** A covariance modifier over the renderer's, or null for none. */
+  /** A covariance modifier overriding the renderer's, or null for none. */
   covModifier?: CovSplatModifier | null;
+  /** The space the modifiers run in, overriding the renderer's. */
   modifierSpace?: ModifierSpace;
-  /** The sort key width in bits, over the renderer's. */
+  /** The sort key width in bits, overriding the renderer's. */
   sortBits?: SortKeyBits;
-  /** Whether splats sort by their distance from the head, over the renderer's. */
+  /** Whether splats sort by distance from the head or by depth, overriding the renderer's. */
   sortRadial?: boolean;
-  /** What the depth sort adds to each depth, over the renderer's. */
+  /** What the depth sort adds to each depth, overriding the renderer's. */
   sortDepthBias?: number;
-  /** When the CPU sort re-sorts, over the renderer's, or false for only on request. */
+  /**
+   * How far the camera may move or turn before the view re-sorts on the CPU, or false to sort only
+   * on requestSort or sort.
+   */
   autoSort?: AutoSort | false;
 
   private _collection?: SplatCollection;

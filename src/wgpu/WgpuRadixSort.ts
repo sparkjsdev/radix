@@ -70,10 +70,13 @@ interface Kernels {
  * in the order of SortKeys.sort.
  */
 export class WgpuRadixSort {
+  /** The renderer that runs the kernels. */
   readonly renderer: WebGPURenderer;
+  /** The scan method in use: "portable" or "subgroup". */
   readonly tier: ScanTier;
+  /** Keys per thread. */
   readonly keysPerThread: RadixKeysPerThread;
-  /** The keys per workgroup. */
+  /** Keys per workgroup. */
   readonly blockSize: number;
   /** The keys, sorted in place. */
   readonly keys: WgpuBuffer<"uint32">;
@@ -208,6 +211,7 @@ export class WgpuRadixSort {
     );
   }
 
+  /** Frees the kernels and the scratch buffers, but not keys and values, which are the caller's. */
   dispose() {
     this.direct?.dispose();
     this.indirect?.dispose();

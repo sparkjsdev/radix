@@ -13,7 +13,9 @@ export interface EyeNodes {
   fromHead: TslNode;
   /** The rotation of fromHead as a quaternion. */
   fromHeadQuat: TslNode;
+  /** The projection matrix, a mat4 in the renderer's clip convention. */
   projection: TslNode;
+  /** A bool node, true when the projection is orthographic. */
   isOrtho: TslNode;
   /** The size of the eye's image, in pixels. */
   renderSize: TslNode;

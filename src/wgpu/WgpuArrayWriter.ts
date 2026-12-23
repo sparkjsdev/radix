@@ -28,16 +28,20 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<
   O,
   true
 > {
+  /** The most channels one writer can output. */
   static readonly MAX_CHANNELS = MAX_COMPUTE_WRITER_CHANNELS;
 
+  /** The bundles it writes, by name. The arrays must have them. */
   readonly outputs: O;
-  /** The elements per texel of every output. */
+  /** Elements per texel, the same for every output. */
   readonly packing: number;
+  /** The channels in output order. */
   readonly channels: WriterOutput[];
   /** Whether it writes from compute into arrays made with storage: true, always true. */
   readonly storage = true;
   /** Runs writes of this kind, called by GpuArrays.write and writeBatch. */
   readonly run = runComputeWriters;
+  /** The compute kernel, dispatched once per range. */
   readonly kernel: WgpuCompute;
   private stores: Record<string, WgpuArrayStore> = {};
   private range = {
@@ -127,6 +131,7 @@ export class WgpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<
     this.range.first.value = first;
   }
 
+  /** Frees the compute kernel. */
   dispose() {
     this.kernel.dispose();
   }

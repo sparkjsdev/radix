@@ -167,7 +167,7 @@ splatRenderer.modifierSpace = "view";
 
 A renderer's `modifier(splat)`, or `covModifier(cov)` for the covariance form, runs on each splat it draws, after the object's transform and before the projection. Like three's `scene.overrideMaterial`, it changes what is drawn without editing any generator. A view can set its own, or `null` for none ([views.md](views.md)).
 
-- When both are given, the one matching the generator's form runs; otherwise the program converts.
+- When both are given, each pass runs the one that suits its form. The projection runs `covModifier` for a method that reads covariances (`ewa`), and otherwise `modifier`, or `covModifier` for a generator that makes only covariances. The CPU sort's keys pass runs `modifier`, or `covModifier` for such a generator, whatever the method. The draw and the CPU sort may therefore run different ones, so give both the same effect on a splat's center. When one is given, it always runs, and the program converts where needed.
 - Modifiers are part of the program cache key: make each one once and switch among them. After the first frame of each, switching compiles nothing.
 - A modifier gets the splat and a context in its own space ([the generator context](#the-generator-context); for `"world"`, `viewOrigin` is the camera's world position). Time, light positions, and similar values are the app's own uniforms. Per-splat randomness comes from `index`.
 - `fromSplats({ modifiers })` applies modifiers in object space as part of one generator, for effects that belong to an object rather than to the viewpoint; they get the generator's context.

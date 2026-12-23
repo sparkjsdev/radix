@@ -46,7 +46,7 @@ export interface WriteRange {
    * @default 0
    */
   at?: number;
-  /** The elements to write, rounded up to a multiple of the packing. */
+  /** The number of elements to write, rounded up to a multiple of the packing. */
   count: number;
   /**
    * The index write() gets for element at.
@@ -58,8 +58,11 @@ export interface WriteRange {
 
 /** An output channel of a writer. */
 export interface WriterOutput {
+  /** The bundle's name. */
   bundle: string;
+  /** The channel's name. */
   channel: string;
+  /** The format of a whole texel, uint32x4 for a uint32 channel with packing 4. */
   texelFormat: ArrayFormat;
 }
 
@@ -68,8 +71,9 @@ export interface ArrayWriter<
   O extends Schema = Schema,
   Storage extends boolean = boolean,
 > {
+  /** The bundles it writes, by name. The arrays must have them. */
   readonly outputs: O;
-  /** The elements per texel. */
+  /** Elements per texel. */
   readonly packing: number;
   /** The channels in output order. */
   readonly channels: WriterOutput[];
@@ -84,6 +88,7 @@ export interface ArrayWriter<
 
 /** A range and its writer. */
 export interface WriteItem extends WriteRange {
+  /** The writer that fills the range. */
   writer: ArrayWriter;
 }
 
@@ -169,17 +174,22 @@ export class GpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<
   O,
   false
 > {
+  /** The most channels one writer can output. */
   static readonly MAX_CHANNELS = MAX_WRITER_CHANNELS;
-  /** Bytes per texel, with rgba8unorm counted as 8. */
+  /** The most bytes per texel one writer can output, counting rgba8unorm as 8. */
   static readonly MAX_BYTES = MAX_WRITER_BYTES;
 
+  /** The bundles it writes, by name. The arrays must have them. */
   readonly outputs: O;
-  /** The elements per texel. */
+  /** Elements per texel. */
   readonly packing: number;
   /** The channels in attachment order. */
   readonly channels: WriterOutput[];
+  /** The material that the fragment pass draws with. */
   readonly material: NodeMaterial;
+  /** Always false, since it draws a fragment pass. */
   readonly storage = false;
+  /** Runs writes of this kind, called by GpuArrays.write and writeBatch. */
   readonly run = runWriters;
 
   /**
@@ -283,6 +293,7 @@ export class GpuArrayWriter<O extends Schema = Schema> implements ArrayWriter<
     this.material.side = THREE.DoubleSide;
   }
 
+  /** Frees the material and its GPU pipelines. */
   dispose() {
     this.material.dispose();
   }

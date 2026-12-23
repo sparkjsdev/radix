@@ -87,22 +87,26 @@ export interface RadSourceOptions {
 }
 
 /**
- * A RAD file with a LoD tree read a chunk at a time, the LodSource of the files
- * Spark pages: the header by a range request, then each chunk by its range, or
- * from its own file beside the header. A file whose chunks are inside it needs
- * a server that honors Range, and is never downloaded whole. Chunks decode on
- * the add-on's workers. A RadFetcher in place of a URL fetches the bytes in an
- * app's own way.
+ * A RAD file with a LoD tree, read a chunk at a time. It is the LodSource for the files that Spark
+ * pages.
  *
- * A load that no retry mends rejects with an error whose `fatal` is true: a
- * request the server refuses, as for a file that is missing, a chunk that is
- * not the size its header gives, and one that does not decode at its second
- * try.
+ * - It reads the header by a range request, then each chunk by its range, or from the chunk's own
+ *   file beside the header.
+ * - A file whose chunks are inside it needs a server that honors Range. It is never downloaded
+ *   whole.
+ * - Chunks decode on the add-on's workers.
+ * - An app can fetch the bytes in its own way by giving a RadFetcher in place of a URL.
+ *
+ * A load that no retry mends rejects with an error whose `fatal` is true. This happens when the
+ * server refuses the request, as for a file that is missing, when a chunk is not the size its
+ * header gives, and when a chunk does not decode at its second try.
  */
 export class RadSource implements LodSource {
   /** The file's header. */
   readonly header: RadHeader;
+  /** The number of nodes in the tree. */
   readonly count: number;
+  /** The number of chunks. The last one may have fewer nodes. */
   readonly chunks: number;
   private readonly fetcher: RadFetcher;
   // The counts of a fetcher that keeps none
@@ -284,6 +288,7 @@ export class RadSource implements LodSource {
     return bytes;
   }
 
+  /** Fetches and decodes one chunk, after the file's palette if the chunk needs it. */
   async load(
     chunk: number,
     { signal, format }: LodLoadOptions,
@@ -315,6 +320,7 @@ export class RadSource implements LodSource {
     return { ...decoded, shPalette: this.palettes.get(codec) };
   }
 
+  /** Marks chunks as recently used in the cache, if there is one. */
   touch(chunks: ArrayLike<number>) {
     this.cache?.touch(this.key, chunks);
   }

@@ -1095,11 +1095,10 @@ Relative imports name the built file (`./layout.js` for `layout.ts`;
 `src/core/index.ts` and their public members. The published types and editors
 show them.
 
-They follow three.js's JSDoc conventions, with four differences: they hold
+They follow three.js's JSDoc conventions, with three differences: they hold
 only essential information, in as few words as it takes, they carry no types,
-since the TypeScript signatures do (no `@type`, no `{type}` in tags), nothing
-is written for what a name and type already say, and a comment of one sentence
-without tags goes on one line.
+since the TypeScript signatures do (no `@type`, no `{type}` in tags), and a
+comment of one sentence without tags goes on one line.
 
 - Every export gets one sentence saying what it is for. A class or interface
   may add a few sentences and a compact list, only for what a caller needs
@@ -1107,8 +1106,8 @@ without tags goes on one line.
 - Every public member gets one sentence of essential information: what it is,
   its unit or range, or when it runs or is called. A second sentence only for
   a constraint a caller would otherwise break. A default goes in a `@default`
-  tag. A member whose name and type say it all, such as `Rgb.r` or `Cov.xx`,
-  gets no comment unless it has a unit or a default.
+  tag. Write it for a new reader, also where the name seems to say it all. Only
+  the fields of `Vec3`, `Quat`, `Rgb` and `Cov` need none.
 
   ```ts
   /**

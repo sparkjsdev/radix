@@ -58,6 +58,7 @@ export type LoadSplatsOptions<L extends SplatLayout = "extSplats"> =
      * @default the shared pool where workers are available, else this thread
      */
     worker?: WorkerChoice;
+    /** Called with the progress of the download, then of the decode. */
     onProgress?: Progress;
     /**
      * The SH codec, or false to skip SH.

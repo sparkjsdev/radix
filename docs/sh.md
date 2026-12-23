@@ -117,7 +117,7 @@ const generator: SplatGenerator<StoredSplats> = {
 |---|---|
 | `new GpuShReader({ codec, degree, palette? })` | a reader of per-splat SH, or of labels and a palette |
 | `GpuShReader.find(arrays, palette?)` | `{ codec, degree, palette }` for what the arrays hold, or undefined |
-| `bind(arrays?, palette?)` | read these arrays' SH from now on. A lower degree, another codec, or no SH reads what it can (missing bands cost nothing) |
+| `bind(arrays?, palette?)` | read these arrays' SH from now on. SH of a lower degree adds the bands it has, and missing bands cost nothing. SH in another codec, or none, adds no color |
 | `color(index, origin, center)` | the SH color (vec3) of stored splat `index` at `center`, seen from `origin` |
 | `apply(splat, index, origin)` | a splat node with that color added to its rgb, clamped at 0 |
 | `band(index, band)`, `coefficients(index)` | the decoded coefficients (vec3 each), for blending two tables' SH before `GpuSh.evaluate` |
@@ -132,6 +132,7 @@ Remapped generators pass the stored index. Generators that read two tables use t
 | `Sh.VALUES`, `Sh.MAX_DEGREE` | 72 and 4: an array of `Sh.VALUES` fits any degree |
 | `Sh.LABEL` | the `shLabel` bundle definition |
 | `Sh.codec(name)` | a codec by name: `encode`, `decode`, `words(degree)`, `channels(degree)` |
+| `Sh.encodeScale(max)`, `Sh.decodeScale(code)` | a band's largest value to packed's scale byte, rounded up, and back |
 | `Sh.bundle(codec, degree)`, `Sh.bundleName(codec)`, `Sh.texels(codec, degree)` | the per-splat bundle's definition and name; texels per entry |
 | `Sh.add(data, codec, degree)` | adds an empty SH bundle |
 | `Sh.find(bundles)` | the SH bundle among a table's or a `GpuArrays`' bundles: `{ name, codec, degree }` |
@@ -140,8 +141,7 @@ Remapped generators pass the stored index. Generators that read two tables use t
 | `Sh.prepare(data, degree, target)` | for file readers: adds the bundle for an `ShTarget` and returns its encoder |
 | `Sh.basis(dir, out)`, `Sh.evaluate(coeffs, dir, degree, out?)` | the basis functions, and the SH color along a unit direction (the CPU twin of `GpuSh.evaluate`) |
 
-`GpuSh.evaluate(dir, degree, coefficients, { cap?, limit? })` is the basis in TSL. `GpuSh.maxDegree` is the uniform that `maxShDegree` sets. `encodeShScale` and `decodeShScale` convert packed's scale byte.
-
+`GpuSh.evaluate(dir, degree, coefficients, { cap?, limit? })` is the basis in TSL. `GpuSh.maxDegree` is the uniform that `maxShDegree` sets.
 `GpuSh.codec(name)` is a codec's TSL decoder (`decodeBand(band, texel)`), for tests and custom readers.
 
 Types: `ShDegree` (1 to 4), `ShCodecName` (`"ext" | "packed"`), `ShTarget` (`ShCodecName | false`), `FoundSh` (returned by `Sh.find`), `ShCodec`, `GpuShCodec`, and `LoadedSplats` (returned by `loadSplatFile` and the readers).

@@ -41,12 +41,15 @@ export type LodSplatsOrPlain<L extends SplatLayout = "extSplats"> = Omit<
 
 /** A tree's root splat, as a RAD file's header holds it and LodRad.root returns it. */
 export interface LodRadRoot {
+  /** The center, as [x, y, z]. */
   center: [number, number, number];
+  /** The scales along the splat's own x, y and z axes. */
   scales: [number, number, number];
-  /** x, y, z and w. */
+  /** The rotation, as a quaternion [x, y, z, w]. */
   quaternion: [number, number, number, number];
-  /** Above 1 where the root's splats overlap. */
+  /** The opacity, above 1 where the root's splats overlap. */
   opacity: number;
+  /** The base color, as [r, g, b]. */
   rgb: [number, number, number];
   /** The SH coefficients of bands 1 to 4, three values each, of a tree with SH. */
   sh?: number[];

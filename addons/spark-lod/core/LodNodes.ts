@@ -51,7 +51,7 @@ function tooMany(count: number, node: number): never {
 export class LodNodes {
   /** The lodNodes bundle: node, uint32x5, not serialized. */
   static readonly BUNDLE = LOD_NODES;
-  /** The words per node. */
+  /** Words per node. */
   static readonly STRIDE = STRIDE;
 
   /** Makes a table of count empty nodes. */

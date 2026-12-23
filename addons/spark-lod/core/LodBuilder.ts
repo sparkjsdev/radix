@@ -447,13 +447,15 @@ function layout(
 /** Builds LoD trees from splats, on the calling thread. buildLod runs it on a worker. */
 export class LodBuilder {
   /**
-   * Builds a tree whose leaves are data's splats: merged nodes above them up
-   * to one root, in a new table laid out root first, every node's children
-   * together, so that it reads in chunks of 65,536. Splats without a size or
-   * an opacity, or with a center or scale that is not finite, are left out,
-   * and the rest are the leaves. The input's SH is merged with the splats,
-   * and its other bundles are not kept. The input may be in any layout and
-   * encoding.
+   * Builds a tree over a table's splats: the splats are its leaves, and merged nodes stand above
+   * them up to one root.
+   *
+   * - The result is a new table with the root first and every node's children together, so that it
+   *   reads in chunks of 65,536.
+   * - Splats without a size or an opacity, or with a center or scale that is not finite, are left
+   *   out.
+   * - The input's SH is merged with the splats. Its other bundles are not kept.
+   * - The input may be in any layout and encoding.
    *
    * @param data A table with splats of any layout.
    */

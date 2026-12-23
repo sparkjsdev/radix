@@ -44,10 +44,8 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `CovSplats` | type | core | a typed `covSplats` bundle |
 | `createRenderer` | function | gpu | an initialized `WebGPURenderer` with the device baselines ([renderer.md](renderer.md#createrenderer)) |
 | `CreateRendererOptions` | type | gpu | its options |
-| `decodeShScale` | function | core | packed SH's scale byte to a band's largest value ([sh.md](sh.md#codecs)) |
 | `defineBundle` | function | core | a bundle definition ([arraydata.md](arraydata.md#bundles)) |
 | `DispatchSize` | type | wgpu | threads, workgroups, or an indirect buffer |
-| `encodeShScale` | function | core | a band's largest value to packed SH's scale byte, rounded up ([sh.md](sh.md#codecs)) |
 | `Encoding` | class | core | the scalar and vector codecs of the splat layouts ([encoding.md](encoding.md)) |
 | `ExtSplat` | type | core | a splat record with PBR fields |
 | `ExtSplats` | type | core | a typed `extSplats` bundle |
@@ -101,6 +99,7 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `ProgressStage` | type | core | `"downloading" \| "decoding" \| "encoding" \| "compressing"` |
 | `ProjectContext` | type | render | what a projection's `project` gets: `splat`, `head`, `eyes`, `params` |
 | `ProjectedWords` | type | render | what `project` returns: `{ head, eyes, visible }` |
+| `ProjectionInputs` | type | render | the splat form each built-in method reads, by the method's name ([projection.md](projection.md#types)) |
 | `ProjectionMethod` | type | render | a built-in method's name, or a name registered with `SplatProjection.define` ([projection.md](projection.md#methods)) |
 | `QuadSize` | type | render | what a projection's `quadSize` part returns: `{ opacity, boundStdDev, cutoffStdDev }` |
 | `QuadSizeContext` | type | render | what the `quadSize` part gets: `{ opacity, params }` |
@@ -156,6 +155,7 @@ This table lists every export of `@sparkjsdev/radix`, sorted by name. Everything
 | `SplatMath` | class | core | quaternion and covariance math ([encoding.md](encoding.md#splatmath-quaternions-and-covariances)) |
 | `SplatModifier` | type | gpu | a TSL function of a splat ([generators.md](generators.md#modifiers)) |
 | `SplatNode` | type | gpu | the splat struct in TSL ([shaders.md](shaders.md#splat-structs)) |
+| `SplatNodeOf` | type | render | the struct node of a `SplatForm`: `SplatNode` or `CovSplatNode` ([projection.md](projection.md#types)) |
 | `SplatObject` | type | render | one thing to draw: generator, data, count, matrixWorld, params, projectionData, release ([rendering.md](rendering.md#splatobject)) |
 | `SplatObjectParams` | type | render | the params each object projects with ([params.md](params.md)) |
 | `SplatOrder` | type | render | one CPU sort's result ([views.md](views.md#orders)) |

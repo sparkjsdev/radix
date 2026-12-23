@@ -27,12 +27,12 @@ export class LodChunkCache {
     this.maxBytes = this.megabytes * 2 ** 20;
   }
 
-  /** The bytes held. */
+  /** Bytes in the cache. */
   get bytes(): number {
     return this.held;
   }
 
-  /** The chunks held. */
+  /** Chunks in the cache. */
   get size(): number {
     return this.chunks.size;
   }

@@ -134,7 +134,7 @@ export class WorkerLease {
   private worker?: PooledWorker;
   private pool: WorkerPool;
 
-  /** Leases a worker, made by WorkerPool.acquire. */
+  /** @internal Made by WorkerPool.acquire */
   constructor(worker: PooledWorker, pool: WorkerPool) {
     this.worker = worker;
     this.pool = pool;
@@ -156,6 +156,7 @@ export class WorkerLease {
     return this.worker.call(name, args, options);
   }
 
+  /** Gives the worker back to its pool. Calling it again does nothing. */
   release() {
     if (this.worker) {
       this.pool.give(this.worker);
@@ -213,7 +214,7 @@ export class WorkerPool {
     return typeof Worker !== "undefined" && typeof window !== "undefined";
   }
 
-  /** The workers made so far that are alive. */
+  /** Workers made and still running. */
   get workerCount() {
     return this.workers.length;
   }
@@ -252,7 +253,7 @@ export class WorkerPool {
     return new WorkerLease(worker, this);
   }
 
-  /** Takes a worker back, called by WorkerLease.release. */
+  /** @internal Takes a worker back, called by WorkerLease.release */
   give(worker: PooledWorker) {
     if (this.disposed) {
       worker.terminate(new Error("WorkerPool disposed"));

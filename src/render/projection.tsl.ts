@@ -63,12 +63,14 @@ const LOG_SCALE_MAX = 12.0;
 
 /** The form of a splat a projection reads: "splat" holds scales and a rotation, "cov" a covariance. */
 export type SplatForm = "splat" | "cov";
+/** The struct node of a splat form: SplatNode for "splat", CovSplatNode for "cov". */
 export type SplatNodeOf<F extends SplatForm> = F extends "cov"
   ? CovSplatNode
   : SplatNode;
 
 /** A splat in head space, ready to project. */
 export interface PreparedSplat<F extends SplatForm = SplatForm> {
+  /** The splat's form, "splat" or "cov". */
   form: F;
   /** The splat struct, a var, grown by the LoD inflation. */
   splat: SplatNodeOf<F>;
@@ -137,7 +139,9 @@ export interface ViewFrame {
   matrix?: TslNode;
   /** The rotation of matrix as a quaternion, unset for the head itself. */
   quat?: TslNode;
+  /** The projection matrix, a mat4 in the renderer's clip convention. */
   projection: TslNode;
+  /** A bool node, true when the projection is orthographic. */
   isOrtho: TslNode;
   /** The size of the eye's image, in pixels. */
   renderSize: TslNode;
@@ -167,9 +171,11 @@ export const frameQuat = (frame: ViewFrame, q: TslNode) =>
 
 /** A splat's center in a frame. */
 export interface SplatInView {
+  /** The frame the center is in, the head's or an eye's. */
   frame: ViewFrame;
   /** The center in the frame's view space. */
   center: TslNode;
+  /** The center in clip space, a vec4. */
   clip: TslNode;
   /** The center's NDC x and y, or 0 behind the eye. */
   ndc: TslNode;

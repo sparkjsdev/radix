@@ -78,6 +78,7 @@ const PALETTE_DEGREE = 4;
 
 /** Options of a LodPager. Give megabytes or pages, not both. */
 export interface LodPagerOptions {
+  /** The renderer whose device holds the pool. */
   renderer: WebGPURenderer;
   /**
    * The pool's GPU memory, which holds as many pages as fit.
@@ -95,9 +96,9 @@ export interface LodPagerOptions {
    */
   layout?: "extSplats" | "packedSplats";
   /**
-   * A packed pool's encoding, one for every file in it, over
-   * Splats.DEFAULT_PACKED_ENCODING. Colors outside rgbMin to rgbMax are
-   * clipped, and lodOpacity is on.
+   * A packed pool's encoding, shared by every file in it. Unset fields come from
+   * Splats.DEFAULT_PACKED_ENCODING. Colors outside rgbMin to rgbMax are clipped, and lodOpacity is
+   * always on.
    */
   encoding?: Partial<PackedEncoding>;
   /**
@@ -107,7 +108,7 @@ export interface LodPagerOptions {
    */
   sh?: LodPagerSh | false;
   /**
-   * The slots kept free, or coming free, for chunks that arrive.
+   * Slots kept free, or about to come free, for chunks that arrive.
    *
    * @default 8, or fewer in a pool of few pages
    */
@@ -164,7 +165,7 @@ export interface LodPagerOptions {
 
 /** Counts of a pager's pages and loads. */
 export interface LodPagerStats extends LodPageStats {
-  /** The pool's pages. */
+  /** Pages in the pool, each for one chunk. */
   pages: number;
   /** The pool's GPU memory, in megabytes. */
   megabytes: number;
@@ -282,22 +283,23 @@ function poolBytes(format: LodFormat, pages: number): number {
 }
 
 /**
- * One GPU pool of pages, 65,536 splats each, and the page table of the
- * streamed trees in it: which chunk is in which slot, what to load and what to
- * retire. It needs no call from the app: cuts, releases and loads ask for its
- * planning step, which runs once after the current task. Its waits, for a
- * retry or before a chunk is overdue, stand still while the page is hidden.
+ * A GPU pool of pages, 65,536 splats each, that holds chunks of streamed trees. It decides which
+ * chunks to load, which slot each one gets and which ones to retire.
  *
- * A pager serves one selector, the first to add a tree in it. A load that
- * fails is tried again, and one that fails for good leaves its chunk out
- * while the rest go on. The pager stops only on an error of its own, such as
- * a failed upload.
+ * - It needs no call from the app. Cuts, releases and loads ask for its planning step, which runs
+ *   once after the current task.
+ * - It serves one selector, the first to add a tree in it.
+ * - A load that fails is tried again. One that fails for good leaves its chunk out, while the rest
+ *   go on.
+ * - It stops only on an error of its own, such as a failed upload.
+ * - Its waits, for a retry or before a chunk is overdue, stand still while the page is hidden.
  */
 export class LodPager {
+  /** The renderer whose device holds the pool. */
   readonly renderer: WebGPURenderer;
   /** What the pool stores per splat, which sources decode their chunks into. */
   readonly format: LodFormat;
-  /** The pool's pages. */
+  /** The number of pages in the pool, each for one chunk of up to 65,536 splats. */
   readonly pages: number;
   /** The pool, which the lists of streamed trees index. */
   readonly splats: GpuArrays;
@@ -414,7 +416,7 @@ export class LodPager {
    * The pages a memory budget gives a pool, counting the layout, the SH and
    * the padding of the textures.
    *
-   * @param megabytes The pool's GPU memory.
+   * @param megabytes The pool's GPU memory, in megabytes.
    * @param [options.layout="extSplats"] The layout of the pool's splats.
    * @param [options.sh=false] The SH the pool keeps.
    */
@@ -456,7 +458,7 @@ export class LodPager {
     return generator;
   }
 
-  /** The slots kept free, or coming free, for chunks that arrive. */
+  /** Slots kept free, or about to come free, for chunks that arrive. */
   get reserve(): number {
     return this.table.reserve;
   }

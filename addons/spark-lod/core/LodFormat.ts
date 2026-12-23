@@ -11,6 +11,7 @@ import type { LodNodesData } from "./LodNodes.js";
 
 /** What a pager's pool stores per splat, which sources decode their chunks into. */
 export interface LodFormat {
+  /** The pool's splat layout. */
   layout: "extSplats" | "packedSplats";
   /** The packed layout's encoding, with lodOpacity on. */
   encoding?: PackedEncoding;

@@ -58,6 +58,7 @@ const MANY_VIEWS = 32;
 
 /** The options of a SplatRenderer, each setting the member of that name. */
 export interface SplatRendererOptions {
+  /** The renderer that draws the splats. */
   renderer: WebGPURenderer;
   /**
    * What every viewpoint draws unless its view sets its own.
@@ -89,9 +90,16 @@ export interface SplatRendererOptions {
    * @default 1
    */
   sortDepthBias?: number;
+  /** View params. Unset ones keep their defaults. */
   params?: Partial<SplatViewParams>;
+  /** Object params. Unset ones keep their defaults. */
   objectParams?: Partial<SplatObjectParams>;
+  /** A TSL function that changes every splat before projection, in modifierSpace. */
   modifier?: SplatModifier;
+  /**
+   * A modifier of splats in covariance form. With modifier set too, each GPU pass runs the one that
+   * suits its form, so the draw and the CPU sort may use different ones.
+   */
   covModifier?: CovSplatModifier;
   /**
    * Where the modifiers run.
@@ -106,7 +114,8 @@ export interface SplatRendererOptions {
    */
   sortMode?: "gpu" | "cpu";
   /**
-   * When views re-sort on the CPU, or false for only on request.
+   * How far the camera may move or turn before a view re-sorts on the CPU, or false to sort only on
+   * requestSort or sort.
    *
    * @default { distance: 0, angle: 0 }
    */
@@ -183,6 +192,7 @@ export class SplatRenderer extends THREE.Mesh<
     }));
   }
 
+  /** The renderer that draws the splats. */
   readonly renderer: WebGPURenderer;
   /** The sort key width, in bits. */
   sortBits: SortKeyBits;
@@ -194,10 +204,22 @@ export class SplatRenderer extends THREE.Mesh<
   readonly params: SplatViewParams;
   /** Object param defaults, changed in place. */
   readonly objectParams: SplatObjectParams;
+  /**
+   * A TSL function that changes every splat before projection, in modifierSpace. Reuse it, since
+   * each new function compiles new programs.
+   */
   modifier?: SplatModifier;
+  /**
+   * A modifier of splats in covariance form. With modifier set too, each GPU pass runs the one that
+   * suits its form, so the draw and the CPU sort may use different ones.
+   */
   covModifier?: CovSplatModifier;
+  /** The space the modifiers run in. */
   modifierSpace: ModifierSpace;
-  /** When views re-sort on the CPU, or false for only on request. */
+  /**
+   * How far the camera may move or turn before a view re-sorts on the CPU, or false to sort only on
+   * requestSort or sort.
+   */
   autoSort: AutoSort | false;
   /**
    * Where CPU sorts run.
@@ -216,7 +238,10 @@ export class SplatRenderer extends THREE.Mesh<
   onInvalidate?: (view?: SplatView) => void;
   /** The view every render draws, when set. */
   view?: SplatView;
-  /** Called around the "project" and "sort" steps of each render. */
+  /**
+   * Wraps the "project" and "sort" steps of each render, for timing. It must call run and return
+   * its result.
+   */
   phase?: <T>(name: string, run: () => T) => T;
 
   private _method: ProjectionMethod = "ewa";
@@ -367,6 +392,9 @@ export class SplatRenderer extends THREE.Mesh<
     }
   }
 
+  /**
+   * The views by key, made by viewFor or by a render with the CPU sort, and kept until disposed.
+   */
   get views(): ReadonlyMap<unknown, SplatView> {
     return this._views;
   }

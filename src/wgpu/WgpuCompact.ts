@@ -20,7 +20,9 @@ const BLOCK = SCAN_WORKGROUP * KEYS_PER_THREAD;
  * WebGPU backend only.
  */
 export class WgpuCompact {
+  /** The renderer that runs the kernels. */
   readonly renderer: WebGPURenderer;
+  /** The scan method in use: "portable" or "subgroup". */
   readonly tier: ScanTier;
   /** The keys that are not invalid, at the front in input order. */
   readonly keys: WgpuBuffer<"uint32">;
@@ -198,6 +200,7 @@ export class WgpuCompact {
       .submit();
   }
 
+  /** Frees the kernels and all buffers, including keys, values and count. */
   dispose() {
     this.kernels.forEach((kernel) => kernel.dispose());
     [this.keys, this.values, this.count, this.blockOffsets].forEach((buffer) =>

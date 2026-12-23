@@ -36,7 +36,7 @@ export interface SpzWriteOptions {
    */
   version?: 2 | 3 | 4;
   /**
-   * Fraction bits of the 24-bit fixed-point centers.
+   * Fraction bits of each 24-bit center coordinate. More give finer positions but a smaller range.
    *
    * @default 12
    */
@@ -60,17 +60,20 @@ export interface SpzWriteOptions {
    */
   coordinateSystem?: CoordinateSystem;
   /**
-   * Node's zstd level for version 4, from 1 to 22.
+   * The zstd level in Node for version 4, from 1 to 22.
    *
    * @default 12
    */
   zstdLevel?: number;
+  /** Called with the progress of the write. */
   onProgress?: Progress;
 }
 
 /** An extension record of an SPZ file. */
 export interface SpzExtension {
+  /** The record's type, such as 0xadbe0002 for a safe orbit camera. */
   type: number;
+  /** The record's contents, without its type and length. */
   data: Uint8Array<ArrayBuffer>;
 }
 
@@ -78,11 +81,15 @@ export interface SpzExtension {
 export interface SpzUnpacked {
   /** The container, where ngsp is SPZ 4's. */
   container: "gzip" | "ngsp";
+  /** The SPZ version, from 1 to 4. */
   version: number;
+  /** The number of splats in the file. */
   count: number;
   /** The SH degree, from 0 to 4. */
   shDegree: number;
-  /** Fraction bits of the 24-bit fixed-point centers. */
+  /**
+   * Fraction bits of each 24-bit center coordinate. More give finer positions but a smaller range.
+   */
   fractionalBits: number;
   /** The header's flags byte, as stored. */
   flags: number;

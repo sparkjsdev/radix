@@ -16,9 +16,13 @@ const { Fn, globalId, instanceIndex, localId, numWorkgroups, workgroupId } =
 
 /** The builtins a WgpuCompute body gets. */
 export interface ComputeIds {
+  /** The thread's position in the dispatch, a uvec3. */
   globalId: TslNode;
+  /** The thread's position in its workgroup, a uvec3. */
   localId: TslNode;
+  /** The workgroup's position in the dispatch, a uvec3. */
   workgroupId: TslNode;
+  /** The dispatch's workgroups along x, y and z, a uvec3. */
   numWorkgroups: TslNode;
   /** The linear thread index, which stays linear when three splits a large dispatch into rows. */
   index: TslNode;
@@ -41,7 +45,7 @@ export function requireWebGPU(renderer: WebGPURenderer, what: string) {
  * checks its own bounds.
  */
 export class WgpuCompute {
-  /** The threads in a workgroup of the scan helpers. */
+  /** Threads per workgroup of the scan helpers. */
   static readonly SCAN_WORKGROUP = SCAN_WORKGROUP;
   /**
    * Picks the scan tier for a device.
@@ -63,7 +67,7 @@ export class WgpuCompute {
    */
   static readonly workgroupExclusiveScan = workgroupExclusiveScan;
 
-  /** The threads per workgroup in x, y and z. */
+  /** Threads per workgroup, along x, y and z. */
   readonly workgroupSize: [number, number, number];
   private computeNode: TslNode;
 
@@ -119,6 +123,7 @@ export class WgpuCompute {
     return this.computeNode;
   }
 
+  /** Frees the kernel's GPU pipeline. */
   dispose() {
     this.computeNode.dispose?.();
   }
@@ -144,9 +149,11 @@ function sizeKey(size: DispatchSize): string | IndirectStorageBufferAttribute {
  * submit.
  */
 export class WgpuComputeBatch {
+  /** The renderer that runs the kernels. */
   readonly renderer: WebGPURenderer;
   private queue: { kernel: WgpuCompute; size: DispatchSize }[] = [];
 
+  /** Makes an empty batch. It throws without the WebGPU backend. */
   constructor(renderer: WebGPURenderer) {
     requireWebGPU(renderer, "WgpuComputeBatch");
     this.renderer = renderer;

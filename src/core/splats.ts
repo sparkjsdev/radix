@@ -7,11 +7,13 @@ import { SplatMath, type Cov, type Quat, type Rgb, type Vec3 } from "./math.js";
 import type { Progress } from "./progress.js";
 import type { ShPalette, ShTarget } from "./sh.js";
 
-/** The 3DGS fields that every layout stores. */
+/** A splat as scales and a rotation, with its color and opacity. */
 export interface Splat {
+  /** The center, in object space. */
   center: Vec3;
   /** The scales along the splat's own axes. */
   scales: Vec3;
+  /** The rotation from the splat's own axes to object space. */
   quaternion: Quat;
   /** The base color. */
   rgb: Rgb;
@@ -37,7 +39,9 @@ export type ExtSplat = Splat & Pbr;
 
 /** The fields of a cov splat. */
 export interface CovSplat {
+  /** The center, in object space. */
   center: Vec3;
+  /** The covariance matrix, the splat's size and rotation in one. */
   cov: Cov;
   /** The base color. */
   rgb: Rgb;
@@ -68,8 +72,11 @@ export type SplatBundle = ExtSplats | CovSplats | PackedSplats;
 export type SplatLayout = keyof typeof LAYOUTS;
 /** The splat bundles, by standard name. */
 export interface SplatBundles {
+  /** The ext layout's bundle. */
   extSplats: ExtSplats;
+  /** The cov layout's bundle. */
   covSplats: CovSplats;
+  /** The packed layout's bundle. */
   packedSplats: PackedSplats;
 }
 
@@ -168,6 +175,10 @@ export type SplatReadOptions<L extends SplatLayout = "extSplats"> =
 
 /** A loaded file's splats, and its SH palette when it has one. */
 export interface LoadedSplats<L extends SplatLayout = "extSplats"> {
+  /**
+   * The table of splats. With an SH palette, its shLabel bundle gives each splat's palette entry in
+   * place of SH values.
+   */
   splats: SplatData<L>;
   /** The SH palette, when the file's SH is clustered. */
   shPalette?: ShPalette;
@@ -175,13 +186,17 @@ export interface LoadedSplats<L extends SplatLayout = "extSplats"> {
 
 /** A splat bundle, as Splats.find returns it. */
 export interface FoundSplats {
+  /** The bundle's name. */
   name: string;
+  /** The bundle's splat layout. */
   layout: SplatLayout;
+  /** The bundle found. */
   bundle: SplatBundle;
 }
 
 /** Anything with named channels of formats, as ArrayBundle and GpuBundle have. */
 export interface BundleLike {
+  /** The channels by name, each with its format. */
   channels: Record<string, { format: string } | undefined>;
 }
 
@@ -499,10 +514,13 @@ const covScratch: CovSplat = {
  * that store what they read.
  */
 export class Splats {
+  /** The ext layout's bundle definition. */
   static readonly EXT = EXT;
+  /** The cov layout's bundle definition. */
   static readonly COV = COV;
   /** The packed layout's bundle, which keeps its PackedEncoding in meta.encoding. */
   static readonly PACKED = PACKED;
+  /** Every layout's bundle definition, by layout name. */
   static readonly LAYOUTS = LAYOUTS;
   /**
    * Colors from 0 to 1 and ln scales from -12 to 9. It names no lodOpacity, so
@@ -793,7 +811,7 @@ export class Splats {
   }
 
   /**
-   * Reads the 3DGS fields of a splat in any layout, diagonalizing cov splats.
+   * Reads a splat of any layout as scales and a rotation, converting a cov splat's covariance.
    *
    * @return out.
    */
@@ -808,7 +826,7 @@ export class Splats {
     return Splats.decodePacked(bundle, i, out);
   }
 
-  /** Writes the 3DGS fields of a splat in any layout, keeping ext's PBR bits and cov's normal. */
+  /** Writes a splat to any layout, keeping an ext splat's PBR fields and a cov splat's normal. */
   static store(bundle: SplatBundle, i: number, s: Splat) {
     if (isExtBundle(bundle)) {
       const { a, f, b } = extWords(bundle);
@@ -844,7 +862,7 @@ export class Splats {
     );
   }
 
-  /** Writes the PBR fields of an ext splat, keeping its 3DGS bits. */
+  /** Writes the PBR fields of an ext splat, keeping its other fields. */
   static storePbr(bundle: ExtSplats, i: number, p: Pbr) {
     storeExtPbr(bundle.channels.extA.data, bundle.channels.extB.data, i * 4, p);
   }

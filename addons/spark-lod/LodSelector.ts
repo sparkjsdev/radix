@@ -49,10 +49,11 @@ const DEFAULT_CHANGE = { distance: 1e-3, angle: 0.009 };
 
 /** What a cut of one instance gives the instance's make. */
 export interface LodList {
+  /** The tree that was cut. */
   tree: LodTreeHandle;
   /** The index list, which the selector frees at the object's release. */
   indices: GpuArrays;
-  /** The splats the cut selected. */
+  /** The number of splats selected. */
   count: number;
   /** The arrays the indices read: the tree's own, or its pager's pool. */
   splats?: GpuArrays;
@@ -61,6 +62,7 @@ export interface LodList {
 }
 
 interface InstanceBase {
+  /** The tree to draw, from LodSelector.addTree. */
   tree: LodTreeHandle;
   /**
    * The tree's world transform, or a function returning it. The cut reads it
@@ -75,7 +77,7 @@ interface InstanceBase {
    * @default 1
    */
   detail?: number;
-  /** This instance's foveation, over the call's. */
+  /** Foveation for this instance, overriding the call's. */
   foveation?: Partial<LodFoveation>;
   /** The returned object's params. */
   params?: Partial<SplatObjectParams>;
@@ -127,7 +129,7 @@ export type LodObjects<P extends LodInstances> = P extends readonly unknown[]
   ? (AnySplatObject | undefined)[]
   : { [K in keyof P]: AnySplatObject | undefined };
 
-/** Options of one traverse call, over the selector's settings. */
+/** Options of one traverse call, overriding the selector's settings. */
 export interface LodTraverseOptions {
   /**
    * The viewpoint the request belongs to, any value. One default key when
@@ -145,7 +147,7 @@ export interface LodTraverseOptions {
   budget?: number;
   /** The size on screen, in pixels, below which a node is not refined. */
   minPixels?: number;
-  /** The call's foveation, over the selector's. */
+  /** Foveation for this call, overriding the selector's. */
   foveation?: Partial<LodFoveation>;
   /**
    * A factor on the request's chunk priorities, its share of the pool.
@@ -172,17 +174,17 @@ export interface LodDirtyOptions extends LodTraverseOptions {
   shownBy?: SplatRenderer | SplatView;
 }
 
-/** How far a camera may move before hasChanged counts it. */
+/** How far a camera may move or turn before hasChanged counts it. */
 export interface LodChange {
   /**
-   * In world units.
+   * How far the camera may move, in world units.
    *
    * @default 0.001
    */
   distance: number;
   /**
-   * In radians. A turn only counts with foveation on, which an orthographic
-   * camera never has.
+   * How far the camera may turn, in radians. A turn only counts with foveation on, which an
+   * orthographic camera never has.
    *
    * @default 0.009
    */
@@ -191,6 +193,7 @@ export interface LodChange {
 
 /** Options of a LodSelector. */
 export interface LodSelectorOptions {
+  /** The renderer that draws the trees. */
   renderer: WebGPURenderer;
   /** The pager of streamed trees added without one of their own. */
   pager?: LodPager;
@@ -206,7 +209,7 @@ export interface LodSelectorOptions {
    * @default LodSelector.deviceBudget()
    */
   budget?: number;
-  /** The foveation, over LodCut.DEFAULT_FOVEATION. */
+  /** Foveation settings. Unset ones come from LodCut.DEFAULT_FOVEATION. */
   foveation?: Partial<LodFoveation>;
   /**
    * How far the camera may move or turn before hasChanged counts it, by
@@ -230,16 +233,17 @@ export interface LodSelectorOptions {
 
 /** Counts of a selector, and the times of its latest cut. */
 export interface LodSelectorStats {
+  /** Trees in the selector. */
   trees: number;
-  /** Live objects the selector returned. */
+  /** Objects returned and not yet released. */
   objects: number;
-  /** Requests waiting or with the worker. */
+  /** Requests waiting or being worked on. */
   queued: number;
-  /** Cuts landed so far. */
+  /** Cuts finished so far. */
   cuts: number;
-  /** The splats the latest cut selected. */
+  /** Splats that the latest cut selected. */
   selected: number;
-  /** The nodes the latest cut looked at. */
+  /** Nodes whose size the latest cut checked. */
   visited: number;
   /** Whether the budget stopped the latest cut. */
   bound: boolean;
@@ -462,8 +466,9 @@ const scratch = {
  * arrays, or a streamed one whose chunks are in a pager's pool.
  */
 export class LodTreeHandle {
+  /** The selector the tree was added to. */
   readonly selector: LodSelector;
-  /** The nodes of the tree. */
+  /** The number of nodes in the tree. */
   readonly count: number;
   /** A streamed tree's pager. */
   readonly pager?: LodPager;
@@ -591,8 +596,18 @@ export class LodTreeHandle {
  *   resolve with nothing to draw, and so does every later traverse call, as
  *   after dispose. The objects already returned stay drawable, so a loop that
  *   keeps them on screen leaves out the empty result once error is set.
+ *
+ * The members use these terms:
+ *
+ * - A key names a viewpoint, such as its camera.
+ * - A cut is the choice of nodes that a view draws. It lands when its objects are made.
+ * - A claim is an object's hold on a pager's pages: the chunks it reads or wants.
+ * - An object is stale once a chunk it wants has arrived, or one it reads was retired to free its
+ *   slot.
+ * - A view is at rest when a new cut would change nothing and nothing is on its way.
  */
 export class LodSelector {
+  /** The renderer that draws the trees. */
   readonly renderer: WebGPURenderer;
   /** The pager of streamed trees added without one of their own. */
   readonly pager?: LodPager;
@@ -608,7 +623,7 @@ export class LodSelector {
    * @default LodSelector.deviceBudget()
    */
   budget: number;
-  /** The foveation, over LodCut.DEFAULT_FOVEATION. */
+  /** Foveation settings. Unset ones come from LodCut.DEFAULT_FOVEATION. */
   foveation: Partial<LodFoveation>;
   /** How far the camera may move or turn before hasChanged counts it. */
   change: LodChange;
@@ -960,14 +975,17 @@ export class LodSelector {
   }
 
   /**
-   * Whether the key's view is at rest: a cut made now would change nothing,
-   * and nothing is on its way. That is, the key has made a request and none
-   * is outstanding, the view has not changed, none of its objects of the
-   * trees given is stale, and the pagers of those trees have nothing loading,
-   * staged, waiting to load or leaving a slot. With options.shownBy, every live object of the
-   * key is also in that view's collection, so the latest cut's objects have
-   * reached it and the ones they replaced are released, and with the CPU sort
-   * the latest cut is drawn. False for a selector that is disposed or stopped.
+   * Whether the key's view is at rest, which takes all of these:
+   *
+   * - The key has made a request, and none is outstanding.
+   * - The view has not changed since.
+   * - None of the key's objects of the trees given is stale.
+   * - The pagers of those trees have nothing loading, staged, waiting to load or leaving a slot.
+   * - With options.shownBy, every live object of the key is also in that view's collection, so the
+   *   latest cut's objects have reached it and the ones they replaced are released. With the CPU
+   *   sort, the latest cut is also drawn.
+   *
+   * False for a selector that is disposed or stopped.
    */
   isSettled(
     camera: THREE.Camera,
@@ -995,16 +1013,18 @@ export class LodSelector {
   }
 
   /**
-   * Waits for the key's view to be at rest, as isSettled says. It is checked
-   * when a cut lands, when a pager ends a step, stops or is disposed, and
-   * whenever isDirty is asked, so a loop that calls isDirty every frame keeps
-   * it up to date. The camera, the instances and the options are read at
-   * each check.
+   * Waits for the key's view to be at rest, as isSettled says.
    *
-   * The promise rejects if the selector is disposed or stops, before the call
-   * or during the wait, if the key is removed during it, and with the error of a tree given whose view never
-   * comes: a chunk of it failed to load for good (the tree's error), or its
-   * pager stopped.
+   * The view is checked when a cut lands, when a pager ends a step, stops or is disposed, and
+   * whenever isDirty is asked, so a loop that calls isDirty every frame keeps it up to date. Each
+   * check reads the camera, the instances and the options again.
+   *
+   * The promise rejects in these cases:
+   *
+   * - The selector is disposed or stops, before the call or during the wait.
+   * - The key is removed during the wait.
+   * - A tree that was given can never be complete, because a chunk of it failed to load for good or
+   *   its pager stopped. The promise then rejects with that error.
    *
    * @param [options.signal] Stops the wait, which then rejects.
    * @return A promise that resolves once the view is at rest.

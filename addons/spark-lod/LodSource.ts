@@ -20,19 +20,18 @@ export interface LodLoadOptions {
  * app writes its own to fetch elsewhere or to read from memory.
  */
 export interface LodSource {
-  /** The nodes of the tree. */
+  /** The number of nodes in the tree. */
   readonly count: number;
-  /** The chunks, the last one possibly of fewer nodes. */
+  /** The number of chunks. The last one may have fewer nodes. */
   readonly chunks: number;
   /**
-   * Loads one chunk. A pager calls it for the chunks its views need most, a few
-   * at a time. A rejection, or a throw, is a failed load, which the pager tries
-   * again after a wait, unless the error's `fatal` is true: the load then
-   * failed for good, as for a file that is missing or does not decode, and the
-   * pager leaves that chunk out and goes on with the others. The pager
-   * transfers the chunk's lodNodes to its selector's worker, so a source that
-   * keeps its chunks gives a copy of the nodes each time. It leaves the splats
-   * as they are.
+   * Loads one chunk. A pager calls it for the chunks its views need most, a few at a time.
+   *
+   * - When a load rejects or throws, the pager tries it again after a wait.
+   * - When the error's `fatal` is true, the load failed for good, as for a file that is missing or
+   *   does not decode. The pager then leaves that chunk out and goes on with the others.
+   * - The pager transfers the chunk's lodNodes to its selector's worker, so a source that keeps its
+   *   chunks must give a copy of the nodes each time. The pager leaves the splats as they are.
    *
    * @return The chunk, or a promise of it.
    */

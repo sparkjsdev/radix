@@ -39,19 +39,22 @@ export interface SplatBindContext {
   viewOrigin: THREE.Vector3;
   /** The head's unit viewing direction. */
   viewForward: THREE.Vector3;
+  /** The matrix from object space to head space. */
   objectToHead: THREE.Matrix4;
+  /** The matrix from head space to object space. */
   headToObject: THREE.Matrix4;
+  /** The matrix from object space to world space. */
   objectToWorld: THREE.Matrix4;
 }
 
 /**
- * Makes splat index in TSL, built once and bound to data before each dispatch.
- * Set the index field.
+ * Makes the splat of a given index in TSL. Its shader code is built once, and bind gives it an
+ * object's data before each dispatch. Every splat it returns must have its index field set.
  */
 export type SplatGenerator<Data = unknown> =
   | {
       /**
-       * Makes a splat in 3DGS form.
+       * Makes a splat as scales and a rotation.
        *
        * @param [context=SplatGenerator.context] What Radix knows about the object
        *   and the viewpoint.
@@ -59,7 +62,7 @@ export type SplatGenerator<Data = unknown> =
        */
       generateSplat(index: TslNode, context?: SplatGeneratorContext): SplatNode;
       /**
-       * Makes a splat in covariance form.
+       * Makes a splat as a covariance.
        *
        * @param [context=SplatGenerator.context] What Radix knows about the object
        *   and the viewpoint.
@@ -74,7 +77,7 @@ export type SplatGenerator<Data = unknown> =
     }
   | {
       /**
-       * Makes a splat in 3DGS form.
+       * Makes a splat as scales and a rotation.
        *
        * @param [context=SplatGenerator.context] What Radix knows about the object
        *   and the viewpoint.
@@ -85,7 +88,7 @@ export type SplatGenerator<Data = unknown> =
         context?: SplatGeneratorContext,
       ): SplatNode;
       /**
-       * Makes a splat in covariance form.
+       * Makes a splat as a covariance.
        *
        * @param [context=SplatGenerator.context] What Radix knows about the object
        *   and the viewpoint.
@@ -115,6 +118,7 @@ export type CovSplatModifier = (
 
 /** The data of fromSplats objects. */
 export interface StoredSplats {
+  /** The splats in the generator's layout, with their SH or palette labels. */
   splats: GpuArrays;
   /** The index list for remap "indices". */
   indices?: GpuArrays;
@@ -124,7 +128,9 @@ export interface StoredSplats {
 
 /** SH for fromSplats, per splat or from a palette. */
 export interface SplatShOptions {
+  /** The codec the SH is stored in. SH in another is ignored. */
   codec: ShCodecName;
+  /** The highest SH band to read. SH of a lower degree uses the bands it has. */
   degree: ShDegree;
   /**
    * Whether the SH comes from a palette.
@@ -234,8 +240,8 @@ export const SplatGenerator = {
   },
 
   /**
-   * fromSplats for the arrays' layout and SH, shared per kind unless modifiers
-   * are given.
+   * Returns a fromSplats generator for the arrays' layout and SH, shared by arrays of the same kind
+   * unless modifiers are given.
    *
    * @param [options.remap] "indices" to read an index list.
    * @param [options.modifiers] Functions run in turn, which make a generator of

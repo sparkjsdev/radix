@@ -37,9 +37,10 @@ function splatBundleName(
 export abstract class GpuSplatReader<
   D extends BundleDef = BundleDef,
 > extends GpuArrayReader<D> {
+  /** The splat layout it reads, which tells an AnyGpuSplatReader's class. */
   abstract readonly layout: SplatLayout;
 
-  /** A reader of a layout, bound to nothing. */
+  /** Makes a reader of a layout. It reads zero until bind is called. */
   static for(layout: "extSplats"): GpuExtSplatReader;
   static for(layout: "covSplats"): GpuCovSplatReader;
   static for(layout: "packedSplats"): GpuPackedSplatReader;
@@ -53,7 +54,7 @@ export abstract class GpuSplatReader<
   }
 
   /**
-   * A reader bound to a splat bundle of arrays. Narrow it by layout.
+   * Returns a reader for the splats in these arrays. Its layout tells its class.
    *
    * @param [name] The bundle, by default a standard name, else any splat
    *   bundle.
@@ -87,25 +88,29 @@ export abstract class GpuSplatReader<
     );
   }
 
-  /** Loads a splat in 3DGS form, converting when the layout stores covariances. */
+  /** Loads a splat as scales and a rotation, converting a stored covariance. */
   abstract loadSplat(index: TslNode): SplatNode;
-  /** Loads a splat in covariance form, converting when the layout stores 3DGS splats. */
+  /** Loads a splat as a covariance, converting stored scales and a rotation. */
   abstract loadCovSplat(index: TslNode): CovSplatNode;
+  /** Loads a splat's center, a vec3 in object space. */
   abstract loadCenter(index: TslNode): TslNode;
   /** Loads a splat's base color. */
   abstract loadRgb(index: TslNode): TslNode;
+  /** Loads a splat's opacity. 1 is opaque, and merged LoD splats can be higher. */
   abstract loadOpacity(index: TslNode): TslNode;
 }
 
 /** Reads extSplats bundles. */
 export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
+  /** The splat layout it reads. */
   readonly layout = "extSplats";
 
-  /** Builds an extSplats reader, bound to nothing. */
+  /** Builds a reader of extSplats bundles. It reads zero until bind is called. */
   constructor() {
     super(Splats.EXT);
   }
 
+  /** Loads a splat as scales and a rotation, as stored. */
   loadSplat(index: TslNode) {
     return GpuSplats.withIndex(
       GpuSplats.decodeExt(this.load("extA", index), this.load("extB", index)),
@@ -113,10 +118,12 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
     );
   }
 
+  /** Loads a splat as a covariance, computed from its scales and rotation. */
   loadCovSplat(index: TslNode) {
     return GpuSplats.toCov(this.loadSplat(index));
   }
 
+  /** Loads a splat's normal, roughness and metallic. */
   loadPbr(index: TslNode): PbrNode {
     return GpuSplats.decodeExtPbr(
       this.load("extA", index),
@@ -124,14 +131,17 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
     );
   }
 
+  /** Loads a splat's center, a vec3, from extA alone. */
   loadCenter(index: TslNode) {
     return uintBitsToFloat(this.load("extA", index).xyz);
   }
 
+  /** Loads a splat's base color, a vec3, from extB alone. */
   loadRgb(index: TslNode) {
     return GpuEncoding.decodeExtRgb(this.load("extB", index).x);
   }
 
+  /** Loads a splat's opacity, up to 255 / 128, from extA alone. */
   loadOpacity(index: TslNode) {
     return GpuEncoding.decodeLodOpacity(
       this.load("extA", index).w.shiftRight(uint(24)),
@@ -141,18 +151,20 @@ export class GpuExtSplatReader extends GpuSplatReader<typeof Splats.EXT> {
 
 /** Reads covSplats bundles. */
 export class GpuCovSplatReader extends GpuSplatReader<typeof Splats.COV> {
+  /** The splat layout it reads. */
   readonly layout = "covSplats";
 
-  /** Builds a covSplats reader, bound to nothing. */
+  /** Builds a reader of covSplats bundles. It reads zero until bind is called. */
   constructor() {
     super(Splats.COV);
   }
 
-  /** Loads a splat in 3DGS form, by a Jacobi eigen decomposition per call. */
+  /** Loads a splat as scales and a rotation, by a Jacobi eigendecomposition per call. */
   loadSplat(index: TslNode) {
     return GpuSplats.fromCov(this.loadCovSplat(index));
   }
 
+  /** Loads a splat as a covariance, as stored. */
   loadCovSplat(index: TslNode) {
     return GpuSplats.withIndex(
       GpuSplats.decodeCov(this.load("covA", index), this.load("covB", index)),
@@ -160,14 +172,17 @@ export class GpuCovSplatReader extends GpuSplatReader<typeof Splats.COV> {
     );
   }
 
+  /** Loads a splat's center, a vec3, from covA alone. */
   loadCenter(index: TslNode) {
     return uintBitsToFloat(this.load("covA", index).xyz);
   }
 
+  /** Loads a splat's base color, a vec3, from covB alone. */
   loadRgb(index: TslNode) {
     return GpuEncoding.decodeExtRgb(this.load("covB", index).x);
   }
 
+  /** Loads a splat's opacity, up to 255 / 128, from covA alone. */
   loadOpacity(index: TslNode) {
     return GpuEncoding.decodeLodOpacity(
       this.load("covA", index).w.shiftRight(uint(24)),
@@ -177,13 +192,14 @@ export class GpuCovSplatReader extends GpuSplatReader<typeof Splats.COV> {
 
 /** Reads packedSplats bundles. */
 export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
+  /** The splat layout it reads. */
   readonly layout = "packedSplats";
   /** vec4(rgbMin, rgbMax, lnScaleMin, lnScaleMax), set by bind. */
   readonly encoding: TslNode;
   /** What the opacity byte is scaled by, 2 with lodOpacity and else 1, set by bind. */
   readonly opacityScale: TslNode;
 
-  /** Builds a packedSplats reader, bound to nothing. */
+  /** Builds a reader of packedSplats bundles. It reads zero until bind is called. */
   constructor() {
     super(Splats.PACKED);
     const { rgbMin, rgbMax, lnScaleMin, lnScaleMax } =
@@ -211,6 +227,7 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
     return this;
   }
 
+  /** Loads a splat as scales and a rotation, as stored. */
   loadSplat(index: TslNode) {
     return GpuSplats.withIndex(
       GpuSplats.decodePacked(
@@ -222,10 +239,12 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
     );
   }
 
+  /** Loads a splat as a covariance, computed from its scales and rotation. */
   loadCovSplat(index: TslNode) {
     return GpuSplats.toCov(this.loadSplat(index));
   }
 
+  /** Loads a splat's center, a vec3. */
   loadCenter(index: TslNode) {
     const p = this.load("packed", index).toVar();
     return vec3(
@@ -235,10 +254,12 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
     );
   }
 
+  /** Loads a splat's base color, a vec3, by decoding the whole splat. */
   loadRgb(index: TslNode) {
     return this.loadSplat(index).get("rgb");
   }
 
+  /** Loads a splat's opacity, up to 1, or up to 2 with lodOpacity. */
   loadOpacity(index: TslNode) {
     return float(this.load("packed", index).x.shiftRight(uint(24)))
       .div(255.0)
@@ -246,7 +267,7 @@ export class GpuPackedSplatReader extends GpuSplatReader<typeof Splats.PACKED> {
   }
 }
 
-/** A reader of any layout, narrowed by layout. */
+/** A reader of any layout, whose layout tells its class. */
 export type AnyGpuSplatReader =
   | GpuExtSplatReader
   | GpuCovSplatReader

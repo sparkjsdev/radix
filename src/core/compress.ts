@@ -35,7 +35,7 @@ export async function pipe(
  * A read within one chunk returns a view of it, and other reads a copy.
  */
 export class ByteReader {
-  /** The bytes taken so far. */
+  /** Bytes read or skipped so far. */
   position = 0;
   // Unread chunks start at head, the first at offset
   private chunks: Uint8Array[] = [];

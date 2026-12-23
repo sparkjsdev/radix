@@ -69,6 +69,7 @@ interface RadProperty {
 export interface RadChunkRange {
   /** The chunk's first byte after RadHeader.chunksStart, when it is in the file. */
   offset: number;
+  /** The chunk's size, in bytes. */
   bytes: number;
   /** The chunk's own file, relative to the RAD file. */
   filename?: string;
@@ -76,16 +77,17 @@ export interface RadChunkRange {
 
 /** A RAD file's header, as RadFile.readHeader returns it. */
 export interface RadHeader {
-  /** The splats in the file. */
+  /** The number of splats in the file. */
   count: number;
-  /** The splats per chunk, the last one possibly fewer. */
+  /** Splats per chunk. The last chunk may have fewer. */
   chunkSize: number;
+  /** Each chunk's location and size, in the order of the splats. */
   chunks: RadChunkRange[];
   /** The byte at which the chunks in the file start. */
   chunksStart: number;
   /** The SH degree, from 0 to 4. */
   maxSh: number;
-  /** The entries of clustered SH's palette, which chunk 0 holds, or 0 for SH per splat. */
+  /** Entries in the SH palette, which chunk 0 holds, or 0 without a palette. */
   shCodeCount: number;
   /** Whether opacities go above 1: the header's flag, or true of a LoD tree without the flag. */
   lodOpacity: boolean;
@@ -104,7 +106,7 @@ export interface RadChunkColumns {
    * 0 for a chunk read by itself.
    */
   row: number;
-  /** The splats in the chunk. */
+  /** The number of splats in the chunk. */
   count: number;
   /**
    * The properties by name. Float properties hold their values splat by splat
@@ -155,26 +157,38 @@ export interface RadColumn {
 
 /** The encodings RadFile.write stores a file's properties in, by the names the file gives them. */
 export interface RadEncodings {
+  /**
+   * How centers are stored. The _lebytes encodings group the values' first bytes, then their second
+   * bytes and so on, which compresses better.
+   */
   center?: "f32" | "f32_lebytes" | "f16" | "f16_lebytes";
-  /** r8 is over 0 to 1, or 0 to 2 in a file with an opacity above 1. */
+  /** How opacities are stored. r8 covers 0 to 1, or 0 to 2 in a file with an opacity above 1. */
   alpha?: "f32" | "f16" | "r8";
+  /**
+   * How colors are stored. r8 and r8_delta use 8 bits over a range of the file's colors, r8_delta
+   * as differences from the previous splat.
+   */
   rgb?: "f32" | "f16" | "r8" | "r8_delta";
-  /** The 8 or 16 bits of ln_0r8 and ln_f16 hold a scale's logarithm. */
+  /** How scales are stored. ln_f16 and ln_0r8 hold natural logarithms, in 16 and 8 bits. */
   scales?: "f32" | "ln_f16" | "ln_0r8";
-  /** x, y and z with w at least 0, or as oct88r8 an octahedral axis and an angle in 3 bytes. */
+  /**
+   * How rotations are stored. f32 and f16 hold x, y and z of a quaternion with w at least 0, and
+   * oct88r8 an axis and an angle in 3 bytes.
+   */
   orientation?: "f32" | "f16" | "oct88r8";
   /**
-   * Of sh1 to sh4, and of clustered SH's entries. s8_rows is s8 with each
-   * splat's values together, where the others keep each dimension's.
+   * How SH is stored, per splat or in a palette. The s8 and r8 encodings use 8 bits per value.
+   * s8_rows keeps each splat's values together, and the others each coefficient's.
    */
   sh?: "f32" | "f16" | "s8" | "s8_delta" | "s8_rows" | "r8" | "r8_delta";
+  /** The integer type of each splat's palette index. */
   shLabel?: "u16" | "u32";
 }
 
 /** Options of RadFile.write. */
 export interface RadWriteOptions {
   /**
-   * The splats per chunk, a whole number of 1 or more.
+   * Splats per chunk, a whole number of 1 or more.
    *
    * @default 65536
    */
@@ -209,8 +223,7 @@ export interface RadWriteOptions {
    */
   radCompression?: "gz" | "zstd";
   /**
-   * Node's zstd level, from 1 to 22. Browsers use Radix's encoder, which has
-   * no levels.
+   * The zstd level in Node, from 1 to 22. Browsers use Radix's encoder, which has no levels.
    *
    * @default 19
    */
@@ -220,6 +233,7 @@ export interface RadWriteOptions {
    * and every entry of the palette in the first chunk.
    */
   shPalette?: ShPalette;
+  /** Called with the progress of the write. */
   onProgress?: Progress;
   /**
    * Returns a chunk's extra columns, written after the splats' own.
@@ -229,9 +243,9 @@ export interface RadWriteOptions {
    */
   columns?: (base: number, count: number) => RadColumn[];
   /**
-   * Fields added to the header's JSON and to every chunk's, over the ones
-   * written. A header's splatEncoding is merged into the one written, in the
-   * header and in every chunk, and its lodOpacity is taken as given.
+   * Fields for the JSON of the header and of every chunk, replacing written ones of the same name.
+   * A header's splatEncoding is merged into the written one instead, in the header and in every
+   * chunk, and its lodOpacity is taken as given.
    */
   meta?: {
     header?: Record<string, unknown>;
