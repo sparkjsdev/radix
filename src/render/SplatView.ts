@@ -128,7 +128,7 @@ export class SplatView {
     matrices: number[][];
   };
 
-  /** @internal Made by SplatRenderer.viewFor */
+  /** Use SplatRenderer.viewFor, which also adds the view to the renderer. */
   constructor(splats: SplatRenderer, key: unknown) {
     this.splats = splats;
     this.key = key;
