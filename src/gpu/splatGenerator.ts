@@ -246,7 +246,7 @@ export const SplatGenerator = {
    * @param [options.remap] "indices" to read an index list.
    * @param [options.modifiers] Functions run in turn, which make a generator of
    *   its own.
-   * @param [options.sh] Caps the SH degree, 0 or false for none.
+   * @param [options.sh=4] Caps the SH degree, 0 or false for none.
    */
   forArrays(
     arrays: GpuArrays,
@@ -258,7 +258,7 @@ export const SplatGenerator = {
     }: {
       remap?: "indices";
       modifiers?: SplatModifier[];
-      sh?: number | false;
+      sh?: ShDegree | 0 | false;
       shPalette?: GpuArrays;
     } = {},
   ): SplatGenerator<StoredSplats> {
