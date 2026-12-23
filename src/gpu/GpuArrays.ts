@@ -93,7 +93,10 @@ export function makeArrayTexture(
   return texture;
 }
 
-/** An ArrayData schema on the GPU, one array texture per channel. */
+/**
+ * An ArrayData schema on the GPU, one array texture per channel. The app that
+ * makes them disposes them.
+ */
 export class GpuArrays<
   S extends Schema = Schema,
   Storage extends boolean = boolean,
@@ -545,7 +548,11 @@ export class GpuArrays<
     return bundle;
   }
 
-  /** Frees the textures. An upload or setCapacity allocates new ones. */
+  /**
+   * Frees the textures. An upload or setCapacity allocates new ones. For arrays a SplatObject
+   * draws, call it in the object's release: the CPU sort still draws them after a collection is
+   * replaced.
+   */
   dispose() {
     this.releaseTextures();
     this.bundles = {} as GpuBundles<S>;

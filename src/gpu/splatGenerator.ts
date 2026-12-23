@@ -241,11 +241,11 @@ export const SplatGenerator = {
 
   /**
    * Returns a fromSplats generator for the arrays' layout and SH, shared by arrays of the same kind
-   * unless modifiers are given.
+   * unless modifiers are given. With modifiers each call makes a generator with its own shader
+   * programs: keep it, and free it with SplatProjector.dispose.
    *
    * @param [options.remap] "indices" to read an index list.
-   * @param [options.modifiers] Functions run in turn, which make a generator of
-   *   its own.
+   * @param [options.modifiers] Functions run in turn on each splat.
    * @param [options.sh=4] Caps the SH degree, 0 or false for none.
    */
   forArrays(

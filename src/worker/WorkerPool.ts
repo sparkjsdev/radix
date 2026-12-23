@@ -134,7 +134,7 @@ export class WorkerLease {
   private worker?: PooledWorker;
   private pool: WorkerPool;
 
-  /** @internal Made by WorkerPool.acquire */
+  /** Use WorkerPool.acquire, which also takes the worker out of the pool. */
   constructor(worker: PooledWorker, pool: WorkerPool) {
     this.worker = worker;
     this.pool = pool;

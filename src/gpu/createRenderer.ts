@@ -69,7 +69,8 @@ export interface CreateRendererOptions {
   multiview?: boolean;
   /**
    * Whether to draw without a linear target or output pass, so materials write
-   * sRGB-encoded colors.
+   * sRGB-encoded colors. An app's own materials then encode their colors
+   * themselves.
    *
    * @default true
    */
